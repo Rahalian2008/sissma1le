@@ -53,11 +53,8 @@ class SchoolClass extends Model
         return $this->belongsTo(\App\Models\Teacher::class, 'teacher_id');
     }
 
-    public function homeroomTeacher()
+    public function teacher()
     {
-        if (\Illuminate\Support\Facades\Schema::hasColumn('school_classes', 'homeroom_teacher_id')) {
-            return $this->belongsTo(\App\Models\Teacher::class, 'homeroom_teacher_id');
-        }
-        return $this->belongsTo(\App\Models\Teacher::class, 'teacher_id');
+        return $this->homeroomTeacher();
     }
 }
