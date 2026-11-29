@@ -20,6 +20,7 @@ class KurnasLearningGoal extends Model
         'semester',
         'code',
         'description',
+        'competency_summary',
         'is_active',
     ];
 

@@ -18,6 +18,7 @@ class KurnasSetting extends Model
         'is_active',
         'is_locked',
         'report_date',
+        'mid_term_report_date',
         'report_place',
         'headmaster_name',
         'headmaster_nip',
@@ -40,6 +41,7 @@ class KurnasSetting extends Model
             'is_published_to_students' => 'boolean',
             'show_signature_image' => 'boolean',
             'report_date' => 'date',
+            'mid_term_report_date' => 'date',
         ];
     }
 

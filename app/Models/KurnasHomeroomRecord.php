@@ -21,6 +21,7 @@ class KurnasHomeroomRecord extends Model
         'permission',
         'absent',
         'note',
+        'attitude_description',
         'status_promotion',
         'promotion_target_grade',
     ];

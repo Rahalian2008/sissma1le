@@ -1109,6 +1109,26 @@ Route::middleware('auth')->group(function () {
         Route::post('/settings', [RaporKurnasController::class, 'updateSettings'])->name('settings.update');
         Route::post('/settings/toggle-lock', [RaporKurnasController::class, 'toggleLock'])->name('toggle_lock');
         Route::post('/settings/groups', [RaporKurnasController::class, 'updateSubjectGroups'])->name('settings.update_groups');
+
+        // Data Pengguna (Standar e-Rapor SMA: Admin, Guru, Walas, Siswa)
+        Route::get('/users', [RaporKurnasController::class, 'users'])->name('users');
+
+        // Data Referensi Terpadu e-Rapor SMA (Sekolah, Guru, Siswa, Kelas, Mapel, Pembelajaran, Ekskul, Logo/Kop, Titimangsa)
+        Route::get('/references', [RaporKurnasController::class, 'references'])->name('references');
+        Route::post('/references/sync-master', [RaporKurnasController::class, 'syncFromMasterData'])->name('references.sync_master');
+        Route::post('/references/store-manual', [RaporKurnasController::class, 'storeManualReference'])->name('references.store_manual');
+
+        // Cetak Rapor PTS & Leger PTS
+        Route::get('/print/pts/{student}', [RaporKurnasController::class, 'printPts'])->name('print_pts');
+        Route::get('/print/leger-pts/{schoolClass}', [RaporKurnasController::class, 'printLegerPts'])->name('print_leger_pts');
+
+        // Pusat Backup & Restore e-Rapor SMA (Direct Sync PostgreSQL port 54945 & Backup Files .xsp/.sql)
+        Route::get('/backup-restore', [RaporKurnasController::class, 'backupRestoreView'])->name('backup_restore');
+        Route::post('/backup-restore/direct-sync-from-erapor', [RaporKurnasController::class, 'directSyncFromErapor'])->name('backup_restore.direct_sync_from_erapor');
+        Route::post('/backup-restore/direct-sync-to-erapor', [RaporKurnasController::class, 'directSyncToErapor'])->name('backup_restore.direct_sync_to_erapor');
+        Route::get('/backup-restore/export-sql', [RaporKurnasController::class, 'exportSqlBackup'])->name('backup_restore.export_sql');
+        Route::get('/backup-restore/export-xsp', [RaporKurnasController::class, 'exportXspBackup'])->name('backup_restore.export_xsp');
+        Route::post('/backup-restore/restore-upload', [RaporKurnasController::class, 'restoreFromUpload'])->name('backup_restore.restore_upload');
     });
 });
 

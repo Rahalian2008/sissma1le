@@ -124,7 +124,8 @@
                             <tr>
                                 <th class="p-3 w-12 text-center">No</th>
                                 <th class="p-3 w-48">Nama Siswa / NISN</th>
-                                <th class="p-3 w-28 text-center">Nilai Akhir (0-100)</th>
+                                <th class="p-3 w-28 text-center">Nilai Akhir Rapor</th>
+                                <th class="p-3 w-24 text-center">Nilai PTS/STS</th>
                                 <th class="p-3 w-56">
                                     <span class="text-emerald-700 dark:text-emerald-400">✨ Capaian Tertinggi (Optimal)</span>
                                 </th>
@@ -159,6 +160,16 @@
                                                value="{{ $scoreData?->score }}" 
                                                placeholder="0-100" 
                                                class="w-20 text-center font-black rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-2 py-1.5 focus:border-indigo-500 focus:bg-white">
+                                    </td>
+                                    <td class="p-3 text-center">
+                                        <input type="number" 
+                                               step="0.01" 
+                                               min="0" 
+                                               max="100" 
+                                               name="scores[{{ $index }}][mid_term_score]" 
+                                               value="{{ $scoreData?->mid_term_score }}" 
+                                               placeholder="0-100" 
+                                               class="w-20 text-center font-black rounded-xl border border-cyan-200 dark:border-cyan-800 bg-cyan-50/50 dark:bg-cyan-950/30 text-cyan-800 dark:text-cyan-200 text-xs px-2 py-1.5 focus:border-cyan-500">
                                     </td>
                                     <td class="p-3">
                                         <div class="space-y-1 max-h-24 overflow-y-auto scrollbar-thin">

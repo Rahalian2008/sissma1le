@@ -1,0 +1,1210 @@
+<!doctype html>
+<html lang="en"  class="light-theme     ">
+
+<head>
+	<!-- Required meta tags -->
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<!--favicon-->
+	<link rel="icon" href="http://localhost:8239/assets/images/favicon-32x32.png" type="image/png" />
+	<!--plugins-->
+	<link rel="stylesheet" href="http://localhost:8239/assets/plugins/notifications/css/lobibox.min.css" />
+	<link href="http://localhost:8239/assets/plugins/simplebar/css/simplebar.css" rel="stylesheet" />
+	<link href="http://localhost:8239/assets/plugins/perfect-scrollbar/css/perfect-scrollbar.css" rel="stylesheet" />
+	<link href="http://localhost:8239/assets/plugins/metismenu/css/metisMenu.min.css" rel="stylesheet" />
+	 
+	<link href="http://localhost:8239/assets/plugins/select2/css/select2.min.css" rel="stylesheet" />
+	<link href="http://localhost:8239/assets/plugins/select2/css/select2-bootstrap4.css" rel="stylesheet" />
+	<link href="http://localhost:8239/assets/plugins/datatable/css/responsive.bootstrap5.min.css" rel="stylesheet" />
+	<link rel="stylesheet" href="http://localhost:8239/assets/plugins/bootstrap-material-datetimepicker/css/bootstrap-material-datetimepicker.min.css">
+	<!-- loader-->
+	<link rel="stylesheet" href="http://localhost:8239/assets/plugins/sweetalert/sweetalert.css">
+	
+	<link href="http://localhost:8239/assets/css/pace.min.css" rel="stylesheet" />
+	<script src="http://localhost:8239/assets/js/pace.min.js"></script>
+	<!-- Bootstrap CSS -->
+	<link href="http://localhost:8239/assets/css/bootstrap.min.css" rel="stylesheet">
+	<link href="http://localhost:8239/assets/css/bootstrap-extended.css" rel="stylesheet">
+	<link href="http://localhost:8239/assets/material/css/roboto.min.css?family=Roboto%3Awght%40400%3B500&display=swap" rel="stylesheet">
+	<link href="http://localhost:8239/assets/material/css/material-icons.min.css?family=Material+Icons" rel="stylesheet">
+	<link href="http://localhost:8239/assets/css/app_erapor.css" rel="stylesheet">
+	<link href="http://localhost:8239/assets/css/icons.css" rel="stylesheet">
+	<!-- Theme Style CSS -->
+	<link rel="stylesheet" href="http://localhost:8239/assets/css/dark-theme.css" />
+	<link rel="stylesheet" href="http://localhost:8239/assets/css/semi-dark.css" />
+	<link rel="stylesheet" href="http://localhost:8239/assets/css/sma-theme.css" />
+	<link rel="stylesheet" href="http://localhost:8239/assets/css/header-colors.css" />
+	 <style>
+		body {
+    overflow-x: auto;
+}
+
+    </style>
+	<title>e-Rapor SMA - Aplikasi e-Rapor Sekolah Menengah Atas | Direktorat SMA </title>
+	<script type="text/javascript">
+		const _BASE_URL = 'http://localhost:8239/',
+			_CURRENT_URL = 'http://localhost:8239/backup_restore';
+	</script>
+</head>
+
+<body  onload="load_konten()" class="content">
+	<!--wrapper-->
+	<div class="wrapper">
+		<!--sidebar wrapper -->
+		<div class="sidebar-wrapper" data-simplebar="true">
+			<div class="sidebar-header">
+				<div class="logo-gambar">
+					<img src="http://localhost:8239/assets/images/juduleRaporsma.png" class="logo-icon" alt="logo icon">
+				</div> 
+				<div class="toggle-icon hidemenu fs-3"><i class='sc_mn bx bx-skip-next'></i>
+				</div>
+				<div class="logo-gambarleft">
+											<img src="http://localhost:8239/assets/images/logokemendikdasmen_black.png" class="logo-icon-v" alt="logo icon">
+						
+											<img src="http://localhost:8239/assets/images/logorapor.png" class="logo-icon-v" alt="logo icon">
+				</div> 
+				
+			</div>
+			<!--navigation-->
+			<ul class="metismenu" id="menu">
+				<li class="">
+					<a href="http://localhost:8239/dashboard">
+						<div class="parent-icon"> <i class="bx bxs-dashboard"></i>
+						</div>
+						<div class="menu-title">Dashboard</div>
+					</a>
+				</li>
+				<li class="">
+					<a href="http://localhost:8239/profile_admin">
+						<div class="bx bx-id-card"></div>
+						<div class="menu-title">Profil</div>
+					</a>
+				</li>
+			 
+				<li class="">
+					<a href="http://localhost:8239/koneksi">
+						<div class="parent-icon"><i class="bx bxs-data"></i>
+						</div>
+						<div class="menu-title">Ambil Data Dapodik</div>
+					</a>
+				</li>
+				<li class="">
+					<a href="http://localhost:8239/data_pengguna">
+						<div class="parent-icon"> <i class="bx bxs-user-account"></i>
+						</div>
+						<div class="menu-title">Data Pengguna</div>
+					</a>
+				</li>
+ 
+				<li class="">
+					<a href="javascript:;" class="has-arrow">
+						<div class="parent-icon"><i class='bx bx-laptop'></i>
+						</div>
+						<div class="menu-title">Data Referensi</div>
+					</a>
+					<ul>
+						<li class=""> <a href="http://localhost:8239/data_sekolah"><i class="bx bx-right-arrow-alt"></i>Data Sekolah</a>
+						</li>
+						<li class=""> <a href="http://localhost:8239/data_guru"><i class="bx bx-right-arrow-alt"></i>Data Guru</a>
+						</li>
+						
+						<li class=""> <a href="http://localhost:8239/data_siswa"><i class="bx bx-right-arrow-alt"></i>Data Siswa</a>
+						</li>
+						<li class=""> <a href="http://localhost:8239/data_kelas"><i class="bx bx-right-arrow-alt"></i>Data Kelas</a>
+						</li>
+						<li class=""> <a href="http://localhost:8239/data_mapel"><i class="bx bx-right-arrow-alt"></i>Data Mata Pelajaran</a>
+						</li>
+						<li class=""> <a href="http://localhost:8239/data_pembelajaran"><i class="bx bx-right-arrow-alt"></i>Data Pembelajaran</a>
+						</li> 
+						<li class=""> <a href="http://localhost:8239/data_ekskul"><i class="bx bx-right-arrow-alt"></i>Data Ekstra Kurikuler</a>
+						</li> 
+						
+							
+							<li class=""> <a href="http://localhost:8239/data_kelompok"><i class="bx bx-right-arrow-alt"></i>Data Kelompok Mapel</a>
+						</li> 	
+						<li class=""> <a href="http://localhost:8239/gabung_mapel"><i class="bx bx-right-arrow-alt"></i>Gabung Mapel</a>
+						</li> 
+												<li class=""> <a href="http://localhost:8239/map_mapel"><i class="bx bx-right-arrow-alt"></i>Data Mapping Rapor</a>
+						</li> 
+						<li class=""> <a href="http://localhost:8239/data_logottd"><i class="bx bx-right-arrow-alt"></i>Data Logo dan TTD</a>
+						</li>  
+						<li class=""> <a href="http://localhost:8239/tanggal_rapor"><i class="bx bx-right-arrow-alt"></i>Data Tanggal Rapor</a>
+						</li> 
+						<li class=""> <a href="http://localhost:8239/foto_siswa"><i class="bx bx-right-arrow-alt"></i>Foto Siswa</a>
+						</li> 
+					</ul>
+				</li>
+			  
+
+								<li class="">
+					<a href="javascript:;" class="has-arrow">
+						<div class="parent-icon"><i class='bx bx-book'></i>
+						</div>
+						<div class="menu-title">Data Kokurikuler</div>
+					</a>
+					<ul>
+						<li class=""> <a href="http://localhost:8239/tema_kokurikuler"><i class="bx bx-right-arrow-alt"></i>Daftar Tema</a>
+						</li>
+						<li class=""> <a href="http://localhost:8239/data_kokurikuler"><i class="bx bx-right-arrow-alt"></i>Kegiatan Kokurikuler</a>
+						</li>
+						<li class=""> <a href="http://localhost:8239/kelompok_kukurikuler"><i class="bx bx-right-arrow-alt"></i>Kelompok Kokurikuler</a>
+						</li>
+						 
+					</ul>
+				</li>
+								<li class="">
+					<a href="javascript:;" class="has-arrow">
+					<div class="parent-icon"><i class="bx bxs-chart"></i>
+						</div>
+						<div class="menu-title">Status Penilaian</div>
+					</a>
+					<ul>
+					
+						<li class=""> <a href="http://localhost:8239/status_penilaian"><i class="bx bx-right-arrow-alt"></i>Status Penilaian</a></li> 
+						<li class=""> <a href="http://localhost:8239/statistik_nilai"><i class="bx bx-right-arrow-alt"></i>Statistik Nilai Rapor</a></li> 
+											</ul>
+				</li>
+				<li class="">
+					<a href="javascript:;" class="has-arrow">
+					<div class="parent-icon"><i class="bx bx-bar-chart-square"></i>
+						</div>
+						<div class="menu-title">Perkembangan Nilai</div>
+					</a>
+					<ul>						
+						<li class=""> <a href="http://localhost:8239/ketuntasan_rapor"><i class="bx bx-right-arrow-alt"></i>Perkembangan Nilai</a></li> 
+						<li class=""> <a href="http://localhost:8239/riwayat_nilaisiswa"><i class="bx bx-right-arrow-alt"></i>Grafik Nilai Rapor</a></li>  
+					</ul>
+				</li>
+					
+				<li class="">
+					<a href="javascript:;" class="has-arrow">
+					<div class="parent-icon"><i class="bx bx-receipt"></i>
+						</div>
+						<div class="menu-title">Buku Induk & TNR</div>
+					</a>
+					<ul>
+						<li class=""> <a href="http://localhost:8239/group_mapel"><i class="bx bx-right-arrow-alt"></i>Group Mapel</a></li>
+						<li class=""> <a href="http://localhost:8239/map_mapel_bukuinduk"><i class="bx bx-right-arrow-alt"></i>Mapping Mapel</a></li>
+						<li class=""> <a href="http://localhost:8239/buku_induk"><i class="bx bx-right-arrow-alt"></i>Cetak Buku Induk</a></li>
+						<li class=""> <a href="http://localhost:8239/transkrip_nilai"><i class="bx bx-right-arrow-alt"></i>Cetak Transkrip Rapor</a></li> 
+					</ul>
+				</li> 
+							<li class="">
+					<a href="javascript:;" class="has-arrow">
+					<div class="parent-icon"><i class="bx bxs-file-pdf"></i>
+						</div>
+						<div class="menu-title">SKL&Transkrip Ijazah </div>
+					</a>
+					<ul>
+						<li class=""> <a href="http://localhost:8239/importdata_nomorijazah"><i class="bx bx-right-arrow-alt"></i>Import Nomor</a></li>
+						<li class=""> <a href="http://localhost:8239/setting_transkrip"><i class="bx bx-right-arrow-alt"></i>Setting SKL&Transkrip</a></li>
+						<li class=""> <a href="http://localhost:8239/map_mapel_ijazah"><i class="bx bx-right-arrow-alt"></i>Mapping Mapel</a></li>
+						<li class=""> <a href="http://localhost:8239/input_nilaiijazah"><i class="bx bx-right-arrow-alt"></i>Input Nilai Transkrip</a></li> 
+						<li class=""> <a href="http://localhost:8239/import_nilaiijazah"><i class="bx bx-right-arrow-alt"></i>Import Nilai Transkrip</a></li> 
+						<li class=""> <a href="http://localhost:8239/input_kelulusan"><i class="bx bx-right-arrow-alt"></i>Input Kelulusan</a></li> 
+						<li class=""> <a href="http://localhost:8239/cetak_skl"><i class="bx bx-right-arrow-alt"></i>Cetak SKL</a></li> 
+						<li class=""> <a href="http://localhost:8239/cetak_transkrip_nilijazah"><i class="bx bx-right-arrow-alt"></i>Cetak Transkrip Nilai</a></li> 
+					</ul>
+				</li> 
+				 
+				<li class="">
+					<a href="javascript:;" class="has-arrow">
+						<div class="parent-icon"><i class="bx bx-printer"></i>
+						</div>
+						<div class="menu-title">Cetak Nilai</div>
+					</a>
+					<ul>
+				
+					<li class=""> <a href="http://localhost:8239/leger_kelas"><i class="bx bx-right-arrow-alt"></i>Leger Rapor</a></li>
+						<li class=""> <a href="http://localhost:8239/plk_rapor"><i class="bx bx-right-arrow-alt"></i>Pelengkap Rapor</a></li>
+						<li class=""> <a href="http://localhost:8239/nilai_rapor"><i class="bx bx-right-arrow-alt"></i>Nilai Rapor</a></li>
+						 	
+					</ul>
+				</li> 
+				
+						<li class="">
+					<a href="javascript:;" class="has-arrow">
+					<div class="parent-icon"><i class="bx bx-data"></i>
+						</div>
+						<div class="menu-title">Kelola Nilai Dapodik</div>
+					</a>
+					<ul>						
+						<li class=""> <a href="http://localhost:8239/padanan_nilai_dapo"><i class="bx bx-right-arrow-alt"></i>Kirim & Ambil Nilai</a></li> 
+						<li class=""> <a href="http://localhost:8239/padanan_data_perrombel"><i class="bx bx-right-arrow-alt"></i>Cek Data Per Rombel</a></li> 
+						<li class=""> <a href="http://localhost:8239/status_nilai_dapo"><i class="bx bx-right-arrow-alt"></i>Cek Status Nilai</a></li>  
+					</ul>
+				</li>
+					
+				<li class="mm-active">
+					<a href="http://localhost:8239/backup_restore">
+						<div class="parent-icon"> <i class="bx bxs-data"></i>
+						</div>
+						<div class="menu-title">Backup & Restore</div>
+					</a>
+				</li>
+	
+ 
+				<li> <li class="menu-label">Keluar</li>
+					<a href="http://localhost:8239/logout">
+						<div class="bx bx-log-out"></div>
+						<div class="menu-title">Keluar</div>
+					</a>
+				</li>
+				<li class="menu-label"></li>
+				<li class="menu-label"></li>
+			</ul>			<!--end navigation-->
+		</div>
+		<!--end sidebar wrapper -->
+		<!--start header -->
+		<header>
+			<div class="topbar d-flex align-items-center">
+				<nav class="navbar navbar-expand">
+					<div class="mobile-toggle-menu"><i class='bx bx-menu'></i>
+					</div> 
+					<div class="search-bar flex-grow-1">
+					<div class="position-relative search-bar-box fw-bold fs-5 ">
+						Aplikasi e-Rapor |  2025/2026 Genap							
+						</div>
+					</div> 
+					 
+					<div class="top-menu ms-auto px-1">
+						
+						</div>
+					 
+					<div class="zoomtampil-menu  " onclick="zoomIn()"><i class='bx bxs-zoom-in'></i></div>
+					<div class="zoomtampil-menu  " onclick="zoomOut()"><i class='bx bxs-zoom-out'></i></div>
+					<div class="zoomtampil-menu  " onclick="resetzoom()"><i class='bx bx-reset'></i></div>
+					
+					<div class="user-box dropdown">
+						<a class="d-flex align-items-center nav-link dropdown-toggle dropdown-toggle-nocaret" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+						<img src="http://localhost:8239/assets/images/tutwuri.png" class="user-img" alt="user avatar">
+						 	<div class="user-info ps-3">
+								<p class="user-name mb-0">Administrator</p>
+								<p class="designattion mb-0">Admin</p>
+							</div>
+						</a>
+						<ul class="dropdown-menu dropdown-menu-end">
+							<li><a class="dropdown-item" href="http://localhost:8239/profile_admin"><i class="bx bx-user"></i><span>Profil</span></a>
+							</li>
+							<li>
+								<div class="dropdown-divider mb-0"></div>
+							</li>
+							<li><a class="dropdown-item" href="javascript:;" onclick="ubah_thema()"><i class="bx bx-cog"></i><span>Ubah Tampilan</span></a>
+							</li> 
+							<li>
+								<div class="dropdown-divider mb-0"></div>
+							</li>
+							<li><a class="dropdown-item" onClick="info_apperapor()"><i class="bx bxs-info-circle"></i><span>Info Aplikasi</span></a>
+							</li>
+							<li>
+								<div class="dropdown-divider mb-0"></div>
+							</li>
+							<li><a class="dropdown-item" href="http://localhost:8239/logout"><i class='bx bx-log-out-circle'></i><span>Keluar</span></a>
+							</li>
+						</ul>
+					</div>
+				</nav>
+			</div>
+		</header>
+		<!--end header -->
+		<!--start page wrapper -->
+		<div class="page-wrapper">
+			<div class="page-content">
+			<div class="my-3 border-top"></div>  
+				
+	
+	<div class="row row-cols-1">
+					<div class="col">
+						<h6 class="mb-0 text-uppercase">Backup dan Restore Data e-Rapor</h6>
+						<hr/>
+						<div class="card">
+							<div class="card-header text-center bg-primary text-light">
+								<h6 id="info"></h6>
+							</div>
+							<div class="card-body"  id="mastershow">
+								<ul class="nav nav-tabs nav-success" role="tablist">
+									<li class="nav-item" role="presentation">
+										<a class="nav-link " data-bs-toggle="tab" href="#successhome" role="tab" aria-selected="true">
+											<div class="d-flex align-items-center">
+												<div class="tab-icon"><i class='bx bxs-data font-18 me-1'></i>
+												</div>
+												<div class="tab-title">Backup Data</div>
+											</div>
+										</a>
+									</li>
+									
+									<li class="nav-item" role="presentation">
+										<a class="nav-link " data-bs-toggle="tab" href="#successprofile" role="tab" aria-selected="false">
+											<div class="d-flex align-items-center">
+												<div class="tab-icon"><i class='bx bxs-file-import font-18 me-1'></i>
+												</div>
+												<div class="tab-title">Restore Data</div>
+											</div>
+										</a>
+									</li> 
+									<li class="nav-item" role="presentation">
+										<a class="nav-link " data-bs-toggle="tab" href="#successprofilesp" role="tab" aria-selected="false">
+											<div class="d-flex align-items-center">
+												<div class="tab-icon"><i class='bx bxs-file-import font-18 me-1'></i>
+												</div>
+												<div class="tab-title">Restore Data dari Rapor SP 2025</div>
+											</div>
+										</a>
+									</li> 
+								</ul>
+								<div class="tab-content py-3">
+									<div class="tab-pane fade  " id="successhome" role="tabpanel">
+										<h5>Backup Data Aplikasi e-Rapor.</h5>
+										<div class="my-3 border-top"></div> 
+										<p>Untuk keamanan, silahkan lakukan proses backup data secara rutin dan simpan hasil backup anda pada tempat yang aman</p>
+										<div class="my-4"></div>  
+											<div class="card card-body p-6">
+												<p>Untuk melakukan backup data per semester, silahkan pilih semester, kemudian klik tombol "Backup Data Semester ini", tunggu hingga proses selesai</p>
+												
+										<form action="http://localhost:8239/backup_apperapor_smtini" id="frm-backup" enctype="multipart/form-data" method="post" accept-charset="utf-8">
+										<input type="hidden" class="form-control" name="nm_file" id="nm_file" value="" />	
+										<div class="my-3 border-top"></div> 
+										<div class="text-end">
+												<div class="input-group py-2">
+												<span class="input-group-text" aria-describedby="semester">Semester</span>
+													 
+												<select class="form-select" name="semester" id="semester"> 
+																					
+													<option value='20252'> 2025/2026 Genap</option>
+																					
+													<option value='20251'> 2025/2026 Ganjil</option>
+																										
+												</select> 
+												<button type="button"  name="btn_backupsmt" id="btn_backupsmt"  class="btn btn-primary btn-sm" ><i class="bx bxs-download"></i> Backup Data Semester ini</button>  
+											</div>
+										</div>
+										</form>  </div>
+
+											<div class="card card-body p-6">
+												<p>Untuk melakukan backup semua data (seluruh semester), silahkan klik tombol "Backup Semua Data", tunggu hingga proses selesai</p>
+												
+										<form action="http://localhost:8239/backup_apperapor" id="frm-backup" enctype="multipart/form-data" method="post" accept-charset="utf-8">
+										<input type="hidden" class="form-control" name="nm_file" id="nm_file" value="" />	
+										<div class="my-3 border-top"></div> 
+										<div class="text-end">
+										<button type="button"  name="btn_backupdb" id="btn_backupdb"  class="btn btn-primary btn-sm" ><i class="bx bxs-download"></i> Backup Semua Data</button>  
+										</div>
+										</form>  </div>
+										</div>
+										 
+									<div class="tab-pane fade  " id="successprofile" role="tabpanel">
+										<h5>Restore Hasil Backup Aplikasi e-Rapor.</h5>
+										<div class="my-3 border-top"></div> 
+										
+																							<div class="my-3 border-top"></div> 
+										<p>Untuk melakukan Upload dan restore data dari hasil backup Aplikasi e-Rapor, 
+										Silahkan Choose File hasil backup yang yang akan direstore, kemudian klik tombol "Upload dan Restore Data e-Rapor".</p>
+										<div class="my-4"></div> 
+																								<div class="my-3 border-top"></div> 
+
+										
+											<h6>Pilih File Backup yang akan direstore</h6>
+												<form id="uploadForm" enctype="multipart/form-data">
+													<input type="hidden" name="csrf_test_name" value="d1143dd13b47b6d257c0d39449bc0093">													<div class="mb-3">
+													<input type="hidden" class="form-control" name="nm_file" id="nm_file" value="" />
+														<input type="file" name="file" class="form-control" required >
+													</div>
+													<div class="text-end">
+														<button type="submit" name="btn_upload" id="btn_upload" class="btn btn-primary btn-sm" ><i class="bx bx-upload"></i> Upload dan Restore Data e-Rapor</button>
+													</div>
+												</form>
+
+											<div class="progress mt-3" style="height: 25px; display:none;">
+												<div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar"
+													style="width: 0%">0%
+												</div>
+											</div>
+
+											<div id="uploadStatus" class="mt-3"></div>
+											<div class="my-3 border-top"></div> 
+
+									</div>
+								 
+									<div class="tab-pane fade  " id="successprofilesp" role="tabpanel">
+										<h5>Restore Hasil Backup Aplikasi Rapor SP 2025.</h5>
+										<div class="my-3 border-top"></div> 
+										<p>Untuk melakukan restore data dari hasil backup Aplikasi Rapor SP, Silahkan upload file hasil backup Rapor SP 2025 pada form berikut.
+												</p> 
+											<div class="my-3 border-top"></div> 
+										<p>Silahkan Choose File hasil backup Rapor SP 2025 yang yang akan direstore, kemudian klik tombol "Upload dan Restore Data Rapor SP".</p>
+										<div class="my-4"></div> 
+																								<div class="my-3 border-top"></div> 
+
+										
+											<h6>Pilih File Backup Rapor SP yang akan direstore</h6>
+												<form id="uploadFormsp" enctype="multipart/form-data">
+													<input type="hidden" name="csrf_test_name" value="d1143dd13b47b6d257c0d39449bc0093">													<div class="mb-3">
+													<input type="hidden" class="form-control" name="nm_file" id="nm_file" value="" />
+														<input type="file" name="file" class="form-control" required >
+													</div>
+													<div class="text-end">
+														<button type="submit" name="btn_upload" id="btn_upload" class="btn btn-primary btn-sm" ><i class="bx bx-upload"></i> Upload dan Restore Data Rapor SP</button>
+													</div>
+												</form>
+
+											<div class="progress mt-3" style="height: 25px; display:none;">
+												<div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar"
+													style="width: 0%">0%
+												</div>
+											</div>
+
+											<div id="uploadStatus" class="mt-3"></div>
+											<div class="my-3 border-top"></div> 
+
+									</div>
+								</div>
+							
+							 
+											</div>
+										</div>
+					</div>
+					
+	</div>
+
+
+<script src="http://localhost:8239/assets/js/jquery.min.js"></script>
+<script type="text/javascript">
+	   $(document).ready(function() {
+		$('#frm-backup').on('submit', function(event) {
+			$('.content').LoadingOverlay('show');
+		}); 
+		$('#frm-restore').on('submit', function(event) {
+			$('.content').LoadingOverlay('show');
+		}); 
+		$('#uploadForm').on('submit', function(event) {
+			let $btn = $(this).find('button[type="submit"]');
+        	$btn.prop('disabled', true).text('Uploading...');
+		}); 
+		$('#uploadFormsp').on('submit', function(event) {
+			let $btn = $(this).find('button[type="submit"]');
+        	$btn.prop('disabled', true).text('Uploading...');
+		}); 
+    });
+ 
+var customElement = $("<div>", {
+    "css": {
+        "position": "fixed",
+        "top": "50%",  
+        "left": "50%",
+        "transform": "translate(-50%, -50%)", 
+        "background-color": "rgba(24, 26, 27, 0.92)", 
+        "color": "#ffffff",
+        "font-size": "16px",  
+        "text-shadow": "2px 2px 4px rgba(21, 21, 24, 0.67)", 
+        "text-align": "center",
+        "display": "flex",
+        "flex-direction": "column", 
+        "align-items": "center",  
+        "justify-content": "center",
+        "padding": "20px",
+        "border-radius": "10px",
+        "pointer-events": "none",  
+        "z-index": "9998"
+    },
+    "class": "your-custom-class",
+	text:'Tunggu hingga proses selesai !'
+});
+  
+
+$(document).ready( function () {
+$("#btn_backupdb").click(function(){
+        let nm_file = $('#nm_file').val();        
+        let formData = new FormData();
+        formData.append('nm_file', nm_file);
+		   
+		$(".content").LoadingOverlay("show", {  
+			custom: customElement
+			});
+
+	fetch(_BASE_URL + 'backup_apperapor', {
+			method: "POST",  
+			body: formData 
+		})
+        .then(response => {
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+
+            function readChunk() {
+                return reader.read().then(({ done, value }) => {
+                    if (done) {
+                        $(".content").LoadingOverlay("hide");   
+                    }
+
+                    let text = decoder.decode(value);					
+                    let lines = text.trim().split("|");
+                    let latestLine = lines[lines.length - 1]; 
+                    customElement.text(latestLine);
+					//console.log(latestLine);
+					if(lines[lines.length - 1]=='success'){
+						$(".content").LoadingOverlay("hide");  
+						swal({
+						title: 'Selesai',
+						text: lines[lines.length - 2],
+						type: lines[lines.length - 1]
+						}, function() {
+							location.reload();  
+						});						
+					}else if(lines[lines.length - 1]=='error'){
+						$(".content").LoadingOverlay("hide");  
+						swal({
+						title: 'Selesai',
+						text: lines[lines.length - 3],
+						type: lines[lines.length - 1]
+						}, function() {
+							//console.log(lines[lines.length - 2]);
+						});						
+					}else{
+						return readChunk();
+					}
+                   
+                });
+            }
+
+            return readChunk();
+        })
+        .catch(error => {
+            console.error("Error:", error); 
+            $(".content").LoadingOverlay("hide"); 
+        });
+});	  
+});
+
+$(document).ready( function () {
+$("#btn_backupsmt").click(function(){
+        let nm_file = $('#nm_file').val();        
+        let smtnya = $('#semester').val();        
+        let formData = new FormData();
+        formData.append('nm_file', nm_file);
+        formData.append('semester', smtnya);
+		   
+		$(".content").LoadingOverlay("show", {  
+			custom: customElement
+			});
+
+	fetch(_BASE_URL + 'backup_apperapor_smtini', {
+			method: "POST",  
+			body: formData 
+		})
+        .then(response => {
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+
+            function readChunk() {
+                return reader.read().then(({ done, value }) => {
+                    if (done) {
+                        $(".content").LoadingOverlay("hide");   
+                    }
+
+                    let text = decoder.decode(value);					
+                    let lines = text.trim().split("|");
+                    let latestLine = lines[lines.length - 1]; 
+                    customElement.text(latestLine);
+					//console.log(latestLine);
+					if(lines[lines.length - 1]=='success'){
+						$(".content").LoadingOverlay("hide");  
+						swal({
+						title: 'Selesai',
+						text: lines[lines.length - 2],
+						type: lines[lines.length - 1]
+						}, function() {
+							location.reload();  
+						});						
+					}else if(lines[lines.length - 1]=='error'){
+						$(".content").LoadingOverlay("hide");  
+						swal({
+						title: 'Selesai',
+						text: lines[lines.length - 3],
+						type: lines[lines.length - 1]
+						}, function() {
+							//console.log(lines[lines.length - 2]);
+						});						
+					}else{
+						return readChunk();
+					}
+                   
+                });
+            }
+
+            return readChunk();
+        })
+        .catch(error => {
+            console.error("Error:", error); 
+            $(".content").LoadingOverlay("hide"); 
+        });
+});	  
+});
+
+
+
+function lanjut_proses() { 
+        let nm_file = $('#nm_file').val();        
+        let formData = new FormData();
+        formData.append('nm_file', nm_file);
+		   
+		$(".content").LoadingOverlay("show", {  
+			custom: customElement
+			});
+
+	fetch(_BASE_URL + 'restore_darifolder', {
+			method: "POST",  
+			body: formData 
+		})
+        .then(response => {
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+
+            function readChunk() {
+                return reader.read().then(({ done, value }) => {
+                    if (done) {
+                        $(".content").LoadingOverlay("hide");   
+                    }
+
+                    let text = decoder.decode(value);					
+                    let lines = text.trim().split("|");
+                    let latestLine = lines[lines.length - 1]; 
+                    customElement.text(latestLine);
+					//console.log(latestLine);
+					if(lines[lines.length - 1]=='success'){
+						$(".content").LoadingOverlay("hide");  
+						swal({
+						title: 'Selesai',
+						text: lines[lines.length - 2],
+						type: lines[lines.length - 1]
+						}, function() {
+							window.location.href = _BASE_URL + 'logout';
+						});						
+					}else if(lines[lines.length - 1]=='error'){
+						$(".content").LoadingOverlay("hide");  
+						swal({
+						title: 'Selesai',
+						text: lines[lines.length - 3],
+						type: lines[lines.length - 1]
+						}, function() {
+							//console.log(lines[lines.length - 2]);
+						});						
+					}else{
+						return readChunk();
+					}
+                   
+                });
+            }
+
+            return readChunk();
+        })
+        .catch(error => {
+            console.error("Error:", error); 
+            $(".content").LoadingOverlay("hide"); 
+        });
+}	 
+
+ 
+ 
+	function download_file(fileURL, fileName) {
+		if (!window.ActiveXObject) {
+			var save = document.createElement('a');
+			save.href = fileURL;
+			save.target = '_blank';
+			var filename = fileURL.substring(fileURL.lastIndexOf('/') + 1);
+			save.download = fileName || filename;
+			if (navigator.userAgent.toLowerCase().match(/(ipad|iphone|safari)/) && navigator.userAgent.search("Chrome") < 0) {
+				document.location = save.href; 
+			} else {
+				var evt = new MouseEvent('click', {
+					'view': window,
+					'bubbles': true,
+					'cancelable': false
+				});
+				save.dispatchEvent(evt);
+				(window.URL || window.webkitURL).revokeObjectURL(save.href);
+			}
+		}
+ 
+		else if (!!window.ActiveXObject && document.execCommand) {
+			var _window = window.open(fileURL, '_blank');
+			_window.document.close();
+			_window.document.execCommand('SaveAs', true, fileName || fileURL)
+			_window.close();
+		}
+
+
+	}
+
+
+	function reset_database() { 
+		swal({
+				title: "Apakah Anda Yakin?",
+				text: "Seluruh data pada aplikasi ini akan dihapus dan dikembalikan ke pengaturan awal instalasi.",
+				type: "warning",
+				showCancelButton: true,
+				confirmButtonClass: "btn btn-danger btn-sm",
+				confirmButtonText: "Yakin!",
+				cancelButtonText: "Tidak!",
+				closeOnConfirm: false,
+				closeOnCancel: false
+			},
+			function(isConfirm) {
+				if (isConfirm) { 
+					$('.content').LoadingOverlay('show');
+					$.post(_BASE_URL + 'hapus_database', function(f) {
+						$(".content").LoadingOverlay('hide');
+						setTimeout(function() {
+							swal({
+								title: "Menghapus Data!",
+								text: f.message,
+								type: f.type
+							}, function() {								
+								window.location.href = _BASE_URL + 'logout';
+								 
+							});
+						});
+					});
+
+				} else {
+					swal("Dibatalkan", "Anda membatalkan proses hapus database", "error");
+				}
+			});
+	}
+
+
+	function hapus_berkas() { 
+		swal({
+				title: "Apakah Anda Yakin?",
+				text: "Berkas file restore yang sebelumnya diupload akan dihapus.",
+				type: "warning",
+				showCancelButton: true,
+				confirmButtonClass: "btn btn-danger btn-sm",
+				confirmButtonText: "Yakin!",
+				cancelButtonText: "Tidak!",
+				closeOnConfirm: false,
+				closeOnCancel: false
+			},
+			function(isConfirm) {
+				if (isConfirm) { 
+					$('.content').LoadingOverlay('show');
+					$.post(_BASE_URL + 'hapus_sampah', function(f) {
+						$(".content").LoadingOverlay('hide');
+						setTimeout(function() {
+							swal({
+								title: "Menghapus File!",
+								text: f.message,
+								type: f.type
+							}, function() {								
+								location.reload();  
+								 
+							});
+						});
+					});
+
+				} else {
+					swal("Dibatalkan", "Anda membatalkan proses hapus berkas", "error");
+				}
+			});
+	}
+
+ //gaya baru
+	$(document).ready(function () {
+    $('#uploadForm').on('submit', function (e) {
+        e.preventDefault();
+
+        var formData = new FormData(this);
+        $('.progress').show();
+		let $btn = $(this).find('button[type="submit"]');
+        $btn.prop('disabled', true).text('Uploading...');
+        $.ajax({
+            xhr: function () {
+                let xhr = new window.XMLHttpRequest();
+                xhr.upload.addEventListener('progress', function (e) {
+                    if (e.lengthComputable) {
+                        let percent = Math.round((e.loaded / e.total) * 100);
+                        $('.progress-bar').css('width', percent + '%').text(percent + '%');
+                    }
+                });
+                return xhr;
+            },
+            type: 'POST',
+            url: "http://localhost:8239/restore_apperapor", // Ganti sesuai route kamu
+            data: formData,
+            contentType: false,
+            processData: false,
+            success: function (response) { 
+				lanjut_proses();
+				
+            },
+            error: function () {
+                $('#uploadStatus').html('<div class="alert alert-danger">Upload gagal!</div>');
+                $('.progress-bar').removeClass('progress-bar-animated');
+            },
+			complete: function () {
+                $btn.prop('disabled', false).text('Upload');
+            }
+        });
+    });
+});
+
+$(document).ready(function () {
+    $('#uploadFormsp').on('submit', function (e) {
+        e.preventDefault();
+
+        var formData = new FormData(this);
+        $('.progress').show();
+		let $btn = $(this).find('button[type="submit"]');
+        $btn.prop('disabled', true).text('Uploading...');
+        $.ajax({
+            xhr: function () {
+                let xhr = new window.XMLHttpRequest();
+                xhr.upload.addEventListener('progress', function (e) {
+                    if (e.lengthComputable) {
+                        let percent = Math.round((e.loaded / e.total) * 100);
+                        $('.progress-bar').css('width', percent + '%').text(percent + '%');
+                    }
+                });
+                return xhr;
+            },
+            type: 'POST',
+            url: "http://localhost:8239/restore_apperaporsp", // Ganti sesuai route kamu
+            data: formData,
+            contentType: false,
+            processData: false,
+            success: function (response) { 
+				lanjut_prosessp();
+				
+            },
+            error: function () {
+                $('#uploadStatus').html('<div class="alert alert-danger">Upload gagal!</div>');
+                $('.progress-bar').removeClass('progress-bar-animated');
+            },
+			complete: function () {
+                $btn.prop('disabled', false).text('Upload');
+            }
+        });
+    });
+});
+
+
+function lanjut_prosessp() { 
+        let nm_file = $('#nm_file').val();        
+        let formData = new FormData();
+        formData.append('nm_file', nm_file);
+		   
+		$(".content").LoadingOverlay("show", {  
+			custom: customElement
+			});
+
+	fetch(_BASE_URL + 'restore_darifoldersp', {
+			method: "POST",  
+			body: formData 
+		})
+        .then(response => {
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+
+            function readChunk() {
+                return reader.read().then(({ done, value }) => {
+                    if (done) {
+                        $(".content").LoadingOverlay("hide");   
+                    }
+
+                    let text = decoder.decode(value);					
+                    let lines = text.trim().split("|");
+                    let latestLine = lines[lines.length - 1]; 
+                    customElement.text(latestLine);
+					//console.log(latestLine);
+					if(lines[lines.length - 1]=='success'){
+						$(".content").LoadingOverlay("hide");  
+						swal({
+						title: 'Selesai',
+						text: lines[lines.length - 2],
+						type: lines[lines.length - 1]
+						}, function() {
+							window.location.href = _BASE_URL + 'logout';
+						});						
+					}else if(lines[lines.length - 1]=='error'){
+						$(".content").LoadingOverlay("hide");  
+						swal({
+						title: 'Selesai',
+						text: lines[lines.length - 3],
+						type: lines[lines.length - 1]
+						}, function() {
+							//console.log(lines[lines.length - 2]);
+						});						
+					}else{
+						return readChunk();
+					}
+                   
+                });
+            }
+
+            return readChunk();
+        })
+        .catch(error => {
+            console.error("Error:", error); 
+            $(".content").LoadingOverlay("hide"); 
+        });
+}	 
+
+ 
+</script> 
+
+				<div class="row">
+				<div class="col-md-12" id="modalku">
+
+				</div>
+				</div>
+
+			</div>
+		</div>
+		<!--end page wrapper -->
+		<!--start overlay-->
+		<div class="overlay toggle-icon"></div>
+		<!--end overlay-->
+		<!--Start Back To Top Button--> <a href="javaScript:;" class="back-to-top"><i class='bx bxs-up-arrow-alt'></i></a>
+		<!--End Back To Top Button-->
+		<footer class="page-footer">
+		<p class="mb-0 "><span> Aplikasi e-Rapor SMA </span> | <small class=" ">Versi 2025.1</small> | Direktorat Sekolah Menengah Atas | Kemendikdasmen</p>
+ 
+		</footer>
+	</div>
+	<!--end wrapper-->
+	<!--start switcher-->
+	<div class="switcher-wrapper"> 
+		<div class="switcher-body">
+			<div class="d-flex align-items-center">
+				<h5 class="mb-0 text-uppercase">Ubah Tampilan</h5>
+				<button type="button" class="btn-close ms-auto close-switcher" aria-label="Close"></button>
+			</div> 
+			<hr/>
+			<h6 class="mb-0">Gaya Tampilan</h6>
+			<hr/>
+			<div class="d-flex align-items-center justify-content-between">
+				<div class="form-check">
+					<input class="form-check-input" type="radio" name="flexRadioDefault" id="lightmode"  onclick="temanya('light-theme')" checked>
+					<label class="form-check-label" for="lightmode">Terang</label>
+				</div>
+				<div class="form-check">
+					<input class="form-check-input" type="radio" name="flexRadioDefault" id="darkmode" onclick="temanya('dark-theme')"   >
+					<label class="form-check-label" for="darkmode">Gelap</label>
+				</div>
+				<div class="form-check">
+					<input class="form-check-input" type="radio" name="flexRadioDefault" id="semidark" onclick="temanya('semi-dark')"   >
+					<label class="form-check-label" for="semidark">Semi</label>
+				</div>
+			</div>
+			<hr/>
+			 
+			<div class="d-flex align-items-center justify-content-between">
+			<div class="form-check">
+				<input class="form-check-input" type="radio" id="smatheme" name="flexRadioDefault" onclick="temanya('sma-theme')"   >
+				<label class="form-check-label" for="smatheme">Default</label>
+			</div>
+			<div class="form-check">
+				<input class="form-check-input" type="radio" id="minimaltheme" name="flexRadioDefault" onclick="temanya('minimal-theme')"   >
+				<label class="form-check-label" for="minimaltheme">Minim</label>
+			</div>
+			<div class="form-check">
+				<input class="form-check-input" type="radio" name="resetthema"  onclick="reset_thema()"  >
+				<label class="form-check-label" for="resetthema">Reset</label>
+			</div>
+			</div>
+			<hr/>
+			<h6 class="mb-0">Warna Header</h6>
+			<hr/>
+			<div class="header-colors-indigators">
+				<div class="row row-cols-auto g-3">
+					<div class="col">
+						<div class="indigator headercolor1" onclick="warnaheader('color-header headercolor1')"></div>
+					</div>
+					<div class="col">
+						<div class="indigator headercolor2"  onclick="warnaheader('color-header headercolor2')"></div>
+					</div>
+					<div class="col">
+						<div class="indigator headercolor3"  onclick="warnaheader('color-header headercolor3')"></div>
+					</div>
+					<div class="col">
+						<div class="indigator headercolor4"  onclick="warnaheader('color-header headercolor4')"></div>
+					</div>
+					<div class="col">
+						<div class="indigator headercolor5"  onclick="warnaheader('color-header headercolor5')"></div>
+					</div>
+					<div class="col">
+						<div class="indigator headercolor6" onclick="warnaheader('color-header headercolor6')"></div>
+					</div>
+					<div class="col">
+						<div class="indigator headercolor7"  onclick="warnaheader('color-header headercolor7')"></div>
+					</div>
+					<div class="col">
+						<div class="indigator headercolor8" onclick="warnaheader('color-header headercolor8')"></div>
+					</div>
+				</div>
+			</div>
+			<hr/>
+			<h6 class="mb-0">Warna Menu</h6>
+			<hr/>
+			<div class="header-colors-indigators">
+				<div class="row row-cols-auto g-3">
+					<div class="col">
+						<div class="indigator sidebarcolor1" id="sidebarcolor1" onclick="warnaside('color-sidebar sidebarcolor1')"></div>
+					</div>
+					<div class="col">
+						<div class="indigator sidebarcolor2" id="sidebarcolor2" onclick="warnaside('color-sidebar sidebarcolor2')"></div>
+					</div>
+					<div class="col">
+						<div class="indigator sidebarcolor3" id="sidebarcolor3" onclick="warnaside('color-sidebar sidebarcolor3')"></div>
+					</div>
+					<div class="col">
+						<div class="indigator sidebarcolor4" id="sidebarcolor4" onclick="warnaside('color-sidebar sidebarcolor4')"></div>
+					</div>
+					<div class="col">
+						<div class="indigator sidebarcolor5" id="sidebarcolor5" onclick="warnaside('color-sidebar sidebarcolor5')"></div>
+					</div>
+					<div class="col">
+						<div class="indigator sidebarcolor6" id="sidebarcolor6" onclick="warnaside('color-sidebar sidebarcolor6')"></div>
+					</div>
+					<div class="col">
+						<div class="indigator sidebarcolor7" id="sidebarcolor7" onclick="warnaside('color-sidebar sidebarcolor7')"></div>
+					</div>
+					<div class="col">
+						<div class="indigator sidebarcolor8" id="sidebarcolor8" onclick="warnaside('color-sidebar sidebarcolor8')"></div>
+					</div>
+				</div>
+			</div> 
+					 
+		</div>
+	</div>
+	<!--end switcher-->
+	<!-- Bootstrap JS -->
+	<script src="http://localhost:8239/assets/js/bootstrap.bundle.min.js"></script>
+	<!--plugins-->
+	<script src="http://localhost:8239/assets/js/jquery.min.js"></script>
+	<script src="http://localhost:8239/assets/plugins/simplebar/js/simplebar.min.js"></script>
+	<script src="http://localhost:8239/assets/plugins/metismenu/js/metisMenu.min.js"></script>
+	<script src="http://localhost:8239/assets/plugins/perfect-scrollbar/js/perfect-scrollbar.js"></script>
+	<script src="http://localhost:8239/assets/plugins/datatable/js/jquery.dataTables.min.js"></script>
+	
+	<script src="http://localhost:8239/assets/plugins/datatable/js/dataTables.bootstrap5.min.js"></script>
+	<script src="http://localhost:8239/assets/plugins/datatable/js/responsive.bootstrap5.min.js"></script>
+	<script src="http://localhost:8239/assets/plugins/datatable/js/responsive.bootstrap5.min.js"></script>
+	<script src="http://localhost:8239/assets/plugins/notifications/js/lobibox.min.js"></script>
+	<script src="http://localhost:8239/assets/plugins/notifications/js/notifications.min.js"></script>
+	<script src="http://localhost:8239/assets/plugins/notifications/js/notification-custom-script.js"></script>
+	<!--app JS-->
+ 
+	<script src="http://localhost:8239/assets/plugins/bootstrap-material-datetimepicker/js/moment.min.js"></script>	
+	<script src="http://localhost:8239/assets/plugins/bootstrap-material-datetimepicker/js/bootstrap-material-datetimepicker.min.js"></script>
+<script src="http://localhost:8239/assets/plugins/sweetalert/sweetalert.min.js"></script>
+<script src="http://localhost:8239/assets/js/loadingoverlay.min.js"></script>
+	<!--app JS-->
+	<!--app dari lama-->
+	 
+	<!--app dari lama-->
+	<script src="http://localhost:8239/assets/js/app_erapor.js"></script>
+	
+<script type="text/javascript">	
+  
+$.LoadingOverlay("show");	
+function load_konten() {
+	$.LoadingOverlay("hide");
+	
+}
+function ubah_thema() { 
+		$(".switcher-wrapper").toggleClass("switcher-toggled");
+}
+
+function temanya(a) {
+		$(".content").LoadingOverlay('show');
+		$.ajax({
+			url: "http://localhost:8239/pilihtema",
+			method: "POST",
+			data: {
+				iddata: a
+			},
+			success: function(f) {
+				location.reload();
+			}
+		})
+
+	}
+ 
+	function warnaheader(a) {
+		$(".content").LoadingOverlay('show');
+		$.ajax({
+			url: "http://localhost:8239/pilihwarnaheader",
+			method: "POST",
+			data: {
+				iddata: a
+			},
+			success: function(f) {
+				location.reload();
+			}
+		})
+
+	}
+ 
+	function warnaside(a) {
+		$(".content").LoadingOverlay('show');
+		$.ajax({
+			url: "http://localhost:8239/pilihwarnaside",
+			method: "POST",
+			data: {
+				iddata: a
+			},
+			success: function(f) {
+				location.reload();
+			}
+		})
+
+	}
+	function reset_thema() {
+		$(".content").LoadingOverlay('show');
+		$.ajax({
+			url: "http://localhost:8239/resetthema",
+			method: "POST",
+			success: function(f) {
+				location.reload();
+			}
+		})
+
+	}
+function info_apperapor() {
+		$(".content").LoadingOverlay('show');
+		$.post(_BASE_URL + 'info_aplikasi', function(f) {
+			$("#modalku").html(f);
+			$(".content").LoadingOverlay('hide');
+			$("#modal-aplikasi").modal('show');
+		}, 'html');
+	}
+	$(document).ready(function(){
+    $("#menu").on("contextmenu", function(e){
+        e.preventDefault(); 
+    });
+});
+ 
+
+function ubah_pass(a) {
+		$(".content").LoadingOverlay('show');
+		$.post(_BASE_URL + 'ubah_pasww/'+a, function(f) {
+			$("#modalku").html(f);
+			$(".content").LoadingOverlay('hide');
+			$("#modal-data").modal('show');
+		}, 'html');
+	}
+	var setakun="0";
+if(setakun=='1'){
+		swal({
+		title: 'Ganti Password',
+		text: 'Mohon Maaf...., Password anda masih standar, untuk keamanan silahkan ganti password terlebih dahulu sebelum melanjutkan menggunakan aplikasi e-Rapor',
+		type: 'error'
+	}, function() {
+		ubah_pass('0c5dc16e-4abf-4a09-989e-e75232b92cf0');
+	}); 
+}
+
+</script>
+
+</body>
+
+</html>

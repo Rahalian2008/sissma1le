@@ -17,11 +17,13 @@ use App\Models\KurnasSubjectCombine;
 use App\Models\KurnasSubjectGroup;
 use App\Models\KurnasTranscript;
 use App\Models\SchoolClass;
+use App\Models\SchoolIdentity;
 use App\Models\SchoolSetting;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Services\EraporBridgeService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -525,6 +527,7 @@ class RaporKurnasController extends Controller
             'scores' => 'required|array',
             'scores.*.student_id' => 'required|exists:students,id',
             'scores.*.score' => 'nullable|numeric|min:0|max:100',
+            'scores.*.mid_term_score' => 'nullable|numeric|min:0|max:100',
             'scores.*.optimal_tp' => 'nullable|array',
             'scores.*.improvement_tp' => 'nullable|array',
             'scores.*.full_description' => 'nullable|string',
@@ -540,8 +543,9 @@ class RaporKurnasController extends Controller
             foreach ($validated['scores'] as $item) {
                 $studentId = $item['student_id'];
                 $score = isset($item['score']) && $item['score'] !== '' ? (float) $item['score'] : null;
+                $midTermScore = isset($item['mid_term_score']) && $item['mid_term_score'] !== '' ? (float) $item['mid_term_score'] : null;
 
-                if ($score === null) {
+                if ($score === null && $midTermScore === null) {
                     continue;
                 }
 
@@ -574,7 +578,8 @@ class RaporKurnasController extends Controller
                     ],
                     [
                         'academic_year_id' => $setting->academic_year_id,
-                        'score' => $score,
+                        'score' => $score !== null ? $score : 0,
+                        'mid_term_score' => $midTermScore,
                         'optimal_tp_ids' => $optimalIds,
                         'improvement_tp_ids' => $improvementIds,
                         'optimal_description' => $autoOptimalDesc,
@@ -2032,6 +2037,486 @@ class RaporKurnasController extends Controller
             'extracurriculars',
             'homeroom',
             'cocurricularProjects'
+        ));
+    }
+
+    /**
+     * 14. Data Pengguna (Standar e-Rapor SMA: Admin, Guru Mapel, Walas, Siswa)
+     */
+    public function users(Request $request): View
+    {
+        $user = Auth::user();
+        if (! $this->isCurriculumAdmin($user)) {
+            abort(403, 'Akses terbatas untuk Administrator e-Rapor.');
+        }
+
+        $setting = $this->getActiveSetting();
+        $roleFilter = $request->get('role', 'all');
+        $search = $request->get('q');
+
+        $query = User::query()->with(['teacher.homeroomClass', 'student.schoolClass']);
+
+        if ($search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('username', 'like', "%{$search}%");
+            });
+        }
+
+        if ($roleFilter === 'admin') {
+            $query->whereIn('role', ['superadmin', 'admin', 'headmaster', 'curriculum']);
+        } elseif ($roleFilter === 'teacher') {
+            $query->where('role', 'teacher');
+        } elseif ($roleFilter === 'homeroom') {
+            $query->whereHas('teacher.homeroomClass');
+        } elseif ($roleFilter === 'student') {
+            $query->where('role', 'student');
+        }
+
+        $users = $query->orderBy('name')->paginate(20)->withQueryString();
+
+        $stats = [
+            'total' => User::count(),
+            'admin' => User::whereIn('role', ['superadmin', 'admin', 'headmaster', 'curriculum'])->count(),
+            'teacher' => Teacher::where('is_active', true)->count(),
+            'homeroom' => SchoolClass::whereNotNull('teacher_id')->count(),
+            'student' => Student::where('status', 'active')->count(),
+        ];
+
+        return view('rapor_kurnas.users.index', compact('setting', 'users', 'roleFilter', 'search', 'stats'));
+    }
+
+    /**
+     * 15. Data Referensi Terpadu e-Rapor SMA (Sekolah, Guru, Siswa, Kelas, Mapel, Pembelajaran, Ekskul, Logo, Titimangsa)
+     */
+    public function references(Request $request): View
+    {
+        $user = Auth::user();
+        if (! $this->isCurriculumAdmin($user)) {
+            abort(403, 'Akses terbatas untuk Administrator Referensi e-Rapor.');
+        }
+
+        $setting = $this->getActiveSetting();
+        $tab = $request->get('tab', 'sekolah');
+        $search = $request->get('q');
+
+        $schoolIdentity = SchoolIdentity::current();
+        $academicYear = $setting->academicYear ?: AcademicYear::first();
+
+        // Data berdasarkan Tab
+        $teachers = collect();
+        $students = collect();
+        $classes = collect();
+        $subjects = collect();
+        $courses = collect();
+        $extracurriculars = collect();
+
+        switch ($tab) {
+            case 'guru':
+                $q = Teacher::query()->orderBy('name');
+                if ($search) {
+                    $q->where(fn($sub) => $sub->where('name', 'like', "%$search%")->orWhere('nip', 'like', "%$search%"));
+                }
+                $teachers = $q->paginate(25)->withQueryString();
+                break;
+
+            case 'siswa':
+                $q = Student::with('schoolClass')->orderBy('name');
+                if ($search) {
+                    $q->where(fn($sub) => $sub->where('name', 'like', "%$search%")->orWhere('nisn', 'like', "%$search%")->orWhere('nis', 'like', "%$search%"));
+                }
+                if ($request->get('class_id')) {
+                    $q->where('school_class_id', $request->get('class_id'));
+                }
+                $students = $q->paginate(25)->withQueryString();
+                break;
+
+            case 'kelas':
+                $classes = SchoolClass::with(['teacher', 'students'])->orderBy('grade')->orderBy('name')->get();
+                break;
+
+            case 'mapel':
+                $q = Subject::query()->orderBy('category')->orderBy('name');
+                if ($search) {
+                    $q->where('name', 'like', "%$search%");
+                }
+                $subjects = $q->paginate(25)->withQueryString();
+                break;
+
+            case 'pembelajaran':
+                $q = CourseClass::with(['schoolClass', 'subject', 'teacher'])
+                    ->where('academic_year_id', $academicYear?->id);
+                if ($request->get('class_id')) {
+                    $q->where('school_class_id', $request->get('class_id'));
+                }
+                if ($search) {
+                    $q->whereHas('subject', fn($sq) => $sq->where('name', 'like', "%$search%"));
+                }
+                $courses = $q->orderBy('school_class_id')->paginate(25)->withQueryString();
+                break;
+
+            case 'ekskul':
+                $extracurriculars = Extracurricular::withCount('students')->orderBy('name')->get();
+                break;
+        }
+
+        $allClasses = SchoolClass::orderBy('name')->get();
+        $allTeachers = Teacher::where('is_active', true)->orderBy('name')->get();
+        $allSubjects = Subject::orderBy('name')->get();
+
+        return view('rapor_kurnas.references.index', compact(
+            'setting',
+            'tab',
+            'search',
+            'schoolIdentity',
+            'teachers',
+            'students',
+            'classes',
+            'subjects',
+            'courses',
+            'extracurriculars',
+            'allClasses',
+            'allTeachers',
+            'allSubjects'
+        ));
+    }
+
+    /**
+     * Sinkronkan Data Referensi dari Master Data Sekolah SIS-SMA1LE (Tanpa Dapodik)
+     */
+    public function syncFromMasterData(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+        if (! $this->isCurriculumAdmin($user)) {
+            abort(403);
+        }
+
+        $target = $request->get('target', 'all');
+        $setting = $this->getActiveSetting();
+        $messages = [];
+
+        if ($target === 'school' || $target === 'all') {
+            $identity = SchoolIdentity::current();
+            $setting->update([
+                'headmaster_name' => $identity->headmaster_name ?: $setting->headmaster_name,
+                'headmaster_nip' => $identity->headmaster_nip ?: $setting->headmaster_nip,
+            ]);
+            $messages[] = 'Data Sekolah & Kepala Sekolah berhasil disinkronkan dari Master Data Identitas Sekolah.';
+        }
+
+        if ($target === 'courses' || $target === 'all') {
+            $classes = SchoolClass::all();
+            $subjects = Subject::all();
+            $academicYear = $setting->academicYear ?: AcademicYear::first();
+            $created = 0;
+
+            foreach ($classes as $class) {
+                foreach ($subjects as $subject) {
+                    $exists = CourseClass::where([
+                        'school_class_id' => $class->id,
+                        'subject_id' => $subject->id,
+                        'academic_year_id' => $academicYear?->id,
+                    ])->exists();
+
+                    if (! $exists) {
+                        CourseClass::create([
+                            'school_class_id' => $class->id,
+                            'subject_id' => $subject->id,
+                            'academic_year_id' => $academicYear?->id,
+                            'semester' => $setting->semester,
+                        ]);
+                        $created++;
+                    }
+                }
+            }
+            $messages[] = "Berhasil membuat/memetakan {$created} data Pembelajaran (Rombel-Mapel).";
+        }
+
+        return back()->with('success', implode(' ', $messages) ?: 'Sinkronisasi dari Master Data berhasil!');
+    }
+
+    /**
+     * Tambah Data Referensi Manual (Jika belum ada di Master Data)
+     */
+    public function storeManualReference(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+        if (! $this->isCurriculumAdmin($user)) {
+            abort(403);
+        }
+
+        $type = $request->input('type');
+
+        switch ($type) {
+            case 'teacher':
+                $validated = $request->validate([
+                    'name' => 'required|string|max:150',
+                    'nip' => 'nullable|string|max:30',
+                    'nuptk' => 'nullable|string|max:30',
+                    'gender' => 'required|in:L,P',
+                ]);
+                Teacher::create([
+                    'name' => $validated['name'],
+                    'nip' => $validated['nip'] ?: null,
+                    'nuptk' => $validated['nuptk'] ?: null,
+                    'gender' => $validated['gender'],
+                    'is_active' => true,
+                ]);
+                return back()->with('success', "Guru/PTK {$validated['name']} berhasil ditambahkan secara manual.");
+
+            case 'student':
+                $validated = $request->validate([
+                    'name' => 'required|string|max:150',
+                    'nis' => 'nullable|string|max:30',
+                    'nisn' => 'nullable|string|max:20',
+                    'gender' => 'required|in:L,P',
+                    'school_class_id' => 'required|exists:school_classes,id',
+                ]);
+                Student::create([
+                    'name' => $validated['name'],
+                    'nis' => $validated['nis'] ?: null,
+                    'nisn' => $validated['nisn'] ?: null,
+                    'gender' => $validated['gender'],
+                    'school_class_id' => $validated['school_class_id'],
+                    'status' => 'active',
+                ]);
+                return back()->with('success', "Peserta didik {$validated['name']} berhasil ditambahkan secara manual.");
+
+            case 'subject':
+                $validated = $request->validate([
+                    'name' => 'required|string|max:150',
+                    'code' => 'required|string|max:20',
+                    'category' => 'required|string|max:50',
+                ]);
+                Subject::create($validated);
+                return back()->with('success', "Mata pelajaran {$validated['name']} berhasil ditambahkan secara manual.");
+
+            case 'school_class':
+                $validated = $request->validate([
+                    'name' => 'required|string|max:50',
+                    'grade' => 'required|in:X,XI,XII',
+                    'teacher_id' => 'nullable|exists:teachers,id',
+                ]);
+                SchoolClass::create($validated);
+                return back()->with('success', "Rombel/Kelas {$validated['name']} berhasil ditambahkan.");
+
+            default:
+                return back()->with('error', 'Tipe referensi tidak valid.');
+        }
+    }
+
+    /**
+     * 16. Pusat Backup & Restore e-Rapor SMA (Direct Sync & File Exchange)
+     */
+    public function backupRestoreView(EraporBridgeService $bridge): View
+    {
+        $user = Auth::user();
+        if (! $this->isCurriculumAdmin($user)) {
+            abort(403, 'Akses terbatas untuk Administrator e-Rapor.');
+        }
+
+        $setting = $this->getActiveSetting();
+        $connStatus = $bridge->checkConnection();
+        $eraporStats = $connStatus['database_connected'] ? $bridge->getEraporStats() : [];
+
+        $localStats = [
+            'teachers' => Teacher::where('is_active', true)->count(),
+            'students' => Student::where('status', 'active')->count(),
+            'classes' => SchoolClass::count(),
+            'subjects' => Subject::count(),
+            'courses' => CourseClass::count(),
+            'scores' => KurnasCourseScore::whereNotNull('score')->count(),
+            'learning_goals' => KurnasLearningGoal::count(),
+            'homeroom' => KurnasHomeroomRecord::count(),
+            'cocurricular' => KurnasCocurricularScore::count(),
+        ];
+
+        return view('rapor_kurnas.backup_restore.index', compact(
+            'setting',
+            'connStatus',
+            'eraporStats',
+            'localStats'
+        ));
+    }
+
+    /**
+     * Direct Sync 1-Klik: Tarik data dari e-Rapor SMA lokal (PostgreSQL port 54945) ke Rapor Kurnas
+     */
+    public function directSyncFromErapor(EraporBridgeService $bridge): RedirectResponse
+    {
+        $user = Auth::user();
+        if (! $this->isCurriculumAdmin($user)) {
+            abort(403);
+        }
+
+        try {
+            $result = $bridge->importFromErapor();
+            return back()->with('success', $result['message'])->with('sync_logs', $result['logs']);
+        } catch (\Exception $e) {
+            return back()->with('error', 'Gagal menyinkronkan data dari e-Rapor SMA: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Direct Sync 1-Klik: Kirim data dari Rapor Kurnas ke e-Rapor SMA lokal (PostgreSQL port 54945)
+     */
+    public function directSyncToErapor(EraporBridgeService $bridge): RedirectResponse
+    {
+        $user = Auth::user();
+        if (! $this->isCurriculumAdmin($user)) {
+            abort(403);
+        }
+
+        try {
+            $result = $bridge->exportToErapor();
+            return back()->with('success', $result['message'])->with('sync_logs', $result['logs']);
+        } catch (\Exception $e) {
+            return back()->with('error', 'Gagal mengirim data ke e-Rapor SMA: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Download Backup File SQL Kompatibel e-Rapor SMA
+     */
+    public function exportSqlBackup(EraporBridgeService $bridge)
+    {
+        $user = Auth::user();
+        if (! $this->isCurriculumAdmin($user)) {
+            abort(403);
+        }
+
+        try {
+            $filePath = $bridge->dumpSqlBackup();
+            return response()->download($filePath, basename($filePath));
+        } catch (\Exception $e) {
+            return back()->with('error', 'Gagal membuat file backup SQL: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Download Backup File .xsp Resmi e-Rapor SMA
+     */
+    public function exportXspBackup(EraporBridgeService $bridge)
+    {
+        $user = Auth::user();
+        if (! $this->isCurriculumAdmin($user)) {
+            abort(403);
+        }
+
+        try {
+            $filePath = $bridge->getLatestXspBackup();
+            return response()->download($filePath, basename($filePath));
+        } catch (\Exception $e) {
+            return back()->with('error', 'Gagal membuat file backup .xsp: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Upload & Restore File Backup e-Rapor SMA (.sql atau .xsp)
+     */
+    public function restoreFromUpload(Request $request, EraporBridgeService $bridge): RedirectResponse
+    {
+        $user = Auth::user();
+        if (! $this->isCurriculumAdmin($user)) {
+            abort(403);
+        }
+
+        $request->validate([
+            'backup_file' => 'required|file|max:150000', // maks 150MB
+        ]);
+
+        $file = $request->file('backup_file');
+        $ext = strtolower($file->getClientOriginalExtension());
+
+        if (! in_array($ext, ['sql', 'xsp', 'zip'])) {
+            return back()->with('error', 'Format file tidak didukung. Harap upload file .sql atau .xsp resmi e-Rapor SMA.');
+        }
+
+        $tempPath = $file->storeAs('temp_uploads', 'restore_' . time() . '.' . $ext);
+        $fullPath = storage_path('app/' . $tempPath);
+
+        try {
+            $res = $bridge->restoreFromFile($fullPath);
+            if (file_exists($fullPath)) {
+                unlink($fullPath);
+            }
+            return back()->with('success', $res['message'])->with('sync_logs', $res['import_logs'] ?? []);
+        } catch (\Exception $e) {
+            if (file_exists($fullPath)) {
+                unlink($fullPath);
+            }
+            return back()->with('error', 'Gagal memulihkan file backup: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * 17. Cetak Rapor Tengah Semester (PTS/STS) Resmi Kurikulum Merdeka
+     */
+    public function printPts(Student $student): View
+    {
+        $setting = $this->getActiveSetting();
+        $schoolClass = $student->schoolClass;
+        $school = SchoolSetting::pluck('value', 'key');
+        $identity = SchoolIdentity::current();
+
+        $scores = KurnasCourseScore::with(['courseClass.subject'])
+            ->where('student_id', $student->id)
+            ->where('semester', $setting->semester)
+            ->get();
+
+        $homeroom = KurnasHomeroomRecord::where('student_id', $student->id)
+            ->where('semester', $setting->semester)
+            ->first();
+
+        return view('rapor_kurnas.print.pts', compact(
+            'setting',
+            'student',
+            'schoolClass',
+            'school',
+            'identity',
+            'scores',
+            'homeroom'
+        ));
+    }
+
+    /**
+     * 18. Cetak Leger Rapor Tengah Semester (Leger PTS)
+     */
+    public function printLegerPts(SchoolClass $schoolClass): View
+    {
+        $setting = $this->getActiveSetting();
+        $school = SchoolSetting::pluck('value', 'key');
+        $identity = SchoolIdentity::current();
+
+        $students = Student::where('school_class_id', $schoolClass->id)
+            ->where('status', 'active')
+            ->orderBy('name')
+            ->get();
+
+        $courseClasses = CourseClass::with('subject')
+            ->where('school_class_id', $schoolClass->id)
+            ->get();
+
+        $scores = KurnasCourseScore::whereIn('course_class_id', $courseClasses->pluck('id'))
+            ->where('semester', $setting->semester)
+            ->get()
+            ->groupBy('student_id');
+
+        $homerooms = KurnasHomeroomRecord::where('school_class_id', $schoolClass->id)
+            ->where('semester', $setting->semester)
+            ->get()
+            ->keyBy('student_id');
+
+        return view('rapor_kurnas.print.leger_pts', compact(
+            'setting',
+            'schoolClass',
+            'school',
+            'identity',
+            'students',
+            'courseClasses',
+            'scores',
+            'homerooms'
         ));
     }
 }

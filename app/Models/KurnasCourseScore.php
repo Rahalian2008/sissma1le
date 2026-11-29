@@ -18,6 +18,8 @@ class KurnasCourseScore extends Model
         'academic_year_id',
         'semester',
         'score',
+        'mid_term_score',
+        'mid_term_description',
         'optimal_tp_ids',
         'improvement_tp_ids',
         'optimal_description',
@@ -29,6 +31,7 @@ class KurnasCourseScore extends Model
     {
         return [
             'score' => 'decimal:2',
+            'mid_term_score' => 'decimal:2',
             'optimal_tp_ids' => 'array',
             'improvement_tp_ids' => 'array',
         ];
