@@ -132,20 +132,47 @@
 
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs">
+                    <table class="w-full text-left text-xs min-w-[1180px]">
                         <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200/80 dark:border-slate-800">
                             <tr>
-                                <th class="p-3 w-12 text-center">No</th>
-                                <th class="p-3 w-48">Nama Siswa / NISN</th>
-                                <th class="p-3 w-28 text-center">Nilai Akhir Rapor</th>
-                                <th class="p-3 w-24 text-center">Nilai PTS/STS</th>
-                                <th class="p-3 w-56">
-                                    <span class="text-emerald-700 dark:text-emerald-400">✨ Capaian Tertinggi (Optimal)</span>
+                                <th class="p-3 w-12 text-center shrink-0">No</th>
+                                <th class="p-3 w-52 shrink-0">Nama Siswa / NISN</th>
+                                <th class="p-3 w-32 text-center shrink-0">
+                                    <div class="font-bold text-slate-700 dark:text-slate-200">Nilai Akhir Rapor</div>
+                                    <button type="button" onclick="promptQuickFillScore()" class="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer font-semibold capitalize">
+                                        ⚡ isi seragam
+                                    </button>
                                 </th>
-                                <th class="p-3 w-56">
-                                    <span class="text-rose-700 dark:text-rose-400">⚠️ Perlu Peningkatan</span>
+                                <th class="p-3 w-28 text-center shrink-0">
+                                    <div class="font-bold text-slate-700 dark:text-slate-200">Nilai PTS/STS</div>
+                                    <button type="button" onclick="promptQuickFillPts()" class="text-[10px] text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer font-semibold capitalize">
+                                        ⚡ isi seragam
+                                    </button>
                                 </th>
-                                <th class="p-3 min-w-[280px]">Deskripsi Capaian Rapor (Otomatis / Edit Manual)</th>
+                                <th class="p-3 w-72 min-w-[280px]">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <span class="text-emerald-700 dark:text-emerald-400 font-bold whitespace-nowrap">✨ Capaian Tertinggi (Optimal)</span>
+                                        <div class="flex items-center gap-1.5 text-[10px] font-medium">
+                                            <button type="button" onclick="checkAllOptimalFirstTP()" class="text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer" title="Centang TP 1 untuk semua siswa">Pilih TP 1</button>
+                                            <span>•</span>
+                                            <button type="button" onclick="uncheckAllOptimal()" class="text-slate-400 hover:underline cursor-pointer">Reset</button>
+                                        </div>
+                                    </div>
+                                </th>
+                                <th class="p-3 w-72 min-w-[280px]">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <span class="text-rose-700 dark:text-rose-400 font-bold whitespace-nowrap">⚠️ Perlu Peningkatan</span>
+                                        <button type="button" onclick="uncheckAllImprovement()" class="text-[10px] text-slate-400 hover:underline cursor-pointer font-medium">Reset</button>
+                                    </div>
+                                </th>
+                                <th class="p-3 min-w-[340px]">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <span class="font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">Deskripsi Capaian Rapor (Otomatis / Edit Manual)</span>
+                                        <button type="button" onclick="autoGenerateAllDescriptions()" class="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold hover:underline cursor-pointer whitespace-nowrap">
+                                            ⚡ Generate Semua
+                                        </button>
+                                    </div>
+                                </th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -170,9 +197,11 @@
                                                min="0" 
                                                max="100" 
                                                name="scores[{{ $index }}][score]" 
+                                               id="score_input_{{ $index }}"
                                                value="{{ $scoreData?->score }}" 
                                                placeholder="0-100" 
-                                               class="w-20 text-center font-black rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-2 py-1.5 focus:border-indigo-500 focus:bg-white">
+                                               oninput="handleScoreChange({{ $index }}, this.value)"
+                                               class="w-20 text-center font-black rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-2 py-1.5 focus:border-indigo-500 focus:bg-white score-input transition">
                                     </td>
                                     <td class="p-3 text-center">
                                         <input type="number" 
@@ -180,23 +209,26 @@
                                                min="0" 
                                                max="100" 
                                                name="scores[{{ $index }}][mid_term_score]" 
+                                               id="pts_input_{{ $index }}"
                                                value="{{ $scoreData?->mid_term_score }}" 
                                                placeholder="0-100" 
-                                               class="w-20 text-center font-black rounded-xl border border-cyan-200 dark:border-cyan-800 bg-cyan-50/50 dark:bg-cyan-950/30 text-cyan-800 dark:text-cyan-200 text-xs px-2 py-1.5 focus:border-cyan-500">
+                                               class="w-20 text-center font-black rounded-xl border border-cyan-200 dark:border-cyan-800 bg-cyan-50/50 dark:bg-cyan-950/30 text-cyan-800 dark:text-cyan-200 text-xs px-2 py-1.5 focus:border-cyan-500 pts-input transition">
                                     </td>
                                     <td class="p-3">
-                                        <div class="space-y-1 max-h-24 overflow-y-auto scrollbar-thin">
+                                        <div class="space-y-1.5 max-h-28 overflow-y-auto pr-1 scrollbar-thin">
                                             @forelse($learningGoals as $goal)
-                                                <label class="flex items-center gap-1.5 text-[11px] text-slate-700 dark:text-slate-300 cursor-pointer hover:text-emerald-600">
+                                                <label class="flex items-center gap-1.5 py-1 px-1.5 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[11px] text-slate-700 dark:text-slate-300 cursor-pointer transition select-none min-w-0">
                                                     <input type="checkbox" 
                                                            name="scores[{{ $index }}][optimal_tp][]" 
                                                            value="{{ $goal->id }}" 
                                                            data-desc="{{ $goal->description }}" 
-                                                           class="rounded text-emerald-600 tp-optimal-check" 
+                                                           class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 tp-optimal-check shrink-0 cursor-pointer" 
                                                            onchange="updateRowDescription({{ $index }})"
                                                            {{ in_array($goal->id, $optimalIds) ? 'checked' : '' }}>
-                                                    <span class="font-semibold">{{ $goal->code }}</span>
-                                                    <span class="truncate text-[10px] text-slate-400" title="{{ $goal->description }}">{{ Str::limit($goal->description, 28) }}</span>
+                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold font-mono shrink-0 whitespace-nowrap bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300/80 dark:border-emerald-700/60">
+                                                        {{ $goal->code }}
+                                                    </span>
+                                                    <span class="truncate text-[10px] text-slate-500 dark:text-slate-400 min-w-0" title="{{ $goal->description }}">{{ $goal->description }}</span>
                                                 </label>
                                             @empty
                                                 <span class="text-[10px] text-slate-400 dark:text-slate-500 italic block py-1">Belum ada TP terdaftar</span>
@@ -204,18 +236,20 @@
                                         </div>
                                     </td>
                                     <td class="p-3">
-                                        <div class="space-y-1 max-h-24 overflow-y-auto scrollbar-thin">
+                                        <div class="space-y-1.5 max-h-28 overflow-y-auto pr-1 scrollbar-thin">
                                             @forelse($learningGoals as $goal)
-                                                <label class="flex items-center gap-1.5 text-[11px] text-slate-700 dark:text-slate-300 cursor-pointer hover:text-rose-600">
+                                                <label class="flex items-center gap-1.5 py-1 px-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[11px] text-slate-700 dark:text-slate-300 cursor-pointer transition select-none min-w-0">
                                                     <input type="checkbox" 
                                                            name="scores[{{ $index }}][improvement_tp][]" 
                                                            value="{{ $goal->id }}" 
                                                            data-desc="{{ $goal->description }}" 
-                                                           class="rounded text-rose-600 tp-improvement-check" 
+                                                           class="rounded border-slate-300 text-rose-600 focus:ring-rose-500 tp-improvement-check shrink-0 cursor-pointer" 
                                                            onchange="updateRowDescription({{ $index }})"
                                                            {{ in_array($goal->id, $improvementIds) ? 'checked' : '' }}>
-                                                    <span class="font-semibold">{{ $goal->code }}</span>
-                                                    <span class="truncate text-[10px] text-slate-400" title="{{ $goal->description }}">{{ Str::limit($goal->description, 28) }}</span>
+                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold font-mono shrink-0 whitespace-nowrap bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-300/80 dark:border-rose-700/60">
+                                                        {{ $goal->code }}
+                                                    </span>
+                                                    <span class="truncate text-[10px] text-slate-500 dark:text-slate-400 min-w-0" title="{{ $goal->description }}">{{ $goal->description }}</span>
                                                 </label>
                                             @empty
                                                 <span class="text-[10px] text-slate-400 dark:text-slate-500 italic block py-1">Belum ada TP terdaftar</span>
@@ -227,7 +261,7 @@
                                                   id="desc_{{ $index }}" 
                                                   rows="2" 
                                                   placeholder="Deskripsi capaian rapor akan otomatis terisi saat TP dicentang..." 
-                                                  class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-[11px] p-2 leading-relaxed font-sans focus:border-indigo-500">{{ $scoreData?->full_description }}</textarea>
+                                                  class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-[11px] p-2 leading-relaxed font-sans focus:border-indigo-500 min-w-[320px]">{{ $scoreData?->full_description }}</textarea>
                                     </td>
                                 </tr>
                             @endforeach
@@ -310,12 +344,141 @@ function updateRowDescription(rowIndex) {
     }
 }
 
+function handleScoreChange(rowIndex, scoreVal) {
+    if (!scoreVal || isNaN(scoreVal)) return;
+    const val = parseFloat(scoreVal);
+    const row = document.querySelectorAll('.student-row')[rowIndex];
+    if (!row) return;
+
+    const optimalChecks = row.querySelectorAll('.tp-optimal-check');
+    const improveChecks = row.querySelectorAll('.tp-improvement-check');
+    if (optimalChecks.length === 0) return;
+
+    // Cek apakah siswa sudah punya centang manual
+    const anyChecked = row.querySelector('.tp-optimal-check:checked') || row.querySelector('.tp-improvement-check:checked');
+
+    if (!anyChecked) {
+        if (val >= 75) {
+            // Lulus / Memenuhi KKTP: otomatis centang TP 1 dan TP 2 sebagai capaian optimal
+            if (optimalChecks[0]) optimalChecks[0].checked = true;
+            if (optimalChecks[1] && val >= 82) optimalChecks[1].checked = true;
+            updateRowDescription(rowIndex);
+        } else {
+            // Belum memenuhi KKTP: capaian optimal TP 1 dan perlu peningkatan pada TP terakhir
+            if (optimalChecks[0]) optimalChecks[0].checked = true;
+            const lastImprove = improveChecks[improveChecks.length - 1];
+            if (lastImprove) lastImprove.checked = true;
+            updateRowDescription(rowIndex);
+        }
+    }
+}
+
+function promptQuickFillScore() {
+    const val = prompt('Masukkan nilai akhir rapor seragam untuk seluruh siswa yang belum terisi (0 - 100):', '85');
+    if (val === null || val.trim() === '') return;
+    const num = parseFloat(val);
+    if (isNaN(num) || num < 0 || num > 100) {
+        alert('Nilai harus berupa angka valid antara 0 sampai 100.');
+        return;
+    }
+    const inputs = document.querySelectorAll('.score-input');
+    inputs.forEach((input, idx) => {
+        if (!input.value || input.value.trim() === '') {
+            input.value = num;
+            handleScoreChange(idx, num);
+        }
+    });
+}
+
+function promptQuickFillPts() {
+    const val = prompt('Masukkan nilai PTS/STS seragam untuk seluruh siswa yang belum terisi (0 - 100):', '80');
+    if (val === null || val.trim() === '') return;
+    const num = parseFloat(val);
+    if (isNaN(num) || num < 0 || num > 100) {
+        alert('Nilai harus berupa angka valid antara 0 sampai 100.');
+        return;
+    }
+    const inputs = document.querySelectorAll('.pts-input');
+    inputs.forEach((input) => {
+        if (!input.value || input.value.trim() === '') {
+            input.value = num;
+        }
+    });
+}
+
+function checkAllOptimalFirstTP() {
+    const rows = document.querySelectorAll('.student-row');
+    rows.forEach((row, idx) => {
+        const firstOpt = row.querySelector('.tp-optimal-check');
+        if (firstOpt) {
+            firstOpt.checked = true;
+            updateRowDescription(idx);
+        }
+    });
+}
+
+function uncheckAllOptimal() {
+    const rows = document.querySelectorAll('.student-row');
+    rows.forEach((row, idx) => {
+        row.querySelectorAll('.tp-optimal-check').forEach(c => c.checked = false);
+        updateRowDescription(idx);
+    });
+}
+
+function uncheckAllImprovement() {
+    const rows = document.querySelectorAll('.student-row');
+    rows.forEach((row, idx) => {
+        row.querySelectorAll('.tp-improvement-check').forEach(c => c.checked = false);
+        updateRowDescription(idx);
+    });
+}
+
 function autoGenerateAllDescriptions() {
     const rows = document.querySelectorAll('.student-row');
+    if (rows.length === 0) return;
+
+    let anyCheckedCount = 0;
+    rows.forEach(r => {
+        if (r.querySelector('.tp-optimal-check:checked') || r.querySelector('.tp-improvement-check:checked')) {
+            anyCheckedCount++;
+        }
+    });
+
+    // Jika belum ada TP yang dicentang sama sekali, jalankan auto-setup cerdas
+    if (anyCheckedCount === 0) {
+        const autoSetup = confirm(
+            'Belum ada Tujuan Pembelajaran (TP) yang dicentang.\n\n' +
+            'Apakah Anda ingin sistem mencentang TP Capaian Optimal secara otomatis untuk seluruh siswa dan langsung mengisikan Deskripsi Capaian Rapor resmi?'
+        );
+        if (autoSetup) {
+            rows.forEach((row, idx) => {
+                const scoreInp = row.querySelector('.score-input');
+                if (!scoreInp.value || scoreInp.value.trim() === '') {
+                    scoreInp.value = 85; // Set default nilai jika masih kosong
+                }
+                const val = parseFloat(scoreInp.value) || 85;
+                const opts = row.querySelectorAll('.tp-optimal-check');
+                const imps = row.querySelectorAll('.tp-improvement-check');
+
+                if (val >= 75) {
+                    if (opts[0]) opts[0].checked = true;
+                    if (opts[1]) opts[1].checked = true;
+                } else {
+                    if (opts[0]) opts[0].checked = true;
+                    if (imps[imps.length - 1]) imps[imps.length - 1].checked = true;
+                }
+                updateRowDescription(idx);
+            });
+            alert('✨ Berhasil mengotomatiskan TP dan men-generate seluruh Deskripsi Capaian Rapor!');
+            return;
+        }
+    }
+
+    // Refresh seluruh deskripsi dari centangan yang ada
     rows.forEach((row, idx) => {
         updateRowDescription(idx);
     });
-    alert('Deskripsi capaian kompetensi seluruh siswa berhasil diperbarui sesuai pilihan TP!');
+    alert('Deskripsi capaian rapor seluruh siswa berhasil diperbarui sesuai TP yang dicentang!');
 }
 </script>
 @endsection
