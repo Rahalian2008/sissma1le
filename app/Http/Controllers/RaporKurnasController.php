@@ -157,7 +157,7 @@ class RaporKurnasController extends Controller
 
         if ($user && $user->teacher) {
             $myCourseClasses = CourseClass::with(['subject', 'schoolClass'])
-                ->where('teacher_id', $user->teacher->id)
+                ->where('homeroom_teacher_id', $user->teacher->id)
                 ->get();
 
             $myTotalCourses = $myCourseClasses->count();
@@ -220,7 +220,7 @@ class RaporKurnasController extends Controller
         $isCurriculum = $this->isCurriculumAdmin($user);
 
         if (! $isCurriculum && $user && $user->teacher) {
-            $mySubjectIds = CourseClass::where('teacher_id', $user->teacher->id)->pluck('subject_id')->unique();
+            $mySubjectIds = CourseClass::where('homeroom_teacher_id', $user->teacher->id)->pluck('subject_id')->unique();
             $subjects = Subject::whereIn('id', $mySubjectIds)->orderBy('name')->get();
             if ($subjects->isEmpty()) {
                 $subjects = Subject::orderBy('name')->get();
@@ -280,7 +280,7 @@ class RaporKurnasController extends Controller
         ]);
 
         if (! $this->isCurriculumAdmin($user) && $user && $user->teacher) {
-            $taught = CourseClass::where('teacher_id', $user->teacher->id)->where('subject_id', $validated['subject_id'])->exists();
+            $taught = CourseClass::where('homeroom_teacher_id', $user->teacher->id)->where('subject_id', $validated['subject_id'])->exists();
             if (! $taught) {
                 return back()->with('error', 'Anda hanya dapat menambahkan Tujuan Pembelajaran untuk mata pelajaran yang Anda ampu.');
             }
@@ -294,7 +294,7 @@ class RaporKurnasController extends Controller
 
         KurnasLearningGoal::create([
             'subject_id' => $validated['subject_id'],
-            'teacher_id' => $teacherId,
+            'homeroom_teacher_id' => $teacherId,
             'fase' => $validated['fase'],
             'grade' => $validated['grade'],
             'semester' => $validated['semester'],
@@ -389,7 +389,7 @@ class RaporKurnasController extends Controller
                         'academic_year_id' => $academicYearId,
                     ],
                     [
-                        'teacher_id' => $teacher->id,
+                        'homeroom_teacher_id' => $teacher->id,
                         'kktp' => 75,
                         'is_active' => true,
                         'weight_material' => 30.0,
@@ -447,7 +447,7 @@ class RaporKurnasController extends Controller
             ->orderBy('class_id');
 
         if (! $isCurriculum && $user && $user->teacher) {
-            $courseClassesQuery->where('teacher_id', $user->teacher->id);
+            $courseClassesQuery->where('homeroom_teacher_id', $user->teacher->id);
         }
 
         $courseClasses = $courseClassesQuery->get();
@@ -709,7 +709,7 @@ class RaporKurnasController extends Controller
 
         if (! $isCurriculum && $user && $user->teacher) {
             $teacherId = $user->teacher->id;
-            $myExtras = Extracurricular::where('teacher_id', $teacherId)
+            $myExtras = Extracurricular::where('homeroom_teacher_id', $teacherId)
                 ->orWhereHas('teachers', function ($q) use ($teacherId) {
                     $q->where('teachers.id', $teacherId);
                 })
@@ -1575,7 +1575,7 @@ class RaporKurnasController extends Controller
         }
 
         $selectedStudentId = $request->query('student_id', $students->first()?->id);
-        $selectedStudent = $selectedStudentId ? Student::with(['schoolClass', 'kurnasTranscript'])->find($selectedStudentId) : null;
+        $selectedStudent = $selectedStudentId ? Student::with(['schoolClass'])->find($selectedStudentId) : null;
 
         $studentGrowthData = [];
         $semesterAverages = [];
@@ -2080,7 +2080,7 @@ class RaporKurnasController extends Controller
             'total' => User::count(),
             'admin' => User::whereIn('role', ['superadmin', 'admin', 'headmaster', 'curriculum'])->count(),
             'teacher' => Teacher::where('is_active', true)->count(),
-            'homeroom' => SchoolClass::whereNotNull('teacher_id')->count(),
+            'homeroom' => SchoolClass::whereNotNull('homeroom_teacher_id')->count(),
             'student' => Student::where('status', 'active')->count(),
         ];
 
@@ -2296,7 +2296,7 @@ class RaporKurnasController extends Controller
                 $validated = $request->validate([
                     'name' => 'required|string|max:50',
                     'grade' => 'required|in:X,XI,XII',
-                    'teacher_id' => 'nullable|exists:teachers,id',
+                    'homeroom_teacher_id' => 'nullable|exists:teachers,id',
                 ]);
                 SchoolClass::create($validated);
                 return back()->with('success', "Rombel/Kelas {$validated['name']} berhasil ditambahkan.");

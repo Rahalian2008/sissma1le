@@ -160,7 +160,7 @@
             </div>
 
             <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-                <a href="{{ route('master.school-identity.index') }}" class="text-xs font-bold text-indigo-600 hover:underline flex items-center gap-1.5">
+                <a href="{{ url('/master/school-identity') }}" class="text-xs font-bold text-indigo-600 hover:underline flex items-center gap-1.5">
                     <span>Edit di Master Data Identitas Sekolah &rarr;</span>
                 </a>
             </div>
@@ -654,7 +654,7 @@
                     <h2 class="text-lg font-black text-slate-900 dark:text-white">Logo dan Kop Sekolah untuk Rapor</h2>
                     <p class="text-xs text-slate-500 mt-0.5">Sistem mengambil otomatis dari <strong>Master Data - Logo dan Kop Sekolah</strong></p>
                 </div>
-                <a href="{{ route('master.school-identity.index') }}" class="px-4 py-2 bg-indigo-600 text-white font-bold rounded-xl text-xs hover:bg-indigo-700 transition">
+                <a href="{{ url('/master/school-identity') }}" class="px-4 py-2 bg-indigo-600 text-white font-bold rounded-xl text-xs hover:bg-indigo-700 transition">
                     Kelola di Master Data &rarr;
                 </a>
             </div>

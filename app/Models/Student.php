@@ -419,4 +419,9 @@ class Student extends Model
 
         return $query;
     }
+
+    public function kurnasTranscript()
+    {
+        return $this->hasOne(\App\Models\KurnasCourseScore::class, 'student_id');
+    }
 }
