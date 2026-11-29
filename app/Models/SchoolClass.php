@@ -53,8 +53,4 @@ class SchoolClass extends Model
         return $this->belongsTo(\App\Models\Teacher::class, 'teacher_id');
     }
 
-    public function teacher()
-    {
-        return $this->homeroomTeacher();
-    }
 }
