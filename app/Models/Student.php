@@ -422,6 +422,6 @@ class Student extends Model
 
     public function kurnasTranscript()
     {
-        return $this->hasOne(\App\Models\KurnasCourseScore::class, 'student_id');
+        return $this->hasOne(\App\Models\KurnasTranscript::class, 'student_id');
     }
 }

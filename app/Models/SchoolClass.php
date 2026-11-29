@@ -45,12 +45,9 @@ class SchoolClass extends Model
         return $this->belongsToMany(CbtExam::class, 'cbt_exam_classes', 'school_class_id', 'cbt_exam_id');
     }
 
-    public function teacher()
+    public function teacher(): BelongsTo
     {
-        if (\Illuminate\Support\Facades\Schema::hasColumn('school_classes', 'homeroom_teacher_id')) {
-            return $this->belongsTo(\App\Models\Teacher::class, 'homeroom_teacher_id');
-        }
-        return $this->belongsTo(\App\Models\Teacher::class, 'teacher_id');
+        return $this->belongsTo(Teacher::class, 'homeroom_teacher_id');
     }
 
 }
