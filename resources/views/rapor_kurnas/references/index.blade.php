@@ -602,7 +602,7 @@
                         </div>
                         <h3 class="text-base font-black text-slate-900 dark:text-white">{{ $e->name }}</h3>
                         <div class="text-xs text-slate-500">
-                            Pembina: <strong class="text-slate-800 dark:text-slate-200">{{ $e->coach_name ?: 'Belum Ditentukan' }}</strong>
+                            Pembina: <strong class="text-slate-800 dark:text-slate-200">{{ $e->pembina_display ?: ($e->teacher_names ?: ($e->teacher?->name ?: 'Belum Ditentukan')) }}</strong>
                         </div>
                     </div>
                 @endforeach

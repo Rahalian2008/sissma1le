@@ -2148,7 +2148,7 @@ class RaporKurnasController extends Controller
                 $q = CourseClass::with(['schoolClass', 'subject', 'teacher'])
                     ->where('academic_year_id', $academicYear?->id);
                 if ($request->get('class_id')) {
-                    $q->where('school_class_id', $request->get('class_id'));
+                    $q->where('class_id', $request->get('class_id'));
                 }
                 if ($search) {
                     $q->whereHas('subject', fn($sq) => $sq->where('name', 'like', "%$search%"));
@@ -2157,7 +2157,7 @@ class RaporKurnasController extends Controller
                 break;
 
             case 'ekskul':
-                $extracurriculars = Extracurricular::withCount('students')->orderBy('name')->get();
+                $extracurriculars = Extracurricular::with(['teacher', 'teachers'])->withCount('students')->orderBy('name')->get();
                 break;
         }
 
