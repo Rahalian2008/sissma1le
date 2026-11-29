@@ -192,8 +192,8 @@
     <!-- ==================== 1 & 2. STICKY TOP HEADER & NAVIGATION WRAPPER ==================== -->
     <div id="sticky-header-wrapper" class="sticky top-0 z-50 w-full transition-all duration-300 shadow-md bg-gradient-to-r from-indigo-700 via-indigo-600 to-blue-700 dark:from-slate-950 dark:via-indigo-950 dark:to-slate-950">
         <!-- 1. TOP ANNOUNCEMENT TICKER (Rapih, Fleksibel, Responsif & Tidak Terpotong) -->
-        <aside aria-label="Pengumuman Resmi Sekolah" class="bg-gradient-to-r from-indigo-700/95 via-indigo-600/95 to-blue-700/95 dark:from-indigo-950/95 dark:via-slate-900/95 dark:to-indigo-950/95 backdrop-blur-md text-white py-1.5 sm:py-2 px-2.5 sm:px-4 shadow-xs border-b border-indigo-500/30 dark:border-indigo-900/50 pt-[env(safe-area-inset-top,0px)]">
-            <div class="max-w-7xl 2xl:max-w-[1536px] mx-auto flex items-center justify-between gap-2 overflow-x-auto no-scrollbar scroll-smooth">
+        <aside aria-label="Pengumuman Resmi Sekolah" class="w-full bg-gradient-to-r from-indigo-700/95 via-indigo-600/95 to-blue-700/95 dark:from-indigo-950/95 dark:via-slate-900/95 dark:to-indigo-950/95 backdrop-blur-md text-white py-1.5 sm:py-2 shadow-xs border-b border-indigo-500/30 dark:border-indigo-900/50 pt-[env(safe-area-inset-top,0px)]">
+            <div class="w-full max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar scroll-smooth">
                 
                 <!-- Left: Identitas Resmi & Info Sekolah (Adaptif Tanpa Terpotong Teks) -->
                 <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -275,34 +275,36 @@
         </aside>
 
         <!-- 2. FLOATING HEADER / NAVBAR -->
-        <header id="main-header" class="transition-all duration-300 glass-nav border-b border-slate-200/70 dark:border-slate-800/80 shadow-xs">
-        <div class="max-w-7xl 2xl:max-w-[1536px] mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-3">
+        <header id="main-header" class="w-full transition-all duration-300 glass-nav border-b border-slate-200/70 dark:border-slate-800/80 shadow-xs">
+        <div class="w-full max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3 sm:gap-4">
             
-            <!-- School Brand Identity -->
-            <a href="#hero" class="flex items-center gap-2 sm:gap-3 group shrink-0 min-w-0">
-                <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-emerald-400 p-0.5 shadow-md shadow-indigo-600/25 group-hover:scale-105 transition-transform duration-300 shrink-0">
-                    <div class="w-full h-full bg-white dark:bg-slate-900 rounded-[10px] sm:rounded-[14px] flex items-center justify-center overflow-hidden">
-                        @if(!empty($appLogoUrl))
-                            <img src="{{ $appLogoUrl }}" alt="Logo {{ $settings['school_name'] ?? 'SMAN 1 Lengkong' }}" class="w-full h-full object-contain p-0.5 sm:p-1">
-                        @else
-                            <span class="font-heading font-black text-indigo-600 dark:text-indigo-400 text-xs sm:text-lg">1LE</span>
-                        @endif
+            <!-- Left: School Brand Identity -->
+            <div class="flex-1 flex items-center justify-start min-w-0">
+                <a href="#hero" class="flex items-center gap-2 sm:gap-3 group shrink-0 min-w-0">
+                    <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-emerald-400 p-0.5 shadow-md shadow-indigo-600/25 group-hover:scale-105 transition-transform duration-300 shrink-0">
+                        <div class="w-full h-full bg-white dark:bg-slate-900 rounded-[10px] sm:rounded-[14px] flex items-center justify-center overflow-hidden">
+                            @if(!empty($appLogoUrl))
+                                <img src="{{ $appLogoUrl }}" alt="Logo {{ $settings['school_name'] ?? 'SMAN 1 Lengkong' }}" class="w-full h-full object-contain p-0.5 sm:p-1">
+                            @else
+                                <span class="font-heading font-black text-indigo-600 dark:text-indigo-400 text-xs sm:text-lg">1LE</span>
+                            @endif
+                        </div>
                     </div>
-                </div>
-                <div class="min-w-0 flex-1 max-w-[210px] xs:max-w-[280px] sm:max-w-none">
-                    <h1 class="font-heading font-black text-slate-900 dark:text-white text-xs sm:text-base lg:text-lg tracking-tight leading-none group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">
-                        {{ $settings['school_name'] ?? 'SMAN 1 LENGKONG' }}
-                    </h1>
-                    <p class="text-[9px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 flex items-center gap-1 sm:gap-1.5 truncate">
-                        <span class="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-                        <span class="font-bold text-indigo-600 dark:text-indigo-400">{{ $settings['app_name'] ?? 'SIS-SMA1LE' }}</span>
-                        <span class="text-slate-400 font-normal truncate">• Sukabumi<span class="hidden xs:inline">, Jawa Barat</span></span>
-                    </p>
-                </div>
-            </a>
+                    <div class="min-w-0 flex-1 max-w-[210px] xs:max-w-[280px] sm:max-w-none">
+                        <h1 class="font-heading font-black text-slate-900 dark:text-white text-xs sm:text-base lg:text-lg tracking-tight leading-none group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">
+                            {{ $settings['school_name'] ?? 'SMAN 1 LENGKONG' }}
+                        </h1>
+                        <p class="text-[9px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 flex items-center gap-1 sm:gap-1.5 truncate">
+                            <span class="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                            <span class="font-bold text-indigo-600 dark:text-indigo-400">{{ $settings['app_name'] ?? 'SIS-SMA1LE' }}</span>
+                            <span class="text-slate-400 font-normal truncate">• Sukabumi<span class="hidden xs:inline">, Jawa Barat</span></span>
+                        </p>
+                    </div>
+                </a>
+            </div>
 
-            <!-- Desktop Center Navigation Pill Bar (Estetik, Proporsional, Tidak Berdesakan) -->
-            <nav class="hidden lg:flex items-center gap-1 xl:gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-full bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/80 shadow-xs backdrop-blur-md shrink-0">
+            <!-- Center: Desktop Center Navigation Pill Bar (Tepat di Tengah Layar) -->
+            <nav class="hidden lg:flex items-center justify-center gap-1 xl:gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-full bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/80 shadow-xs backdrop-blur-md shrink-0">
                 <a href="#hero" class="px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs whitespace-nowrap">
                     Beranda
                 </a>
@@ -330,8 +332,8 @@
                 </a>
             </nav>
 
-            <!-- Actions: Dark Mode & Gateways -->
-            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <!-- Right: Actions: Dark Mode & Gateways -->
+            <div class="flex-1 flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
                 <button type="button" id="theme-toggle" class="p-1.5 sm:p-2.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-slate-200/60 dark:border-slate-800 transition shrink-0" aria-label="Ganti Tema">
                     <svg id="theme-toggle-light-icon" class="hidden w-4 h-4 sm:w-5 sm:h-5 text-amber-500" fill="currentColor" viewBox="0 0 20 20">
                         <path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clip-rule="evenodd"/>
@@ -416,7 +418,7 @@
             };
         @endphp
         <div class="w-full bg-slate-100/95 dark:bg-slate-900/95 border-t border-slate-200/80 dark:border-slate-800/80 backdrop-blur-md shadow-xs select-none">
-            <div class="max-w-7xl 2xl:max-w-[1536px] mx-auto px-3 sm:px-6 lg:px-8 py-1.5 sm:py-2 flex items-center gap-2 sm:gap-3">
+            <div class="w-full max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 py-1.5 sm:py-2 flex items-center gap-2 sm:gap-3">
                 <div class="shrink-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-lg sm:rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 text-white font-black text-[9px] sm:text-[11px] shadow-sm uppercase tracking-wider select-none">
                     <span class="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-white animate-pulse"></span>
                     <span>{{ $runningBadge }}</span>
@@ -533,8 +535,7 @@
                 </div>
             </div>
         </div>
-    </header>
-</div>
+    </div>
 
     <!-- ==================== HERO SECTION ==================== -->
     <section id="hero" class="relative overflow-hidden pt-8 pb-12 sm:pt-14 sm:pb-20 md:pt-16 md:pb-24 bg-slate-950 text-white">
