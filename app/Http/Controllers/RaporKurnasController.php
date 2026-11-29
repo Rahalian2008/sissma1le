@@ -2137,7 +2137,7 @@ class RaporKurnasController extends Controller
                 break;
 
             case 'mapel':
-                $q = Subject::query()->orderBy('category')->orderBy('name');
+                $q = Subject::query()->orderBy('name');
                 if ($search) {
                     $q->where('name', 'like', "%$search%");
                 }
@@ -2153,7 +2153,7 @@ class RaporKurnasController extends Controller
                 if ($search) {
                     $q->whereHas('subject', fn($sq) => $sq->where('name', 'like', "%$search%"));
                 }
-                $courses = $q->orderBy('school_class_id')->paginate(25)->withQueryString();
+                $courses = $q->paginate(25)->withQueryString();
                 break;
 
             case 'ekskul':

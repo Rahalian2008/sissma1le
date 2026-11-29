@@ -217,4 +217,21 @@ class Extracurricular extends Model
             'schedule_type' => $hasCustom ? 'custom' : 'default',
         ];
     }
+
+    public function teacher()
+    {
+        return $this->belongsTo(\App\Models\Teacher::class, 'teacher_id');
+    }
+
+    public function getPembinaDisplayAttribute()
+    {
+        if (!empty($this->pembina)) return $this->pembina;
+        if (!empty($this->pembina_name)) return $this->pembina_name;
+        if (!empty($this->advisor_name)) return $this->advisor_name;
+        if (!empty($this->coach_name)) return $this->coach_name;
+        if ($this->relationLoaded('teacher') && $this->teacher) return $this->teacher->name;
+        if ($this->teacher_id && $t = \App\Models\Teacher::find($this->teacher_id)) return $t->name;
+        if (isset($this->pembina_id) && $t = \App\Models\Teacher::find($this->pembina_id)) return $t->name;
+        return 'Belum Ditentukan';
+    }
 }
