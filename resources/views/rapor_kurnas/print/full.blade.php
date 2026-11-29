@@ -45,7 +45,7 @@
             <h3 style="margin-top: 10px; font-size: 11pt; font-weight: normal;">KURIKULUM NASIONAL / KURIKULUM MERDEKA</h3>
 
             <div style="margin: 25mm 0;">
-                <img src="{{ asset('images/logo-tutwuri.svg') }}" onerror="this.onerror=null; this.src='{{ asset('images/logo-tutwuri.png') }}';" style="width: 135px; height: auto;" alt="Logo Tut Wuri Handayani">
+                <img src="{{ asset('images/logo-tutwuri.png') }}" onerror="this.onerror=null; this.src='{{ asset('images/logo-tutwuri.svg') }}';" style="width: 135px; height: auto;" alt="Logo Tut Wuri Handayani">
             </div>
 
             <p style="font-size: 12pt; margin: 4px 0;">Nama Peserta Didik:</p>

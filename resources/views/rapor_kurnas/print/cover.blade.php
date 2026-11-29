@@ -113,7 +113,7 @@
         </div>
 
         <div class="logo-box">
-            <img src="{{ asset('images/logo-tutwuri.svg') }}" onerror="this.onerror=null; this.src='{{ asset('images/logo-tutwuri.png') }}';" alt="Logo Tut Wuri Handayani" style="width: 140px; height: auto;">
+            <img src="{{ asset('images/logo-tutwuri.png') }}" onerror="this.onerror=null; this.src='{{ asset('images/logo-tutwuri.svg') }}';" alt="Logo Tut Wuri Handayani" style="width: 140px; height: auto;">
         </div>
 
         <div class="student-info">
