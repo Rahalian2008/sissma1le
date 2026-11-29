@@ -796,6 +796,13 @@
                     <p class="text-xs text-slate-500 mt-0.5">Penugasan guru mata pelajaran untuk tiap rombongan belajar (Tersinkron dengan Jadwal KBM)</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
+                    <form action="{{ route('rapor_kurnas.references.reset_and_sync_kbm') }}" method="POST" onsubmit="return confirm('PERINGATAN: Tindakan ini akan MENGHAPUS SEMUA data mapping pembelajaran lama dan MENGGANTIKANNYA secara bersih dengan 100% data jadwal KBM resmi SMAN 1 Lengkong 2026/2027 (28 guru & 22 rombel). Lanjutkan?')">
+                        @csrf
+                        <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer" title="Hapus semua data lama dan ganti bersih sesuai jadwal KBM resmi">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            <span>Hapus & Ganti Bersih Jadwal KBM</span>
+                        </button>
+                    </form>
                     <form action="{{ route('rapor_kurnas.references.sync_kbm') }}" method="POST" onsubmit="return confirm('Sinkronkan seluruh pemetaan 28 guru pengampu & 22 rombel dari Jadwal KBM Resmi SMAN 1 Lengkong 2026/2027?')">
                         @csrf
                         <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer" title="Otomatis petakan 28 guru dan 22 rombel">

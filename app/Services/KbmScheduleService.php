@@ -349,12 +349,40 @@ class KbmScheduleService
     }
 
     /**
+     * Helper resolusi kode guru (misal kode '3' ke '3a', '4' ke '4a', '18' ke '18a')
+     */
+    public static function resolveTeacherCode(string $rawCode): string
+    {
+        $code = trim($rawCode);
+        $map = self::getTeacherMap();
+
+        if (isset($map[$code])) {
+            return $code;
+        }
+
+        if (isset($map[$code.'a'])) {
+            return $code.'a';
+        }
+
+        return $code;
+    }
+
+    /**
      * Sinkronkan Jadwal Pelajaran Resmi SMAN 1 Lengkong 2026/2027 ke Master Data, LMS, dan Rapor Kurnas
      */
-    public static function syncOfficialSchedule(?AcademicYear $academicYear = null): array
+    public static function syncOfficialSchedule(?AcademicYear $academicYear = null, bool $resetFirst = false): array
     {
         $ay = $academicYear ?: (AcademicYear::where('is_active', true)->first() ?: AcademicYear::first());
         $ayId = $ay?->id;
+
+        // 0. Jika diminta reset bersih, hapus semua mapping pembelajaran lama
+        if ($resetFirst) {
+            if ($ayId) {
+                CourseClass::where('academic_year_id', $ayId)->orWhereNull('academic_year_id')->delete();
+            } else {
+                CourseClass::query()->delete();
+            }
+        }
 
         // 1. Pastikan seluruh guru terdaftar
         $teacherMap = self::getTeacherMap();
@@ -431,8 +459,9 @@ class KbmScheduleService
             $endTime = $entry['end'] ?? '08:45';
 
             $cls = $classModels["{$grade}_{$classIdx}"] ?? null;
-            $teacher = $teacherModels[$code] ?? null;
-            $tInfo = $teacherMap[$code] ?? null;
+            $resolvedCode = self::resolveTeacherCode($code);
+            $teacher = $teacherModels[$resolvedCode] ?? ($teacherModels[$code] ?? null);
+            $tInfo = $teacherMap[$resolvedCode] ?? ($teacherMap[$code] ?? null);
 
             if (! $cls || ! $teacher || ! $tInfo) {
                 continue;
@@ -482,6 +511,9 @@ class KbmScheduleService
                 ]);
                 $updatedCount++;
             }
+
+            // Pastikan TP Standar ter-generate
+            self::generateDefaultLearningGoals($subject->id, $cls->grade, '1', $teacher->id);
         }
 
         return [
@@ -495,7 +527,7 @@ class KbmScheduleService
     /**
      * Matriks Jadwal KBM Resmi SMAN 1 Lengkong berdasarkan Dokumen Terlampir
      */
-    protected static function getOfficialTimetableEntries(): array
+    public static function getOfficialTimetableEntries(): array
     {
         $entries = [];
 
@@ -568,9 +600,207 @@ class KbmScheduleService
             9 => ['28b', '22a', '10a', '13c', '12a', '11', '9b'],
             10 => ['28b', '22a', '10a', '13c', '12a', '11', '9b'],
         ];
+
+        $selasaK11 = [
+            1 => ['28a', '26a', '23a', '25a', '12a', '19b', '20a', '15a'],
+            2 => ['28a', '26a', '23a', '25a', '12a', '19b', '20a', '15a'],
+            3 => ['23a', '21', '28a', '25a', '26a', '20a', '15a', '8a'],
+            4 => ['23a', '15a', '28a', '8a', '26a', '20a', '21', '25b'],
+            5 => ['20a', '23a', '17b', '26a', '8a', '16b', '9a', '25b'],
+            6 => ['20a', '17b', '6', '19b', '21', '16b', '9a', '26b'],
+            7 => ['20a', '17b', '6', '19b', '21', '15a', '9a', '26b'],
+            8 => ['25a', '20a', '17b', '21', '14a', '15a', '16b', '26a'],
+            9 => ['25a', '20a', '15a', '6', '23a', '26a', '16b', '24a'],
+            10 => ['25a', '20a', '15a', '6', '23a', '26a', '17b', '24a'],
+        ];
+
+        $selasaK12 = [
+            1 => ['4a', '3a', '7a', '21', '6', '5', '18a'],
+            2 => ['4a', '3a', '7a', '21', '6', '5', '18a'],
+            3 => ['5', '3a', '24a', '18a', '11', '6', '9a'],
+            4 => ['5', '2', '24a', '18a', '11', '6', '9a'],
+            5 => ['7a', '2', '5', '24a', '3a', '14a', '13a'],
+            6 => ['7a', '4a', '5', '24a', '3a', '14a', '13a'],
+            7 => ['2', '4a', '27a', '24a', '3a', '14a', '13a'],
+            8 => ['2', '4a', '27a', '13a', '18a', '3a', '6'],
+            9 => ['14a', '7a', '2', '19a', '18a', '3a', '21'],
+            10 => ['14a', '7a', '2', '19a', '18a', '3a', '21'],
+        ];
+
         foreach ($selasaK10 as $period => $row) {
             foreach ($row as $colIdx => $code) {
                 $entries[] = ['grade' => 'X', 'class_idx' => $colIdx + 1, 'code' => $code, 'day' => 'Selasa', 'period' => $period];
+            }
+        }
+        foreach ($selasaK11 as $period => $row) {
+            foreach ($row as $colIdx => $code) {
+                $entries[] = ['grade' => 'XI', 'class_idx' => $colIdx + 1, 'code' => $code, 'day' => 'Selasa', 'period' => $period];
+            }
+        }
+        foreach ($selasaK12 as $period => $row) {
+            foreach ($row as $colIdx => $code) {
+                $entries[] = ['grade' => 'XII', 'class_idx' => $colIdx + 1, 'code' => $code, 'day' => 'Selasa', 'period' => $period];
+            }
+        }
+
+        // RABU K10, K11, K12
+        $rabuK10 = [
+            1 => ['22a', '16a', '28b', '5', '4a', '23b', '12a'],
+            2 => ['22a', '16a', '28b', '5', '4a', '23b', '12a'],
+            3 => ['22a', '18b', '16a', '5', '4a', '23b', '12a'],
+            4 => ['10b', '18b', '16a', '11', '23b', '2', '4a'],
+            5 => ['10b', '12a', '4a', '11', '23b', '2', '13a'],
+            6 => ['16a', '12a', '4a', '11', '23b', '26b', '13a'],
+            7 => ['16a', '12a', '4a', '21', '2', '26b', '13a'],
+            8 => ['12a', '27b', '11', '21', '2', '4a', '16a'],
+            9 => ['12a', '4a', '11', '17a', '16a', '10a', '2'],
+            10 => ['12a', '4a', '11', '17a', '16a', '10a', '2'],
+        ];
+
+        $rabuK11 = [
+            1 => ['17b', '24b', '26a', '6', '10a', '27a', '8a', '3a'],
+            2 => ['17b', '24b', '26a', '6', '10a', '27a', '8a', '3a'],
+            3 => ['8a', '20a', '28a', '6', '15a', '27a', '13a', '3a'],
+            4 => ['8a', '20a', '6', '12b', '15a', '21', '9a', '25b'],
+            5 => ['22a', '25a', '20a', '21', '8a', '15a', '9a', '28a'],
+            6 => ['22a', '25a', '20a', '10a', '8a', '15a', '21', '28a'],
+            7 => ['22a', '23a', '20a', '10a', '8a', '14a', '25b', '28a'],
+            8 => ['15a', '22a', '25a', '20a', '23a', '14a', '3a', '26b'],
+            9 => ['15a', '22a', '25a', '20a', '23a', '24a', '3a', '26b'],
+            10 => ['15a', '22a', '25a', '20a', '23a', '24a', '3a', '26b'],
+        ];
+
+        $rabuK12 = [
+            1 => ['7a', '9a', '2', '13a', '20b', '21', '11'],
+            2 => ['19a', '9a', '2', '13a', '20b', '21', '11'],
+            3 => ['19a', '9a', '17b', '14a', '21', '7a', '11'],
+            4 => ['3a', '19b', '17b', '27a', '13a', '7a', '14a'],
+            5 => ['3a', '19b', '18a', '27a', '7a', '6', '14a'],
+            6 => ['3a', '17b', '18a', '27a', '9a', '6', '14a'],
+            7 => ['17b', '5', '19b', '24a', '9a', '6', '7b'],
+            8 => ['17b', '18a', '19b', '24a', '9a', '13a', '7b'],
+            9 => ['21', '18a', '14a', '5', '19b', '13a', '9a'],
+            10 => ['21', '18a', '14a', '5', '19b', '13a', '9a'],
+        ];
+
+        foreach ($rabuK10 as $period => $row) {
+            foreach ($row as $colIdx => $code) {
+                $entries[] = ['grade' => 'X', 'class_idx' => $colIdx + 1, 'code' => $code, 'day' => 'Rabu', 'period' => $period];
+            }
+        }
+        foreach ($rabuK11 as $period => $row) {
+            foreach ($row as $colIdx => $code) {
+                $entries[] = ['grade' => 'XI', 'class_idx' => $colIdx + 1, 'code' => $code, 'day' => 'Rabu', 'period' => $period];
+            }
+        }
+        foreach ($rabuK12 as $period => $row) {
+            foreach ($row as $colIdx => $code) {
+                $entries[] = ['grade' => 'XII', 'class_idx' => $colIdx + 1, 'code' => $code, 'day' => 'Rabu', 'period' => $period];
+            }
+        }
+
+        // KAMIS K10, K11, K12
+        $kamisK10 = [
+            1 => ['16a', '28b', '8b', '12a', '25a', '4a', '5'],
+            2 => ['16a', '28b', '8b', '12a', '25a', '4a', '5'],
+            3 => ['17a', '16a', '28b', '12a', '25a', '27a', '5'],
+            4 => ['17a', '16a', '28b', '26b', '5', '21', '15b'],
+            5 => ['25a', '27a', '23b', '26b', '5', '21', '15b'],
+            6 => ['25a', '27a', '23b', '26b', '5', '16a', '7b'],
+            7 => ['25a', '27a', '23b', '28b', '2', '16a', '7b'],
+            8 => ['26b', '25a', '27a', '28b', '2', '5', '23b'],
+            9 => ['11', '25a', '27a', '16a', '17a', '5', '23b'],
+            10 => ['11', '25a', '27a', '16a', '17a', '5', '23b'],
+        ];
+
+        $kamisK11 = [
+            1 => ['21', '6', '15a', '20a', '10a', '3a', '26a', '14a'],
+            2 => ['21', '6', '22a', '20a', '15a', '3a', '26a', '14a'],
+            3 => ['6', '21', '22a', '23a', '20a', '3a', '8a', '14a'],
+            4 => ['6', '3b', '22a', '23a', '20a', '27a', '8a', '24a'],
+            5 => ['20a', '28a', '8a', '22a', '3a', '10a', '17b', '24a'],
+            6 => ['20a', '28a', '8a', '22a', '3a', '10a', '13a', '24a'],
+            7 => ['15a', '8a', '21', '22a', '3a', '10a', '13a', '4a'],
+            8 => ['3b', '15a', '21', '10a', '12a', '14a', '13a', '4a'],
+            9 => ['26a', '15a', '4b', '10a', '12a', '8a', '19b', '28a'],
+            10 => ['26a', '15a', '4b', '10a', '12a', '8a', '19b', '28a'],
+        ];
+
+        $kamisK12 = [
+            1 => ['24a', '9a', '19a', '27a', '11', '7a', '2'],
+            2 => ['24a', '9a', '19a', '27a', '11', '7a', '2'],
+            3 => ['24a', '18a', '13a', '9a', '2', '19a', '7a'],
+            4 => ['11', '18a', '13a', '9a', '2', '19a', '7a'],
+            5 => ['11', '4a', '7a', '14a', '18a', '2', '19b'],
+            6 => ['11', '17b', '9a', '14a', '18a', '2', '19b'],
+            7 => ['19b', '5', '9a', '17b', '6', '18a', '11'],
+            8 => ['19b', '24a', '9a', '17b', '7a', '18a', '11'],
+            9 => ['18a', '24a', '21', '2', '7a', '9a', '6'],
+            10 => ['18a', '24a', '21', '2', '7a', '9a', '6'],
+        ];
+
+        foreach ($kamisK10 as $period => $row) {
+            foreach ($row as $colIdx => $code) {
+                $entries[] = ['grade' => 'X', 'class_idx' => $colIdx + 1, 'code' => $code, 'day' => 'Kamis', 'period' => $period];
+            }
+        }
+        foreach ($kamisK11 as $period => $row) {
+            foreach ($row as $colIdx => $code) {
+                $entries[] = ['grade' => 'XI', 'class_idx' => $colIdx + 1, 'code' => $code, 'day' => 'Kamis', 'period' => $period];
+            }
+        }
+        foreach ($kamisK12 as $period => $row) {
+            foreach ($row as $colIdx => $code) {
+                $entries[] = ['grade' => 'XII', 'class_idx' => $colIdx + 1, 'code' => $code, 'day' => 'Kamis', 'period' => $period];
+            }
+        }
+
+        // JUMAT K10, K11, K12
+        $jumatK10 = [
+            1 => ['28b', '17a', '16a', '23b', '15b', '27a', '21'],
+            2 => ['28b', '17a', '16a', '23b', '15b', '27a', '21'],
+            3 => ['27b', '28b', '17a', '16a', '21', '10a', '2'],
+            4 => ['27b', '28b', '17a', '16a', '21', '15b', '2'],
+            5 => ['27b', '5', '25a', '4a', '26b', '15b', '16a'],
+            6 => ['13c', '27b', '25a', '28b', '26b', '16a', '4a'],
+            7 => ['13c', '27b', '25a', '28b', '26b', '16a', '4a'],
+        ];
+
+        $jumatK11 = [
+            1 => ['8a', '22b', '6', '12b', '14a', '10a', '24a', '4a'],
+            2 => ['8a', '22b', '6', '12b', '14a', '10a', '24a', '4a'],
+            3 => ['24b', '3b', '20a', '26a', '12b', '8a', '25b', '4a'],
+            4 => ['24b', '3b', '20a', '23a', '12b', '8a', '25b', '26a'],
+            5 => ['3b', '8a', '22b', '23a', '12b', '17b', '13a', '21'],
+            6 => ['3b', '8a', '22b', '23a', '15a', '17b', '14a', '21'],
+            7 => ['22b', '23a', '8a', '15a', '10a', '21', '14a', '17b'],
+            8 => ['22b', '25a', '8a', '15a', '10a', '27a', '14a', '17b'],
+        ];
+
+        $jumatK12 = [
+            1 => ['11', '13a', '9a', '7a', '2', '19b', '5'],
+            2 => ['11', '13a', '9a', '7a', '2', '19b', '5'],
+            3 => ['18a', '19a', '13a', '9a', '5', '11', '7a'],
+            4 => ['18a', '19a', '14a', '9a', '5', '11', '7a'],
+            5 => ['18a', '24a', '7a', '2', '11', '9a', '6'],
+            6 => ['7a', '24a', '18a', '2', '19a', '9a', '6'],
+            7 => ['24a', '7a', '18a', '19b', '9a', '20b', '2'],
+            8 => ['24a', '7a', '18a', '19b', '9a', '20b', '2'],
+        ];
+
+        foreach ($jumatK10 as $period => $row) {
+            foreach ($row as $colIdx => $code) {
+                $entries[] = ['grade' => 'X', 'class_idx' => $colIdx + 1, 'code' => $code, 'day' => 'Jumat', 'period' => $period];
+            }
+        }
+        foreach ($jumatK11 as $period => $row) {
+            foreach ($row as $colIdx => $code) {
+                $entries[] = ['grade' => 'XI', 'class_idx' => $colIdx + 1, 'code' => $code, 'day' => 'Jumat', 'period' => $period];
+            }
+        }
+        foreach ($jumatK12 as $period => $row) {
+            foreach ($row as $colIdx => $code) {
+                $entries[] = ['grade' => 'XII', 'class_idx' => $colIdx + 1, 'code' => $code, 'day' => 'Jumat', 'period' => $period];
             }
         }
 

@@ -2239,31 +2239,9 @@ class RaporKurnasController extends Controller
         }
 
         if ($target === 'courses' || $target === 'all') {
-            $classes = SchoolClass::all();
-            $subjects = Subject::all();
-            $academicYear = $setting->academicYear ?: AcademicYear::first();
-            $created = 0;
-
-            foreach ($classes as $class) {
-                foreach ($subjects as $subject) {
-                    $exists = CourseClass::where([
-                        'class_id' => $class->id,
-                        'subject_id' => $subject->id,
-                        'academic_year_id' => $academicYear?->id,
-                    ])->exists();
-
-                    if (! $exists) {
-                        CourseClass::create([
-                            'class_id' => $class->id,
-                            'subject_id' => $subject->id,
-                            'academic_year_id' => $academicYear?->id,
-                            'is_active' => true,
-                        ]);
-                        $created++;
-                    }
-                }
-            }
-            $messages[] = "Berhasil membuat/memetakan {$created} data Pembelajaran (Rombel-Mapel).";
+            $academicYear = $setting->academicYear ?: (AcademicYear::where('is_active', true)->first() ?: AcademicYear::first());
+            $kbmResult = KbmScheduleService::syncOfficialSchedule($academicYear, false);
+            $messages[] = "Berhasil menyinkronkan data Pembelajaran resmi dari Jadwal KBM SMAN 1 Lengkong 2026/2027 ({$kbmResult['created']} dibuat, {$kbmResult['updated']} diperbarui untuk {$kbmResult['total_classes']} rombel).";
         }
 
         return back()->with('success', implode(' ', $messages) ?: 'Sinkronisasi dari Master Data berhasil!');
@@ -2557,9 +2535,27 @@ class RaporKurnasController extends Controller
             abort(403);
         }
 
-        $res = KbmScheduleService::syncOfficialSchedule();
+        $reset = $request->boolean('reset');
+        $setting = $this->getActiveSetting();
+        $academicYear = $setting->academicYear ?: (AcademicYear::where('is_active', true)->first() ?: AcademicYear::first());
 
-        return back()->with('success', "Sinkronisasi Jadwal KBM Resmi SMAN 1 Lengkong 2026/2027 Berhasil! {$res['created']} rombel mapel dibuat baru, {$res['updated']} diperbarui sesuai jadwal.");
+        $res = KbmScheduleService::syncOfficialSchedule($academicYear, $reset);
+
+        $msg = $reset
+            ? "Data Pembelajaran lama telah dibersihkan! Berhasil memetakan ulang secara bersih {$res['created']} data pembelajaran dari Jadwal KBM Resmi SMAN 1 Lengkong 2026/2027 untuk {$res['total_classes']} rombel dan {$res['total_teachers']} guru pengampu."
+            : "Sinkronisasi Jadwal KBM Resmi SMAN 1 Lengkong 2026/2027 Berhasil! {$res['created']} rombel mapel dibuat baru, {$res['updated']} diperbarui sesuai jadwal.";
+
+        return back()->with('success', $msg);
+    }
+
+    /**
+     * Hapus Semua Data Pembelajaran Lama & Ganti Bersih dengan Jadwal KBM Resmi
+     */
+    public function resetAndSyncKbm(Request $request): RedirectResponse
+    {
+        $request->merge(['reset' => true]);
+
+        return $this->syncKbmSchedule($request);
     }
 
     public function uploadKbmSchedule(Request $request): RedirectResponse

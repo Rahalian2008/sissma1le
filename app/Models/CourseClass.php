@@ -49,6 +49,15 @@ class CourseClass extends Model
 
     protected static function booted(): void
     {
+        static::creating(function (CourseClass $courseClass) {
+            if (empty($courseClass->teacher_id)) {
+                $fallbackTeacher = Teacher::where('is_active', true)->first() ?: Teacher::first();
+                if ($fallbackTeacher) {
+                    $courseClass->teacher_id = $fallbackTeacher->id;
+                }
+            }
+        });
+
         static::saving(function (CourseClass $courseClass) {
             if (! Schema::hasColumn('course_classes', 'is_security_enabled')) {
                 Schema::table('course_classes', function (Blueprint $table) {

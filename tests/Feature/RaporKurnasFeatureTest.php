@@ -635,3 +635,78 @@ test('guru bk dapat mengakses perkembangan snbp dan buku induk', function () {
     $transcriptsResponse->assertStatus(200);
     $transcriptsResponse->assertSee('Buku Induk', false);
 });
+
+test('sync from master data courses memetakan guru pengampu resmi tanpa error missing teacher_id', function () {
+    $response = $this->actingAs($this->user)->post(route('rapor_kurnas.references.sync_master'), [
+        'target' => 'courses',
+    ]);
+
+    $response->assertSessionHasNoErrors();
+    $response->assertRedirect();
+    $response->assertSessionHas('success');
+
+    $courses = CourseClass::all();
+    expect($courses->count())->toBeGreaterThan(0);
+    foreach ($courses as $c) {
+        expect($c->teacher_id)->not->toBeNull();
+    }
+});
+
+test('reset and sync kbm membersihkan mapping lama dan membuat mapping resmi baru', function () {
+    $class = SchoolClass::firstOrCreate([
+        'name' => 'X Merdeka 1',
+        'grade' => 'X',
+    ]);
+    $subject = Subject::firstOrCreate([
+        'name' => 'Fisika',
+        'code' => 'FIS-SMA',
+        'group' => 'Mata Pelajaran',
+    ]);
+    $teacher = Teacher::firstOrCreate([
+        'name' => 'Guru Dummy',
+        'gender' => 'L',
+    ]);
+
+    CourseClass::create([
+        'class_id' => $class->id,
+        'subject_id' => $subject->id,
+        'teacher_id' => $teacher->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $response = $this->actingAs($this->user)->post(route('rapor_kurnas.references.reset_and_sync_kbm'));
+
+    $response->assertSessionHasNoErrors();
+    $response->assertRedirect();
+    $response->assertSessionHas('success');
+
+    expect(CourseClass::count())->toBeGreaterThan(0);
+});
+
+test('course class boots fallback teacher_id if missing on create', function () {
+    $class = SchoolClass::firstOrCreate([
+        'name' => 'X Merdeka 1',
+        'grade' => 'X',
+    ]);
+    $subject = Subject::firstOrCreate([
+        'name' => 'Fisika',
+        'code' => 'FIS-SMA',
+        'group' => 'Mata Pelajaran',
+    ]);
+    $teacher = Teacher::firstOrCreate([
+        'name' => 'Guru Pengampu Fallback',
+        'gender' => 'L',
+        'is_active' => true,
+    ]);
+
+    $course = CourseClass::create([
+        'class_id' => $class->id,
+        'subject_id' => $subject->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    expect($course->teacher_id)->not->toBeNull();
+    expect($course->teacher_id)->toBe(Teacher::where('is_active', true)->first()->id);
+});

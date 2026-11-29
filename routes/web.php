@@ -1120,6 +1120,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/references', [RaporKurnasController::class, 'references'])->name('references');
         Route::post('/references/sync-master', [RaporKurnasController::class, 'syncFromMasterData'])->name('references.sync_master');
         Route::post('/references/sync-kbm', [RaporKurnasController::class, 'syncKbmSchedule'])->name('references.sync_kbm');
+        Route::post('/references/reset-and-sync-kbm', [RaporKurnasController::class, 'resetAndSyncKbm'])->name('references.reset_and_sync_kbm');
         Route::post('/references/upload-kbm', [RaporKurnasController::class, 'uploadKbmSchedule'])->name('references.upload_kbm');
         Route::post('/references/store-manual', [RaporKurnasController::class, 'storeManualReference'])->name('references.store_manual');
         Route::put('/references/{type}/{id}', [RaporKurnasController::class, 'updateManualReference'])->name('references.update_manual');

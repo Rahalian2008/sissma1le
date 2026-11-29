@@ -415,49 +415,49 @@
 
         <div class="grid grid-cols-1 md:grid-cols-5 gap-4 text-xs">
             <!-- Langkah 1 -->
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 space-y-2">
-                <div class="w-6 h-6 rounded-full bg-indigo-600 text-white font-black flex items-center justify-center text-[11px]">1</div>
-                <p class="font-bold text-slate-800 dark:text-white">Tujuan Pembelajaran</p>
+            <a href="{{ route('rapor_kurnas.learning_goals') }}" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 space-y-2 hover:border-indigo-500 hover:shadow-xs transition block group">
+                <div class="w-6 h-6 rounded-full bg-indigo-600 text-white font-black flex items-center justify-center text-[11px] group-hover:scale-110 transition">1</div>
+                <p class="font-bold text-slate-800 dark:text-white group-hover:text-indigo-600 transition">Tujuan Pembelajaran</p>
                 <p class="text-slate-500 dark:text-slate-400 text-[11px]">
                     Guru menyusun TP per fase (E/F) dengan format huruf kecil tanpa frasa "siswa dapat".
                 </p>
-            </div>
+            </a>
 
             <!-- Langkah 2 -->
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 space-y-2">
-                <div class="w-6 h-6 rounded-full bg-indigo-600 text-white font-black flex items-center justify-center text-[11px]">2</div>
-                <p class="font-bold text-slate-800 dark:text-white">Penilaian & Deskripsi</p>
+            <a href="{{ route('rapor_kurnas.scores') }}" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 space-y-2 hover:border-indigo-500 hover:shadow-xs transition block group">
+                <div class="w-6 h-6 rounded-full bg-indigo-600 text-white font-black flex items-center justify-center text-[11px] group-hover:scale-110 transition">2</div>
+                <p class="font-bold text-slate-800 dark:text-white group-hover:text-indigo-600 transition">Penilaian & Deskripsi</p>
                 <p class="text-slate-500 dark:text-slate-400 text-[11px]">
                     Input nilai akhir angka (0-100), centang TP optimal & minimal, lalu generate deskripsi capaian.
                 </p>
-            </div>
+            </a>
 
             <!-- Langkah 3 -->
             <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 space-y-2">
                 <div class="w-6 h-6 rounded-full bg-indigo-600 text-white font-black flex items-center justify-center text-[11px]">3</div>
                 <p class="font-bold text-slate-800 dark:text-white">Ekskul & Kokurikuler</p>
                 <p class="text-slate-500 dark:text-slate-400 text-[11px]">
-                    Pembina input nilai ekskul; Koordinator projek menilai dimensi capaian P5 (MB, SB, BSH, SAB).
+                    Pembina input nilai <a href="{{ route('rapor_kurnas.extracurriculars') }}" class="text-indigo-600 hover:underline font-semibold">Ekskul</a>; Fasilitator menilai dimensi capaian <a href="{{ route('rapor_kurnas.cocurricular') }}" class="text-indigo-600 hover:underline font-semibold">Projek P5</a>.
                 </p>
             </div>
 
             <!-- Langkah 4 -->
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 space-y-2">
-                <div class="w-6 h-6 rounded-full bg-indigo-600 text-white font-black flex items-center justify-center text-[11px]">4</div>
-                <p class="font-bold text-slate-800 dark:text-white">Rekapitulasi Walas</p>
+            <a href="{{ route('rapor_kurnas.homeroom') }}" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 space-y-2 hover:border-indigo-500 hover:shadow-xs transition block group">
+                <div class="w-6 h-6 rounded-full bg-indigo-600 text-white font-black flex items-center justify-center text-[11px] group-hover:scale-110 transition">4</div>
+                <p class="font-bold text-slate-800 dark:text-white group-hover:text-indigo-600 transition">Rekapitulasi Walas</p>
                 <p class="text-slate-500 dark:text-slate-400 text-[11px]">
                     Wali kelas menarik absensi otomatis, memberi catatan motivasi, dan menentukan kenaikan kelas.
                 </p>
-            </div>
+            </a>
 
             <!-- Langkah 5 -->
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 space-y-2">
-                <div class="w-6 h-6 rounded-full bg-indigo-600 text-white font-black flex items-center justify-center text-[11px]">5</div>
-                <p class="font-bold text-slate-800 dark:text-white">Cetak Rapor & Leger</p>
+            <a href="{{ route('rapor_kurnas.print_hub') }}" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 space-y-2 hover:border-indigo-500 hover:shadow-xs transition block group">
+                <div class="w-6 h-6 rounded-full bg-indigo-600 text-white font-black flex items-center justify-center text-[11px] group-hover:scale-110 transition">5</div>
+                <p class="font-bold text-slate-800 dark:text-white group-hover:text-indigo-600 transition">Cetak Rapor & Leger</p>
                 <p class="text-slate-500 dark:text-slate-400 text-[11px]">
                     Unduh dan cetak buku rapor lengkap, transkrip ijazah, dan lembar leger nilai resmi sekolah.
                 </p>
-            </div>
+            </a>
         </div>
     </div>
 </div>
