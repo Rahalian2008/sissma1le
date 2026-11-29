@@ -615,6 +615,7 @@ Route::middleware('auth')->group(function () {
         // Data Guru beserta Role Akun Loginnya
         Route::get('/teachers/template', [MasterDataController::class, 'teachersTemplate'])->name('teachers.template');
         Route::post('/teachers/import', [MasterDataController::class, 'importTeachers'])->name('teachers.import');
+        Route::post('/teachers/restore-staff', [MasterDataController::class, 'restoreStaff'])->name('teachers.restore_staff');
         Route::get('/teachers', [MasterDataController::class, 'teachers'])->name('teachers');
         Route::post('/teachers', [MasterDataController::class, 'storeTeacher'])->name('teachers.store');
         Route::put('/teachers/{teacher}', [MasterDataController::class, 'updateTeacher'])->name('teachers.update');

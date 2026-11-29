@@ -95,6 +95,10 @@ class EnsureActiveAccountsCommand extends Command
         $reactivatedCount = User::where('is_active', false)->update(['is_active' => true]);
         $this->info("2. Mengaktifkan akun yang non-aktif: {$reactivatedCount} akun berhasil diaktifkan.");
 
+        // 2b. Pastikan Tenaga Kependidikan (TU) dan Satpam / Keamanan hadir lengkap di database
+        $this->info('2b. Memastikan kelengkapan Tenaga Kependidikan (TU) & Satpam / Keamanan...');
+        \App\Services\StaffMasterService::seedOrRestoreStaff();
+
         // 3. Sinkronisasi Akun Guru & Tenaga Kependidikan (Teacher)
         $this->info('3. Memeriksa relasi dan akun untuk seluruh Data Guru & Tenaga Kependidikan...');
         $teachers = Teacher::all();

@@ -15,6 +15,13 @@
             <p class="text-xs text-slate-300 mt-1">Basis data tunggal Guru & PTK: Terhubung otomatis 1-to-1 dengan Adm. Kepegawaian, Buku Induk Pegawai, NIP/Golongan, dan Akun Sistem Login.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
+            <form action="{{ route('master.teachers.restore_staff') }}" method="POST" onsubmit="return confirm('Pulihkan dan sinkronkan data Tenaga Kependidikan (TU) dan Satpam / Keamanan seperti semula?')">
+                @csrf
+                <button type="submit" class="w-full sm:w-auto justify-center px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-xs transition cursor-pointer" title="Adakan kembali data Tenaga Kependidikan (TU) dan Satpam seperti semula">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    Pulihkan Data TU & Satpam
+                </button>
+            </form>
             <button onclick="document.getElementById('importTeacherModal').classList.remove('hidden')" class="w-full sm:w-auto justify-center px-4 py-2.5 bg-teal-600 hover:bg-teal-500 text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-xs transition cursor-pointer">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
                 Impor Guru & Pegawai
@@ -133,9 +140,22 @@
                             <td class="py-3 px-4">
                                 <div class="flex items-center gap-1.5 flex-wrap">
                                     <span class="font-bold text-slate-900 dark:text-white">{{ $t->name }}</span>
-                                    <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider {{ $empType === 'Guru' ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200 dark:border-blue-800' : 'bg-teal-100 text-teal-700 dark:bg-teal-950/80 dark:text-teal-300 border border-teal-200 dark:border-teal-800' }}">
-                                        {{ $empType === 'Guru' ? 'Guru' : 'Tendik / TU' }}
-                                    </span>
+                                    @php
+                                        $isSatpamRow = str_contains(strtolower($empType ?? ''), 'keamanan') || str_contains(strtolower($empType ?? ''), 'satpam') || str_contains(strtolower($posName ?? ''), 'satpam') || str_contains(strtolower($posName ?? ''), 'keamanan') || ($t->user?->role === 'satpam');
+                                    @endphp
+                                    @if($isSatpamRow)
+                                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-700 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                            🛡️ Satpam
+                                        </span>
+                                    @elseif($empType === 'Guru')
+                                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                                            Guru
+                                        </span>
+                                    @else
+                                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-teal-100 text-teal-700 dark:bg-teal-950/80 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                                            Tendik / TU
+                                        </span>
+                                    @endif
                                     <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold {{ $t->gender === 'P' ? 'bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-300' : 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300' }}">
                                         {{ $t->gender === 'P' ? 'P' : 'L' }}
                                     </span>

@@ -921,13 +921,33 @@ class MasterDataController extends Controller
         if ($type === 'guru') {
             $query->where(function ($q) {
                 $q->where('employment_type', 'Guru')
+                    ->orWhereNull('employment_type')
                     ->orWhereHas('user.employee', fn ($eq) => $eq->where('employment_type', 'Guru'));
-            });
+            })->where(function ($q) {
+                $q->where('employment_type', 'not like', '%Satpam%')
+                    ->where('employment_type', 'not like', '%Keamanan%')
+                    ->where('employment_type', 'not like', '%Kependidikan%')
+                    ->where('title', 'not like', '%Kependidikan%')
+                    ->where('position', 'not like', '%Satpam%')
+                    ->where('position', 'not like', '%Keamanan%');
+            })->whereDoesntHave('user', fn ($uq) => $uq->whereIn('role', ['satpam', 'security', 'staff', 'tu']));
         } elseif ($type === 'tendik') {
             $query->where(function ($q) {
-                $q->where('employment_type', '!=', 'Guru')
-                    ->orWhereHas('user.employee', fn ($eq) => $eq->where('employment_type', '!=', 'Guru'));
-            });
+                $q->where('employment_type', 'Tenaga Kependidikan')
+                    ->orWhere('employment_type', 'like', '%Kependidikan%')
+                    ->orWhere('employment_type', 'like', '%TU%')
+                    ->orWhere('title', 'like', '%Kependidikan%')
+                    ->orWhere('title', 'like', '%Tata Usaha%')
+                    ->orWhere('position', 'like', '%Tata Usaha%')
+                    ->orWhere('position', 'like', '%Administrasi%')
+                    ->orWhereHas('user', fn ($uq) => $uq->whereIn('role', ['staff', 'tu', 'operator', 'kepala_administrasi', 'bendahara', 'ta_kesiswaan', 'ta_kepegawaian', 'ta_persuratan', 'ta_sarpras']))
+                    ->orWhereHas('user.employee', fn ($eq) => $eq->where('employment_type', 'Tenaga Kependidikan')->orWhere('employment_type', 'like', '%Kependidikan%'));
+            })->where(function ($q) {
+                $q->where('employment_type', 'not like', '%Satpam%')
+                    ->where('employment_type', 'not like', '%Keamanan%')
+                    ->where('position', 'not like', '%Satpam%')
+                    ->where('position', 'not like', '%Keamanan%');
+            })->whereDoesntHave('user', fn ($uq) => $uq->whereIn('role', ['satpam', 'security']));
         } elseif ($type === 'satpam') {
             $query->where(function ($q) {
                 $q->where('employment_type', 'like', '%Satpam%')
@@ -936,7 +956,8 @@ class MasterDataController extends Controller
                     ->orWhere('position', 'like', '%Keamanan%')
                     ->orWhere('employment_status', 'like', '%Satpam%')
                     ->orWhere('employment_status', 'like', '%Keamanan%')
-                    ->orWhereHas('user', fn ($uq) => $uq->whereJsonContains('roles', 'satpam')->orWhere('role', 'satpam'));
+                    ->orWhereHas('user', fn ($uq) => $uq->whereJsonContains('roles', 'satpam')->orWhere('role', 'satpam'))
+                    ->orWhereHas('user.employee', fn ($eq) => $eq->where('employment_status', 'like', '%Satpam%')->orWhere('position', 'like', '%Satpam%'));
             });
         }
 
@@ -990,8 +1011,6 @@ class MasterDataController extends Controller
         $extracurriculars = Extracurricular::where('is_active', true)->orderBy('name')->get();
 
         $totalPtk = Teacher::count();
-        $totalGuru = Teacher::where('employment_type', 'Guru')->count();
-        $totalTendik = Teacher::where('employment_type', '!=', 'Guru')->count();
         $totalSatpam = Teacher::where(function ($q) {
             $q->where('position', 'like', '%Satpam%')
                 ->orWhere('position', 'like', '%Keamanan%')
@@ -1002,7 +1021,51 @@ class MasterDataController extends Controller
                 ->orWhereHas('user', fn ($uq) => $uq->whereJsonContains('roles', 'satpam')->orWhere('role', 'satpam'));
         })->count();
 
+        $totalTendik = Teacher::where(function ($q) {
+            $q->where('employment_type', 'Tenaga Kependidikan')
+                ->orWhere('employment_type', 'like', '%Kependidikan%')
+                ->orWhere('employment_type', 'like', '%TU%')
+                ->orWhere('title', 'like', '%Kependidikan%')
+                ->orWhere('title', 'like', '%Tata Usaha%')
+                ->orWhere('position', 'like', '%Tata Usaha%')
+                ->orWhere('position', 'like', '%Administrasi%')
+                ->orWhereHas('user', fn ($uq) => $uq->whereIn('role', ['staff', 'tu', 'operator', 'kepala_administrasi', 'bendahara', 'ta_kesiswaan', 'ta_kepegawaian', 'ta_persuratan', 'ta_sarpras']))
+                ->orWhere(function ($s) {
+                    $s->where('employment_type', '!=', 'Guru')->whereNotNull('employment_type');
+                });
+        })->where(function ($q) {
+            $q->where('employment_type', 'not like', '%Satpam%')
+                ->where('employment_type', 'not like', '%Keamanan%')
+                ->where('position', 'not like', '%Satpam%')
+                ->where('position', 'not like', '%Keamanan%');
+        })->whereDoesntHave('user', fn ($uq) => $uq->whereIn('role', ['satpam', 'security']))->count();
+
+        $totalGuru = Teacher::where(function ($q) {
+            $q->where('employment_type', 'Guru')
+                ->orWhereNull('employment_type');
+        })->where(function ($q) {
+            $q->where('employment_type', 'not like', '%Satpam%')
+                ->where('employment_type', 'not like', '%Keamanan%')
+                ->where('employment_type', 'not like', '%Kependidikan%')
+                ->where('title', 'not like', '%Kependidikan%')
+                ->where('position', 'not like', '%Satpam%')
+                ->where('position', 'not like', '%Keamanan%')
+                ->where('position', 'not like', '%Tata Usaha%')
+                ->where('position', 'not like', '%Administrasi%');
+        })->whereDoesntHave('user', fn ($uq) => $uq->whereIn('role', ['satpam', 'security', 'staff', 'tu', 'kepala_administrasi']))->count();
+
         return view('master.teachers', compact('teachers', 'search', 'type', 'status', 'extracurriculars', 'totalPtk', 'totalGuru', 'totalTendik', 'totalSatpam'));
+    }
+
+    /**
+     * Pulihkan dan sinkronkan data Tenaga Kependidikan (TU) dan Satpam / Keamanan
+     */
+    public function restoreStaff(): RedirectResponse
+    {
+        $result = \App\Services\StaffMasterService::seedOrRestoreStaff();
+
+        return redirect()->route('master.teachers')
+            ->with('success', "Berhasil memulihkan & menyinkronkan {$result['tu_count']} Staf Tata Usaha (TU) dan {$result['satpam_count']} Petugas Satpam / Keamanan (Total: {$result['total']} pegawai).");
     }
 
     /**

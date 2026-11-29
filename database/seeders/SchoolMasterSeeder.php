@@ -1110,5 +1110,8 @@ class SchoolMasterSeeder extends Seeder
                 ]
             );
         }
+
+        // 16. Pastikan seluruh Staf Tata Usaha (TU) dan Satpam / Keamanan terisi lengkap
+        \App\Services\StaffMasterService::seedOrRestoreStaff();
     }
 }
