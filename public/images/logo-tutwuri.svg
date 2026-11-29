@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
+  <defs>
+    <radialGradient id="bgGrad" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#1e5ba8" />
+      <stop offset="100%" stop-color="#0b3874" />
+    </radialGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffec8b" />
+      <stop offset="50%" stop-color="#e6b800" />
+      <stop offset="100%" stop-color="#b8860b" />
+    </linearGradient>
+    <linearGradient id="flameGrad" x1="50%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#d9381e" />
+      <stop offset="40%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#fef08a" />
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+
+  <!-- Segilima Biru Dasar Tut Wuri Handayani -->
+  <!-- Pentagon points: Top(250, 25), TopRight(465, 180), BottomRight(380, 445), BottomLeft(120, 445), TopLeft(35, 180) -->
+  <polygon points="250,22 470,182 385,448 115,448 30,182" fill="url(#bgGrad)" stroke="#f1c40f" stroke-width="8" stroke-linejoin="round" filter="url(#shadow)" />
+  <polygon points="250,36 454,185 375,434 125,434 46,185" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.8" />
+
+  <!-- Sayap Kiri dan Kanan (Garuda / Blencong) -->
+  <g fill="url(#goldGrad)" stroke="#8c6d00" stroke-width="1.5">
+    <!-- Sayap Kiri -->
+    <path d="M 250,220 C 230,160 170,140 100,165 C 90,195 110,240 145,260 C 130,265 105,265 85,255 C 80,285 110,320 155,330 C 130,335 105,330 90,320 C 100,355 140,380 200,380 C 220,380 240,370 250,360 Z" />
+    <!-- Bulu-bulu sayap kiri interior detail -->
+    <path d="M 240,240 Q 180,180 120,185 Q 160,230 200,270 Z" fill="#fff" opacity="0.15" />
+    <path d="M 240,280 Q 170,260 115,275 Q 160,310 215,330 Z" fill="#fff" opacity="0.15" />
+
+    <!-- Sayap Kanan -->
+    <path d="M 250,220 C 270,160 330,140 400,165 C 410,195 390,240 355,260 C 370,265 395,265 415,255 C 420,285 390,320 345,330 C 370,335 395,330 410,320 C 400,355 360,380 300,380 C 280,380 260,370 250,360 Z" />
+    <!-- Bulu-bulu sayap kanan interior detail -->
+    <path d="M 260,240 Q 320,180 380,185 Q 340,230 300,270 Z" fill="#fff" opacity="0.15" />
+    <path d="M 260,280 Q 330,260 385,275 Q 340,310 285,330 Z" fill="#fff" opacity="0.15" />
+  </g>
+
+  <!-- Buku Terbuka (Pendidikan dan Pengetahuan) -->
+  <g id="buku" filter="url(#shadow)">
+    <!-- Halaman Kiri -->
+    <path d="M 250,330 C 215,315 170,315 135,325 L 140,370 C 175,360 215,360 250,375 Z" fill="#f8fafc" stroke="#334155" stroke-width="2" />
+    <!-- Halaman Kanan -->
+    <path d="M 250,330 C 285,315 330,315 365,325 L 360,370 C 325,360 285,360 250,375 Z" fill="#f8fafc" stroke="#334155" stroke-width="2" />
+    <!-- Garis Halaman Buku -->
+    <path d="M 155,335 C 185,330 215,330 240,340" stroke="#94a3b8" stroke-width="1.5" fill="none" />
+    <path d="M 155,348 C 185,343 215,343 240,353" stroke="#94a3b8" stroke-width="1.5" fill="none" />
+    <path d="M 260,340 C 285,330 315,330 345,335" stroke="#94a3b8" stroke-width="1.5" fill="none" />
+    <path d="M 260,353 C 285,343 315,343 345,348" stroke="#94a3b8" stroke-width="1.5" fill="none" />
+    <!-- Punggung Buku -->
+    <polygon points="248,328 252,328 252,377 248,377" fill="#cbd5e1" />
+  </g>
+
+  <!-- Belanga / Tempat Api Api Suci (Blencong) -->
+  <g id="belanga">
+    <path d="M 215,305 C 215,325 285,325 285,305 C 280,295 220,295 215,305 Z" fill="url(#goldGrad)" stroke="#b8860b" stroke-width="2" />
+    <ellipse cx="250" cy="302" rx="30" ry="7" fill="#ffec8b" stroke="#b8860b" stroke-width="1.5" />
+  </g>
+
+  <!-- Lidah Api Menyala (Semangat yang Berkobar) -->
+  <g id="api" filter="url(#shadow)">
+    <!-- Api Luar Merah/Orange -->
+    <path d="M 250,110 C 275,155 295,195 280,245 C 275,265 260,285 250,300 C 240,285 225,265 220,245 C 205,195 225,155 250,110 Z" fill="url(#flameGrad)" />
+    <!-- Percikan Api Kiri & Kanan -->
+    <path d="M 235,170 C 210,195 200,230 220,265 C 210,245 215,210 235,170 Z" fill="#ea580c" opacity="0.9" />
+    <path d="M 265,170 C 290,195 300,230 280,265 C 290,245 285,210 265,170 Z" fill="#ea580c" opacity="0.9" />
+    <!-- Inti Api Kuning Terang -->
+    <path d="M 250,150 C 263,180 270,215 260,255 C 256,270 252,285 250,295 C 248,285 244,270 240,255 C 230,215 237,180 250,150 Z" fill="#fef08a" />
+  </g>
+
+  <!-- Pita Semboyan Bawah -->
+  <g id="pita">
+    <!-- Ekor Pita Kiri -->
+    <polygon points="75,420 120,405 115,445 65,445" fill="#ca8a04" stroke="#854d0e" stroke-width="1.5" />
+    <!-- Ekor Pita Kanan -->
+    <polygon points="425,420 380,405 385,445 435,445" fill="#ca8a04" stroke="#854d0e" stroke-width="1.5" />
+    <!-- Badan Pita Utama -->
+    <path d="M 95,415 Q 250,390 405,415 L 400,450 Q 250,425 100,450 Z" fill="url(#goldGrad)" stroke="#854d0e" stroke-width="2" filter="url(#shadow)" />
+    <!-- Teks TUT WURI HANDAYANI -->
+    <path id="textPath" d="M 105,440 Q 250,412 395,440" fill="none" stroke="none" />
+    <text font-family="'Arial Black', Arial, sans-serif" font-weight="900" font-size="20" fill="#0b2447" letter-spacing="3.5">
+      <textPath href="#textPath" startOffset="50%" text-anchor="middle">
+        TUT WURI HANDAYANI
+      </textPath>
+    </text>
+  </g>
+</svg>

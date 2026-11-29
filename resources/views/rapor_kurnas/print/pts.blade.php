@@ -23,47 +23,6 @@
             max-width: 185mm;
             margin: 0 auto;
         }
-        .kop-table {
-            width: 100%;
-            border-bottom: 3px double #000;
-            padding-bottom: 6px;
-            margin-bottom: 12px;
-        }
-        .kop-table td {
-            vertical-align: middle;
-        }
-        .kop-logo {
-            width: 75px;
-            text-align: center;
-        }
-        .kop-logo img {
-            max-width: 70px;
-            max-height: 70px;
-        }
-        .kop-text {
-            text-align: center;
-        }
-        .kop-text .instansi-1 {
-            font-size: 11pt;
-            font-weight: bold;
-            text-transform: uppercase;
-        }
-        .kop-text .instansi-2 {
-            font-size: 13pt;
-            font-weight: bold;
-            text-transform: uppercase;
-        }
-        .kop-text .instansi-3 {
-            font-size: 15pt;
-            font-weight: bold;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        .kop-text .alamat {
-            font-size: 8.5pt;
-            font-style: italic;
-            margin-top: 2px;
-        }
         .judul-rapor {
             text-align: center;
             font-weight: bold;
@@ -135,27 +94,8 @@
     </div>
 
     <div class="page">
-        <!-- Kop Surat Sekolah -->
-        <table class="kop-table">
-            <tr>
-                <td class="kop-logo">
-                    @if($identity->logo_path && file_exists(public_path('storage/' . $identity->logo_path)))
-                        <img src="{{ asset('storage/' . $identity->logo_path) }}" alt="Logo">
-                    @else
-                        <div style="width: 60px; height: 60px; border: 1px dashed #999; display: flex; align-items: center; justify-content: center; font-size: 8pt; margin: auto;">LOGO</div>
-                    @endif
-                </td>
-                <td class="kop-text">
-                    <div class="instansi-1">Pemerintah Daerah Provinsi Jawa Barat</div>
-                    <div class="instansi-2">Dinas Pendidikan - Cabang Dinas Pendidikan Wilayah V</div>
-                    <div class="instansi-3">{{ $identity->name ?: 'SMA NEGERI 1 LENGKONG' }}</div>
-                    <div class="alamat">{{ $identity->address ?: 'Jalan Raya Tegalega, Lengkong, Sukabumi' }} | NPSN: {{ $identity->npsn ?: '20202265' }}</div>
-                </td>
-            </tr>
-        </table>
-
-        <div class="judul-rapor">
-            Laporan Hasil Asesmen Tengah Semester (PTS/STS)
+        <div class="judul-rapor" style="margin-top: 10px; margin-bottom: 15px;">
+            LAPORAN HASIL ASESMEN TENGAH SEMESTER (PTS/STS)
         </div>
 
         <!-- Identitas Siswa -->
@@ -275,5 +215,14 @@
             </tr>
         </table>
     </div>
+
+    <script>
+        document.addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+                e.preventDefault();
+                window.print();
+            }
+        });
+    </script>
 </body>
 </html>

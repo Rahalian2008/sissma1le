@@ -3691,7 +3691,7 @@
     <script>
         // Slide Deck State
         const TOTAL_SLIDES = 16;
-        const SLIDE_DURATION = 18; // 18 seconds per slide
+        const SLIDE_DURATION = 5; // 5 detik per slide (otomatis update sesuai instruksi)
         let currentSlideIdx = 0;
         let slideRemainingTime = SLIDE_DURATION;
         let isPaused = false;
@@ -3769,7 +3769,7 @@
                     if (!isPaused) {
                         nextStaffPage();
                     }
-                }, 3600); // cycle sub-page briskly every 3.6s while on staff slide
+                }, 2500); // cycle sub-page briskly every 2.5s while on staff slide
             }
         }
 
@@ -3819,7 +3819,7 @@
                     if (!isPaused) {
                         nextExtraPage();
                     }
-                }, 4500); // cycle ekskul page every 4.5s while on ekskul slide
+                }, 2500); // cycle ekskul page every 2.5s while on ekskul slide
             }
         }
 
@@ -3869,7 +3869,7 @@
                     if (!isPaused) {
                         nextRombelPage();
                     }
-                }, 4500); // cycle rombel page every 4.5s while on rombel slide
+                }, 2500); // cycle rombel page every 2.5s while on rombel slide
             }
         }
 
@@ -4301,11 +4301,14 @@
             el.innerHTML = items.map(templateFn).join('');
         }
 
-        // Auto Poll every 20s
-        setInterval(fetchKioskData, 20000);
+        // Auto Poll every 5 seconds (Ambil data live terbaru dari semua aplikasi SIS-SMA1LE per 5 detik)
+        setInterval(fetchKioskData, 5000);
 
         // Run on load
-        document.addEventListener('DOMContentLoaded', initSlideDeck);
+        document.addEventListener('DOMContentLoaded', () => {
+            initSlideDeck();
+            setTimeout(fetchKioskData, 1000);
+        });
     </script>
 </body>
 </html>

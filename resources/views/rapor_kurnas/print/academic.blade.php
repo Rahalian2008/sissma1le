@@ -23,49 +23,6 @@
             max-width: 185mm;
             margin: 0 auto;
         }
-        /* Kop Dinas */
-        .kop-table {
-            width: 100%;
-            border-bottom: 3px double #000;
-            padding-bottom: 6px;
-            margin-bottom: 12px;
-        }
-        .kop-table td {
-            vertical-align: middle;
-        }
-        .kop-logo {
-            width: 75px;
-            text-align: center;
-        }
-        .kop-logo img {
-            width: 65px;
-            height: auto;
-        }
-        .kop-text {
-            text-align: center;
-        }
-        .kop-text h4 {
-            margin: 0;
-            font-size: 11pt;
-            font-weight: bold;
-            letter-spacing: 0.5px;
-        }
-        .kop-text h3 {
-            margin: 1px 0;
-            font-size: 12pt;
-            font-weight: bold;
-            letter-spacing: 0.5px;
-        }
-        .kop-text h2 {
-            margin: 2px 0;
-            font-size: 14pt;
-            font-weight: bold;
-            letter-spacing: 1px;
-        }
-        .kop-text p {
-            margin: 0;
-            font-size: 8.5pt;
-        }
 
         /* Identity Bar */
         .id-table {
@@ -168,42 +125,22 @@
 </head>
 <body>
     <!-- Floating Toolbar -->
-    <div class="no-print" style="position: fixed; top: 15px; right: 15px; z-index: 9999; display: flex; gap: 8px; background: rgba(255,255,255,0.9); padding: 8px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.15);">
-        <button onclick="window.print()" style="background: #4f46e5; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">
+    <div class="no-print" style="position: fixed; top: 15px; right: 15px; z-index: 9999; display: flex; gap: 8px; background: rgba(255,255,255,0.95); padding: 8px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.15);">
+        <button type="button" onclick="window.print()" style="background: #4f46e5; color: #fff; border: none; padding: 10px 18px; border-radius: 6px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 6px rgba(79,70,229,0.3); font-size: 13px;">
             🖨️ Cetak / Simpan PDF
         </button>
-        <button onclick="window.close()" style="background: #e2e8f0; color: #1e293b; border: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer;">
+        <button type="button" onclick="window.close()" style="background: #e2e8f0; color: #1e293b; border: none; padding: 10px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px;">
             ✕ Tutup
         </button>
     </div>
 
     <div class="page">
-        <!-- KOP SEKOLAH DINAS RESMI -->
-        <table class="kop-table">
-            <tr>
-                <td class="kop-logo">
-                    <img src="{{ asset('images/logo-jabar.png') }}" onerror="this.src='{{ asset('images/logo-sma1.png') }}'" alt="Logo Pemda">
-                </td>
-                <td class="kop-text">
-                    <h4>PEMERINTAH DAERAH PROVINSI JAWA BARAT</h4>
-                    <h3>DINAS PENDIDIKAN</h3>
-                    <h4>CABANG DINAS PENDIDIKAN WILAYAH V</h4>
-                    <h2>SMA NEGERI 1 LENGKONG</h2>
-                    <p>Jl. Raya Tegallega Kec. Lengkong Kabupaten Sukabumi</p>
-                    <p>Email: sman1lengkong@gmail.com | Website: https://sman1lengkong.school</p>
-                </td>
-                <td class="kop-logo">
-                    <img src="{{ asset('images/logo-sma1.png') }}" onerror="this.src='{{ asset('images/logo-jabar.png') }}'" alt="Logo Sekolah">
-                </td>
-            </tr>
-        </table>
-
         <!-- IDENTITAS LAPORAN -->
-        <div style="text-align: center; margin-bottom: 10px;">
-            <h3 style="margin: 0; font-size: 12pt; font-weight: bold; text-decoration: underline;">
+        <div style="text-align: center; margin-bottom: 15px; margin-top: 5px;">
+            <h2 style="margin: 0; font-size: 13pt; font-weight: bold; text-decoration: underline; letter-spacing: 0.5px;">
                 LAPORAN HASIL BELAJAR (RAPOR)
-            </h3>
-            <p style="margin: 2px 0 0 0; font-size: 9.5pt;">KURIKULUM NASIONAL / MERDEKA</p>
+            </h2>
+            <p style="margin: 3px 0 0 0; font-size: 10pt; font-weight: bold;">KURIKULUM NASIONAL / KURIKULUM MERDEKA</p>
         </div>
 
         <table class="id-table">
@@ -226,7 +163,7 @@
             <tr>
                 <td>Nama Sekolah</td>
                 <td>:</td>
-                <td>SMA Negeri 1 Lengkong</td>
+                <td><strong>SMA NEGERI 1 LENGKONG</strong></td>
                 <td>Tahun Pelajaran</td>
                 <td>:</td>
                 <td>{{ $setting->academicYear->name ?? '2025/2026' }}</td>
@@ -443,6 +380,15 @@
             </tr>
         </table>
     </div>
+
+    <script>
+        document.addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+                e.preventDefault();
+                window.print();
+            }
+        });
+    </script>
 </body>
 </html>
 

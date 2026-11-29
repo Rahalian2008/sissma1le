@@ -1068,12 +1068,16 @@ class RaporKurnasController extends Controller
     /**
      * 7. Pusat Cetak Rapor (Print Hub)
      */
-    public function printHub(Request $request): View
+    public function printHub(Request $request): View|RedirectResponse
     {
         $setting = $this->getActiveSetting();
         $user = Auth::user();
         $isCurriculum = $this->isCurriculumAdmin($user);
         $isHomeroom = $this->isHomeroomTeacher($user);
+
+        if (! $isCurriculum && ! $isHomeroom) {
+            abort(403, 'Akses menu Cetak Rapor hanya untuk Wali Kelas dan Tim Manajemen Kurikulum.');
+        }
 
         if (! $isCurriculum && $isHomeroom && $user && $user->teacher) {
             $myClass = SchoolClass::where('homeroom_teacher_id', $user->teacher->id)->first();

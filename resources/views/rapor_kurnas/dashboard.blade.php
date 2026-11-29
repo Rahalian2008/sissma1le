@@ -65,9 +65,11 @@
                     </a>
                 @endif
 
-                <a href="{{ route('rapor_kurnas.print_hub') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-indigo-600/30 transition">
-                    <span>🖨️ Cetak Rapor</span>
-                </a>
+                @if($canManage || $isHomeroom)
+                    <a href="{{ route('rapor_kurnas.print_hub') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-indigo-600/30 transition">
+                        <span>🖨️ Cetak Rapor</span>
+                    </a>
+                @endif
             </div>
         </div>
     </div>
@@ -382,27 +384,48 @@
                 </div>
             @endif
 
-            <!-- Kartu 3: Cetak Rapor Resmi & Leger -->
-            <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
-                <div class="space-y-3">
-                    <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl">
-                        🖨️
+            <!-- Kartu 3: Cetak Rapor Resmi & Leger (Hanya Admin / Wali Kelas) -->
+            @if($canManage || $isHomeroom)
+                <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
+                    <div class="space-y-3">
+                        <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl">
+                            🖨️
+                        </div>
+                        <h2 class="text-lg font-bold text-slate-800 dark:text-white">Pusat Cetak & Leger Nilai</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                            Cetak Sampul, Data Peserta Didik, Rapor Akademik, Rapor Kokurikuler (P5), serta Unduh Leger Nilai Kelas format standar dinas Kemendikbudristek.
+                        </p>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-700">
+                            Format dinas: Tanda tangan Kepala Sekolah di posisi <strong>KIRI</strong>, Wali Kelas di posisi <strong>KANAN</strong>.
+                        </div>
                     </div>
-                    <h2 class="text-lg font-bold text-slate-800 dark:text-white">Pusat Cetak & Leger Nilai</h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                        Cetak Sampul, Data Peserta Didik, Rapor Akademik, Rapor Kokurikuler (P5), serta Unduh Leger Nilai Kelas format standar dinas Kemendikbudristek.
-                    </p>
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-700">
-                        Format dinas: Tanda tangan Kepala Sekolah di posisi <strong>KIRI</strong>, Wali Kelas di posisi <strong>KANAN</strong>.
+                    <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
+                        <a href="{{ route('rapor_kurnas.print_hub') }}" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition">
+                            <span>Buka Pusat Cetak Rapor</span>
+                            <span>→</span>
+                        </a>
                     </div>
                 </div>
-                <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
-                    <a href="{{ route('rapor_kurnas.print_hub') }}" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition">
-                        <span>Buka Pusat Cetak Rapor</span>
-                        <span>→</span>
-                    </a>
+            @else
+                <!-- Kartu 3 untuk Guru Mapel: Projek P5 / Kokurikuler -->
+                <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
+                    <div class="space-y-3">
+                        <div class="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center text-xl">
+                            🌟
+                        </div>
+                        <h2 class="text-lg font-bold text-slate-800 dark:text-white">Projek Penguatan P5</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                            Input penilaian projek kokurikuler Profil Pelajar Pancasila sesuai tema dan dimensi yang dikoordinir tim fasilitator sekolah.
+                        </p>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
+                        <a href="{{ route('rapor_kurnas.cocurricular') }}" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition">
+                            <span>Buka Projek P5</span>
+                            <span>→</span>
+                        </a>
+                    </div>
                 </div>
-            </div>
+            @endif
         @endif
     </div>
 

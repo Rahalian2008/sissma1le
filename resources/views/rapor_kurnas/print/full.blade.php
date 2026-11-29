@@ -28,11 +28,11 @@
     </style>
 </head>
 <body>
-    <div class="no-print" style="position: fixed; top: 15px; right: 15px; z-index: 9999; display: flex; gap: 8px; background: rgba(255,255,255,0.9); padding: 8px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.15);">
-        <button onclick="window.print()" style="background: #4f46e5; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer;">
+    <div class="no-print" style="position: fixed; top: 15px; right: 15px; z-index: 9999; display: flex; gap: 8px; background: rgba(255,255,255,0.95); padding: 8px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.15);">
+        <button type="button" onclick="window.print()" style="background: #4f46e5; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 6px rgba(79,70,229,0.3); font-size: 13px;">
             🖨️ Cetak Semua Halaman (1 Paket Buku Rapor)
         </button>
-        <button onclick="window.close()" style="background: #e2e8f0; color: #1e293b; border: none; padding: 10px 15px; border-radius: 6px; font-weight: bold; cursor: pointer;">
+        <button type="button" onclick="window.close()" style="background: #e2e8f0; color: #1e293b; border: none; padding: 10px 15px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px;">
             ✕ Tutup
         </button>
     </div>
@@ -45,7 +45,7 @@
             <h3 style="margin-top: 10px; font-size: 11pt; font-weight: normal;">KURIKULUM NASIONAL / KURIKULUM MERDEKA</h3>
 
             <div style="margin: 25mm 0;">
-                <img src="{{ asset('images/logo-tutwuri.png') }}" onerror="this.src='{{ asset('images/logo-sma1.png') }}'" style="width: 125px; height: auto;">
+                <img src="{{ asset('images/logo-tutwuri.svg') }}" onerror="this.onerror=null; this.src='{{ asset('images/logo-tutwuri.png') }}';" style="width: 135px; height: auto;" alt="Logo Tut Wuri Handayani">
             </div>
 
             <p style="font-size: 12pt; margin: 4px 0;">Nama Peserta Didik:</p>
@@ -155,6 +155,15 @@
     <div style="padding: 5mm;">
         @include('rapor_kurnas.print.cocurricular_content')
     </div>
+
+    <script>
+        document.addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+                e.preventDefault();
+                window.print();
+            }
+        });
+    </script>
 </body>
 </html>
 

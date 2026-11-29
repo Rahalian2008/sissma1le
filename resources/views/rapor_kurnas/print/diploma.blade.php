@@ -17,12 +17,6 @@
             margin: 0;
             padding: 0;
         }
-        .kop-table {
-            width: 100%;
-            border-bottom: 3px double #000;
-            padding-bottom: 6px;
-            margin-bottom: 12px;
-        }
         .title {
             text-align: center;
             font-size: 13pt;
@@ -75,33 +69,14 @@
 
     <!-- Tombol Cetak Browser -->
     <div class="no-print">
-        <button onclick="window.print()" style="padding: 8px 16px; background-color: #4f46e5; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;">
+        <button type="button" onclick="window.print()" style="padding: 8px 16px; background-color: #4f46e5; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 6px rgba(79,70,229,0.3);">
             🖨️ Cetak Transkrip Ijazah (A4)
         </button>
     </div>
 
-    <!-- KOP RESMI DINAS PENDIDIKAN JAWA BARAT -->
-    <table class="kop-table">
-        <tr>
-            <td style="width: 75px; text-align: center;">
-                <img src="{{ asset('images/logo-jabar.png') }}" onerror="this.src='{{ asset('images/logo-sma1.png') }}'" style="width: 65px; height: auto;">
-            </td>
-            <td style="text-align: center;">
-                <h4 style="margin: 0; font-size: 11pt; font-weight: bold;">PEMERINTAH DAERAH PROVINSI JAWA BARAT</h4>
-                <h3 style="margin: 1px 0; font-size: 12pt; font-weight: bold;">DINAS PENDIDIKAN</h3>
-                <h4 style="margin: 0; font-size: 11pt; font-weight: bold;">CABANG DINAS PENDIDIKAN WILAYAH V</h4>
-                <h2 style="margin: 2px 0; font-size: 14pt; font-weight: bold;">SMA NEGERI 1 LENGKONG</h2>
-                <p style="margin: 0; font-size: 8.5pt;">Jl. Raya Tegallega Kec. Lengkong Kabupaten Sukabumi</p>
-                <p style="margin: 0; font-size: 8.5pt;">Email: sman1lengkong@gmail.com | Website: https://sman1lengkong.school</p>
-            </td>
-            <td style="width: 75px; text-align: center;">
-                <img src="{{ asset('images/logo-sma1.png') }}" onerror="this.src='{{ asset('images/logo-jabar.png') }}'" style="width: 65px; height: auto;">
-            </td>
-        </tr>
-    </table>
-
     <!-- JUDUL DOKUMEN -->
-    <div class="title">TRANSKRIP NILAI IJAZAH SMA</div>
+    <div class="title" style="margin-top: 15px;">TRANSKRIP NILAI IJAZAH SMA</div>
+    <div style="text-align: center; font-size: 11pt; font-weight: bold; margin-top: 2px; margin-bottom: 4px;">SMA NEGERI 1 LENGKONG</div>
     <div class="subtitle">NOMOR: {{ $transcript->transcript_number ?? '421.3/TR-001/SMA1LE/'.date('Y') }}</div>
 
     <!-- DATA IDENTITAS PESERTA DIDIK -->
@@ -134,7 +109,7 @@
         <tr>
             <td>Satuan Pendidikan Asal</td>
             <td>:</td>
-            <td>SMA Negeri 1 Lengkong</td>
+            <td><strong>SMA NEGERI 1 LENGKONG</strong></td>
         </tr>
     </table>
 
@@ -264,6 +239,14 @@
         </tr>
     </table>
 
+    <script>
+        document.addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+                e.preventDefault();
+                window.print();
+            }
+        });
+    </script>
 </body>
 </html>
 

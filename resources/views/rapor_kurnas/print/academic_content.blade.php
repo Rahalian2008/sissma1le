@@ -1,29 +1,9 @@
-<!-- KOP SEKOLAH DINAS RESMI -->
-<table class="kop-table" style="width: 100%; border-bottom: 3px double #000; padding-bottom: 6px; margin-bottom: 12px;">
-    <tr>
-        <td style="width: 75px; text-align: center;">
-            <img src="{{ asset('images/logo-jabar.png') }}" onerror="this.src='{{ asset('images/logo-sma1.png') }}'" style="width: 65px; height: auto;">
-        </td>
-        <td style="text-align: center;">
-            <h4 style="margin: 0; font-size: 11pt; font-weight: bold;">PEMERINTAH DAERAH PROVINSI JAWA BARAT</h4>
-            <h3 style="margin: 1px 0; font-size: 12pt; font-weight: bold;">DINAS PENDIDIKAN</h3>
-            <h4 style="margin: 0; font-size: 11pt; font-weight: bold;">CABANG DINAS PENDIDIKAN WILAYAH V</h4>
-            <h2 style="margin: 2px 0; font-size: 14pt; font-weight: bold;">SMA NEGERI 1 LENGKONG</h2>
-            <p style="margin: 0; font-size: 8.5pt;">Jl. Raya Tegallega Kec. Lengkong Kabupaten Sukabumi</p>
-            <p style="margin: 0; font-size: 8.5pt;">Email: sman1lengkong@gmail.com | Website: https://sman1lengkong.school</p>
-        </td>
-        <td style="width: 75px; text-align: center;">
-            <img src="{{ asset('images/logo-sma1.png') }}" onerror="this.src='{{ asset('images/logo-jabar.png') }}'" style="width: 65px; height: auto;">
-        </td>
-    </tr>
-</table>
-
 <!-- IDENTITAS LAPORAN -->
-<div style="text-align: center; margin-bottom: 10px;">
-    <h3 style="margin: 0; font-size: 12pt; font-weight: bold; text-decoration: underline;">
+<div style="text-align: center; margin-bottom: 15px; margin-top: 5px;">
+    <h2 style="margin: 0; font-size: 13pt; font-weight: bold; text-decoration: underline; letter-spacing: 0.5px;">
         LAPORAN HASIL BELAJAR (RAPOR)
-    </h3>
-    <p style="margin: 2px 0 0 0; font-size: 9.5pt;">KURIKULUM NASIONAL / MERDEKA</p>
+    </h2>
+    <p style="margin: 3px 0 0 0; font-size: 10pt; font-weight: bold;">KURIKULUM NASIONAL / MERDEKA</p>
 </div>
 
 <table style="width: 100%; margin-bottom: 12px; font-size: 9.5pt;">
@@ -46,7 +26,7 @@
     <tr>
         <td>Nama Sekolah</td>
         <td>:</td>
-        <td>SMA Negeri 1 Lengkong</td>
+        <td><strong>SMA NEGERI 1 LENGKONG</strong></td>
         <td>Tahun Pelajaran</td>
         <td>:</td>
         <td>{{ $setting->academicYear->name ?? '2025/2026' }}</td>
