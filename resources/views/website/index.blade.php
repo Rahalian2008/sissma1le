@@ -193,7 +193,7 @@
     <div id="sticky-header-wrapper" class="sticky top-0 z-50 w-full transition-all duration-300 shadow-md bg-gradient-to-r from-indigo-700 via-indigo-600 to-blue-700 dark:from-slate-950 dark:via-indigo-950 dark:to-slate-950">
         <!-- 1. TOP ANNOUNCEMENT TICKER (Rapih, Fleksibel, Responsif & Tidak Terpotong) -->
         <aside aria-label="Pengumuman Resmi Sekolah" class="w-full bg-gradient-to-r from-indigo-700/95 via-indigo-600/95 to-blue-700/95 dark:from-indigo-950/95 dark:via-slate-900/95 dark:to-indigo-950/95 backdrop-blur-md text-white py-1.5 sm:py-2 shadow-xs border-b border-indigo-500/30 dark:border-indigo-900/50 pt-[env(safe-area-inset-top,0px)]">
-            <div class="w-full max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar scroll-smooth">
+            <div class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
                 
                 <!-- Left: Identitas Resmi & Info Sekolah (Adaptif Tanpa Terpotong Teks) -->
                 <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -276,7 +276,7 @@
 
         <!-- 2. FLOATING HEADER / NAVBAR -->
         <header id="main-header" class="w-full transition-all duration-300 glass-nav border-b border-slate-200/70 dark:border-slate-800/80 shadow-xs">
-        <div class="w-full max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3 sm:gap-4">
+        <div class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
             
             <!-- Left: School Brand Identity -->
             <div class="flex-1 flex items-center justify-start min-w-0">
@@ -418,7 +418,7 @@
             };
         @endphp
         <div class="w-full bg-slate-100/95 dark:bg-slate-900/95 border-t border-slate-200/80 dark:border-slate-800/80 backdrop-blur-md shadow-xs select-none">
-            <div class="w-full max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 py-1.5 sm:py-2 flex items-center gap-2 sm:gap-3">
+            <div class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 sm:py-2 flex items-center gap-2 sm:gap-3">
                 <div class="shrink-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-lg sm:rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 text-white font-black text-[9px] sm:text-[11px] shadow-sm uppercase tracking-wider select-none">
                     <span class="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-white animate-pulse"></span>
                     <span>{{ $runningBadge }}</span>
