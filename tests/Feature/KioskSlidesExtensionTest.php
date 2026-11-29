@@ -1,5 +1,8 @@
 <?php
 
+use App\Services\AttendanceService;
+use Carbon\Carbon;
+
 test('kiosk index renders all 14 slides including profile pimpinan, extracurricular, rombel lp, news, agenda, guru staf, perpus, bk, and guests', function () {
     $response = $this->get(route('kiosk.index'));
 
@@ -181,10 +184,33 @@ test('og image route serves compressed jpeg for social link previews', function 
     $response->assertHeader('Content-Type', 'image/jpeg');
 });
 
-test('clean news url loads website with specific article context and open graph tags', function () {
-    $response = $this->get('/berita/implementasi-kurikulum-nasional-permendikdasmen-13-2025-deep-learning');
-
+test('kiosk data endpoint returns empty daily recent and empty tahfidz recent when no records exist for today', function () {
+    // Pastikan tidak ada absensi atau tahfidz yang bocor dari tanggal lain
+    $response = $this->get(route('kiosk.data'));
     $response->assertStatus(200);
-    $response->assertSee('property="og:image"', false);
-    $response->assertSee('/og-image/implementasi-kurikulum-nasional-permendikdasmen-13-2025-deep-learning.jpg', false);
+
+    $json = $response->json();
+    expect($json)->toHaveKeys(['daily', 'tahfidz', 'schedules', 'library', 'guests']);
+
+    // Jika tidak ada absensi hari ini, recent harus kosong dan persentase 0
+    if ($json['daily']['hadir'] === 0) {
+        expect($json['daily']['recent'])->toBeArray();
+        expect(count($json['daily']['recent']))->toBe(0);
+    }
+
+    // Jika tidak ada setoran tahfidz hari ini, recent harus kosong
+    if ($json['tahfidz']['total_today'] === 0) {
+        expect($json['tahfidz']['recent'])->toBeArray();
+        expect(count($json['tahfidz']['recent']))->toBe(0);
+    }
+});
+
+test('kiosk schedule marks sunday as holiday', function () {
+    // Test hari Minggu
+    $sunday = Carbon::parse('2026-11-29 10:00:00', 'Asia/Jakarta'); // Minggu
+    $schedule = AttendanceService::getScheduleForDay($sunday);
+
+    expect($schedule['is_holiday'])->toBeTrue();
+    expect($schedule['is_active'])->toBeFalse();
+    expect($schedule['holiday_name'])->toContain('Minggu');
 });

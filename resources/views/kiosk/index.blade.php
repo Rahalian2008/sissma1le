@@ -1354,7 +1354,7 @@
                             </div>
                         </div>
 
-                        <div class="flex-1 min-h-0 overflow-hidden relative">
+                        <div id="libraryRecentVisitors" class="flex-1 min-h-0 overflow-hidden relative">
                             @if(!empty($data['library']['recent_visitors']) && count($data['library']['recent_visitors']) > 0)
                                 <div class="animate-vertical-ticker-slow w-full space-y-1.5 pt-2">
                                     @for($copyLib = 0; $copyLib < 2; $copyLib++)
@@ -1693,8 +1693,8 @@
                                 <span class="text-base">⏰</span>
                                 <span class="text-xs font-bold text-white uppercase tracking-wider">Jadwal Presensi &amp; Jam Bel Hari Ini</span>
                             </div>
-                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold {{ ($data['schedules']['presensi_utama']['is_holiday'] ?? false) ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300' }}">
-                                {{ ($data['schedules']['presensi_utama']['is_holiday'] ?? false) ? 'HARI LIBUR' : 'HARI AKTIF SEKOLAH' }}
+                            <span id="kioskScheduleStatusBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold {{ ($data['schedules']['presensi_utama']['is_holiday'] ?? false) ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' }}">
+                                {{ ($data['schedules']['presensi_utama']['is_holiday'] ?? false) ? (($data['schedules']['presensi_utama']['holiday_name'] ?? null) ? 'HARI LIBUR: ' . $data['schedules']['presensi_utama']['holiday_name'] : 'HARI LIBUR') : 'HARI AKTIF SEKOLAH' }}
                             </span>
                         </div>
 
@@ -3026,7 +3026,7 @@
                         </div>
 
                         <!-- Continuous Upward Ticker for LMS Journals -->
-                        <div class="flex-1 min-h-0 overflow-hidden relative bg-slate-950/40 rounded-xl p-2 border border-white/5">
+                        <div id="liveKbmContainer" class="flex-1 min-h-0 overflow-hidden relative bg-slate-950/40 rounded-xl p-2 border border-white/5">
                             @if(!empty($data['live_kbm']) && count($data['live_kbm']) > 0)
                                 <div class="animate-vertical-ticker-slow w-full space-y-1.5">
                                     @for($copyKbm = 0; $copyKbm < 2; $copyKbm++)
@@ -3435,7 +3435,7 @@
                         </span>
                     </div>
 
-                    <div class="flex-1 min-h-0 overflow-hidden relative">
+                    <div id="scholarshipsRecentLogs" class="flex-1 min-h-0 overflow-hidden relative">
                         @if(!empty($data['scholarships']['recent']) && count($data['scholarships']['recent']) > 0)
                             <div class="animate-vertical-ticker-slow w-full space-y-2 pt-2.5">
                                 @for($copySch = 0; $copySch < 2; $copySch++)
@@ -3629,7 +3629,7 @@
                         </span>
                     </div>
 
-                    <div class="flex-1 min-h-0 overflow-hidden relative">
+                    <div id="guestRecentLogs" class="flex-1 min-h-0 overflow-hidden relative">
                         @if(!empty($data['guests']['recent']) && count($data['guests']['recent']) > 0)
                             <div class="animate-vertical-ticker-slow w-full space-y-2 pt-2.5">
                                 @for($copyGuest = 0; $copyGuest < 2; $copyGuest++)
@@ -4143,23 +4143,102 @@
                             logsEl.innerHTML = cardsHtml;
                         }
                     }
+                    // Update Schedule Status Badge (Hari Aktif vs Hari Libur)
+                    const badgeEl = document.getElementById('kioskScheduleStatusBadge');
+                    if (badgeEl && d.schedules?.presensi_utama) {
+                        const isHol = Boolean(d.schedules.presensi_utama.is_holiday);
+                        const holName = d.schedules.presensi_utama.holiday_name;
+                        if (isHol) {
+                            badgeEl.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30';
+                            badgeEl.textContent = holName ? `HARI LIBUR: ${holName}` : 'HARI LIBUR';
+                        } else {
+                            badgeEl.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+                            badgeEl.textContent = 'HARI AKTIF SEKOLAH';
+                        }
+                    }
                 }
 
-                // 2. Update Worship Stats
+                // 2. Update Worship Stats & Live Attendance Tickers
                 if (d.dhuha) {
                     const dhTot = document.getElementById('dhuhaTotalToday');
                     if (dhTot) dhTot.textContent = d.dhuha.total_today;
                     updateStatusBadge('dhuhaStatusBadge', d.dhuha.is_open);
+
+                    const dhLogs = document.getElementById('dhuhaRecentLogs');
+                    if (dhLogs) {
+                        const items = d.dhuha.recent || [];
+                        if (items.length === 0) {
+                            dhLogs.innerHTML = '<div class="h-full flex items-center justify-center text-slate-400 text-xs italic py-4">Belum ada jamaah dhuha yang tercatat hari ini.</div>';
+                        } else {
+                            const renderDhCard = dw => `
+                                <div class="text-[11px] sm:text-xs flex items-center justify-between text-slate-200 bg-slate-900/80 border border-white/5 px-2.5 py-1.5 rounded-xl hover:border-teal-500/40 transition shadow-2xs">
+                                    <span class="truncate mr-2 font-medium">${dw.name} <span class="text-teal-400 font-bold">(${dw.class})</span></span>
+                                    <span class="font-mono text-teal-300 font-bold shrink-0 text-[10px] bg-teal-950/60 px-2 py-0.5 rounded border border-teal-500/20">${dw.time} WIB</span>
+                                </div>
+                            `;
+                            let cardsHtml = items.map(renderDhCard).join('');
+                            dhLogs.innerHTML = `
+                                <div class="animate-vertical-ticker-slow w-full space-y-1.5">
+                                    <div class="space-y-1.5 pb-1.5">${cardsHtml}</div>
+                                    ${items.length > 2 ? `<div class="space-y-1.5 pb-1.5">${cardsHtml}</div>` : ''}
+                                </div>
+                            `;
+                        }
+                    }
                 }
                 if (d.dzuhur) {
                     const dzTot = document.getElementById('dzuhurTotalToday');
                     if (dzTot) dzTot.textContent = d.dzuhur.total_today;
                     updateStatusBadge('dzuhurStatusBadge', d.dzuhur.is_open);
+
+                    const dzLogs = document.getElementById('dzuhurRecentLogs');
+                    if (dzLogs) {
+                        const items = d.dzuhur.recent || [];
+                        if (items.length === 0) {
+                            dzLogs.innerHTML = '<div class="h-full flex items-center justify-center text-slate-400 text-xs italic py-4">Belum ada jamaah dzuhur yang tercatat hari ini.</div>';
+                        } else {
+                            const renderDzCard = dz => `
+                                <div class="text-[11px] sm:text-xs flex items-center justify-between text-slate-200 bg-slate-900/80 border border-white/5 px-2.5 py-1.5 rounded-xl hover:border-indigo-500/40 transition shadow-2xs">
+                                    <span class="truncate mr-2 font-medium">${dz.name} <span class="text-indigo-400 font-bold">(${dz.class})</span></span>
+                                    <span class="font-mono text-indigo-300 font-bold shrink-0 text-[10px] bg-indigo-950/60 px-2 py-0.5 rounded border border-indigo-500/20">${dz.time} WIB</span>
+                                </div>
+                            `;
+                            let cardsHtml = items.map(renderDzCard).join('');
+                            dzLogs.innerHTML = `
+                                <div class="animate-vertical-ticker-slow w-full space-y-1.5">
+                                    <div class="space-y-1.5 pb-1.5">${cardsHtml}</div>
+                                    ${items.length > 2 ? `<div class="space-y-1.5 pb-1.5">${cardsHtml}</div>` : ''}
+                                </div>
+                            `;
+                        }
+                    }
                 }
                 if (d.keputrian) {
                     const kpTot = document.getElementById('keputrianTotalToday');
                     if (kpTot) kpTot.textContent = d.keputrian.total_today;
                     updateStatusBadge('keputrianStatusBadge', d.keputrian.is_open);
+
+                    const kpLogs = document.getElementById('keputrianRecentLogs');
+                    if (kpLogs) {
+                        const items = d.keputrian.recent || [];
+                        if (items.length === 0) {
+                            kpLogs.innerHTML = '<div class="h-full flex items-center justify-center text-slate-400 text-xs italic py-4">Belum ada siswi keputrian yang tercatat hari ini.</div>';
+                        } else {
+                            const renderKpCard = kp => `
+                                <div class="text-[11px] sm:text-xs flex items-center justify-between text-slate-200 bg-slate-900/80 border border-white/5 px-2.5 py-1.5 rounded-xl hover:border-rose-500/40 transition shadow-2xs">
+                                    <span class="truncate mr-2 font-medium">${kp.name} <span class="text-rose-400 font-bold">(${kp.class})</span></span>
+                                    <span class="font-mono text-rose-300 font-bold shrink-0 text-[10px] bg-rose-950/60 px-2 py-0.5 rounded border border-rose-500/20">${kp.time} WIB</span>
+                                </div>
+                            `;
+                            let cardsHtml = items.map(renderKpCard).join('');
+                            kpLogs.innerHTML = `
+                                <div class="animate-vertical-ticker-slow w-full space-y-1.5">
+                                    <div class="space-y-1.5 pb-1.5">${cardsHtml}</div>
+                                    ${items.length > 2 ? `<div class="space-y-1.5 pb-1.5">${cardsHtml}</div>` : ''}
+                                </div>
+                            `;
+                        }
+                    }
                 }
 
                 // 3. Update 7 KAIH Habits
@@ -4168,15 +4247,46 @@
                     if (hbTot) hbTot.textContent = d.habits.completed_today;
                 }
 
-                // 4. Update Tahfidz Juz 30
+                // 4. Update Tahfidz Juz 30 (Counts & Live Setoran List)
                 if (d.tahfidz) {
                     const thTot = document.getElementById('tahfidzTotalToday');
                     const thPass = document.getElementById('tahfidzPassedToday');
                     if (thTot) thTot.textContent = d.tahfidz.total_today;
                     if (thPass) thPass.textContent = d.tahfidz.passed_today;
+
+                    const thLogs = document.getElementById('tahfidzRecentLogs');
+                    if (thLogs) {
+                        const items = d.tahfidz.recent || [];
+                        if (items.length === 0) {
+                            thLogs.innerHTML = '<div class="h-full flex items-center justify-center text-slate-500 text-xs italic">Belum ada riwayat setoran hafalan hari ini.</div>';
+                        } else {
+                            const renderTahfidzCard = rec => `
+                                <div class="bg-slate-900/70 border border-white/5 rounded-xl px-3 py-2 flex items-center justify-between hover:border-emerald-500/30 transition">
+                                    <div class="truncate mr-2">
+                                        <div class="font-bold text-xs text-white truncate">${rec.name} <span class="text-slate-400 font-normal">(${rec.class})</span></div>
+                                        <div class="text-[10px] text-emerald-300 font-semibold">${rec.surah}</div>
+                                        <div class="text-[9px] text-slate-400">Tajwid: ${rec.tajwid} &bull; Kelancaran: ${rec.kelancaran}</div>
+                                    </div>
+                                    <div class="text-right shrink-0">
+                                        <span class="px-2 py-0.5 rounded text-[10px] font-black ${rec.grade === 'Lulus' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}">
+                                            ${rec.grade}
+                                        </span>
+                                        <div class="text-[10px] text-slate-400 mt-1 font-mono">${rec.time}</div>
+                                    </div>
+                                </div>
+                            `;
+                            let cardsHtml = items.map(renderTahfidzCard).join('');
+                            thLogs.innerHTML = `
+                                <div class="animate-vertical-ticker-slow w-full space-y-2">
+                                    <div class="space-y-2 pb-2">${cardsHtml}</div>
+                                    ${items.length > 2 ? `<div class="space-y-2 pb-2">${cardsHtml}</div>` : ''}
+                                </div>
+                            `;
+                        }
+                    }
                 }
 
-                // 5. Update Security & Picket
+                // 5. Update Security & Picket (Counts & Live Permits List)
                 if (d.security) {
                     const outEl = document.getElementById('securityOutsideCount');
                     const retEl = document.getElementById('securityReturnedCount');
@@ -4184,12 +4294,71 @@
                     if (outEl) outEl.textContent = d.security.currently_outside;
                     if (retEl) retEl.textContent = d.security.returned;
                     if (elvEl) elvEl.textContent = d.security.early_leaves_count;
+
+                    const secLogs = document.getElementById('securityRecentPermits');
+                    if (secLogs) {
+                        const items = d.security.recent || [];
+                        if (items.length === 0) {
+                            secLogs.innerHTML = '<div class="h-full flex items-center justify-center text-slate-500 text-xs italic py-4">Tidak ada siswa berizin keluar atau pulang cepat hari ini.</div>';
+                        } else {
+                            const renderSecCard = pm => `
+                                <div class="p-2 rounded-xl bg-slate-900/70 border border-white/5 flex items-center justify-between text-xs hover:border-sky-500/30 transition">
+                                    <div class="truncate mr-2">
+                                        <div class="font-bold text-white truncate">${pm.students}</div>
+                                        <div class="text-[10px] text-slate-400 truncate">${pm.purpose}</div>
+                                    </div>
+                                    <div class="text-right shrink-0">
+                                        <span class="px-2 py-0.5 rounded text-[9px] font-black ${pm.status === 'SUDAH KEMBALI' ? 'bg-emerald-500/20 text-emerald-300' : (pm.status === 'DI LUAR SEKOLAH' ? 'bg-amber-500/20 text-amber-300' : 'bg-sky-500/20 text-sky-300')}">
+                                            ${pm.status}
+                                        </span>
+                                        <div class="text-[9px] text-slate-400 mt-0.5 font-mono">${pm.time}</div>
+                                    </div>
+                                </div>
+                            `;
+                            let cardsHtml = items.map(renderSecCard).join('');
+                            secLogs.innerHTML = `
+                                <div class="animate-vertical-ticker-slow w-full space-y-2">
+                                    <div class="space-y-2 pb-2">${cardsHtml}</div>
+                                    ${items.length > 2 ? `<div class="space-y-2 pb-2">${cardsHtml}</div>` : ''}
+                                </div>
+                            `;
+                        }
+                    }
                 }
 
-                // 6. Update Ekstrakurikuler
+                // 6. Update Ekstrakurikuler (Counts & Live Attendance)
                 if (d.extracurricular) {
                     const exTot = document.getElementById('extraTotalToday');
                     if (exTot) exTot.textContent = d.extracurricular.total_today;
+
+                    const exLogs = document.getElementById('extraRecentLogs');
+                    if (exLogs) {
+                        const items = d.extracurricular.recent || [];
+                        if (items.length === 0) {
+                            exLogs.innerHTML = `
+                                <div class="h-full flex flex-col items-center justify-center text-center py-6 text-slate-500 text-xs space-y-1">
+                                    <span class="text-2xl">🎯</span>
+                                    <span class="font-semibold text-slate-400">Belum ada presensi ekstrakurikuler tercatat hari ini.</span>
+                                    <span class="text-[10px] text-slate-500">Presensi dibuka saat jadwal latihan ekskul berlangsung.</span>
+                                </div>
+                            `;
+                        } else {
+                            exLogs.innerHTML = items.map(ex => `
+                                <div class="p-2.5 rounded-xl bg-slate-900/70 border border-white/5 flex items-center justify-between text-xs">
+                                    <div class="truncate mr-2">
+                                        <div class="font-bold text-white truncate">${ex.name} <span class="text-slate-400 font-normal">(${ex.class})</span></div>
+                                        <div class="text-[10px] text-purple-300 font-semibold truncate">${ex.extracurricular}</div>
+                                    </div>
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        <span class="px-2 py-0.5 rounded text-[9px] font-black bg-purple-500/20 text-purple-300">
+                                            ${ex.status}
+                                        </span>
+                                        <span class="font-mono text-slate-400 text-[10px]">${ex.time}</span>
+                                    </div>
+                                </div>
+                            `).join('');
+                        }
+                    }
                 }
 
                 // 7. Update Ticker Text
@@ -4198,21 +4367,137 @@
                     if (tickerEl) tickerEl.textContent = d.ticker;
                 }
 
-                // 8. Update Perpustakaan
+                // 8. Update Perpustakaan (Counts & Live Visitors)
                 if (d.library) {
                     const libTot = document.getElementById('libKioskVisitorsToday');
                     if (libTot) libTot.textContent = d.library.total_today;
+
+                    const libLogs = document.getElementById('libraryRecentVisitors');
+                    if (libLogs) {
+                        const items = d.library.recent_visitors || [];
+                        if (items.length === 0) {
+                            libLogs.innerHTML = `
+                                <div class="h-full flex flex-col items-center justify-center text-center py-4 text-slate-500 text-xs space-y-1">
+                                    <span class="text-xl">📖</span>
+                                    <span class="font-semibold text-slate-400 text-[11px]">Belum ada pengunjung tercatat hari ini.</span>
+                                </div>
+                            `;
+                        } else {
+                            const renderLibCard = lv => `
+                                <div class="p-2 rounded-xl bg-slate-900/80 border border-white/5 flex items-center justify-between gap-2 hover:border-indigo-500/30 transition">
+                                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                                        <div class="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center font-bold text-xs shrink-0">
+                                            ${lv.type === 'Siswa' ? '🎓' : (lv.type === 'Guru/Tendik' ? '👨‍🏫' : '🏛️')}
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="font-extrabold text-[11px] text-white truncate">${lv.name}</div>
+                                            <div class="text-[9.5px] text-slate-400 truncate">${lv.class} &bull; <span class="text-indigo-300">${lv.purpose}</span></div>
+                                        </div>
+                                    </div>
+                                    <span class="font-mono text-[9px] font-bold text-slate-300 bg-slate-950 px-1.5 py-0.5 rounded border border-white/5 shrink-0">
+                                        ${lv.time} WIB
+                                    </span>
+                                </div>
+                            `;
+                            let cardsHtml = items.map(renderLibCard).join('');
+                            libLogs.innerHTML = `
+                                <div class="animate-vertical-ticker-slow w-full space-y-1.5 pt-2">
+                                    <div class="space-y-1.5 pb-1.5">${cardsHtml}</div>
+                                    ${items.length > 2 ? `<div class="space-y-1.5 pb-1.5">${cardsHtml}</div>` : ''}
+                                </div>
+                            `;
+                        }
+                    }
                 }
 
-                // 9. Update Buku Tamu & Jam Pelayanan
+                // 9. Update Buku Tamu & Jam Pelayanan (Counts & Live Guest Records)
                 if (d.guests) {
                     const gHours = document.getElementById('kioskGuestServiceHours');
                     if (gHours && d.guests.service_hours) {
                         gHours.textContent = d.guests.service_hours;
                     }
+
+                    const gLogs = document.getElementById('guestRecentLogs');
+                    if (gLogs) {
+                        const items = d.guests.recent || [];
+                        if (items.length === 0) {
+                            gLogs.innerHTML = `
+                                <div class="h-full flex flex-col items-center justify-center text-center py-8 text-slate-500 text-xs space-y-1">
+                                    <span class="text-2xl">👥</span>
+                                    <span class="font-semibold text-slate-400">Belum ada catatan tamu kedinasan baru hari ini.</span>
+                                    <span class="text-[10px] text-slate-500">Tamu yang mengisi formulir resepsionis akan langsung tercatat di sini.</span>
+                                </div>
+                            `;
+                        } else {
+                            const renderGC = gst => `
+                                <div class="p-2.5 rounded-xl bg-slate-900/80 border border-white/5 space-y-1.5 hover:border-amber-500/30 transition">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="font-extrabold text-xs text-white truncate">${gst.name}</div>
+                                            <div class="text-[10px] text-amber-300 truncate font-semibold">${gst.institution}</div>
+                                        </div>
+                                        <span class="font-mono text-[10px] font-bold text-slate-300 bg-slate-950 px-2 py-0.5 rounded border border-white/5 shrink-0">
+                                            ${gst.time} WIB
+                                        </span>
+                                    </div>
+                                    <div class="pt-1.5 border-t border-white/5 flex items-center justify-between text-[10px] text-slate-400">
+                                        <span class="truncate">Bertemu: <strong class="text-slate-200">${gst.destination}</strong></span>
+                                        <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-800 text-slate-300 shrink-0">${gst.status}</span>
+                                    </div>
+                                </div>
+                            `;
+                            let cardsHtml = items.map(renderGC).join('');
+                            gLogs.innerHTML = `
+                                <div class="animate-vertical-ticker-slow w-full space-y-2 pt-2.5">
+                                    <div class="space-y-2 pb-2">${cardsHtml}</div>
+                                    ${items.length > 2 ? `<div class="space-y-2 pb-2">${cardsHtml}</div>` : ''}
+                                </div>
+                            `;
+                        }
+                    }
                 }
 
-                // 10. Update Bimbingan & Konseling (BK) Real-Time
+                // 10. Update Live Jurnal Mengajar & KBM LMS
+                if (d.live_kbm) {
+                    const kbmContainer = document.getElementById('liveKbmContainer');
+                    if (kbmContainer) {
+                        const items = d.live_kbm || [];
+                        if (items.length === 0) {
+                            kbmContainer.innerHTML = `
+                                <div class="h-full flex flex-col items-center justify-center text-center py-6 text-slate-400 text-xs space-y-1">
+                                    <span class="text-2xl">📖</span>
+                                    <span class="font-semibold text-slate-300">Belum ada KBM / jurnal mengajar guru hari ini</span>
+                                    <p class="text-[9.5px] text-slate-400">Jadwal &amp; jurnal KBM tersinkronisasi otomatis dari modul LMS saat jam pelajaran aktif.</p>
+                                </div>
+                            `;
+                        } else {
+                            const renderKbm = kbm => `
+                                <div class="p-2 rounded-xl bg-slate-900/80 border border-white/5 flex items-center justify-between text-xs hover:border-teal-500/40 transition">
+                                    <div class="truncate mr-2 flex-1">
+                                        <div class="flex items-center gap-1.5 mb-0.5">
+                                            <span class="font-bold text-white text-[11px] truncate">${kbm.subject}</span>
+                                            <span class="px-1.5 py-0.2 rounded text-[8.5px] font-bold bg-teal-500/20 text-teal-300 border border-teal-500/30 shrink-0">${kbm.class}</span>
+                                        </div>
+                                        <div class="text-[9.5px] text-slate-300 truncate font-medium">${kbm.teacher} &bull; <span class="text-teal-400">${kbm.topic}</span></div>
+                                    </div>
+                                    <div class="text-right shrink-0">
+                                        <span class="px-1.5 py-0.5 rounded bg-white/5 text-slate-300 text-[9px] font-mono block">${kbm.time}</span>
+                                        <span class="text-[8.5px] font-bold text-emerald-400 font-mono block mt-0.5">${kbm.status}</span>
+                                    </div>
+                                </div>
+                            `;
+                            let cardsHtml = items.map(renderKbm).join('');
+                            kbmContainer.innerHTML = `
+                                <div class="animate-vertical-ticker-slow w-full space-y-1.5">
+                                    <div class="space-y-1.5 pb-1.5">${cardsHtml}</div>
+                                    ${items.length > 2 ? `<div class="space-y-1.5 pb-1.5">${cardsHtml}</div>` : ''}
+                                </div>
+                            `;
+                        }
+                    }
+                }
+
+                // 11. Update Bimbingan & Konseling (BK) Real-Time
                 if (d.bk) {
                     const sToday = document.getElementById('bkSessionsToday');
                     const sTot = document.getElementById('bkTotalSessions');
@@ -4243,7 +4528,7 @@
                     }
                 }
 
-                // 11. Update Agenda Countdowns (Hitung Mundur Agenda Terdekat)
+                // 12. Update Agenda Countdowns (Hitung Mundur Agenda Terdekat)
                 if (d.agenda_countdowns && Array.isArray(d.agenda_countdowns)) {
                     const cdContainer = document.getElementById('kioskCountdownList');
                     if (cdContainer && d.agenda_countdowns.length > 0) {

@@ -83,7 +83,18 @@ class AttendanceService
 
         $isActive = ($dayKey === 'minggu' || $isHoliday)
             ? false
-            : SchoolSetting::get("attendance_{$dayKey}_is_active", '1') === '1';
+            : SchoolSetting::get("attendance_{$dayKey}_is_active", $dayKey === 'sabtu' ? '0' : '1') === '1';
+
+        if ($holiday) {
+            $isHoliday = true;
+            $holidayName = $holiday->name;
+        } elseif ($dayKey === 'minggu') {
+            $isHoliday = true;
+            $holidayName = 'Libur Akhir Pekan (Minggu)';
+        } elseif (! $isActive) {
+            $isHoliday = true;
+            $holidayName = "Hari Libur ({$dayName})";
+        }
 
         $inStart = SchoolSetting::get("attendance_{$dayKey}_in_start") ?: $legacyStart;
         $inOnTime = SchoolSetting::get("attendance_{$dayKey}_in_on_time") ?: $legacyCheckin;

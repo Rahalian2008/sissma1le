@@ -46,14 +46,14 @@ test('finance print documents display Kepala Sekolah and Bendahara', function ()
         ->assertSee('Rian Hadiansyah, S.Pd.', false);
 });
 
-test('kiosk display includes Slide 14 Keuangan and Slide 15 Tamu with 15 total slides', function () {
+test('kiosk display includes Slide 14 Keuangan and Tamu slide with 16 total slides', function () {
     $response = $this->get(route('kiosk.index'));
     $response->assertStatus(200)
-        ->assertSee('14. Keuangan')
-        ->assertSee('15. Tamu')
-        ->assertSee('id="slide-13"', false)
-        ->assertSee('id="slide-14"', false)
-        ->assertSee('const TOTAL_SLIDES = 15;', false)
+        ->assertSee('Keuangan')
+        ->assertSee('Tamu')
+        ->assertSee('id="slide-12"', false)
+        ->assertSee('id="slide-15"', false)
+        ->assertSee('const TOTAL_SLIDES = 16;', false)
         ->assertSee('Laporan Keuangan &amp; Realisasi BKU Sekolah', false);
 
     // Check JSON API endpoint

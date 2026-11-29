@@ -6,25 +6,22 @@ use App\Models\Teacher;
 use App\Models\User;
 
 test('guest kiosk page displays active teachers and staff in combobox from master data', function () {
-    SchoolIdentity::create([
-        'npsn' => '20202265',
+    SchoolIdentity::firstOrCreate(['npsn' => '20202265'], [
         'name' => 'SMA Negeri 1 Lengkong',
         'headmaster_name' => 'Pian Sopian, S.Pd., MM.Pd.',
     ]);
 
-    $teacher = Teacher::create([
+    $teacher = Teacher::updateOrCreate(['nip' => '196806122000101001'], [
         'name' => 'Undang Mulyana, S.Pd.I., M.Pd.',
         'employment_type' => 'Guru',
         'position' => 'Wakasek Sarpras',
-        'nip' => '196806122000101001',
         'is_active' => true,
     ]);
 
-    $staff = Teacher::create([
+    $staff = Teacher::updateOrCreate(['nip' => '198112282025211059'], [
         'name' => 'Rachmat Sugiarto, A.Md.',
         'employment_type' => 'Tenaga Kependidikan',
         'position' => 'Tenaga Administrasi Sekolah',
-        'nip' => '198112282025211059',
         'is_active' => true,
     ]);
 
@@ -42,8 +39,7 @@ test('guest kiosk page displays active teachers and staff in combobox from maste
 });
 
 test('guest kiosk allows submitting a selected teacher or custom manual name', function () {
-    SchoolIdentity::create([
-        'npsn' => '20202265',
+    SchoolIdentity::firstOrCreate(['npsn' => '20202265'], [
         'name' => 'SMA Negeri 1 Lengkong',
     ]);
 

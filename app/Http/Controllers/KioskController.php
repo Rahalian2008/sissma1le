@@ -73,6 +73,9 @@ class KioskController extends Controller
     {
         $now = Carbon::now('Asia/Jakarta');
         $today = $now->toDateString();
+        $todaySchedule = AttendanceService::getScheduleForDay($now);
+        $isHoliday = $todaySchedule['is_holiday'] || ! $todaySchedule['is_active'];
+        $holidayName = $todaySchedule['holiday_name'] ?? ($isHoliday ? ($todaySchedule['day'] === 'minggu' ? 'Libur Akhir Pekan (Minggu)' : "Hari Libur ({$todaySchedule['day_name']})") : null);
 
         // 1. Presensi Kehadiran Harian
         $totalStudents = Student::where('is_active', true)->count();
@@ -98,15 +101,6 @@ class KioskController extends Controller
             ->latest('id')
             ->limit(30)
             ->get();
-
-        if ($recentDailyRecords->isEmpty()) {
-            $recentDailyRecords = Attendance::with('student.schoolClass')
-                ->whereIn('status', ['HADIR', 'hadir', 'Hadir'])
-                ->latest('date')
-                ->latest('id')
-                ->limit(30)
-                ->get();
-        }
 
         $recentDaily = $recentDailyRecords->map(fn ($r) => [
             'name' => $r->student?->name ?? $r->student_name ?? 'Siswa',
@@ -319,6 +313,7 @@ class KioskController extends Controller
         $tahfidzTodayCount = QuranTahfidzRecord::whereDate('deposit_date', $today)->count();
         $tahfidzPassedCount = QuranTahfidzRecord::whereDate('deposit_date', $today)->where('overall_grade', 'Lulus')->count();
         $recentTahfidz = QuranTahfidzRecord::with(['student.schoolClass'])
+            ->whereDate('deposit_date', $today)
             ->latest('id')
             ->limit(10)
             ->get()
@@ -550,8 +545,8 @@ class KioskController extends Controller
         } catch (\Throwable $e) {
         }
 
-        // B. Jika jurnal hari ini belum diinput guru, ambil Jadwal Pelajaran Resmi LMS Hari Ini
-        if ($liveKbm->isEmpty()) {
+        // B. Jika bukan hari libur dan jurnal hari ini belum diinput guru, ambil Jadwal Pelajaran Resmi LMS Hari Ini
+        if ($liveKbm->isEmpty() && ! $isHoliday && ($todaySchedule['is_active'] ?? true)) {
             $daysIndo = [
                 0 => 'Minggu',
                 1 => 'Senin',
@@ -730,8 +725,8 @@ class KioskController extends Controller
                 'days' => "Hari {$todaySchedule['day_name']} (Sesuai Master Data)",
                 'target' => 'Seluruh Siswa/i',
                 'is_active' => $todaySchedule['is_active'],
-                'is_holiday' => $todaySchedule['is_holiday'],
-                'holiday_name' => $todaySchedule['holiday_name'],
+                'is_holiday' => $isHoliday,
+                'holiday_name' => $holidayName,
             ],
             'shalat_dhuha' => [
                 'name' => 'Shalat Dhuha Bersama',
@@ -1339,16 +1334,20 @@ class KioskController extends Controller
                     'cover' => $b->cover_image ? (str_starts_with($b->cover_image, 'http') ? $b->cover_image : asset('storage/'.$b->cover_image)) : null,
                 ]);
 
-            $recentLibraryVisitors = LibraryVisitor::latest('id')
+            $recentLibraryVisitors = LibraryVisitor::where(function ($q) use ($today) {
+                $q->whereDate('visited_at', $today)
+                    ->orWhereDate('created_at', $today);
+            })
+                ->latest('id')
                 ->limit(6)
                 ->get()
                 ->map(fn ($v) => [
-                    'name' => $v->name,
-                    'type' => $v->visitor_type === 'siswa' ? 'Siswa' : ($v->visitor_type === 'guru' ? 'Guru/Tendik' : 'Tamu Umum'),
-                    'class' => $v->class_or_institution ?: '-',
-                    'purpose' => $v->purpose,
-                    'time' => $v->visited_at ? $v->visited_at->format('H:i') : ($v->created_at ? $v->created_at->format('H:i') : '-'),
-                ]);
+                'name' => $v->name,
+                'type' => $v->visitor_type === 'siswa' ? 'Siswa' : ($v->visitor_type === 'guru' ? 'Guru/Tendik' : 'Tamu Umum'),
+                'class' => $v->class_or_institution ?: '-',
+                'purpose' => $v->purpose,
+                'time' => $v->visited_at ? $v->visited_at->format('H:i') : ($v->created_at ? $v->created_at->format('H:i') : '-'),
+            ]);
         } catch (\Throwable $e) {
             // Graceful fallback if any column/table differs
         }
@@ -1626,18 +1625,22 @@ class KioskController extends Controller
                 ->whereYear('created_at', $now->year)
                 ->count();
 
-            $recentGuests = Guest::latest('id')
+            $recentGuests = Guest::where(function ($q) use ($today) {
+                $q->whereDate('check_in_at', $today)
+                    ->orWhereDate('created_at', $today);
+            })
+                ->latest('id')
                 ->limit(6)
                 ->get()
                 ->map(fn ($g) => [
-                    'ticket' => $g->ticket_number,
-                    'name' => $g->name,
-                    'institution' => $g->institution ?: 'Masyarakat Umum',
-                    'destination' => $g->destination_department ?: 'Tata Usaha / Kepala Sekolah',
-                    'purpose' => $g->purpose ?: 'Kunjungan',
-                    'time' => $g->check_in_at ? $g->check_in_at->format('H:i') : ($g->created_at ? $g->created_at->format('H:i') : '-'),
-                    'status' => ucfirst($g->status ?? 'menunggu'),
-                ]);
+                'ticket' => $g->ticket_number,
+                'name' => $g->name,
+                'institution' => $g->institution ?: 'Masyarakat Umum',
+                'destination' => $g->destination_department ?: 'Tata Usaha / Kepala Sekolah',
+                'purpose' => $g->purpose ?: 'Kunjungan',
+                'time' => $g->check_in_at ? $g->check_in_at->format('H:i') : ($g->created_at ? $g->created_at->format('H:i') : '-'),
+                'status' => ucfirst($g->status ?? 'menunggu'),
+            ]);
         } catch (\Throwable $e) {
             // Graceful fallback
         }
