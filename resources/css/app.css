@@ -1206,3 +1206,49 @@ html, body {
     border-collapse: separate;
     border-spacing: 0;
 }
+
+/* ==========================================================================
+   Universal Dropdown, Popover & Select Visibility (Prevent Transparent Menus)
+   ========================================================================== */
+select option {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+}
+
+.dark select option,
+html.dark select option,
+body.dark select option {
+    background-color: #0b1329 !important;
+    color: #f8fafc !important;
+}
+
+/* All Dropdowns, Popovers, and Combobox Menus */
+.dropdown-menu,
+.popover,
+.select-dropdown,
+.searchable-select-dropdown,
+[role="listbox"],
+[data-popover] {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
+    border: 1px solid #e2e8f0 !important;
+}
+
+.dark .dropdown-menu,
+.dark .popover,
+.dark .select-dropdown,
+.dark .searchable-select-dropdown,
+.dark [role="listbox"],
+.dark [data-popover],
+html.dark .dropdown-menu,
+html.dark .popover,
+html.dark .select-dropdown,
+html.dark .searchable-select-dropdown,
+html.dark [role="listbox"],
+html.dark [data-popover] {
+    background-color: #0b1329 !important;
+    color: #f8fafc !important;
+    border-color: #334155 !important;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}

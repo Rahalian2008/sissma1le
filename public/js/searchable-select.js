@@ -7,9 +7,86 @@
 (function () {
     'use strict';
 
+    function injectSearchableStyles() {
+        if (document.getElementById('searchable-select-core-styles')) return;
+        const style = document.createElement('style');
+        style.id = 'searchable-select-core-styles';
+        style.textContent = `
+            .searchable-select-wrapper {
+                position: relative !important;
+                display: inline-block;
+                width: 100%;
+                min-width: 0;
+            }
+            .searchable-select-dropdown {
+                position: absolute !important;
+                left: 0 !important;
+                right: 0 !important;
+                top: 100% !important;
+                margin-top: 6px !important;
+                z-index: 999999 !important;
+                background-color: #0b1329 !important;
+                background: #0b1329 !important;
+                color: #f8fafc !important;
+                border: 1px solid #334155 !important;
+                border-radius: 1rem !important;
+                box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+                padding: 10px !important;
+                min-width: 260px !important;
+            }
+            html:not(.dark) .searchable-select-dropdown {
+                background-color: #ffffff !important;
+                background: #ffffff !important;
+                color: #0f172a !important;
+                border: 1px solid #cbd5e1 !important;
+                box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
+            }
+            .searchable-select-options {
+                max-height: 250px !important;
+                overflow-y: auto !important;
+                background-color: inherit !important;
+            }
+            .searchable-select-item {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                padding: 8px 12px !important;
+                border-radius: 8px !important;
+                font-size: 12px !important;
+                cursor: pointer !important;
+                color: #f1f5f9 !important;
+                background-color: transparent !important;
+                border: none !important;
+            }
+            html:not(.dark) .searchable-select-item {
+                color: #1e293b !important;
+            }
+            .searchable-select-item:hover {
+                background-color: #1e293b !important;
+                color: #38bdf8 !important;
+            }
+            html:not(.dark) .searchable-select-item:hover {
+                background-color: #f1f5f9 !important;
+                color: #4f46e5 !important;
+            }
+            .searchable-select-item.is-selected {
+                background-color: #1e1b4b !important;
+                color: #818cf8 !important;
+                font-weight: 700 !important;
+            }
+            html:not(.dark) .searchable-select-item.is-selected {
+                background-color: #e0e7ff !important;
+                color: #4338ca !important;
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
     function initSearchableSelect(select) {
         if (!select || select.dataset.searchableInit === 'true') return;
         if (select.dataset.searchable === 'false' || select.classList.contains('no-searchable')) return;
+
+        injectSearchableStyles();
 
         // Cek kriteria: select khusus siswa/guru, memiliki class searchable-select, atau jumlah option > 15
         const name = (select.getAttribute('name') || '').toLowerCase();
@@ -66,8 +143,9 @@
 
         // Panel Dropdown
         const dropdown = document.createElement('div');
-        dropdown.className = 'searchable-select-dropdown hidden absolute left-0 right-0 top-full mt-1.5 z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl p-2.5 max-w-full';
-        dropdown.style.zIndex = '9999';
+        dropdown.className = 'searchable-select-dropdown hidden absolute left-0 right-0 top-full mt-1.5 z-50 rounded-2xl shadow-2xl p-2.5 max-w-full';
+        dropdown.style.zIndex = '999999';
+        dropdown.style.backgroundColor = document.documentElement.classList.contains('dark') ? '#0b1329' : '#ffffff';
 
         // Search Input Header
         const searchBox = document.createElement('div');
@@ -124,11 +202,7 @@
 
                 matchCount++;
                 const item = document.createElement('div');
-                item.className = `searchable-select-item px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition flex items-center justify-between gap-2 ${
-                    isSelected 
-                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold' 
-                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`;
+                item.className = `searchable-select-item ${isSelected ? 'is-selected' : ''}`;
 
                 // Highlight keyword
                 let displayText = text;
@@ -188,6 +262,7 @@
             document.querySelectorAll('.searchable-select-dropdown').forEach(d => {
                 if (d !== dropdown) d.classList.add('hidden');
             });
+            dropdown.style.backgroundColor = document.documentElement.classList.contains('dark') ? '#0b1329' : '#ffffff';
             dropdown.classList.remove('hidden');
             arrow.style.transform = 'rotate(180deg)';
             renderOptions(searchInput.value);

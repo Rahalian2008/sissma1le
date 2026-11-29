@@ -56,7 +56,7 @@
     </div>
 
     <!-- Tab Navigasi Referensi (1:1 dengan Sidebar e-Rapor SMA) -->
-    <div class="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none border-b border-slate-200 dark:border-slate-800">
+    <div class="flex flex-wrap items-center gap-2 p-2 rounded-2xl bg-white/70 dark:bg-slate-900/70 backdrop-blur-md border border-slate-200/80 dark:border-slate-800 shadow-xs">
         @php
             $refTabs = [
                 'sekolah' => ['label' => 'Data Sekolah', 'icon' => '🏫'],
@@ -72,7 +72,7 @@
         @endphp
         @foreach($refTabs as $key => $meta)
             <a href="{{ route('rapor_kurnas.references', ['tab' => $key]) }}" 
-               class="px-4 py-2.5 rounded-2xl text-xs font-bold transition whitespace-nowrap flex items-center gap-2 {{ $tab === $key ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+               class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 whitespace-nowrap flex items-center gap-2 {{ $tab === $key ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30' : 'bg-slate-50 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/60 text-slate-700 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-slate-800 hover:text-indigo-600 dark:hover:text-indigo-300' }}">
                 <span>{{ $meta['icon'] }}</span>
                 <span>{{ $meta['label'] }}</span>
             </a>
@@ -203,6 +203,7 @@
                             <th class="py-3 px-4">L/P</th>
                             <th class="py-3 px-4">Wali Kelas</th>
                             <th class="py-3 px-4">Status</th>
+                            <th class="py-3 px-4 text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
@@ -219,10 +220,26 @@
                                 <td class="py-3 px-4">
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-200">Aktif</span>
                                 </td>
+                                <td class="py-3 px-4 text-center">
+                                    <div class="flex items-center justify-center gap-1.5">
+                                        <button type="button" 
+                                                onclick="openEditGuruModal({{ $t->id }}, '{{ addslashes($t->name) }}', '{{ addslashes($t->nip ?? '') }}', '{{ addslashes($t->nuptk ?? '') }}', '{{ $t->gender }}')" 
+                                                class="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 font-bold text-[11px] transition cursor-pointer">
+                                            Edit
+                                        </button>
+                                        <form action="{{ route('rapor_kurnas.references.destroy_manual', ['type' => 'teacher', 'id' => $t->id]) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data guru ini?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-bold text-[11px] transition cursor-pointer">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="py-8 text-center text-slate-400">Belum ada data guru yang tercatat.</td>
+                                <td colspan="8" class="py-8 text-center text-slate-400">Belum ada data guru yang tercatat.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -264,8 +281,47 @@
                         </select>
                     </div>
                     <div class="pt-3 flex justify-end gap-2">
-                        <button type="button" onclick="document.getElementById('modalTambahGuru').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold">Batal</button>
-                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 font-bold">Simpan Guru</button>
+                        <button type="button" onclick="document.getElementById('modalTambahGuru').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 font-bold cursor-pointer">Simpan Guru</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal Edit Guru Manual -->
+        <div id="modalEditGuru" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">Edit Data Guru</h3>
+                    <button type="button" onclick="document.getElementById('modalEditGuru').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+                </div>
+                <form id="formEditGuru" method="POST" class="space-y-4 text-xs">
+                    @csrf
+                    @method('PUT')
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Lengkap & Gelar *</label>
+                        <input type="text" id="editGuruName" name="name" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">NIP (Opsional)</label>
+                            <input type="text" id="editGuruNip" name="nip" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">NUPTK (Opsional)</label>
+                            <input type="text" id="editGuruNuptk" name="nuptk" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Jenis Kelamin *</label>
+                        <select id="editGuruGender" name="gender" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            <option value="L">Laki-laki (L)</option>
+                            <option value="P">Perempuan (P)</option>
+                        </select>
+                    </div>
+                    <div class="pt-3 flex justify-end gap-2">
+                        <button type="button" onclick="document.getElementById('modalEditGuru').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-amber-600 hover:bg-amber-700 font-bold cursor-pointer">Perbarui Guru</button>
                     </div>
                 </form>
             </div>
@@ -314,6 +370,7 @@
                             <th class="py-3 px-4">L/P</th>
                             <th class="py-3 px-4">Kelas / Rombel</th>
                             <th class="py-3 px-4">Status</th>
+                            <th class="py-3 px-4 text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
@@ -330,10 +387,26 @@
                                 <td class="py-3 px-4">
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-200">Aktif</span>
                                 </td>
+                                <td class="py-3 px-4 text-center whitespace-nowrap">
+                                    <div class="flex items-center justify-center gap-1.5">
+                                        <button type="button" 
+                                                onclick="openEditSiswaModal({{ $s->id }}, '{{ addslashes($s->name) }}', '{{ addslashes($s->nisn ?? '') }}', '{{ addslashes($s->nis ?? '') }}', '{{ $s->gender }}', '{{ $s->class_id }}')" 
+                                                class="px-2.5 py-1 rounded-lg text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 font-bold text-[11px] border border-amber-200 dark:border-amber-800 transition cursor-pointer">
+                                            Edit
+                                        </button>
+                                        <form action="{{ route('rapor_kurnas.references.destroy_manual', ['type' => 'student', 'id' => $s->id]) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data siswa {{ addslashes($s->name) }}?')" class="inline">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="px-2.5 py-1 rounded-lg text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 font-bold text-[11px] border border-rose-200 dark:border-rose-800 transition cursor-pointer">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="py-8 text-center text-slate-400">Tidak ada data siswa yang ditemukan.</td>
+                                <td colspan="8" class="py-8 text-center text-slate-400">Tidak ada data siswa yang ditemukan.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -385,8 +458,57 @@
                         </div>
                     </div>
                     <div class="pt-3 flex justify-end gap-2">
-                        <button type="button" onclick="document.getElementById('modalTambahSiswa').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold">Batal</button>
-                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 font-bold">Simpan Siswa</button>
+                        <button type="button" onclick="document.getElementById('modalTambahSiswa').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 font-bold cursor-pointer">Simpan Siswa</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal Edit Siswa Manual -->
+        <div id="modalEditSiswa" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">Edit Data Siswa</h3>
+                    <button type="button" onclick="document.getElementById('modalEditSiswa').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+                </div>
+                <form id="formEditSiswa" method="POST" class="space-y-4 text-xs">
+                    @csrf
+                    @method('PUT')
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Lengkap Siswa *</label>
+                        <input type="text" id="editSiswaName" name="name" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">NISN (10 Digit)</label>
+                            <input type="text" id="editSiswaNisn" name="nisn" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">NIS Lokal</label>
+                            <input type="text" id="editSiswaNis" name="nis" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Jenis Kelamin *</label>
+                            <select id="editSiswaGender" name="gender" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="L">Laki-laki (L)</option>
+                                <option value="P">Perempuan (P)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Kelas / Rombel *</label>
+                            <select id="editSiswaClassId" name="class_id" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                @foreach($allClasses as $c)
+                                    <option value="{{ $c->id }}">{{ $c->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="pt-3 flex justify-end gap-2">
+                        <button type="button" onclick="document.getElementById('modalEditSiswa').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-amber-600 hover:bg-amber-700 font-bold cursor-pointer">Perbarui Siswa</button>
                     </div>
                 </form>
             </div>
@@ -401,6 +523,13 @@
                     <h2 class="text-lg font-black text-slate-900 dark:text-white">Data Rombongan Belajar & Wali Kelas</h2>
                     <p class="text-xs text-slate-500 mt-0.5">Daftar kelas aktif beserta penugasan guru wali kelas</p>
                 </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="document.getElementById('modalTambahKelas').classList.remove('hidden')" 
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        <span>+ Tambah Rombel Manual</span>
+                    </button>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -413,10 +542,106 @@
                         <h3 class="text-base font-black text-slate-900 dark:text-white">{{ $c->name }}</h3>
                         <div class="pt-2 border-t border-slate-200/60 dark:border-slate-700 flex items-center justify-between text-xs">
                             <span class="text-slate-500">Wali Kelas:</span>
-                            <span class="font-bold text-emerald-600 dark:text-emerald-400">{{ $c->teacher ? $c->teacher->name : 'Belum Ditentukan' }}</span>
+                            <span class="font-bold text-emerald-600 dark:text-emerald-400">{{ $c->homeroomTeacher ? $c->homeroomTeacher->name : ($c->teacher ? $c->teacher->name : 'Belum Ditentukan') }}</span>
+                        </div>
+                        <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-1.5">
+                            <button type="button" 
+                                    onclick="openEditKelasModal({{ $c->id }}, '{{ addslashes($c->name) }}', '{{ $c->grade }}', '{{ $c->homeroom_teacher_id }}')" 
+                                    class="px-2.5 py-1 rounded-lg text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 font-bold text-[11px] border border-amber-200 dark:border-amber-800 transition cursor-pointer">
+                                Edit
+                            </button>
+                            <form action="{{ route('rapor_kurnas.references.destroy_manual', ['type' => 'school_class', 'id' => $c->id]) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus Rombel {{ addslashes($c->name) }}?')" class="inline">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="px-2.5 py-1 rounded-lg text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 font-bold text-[11px] border border-rose-200 dark:border-rose-800 transition cursor-pointer">
+                                    Hapus
+                                </button>
+                            </form>
                         </div>
                     </div>
                 @endforeach
+            </div>
+        </div>
+
+        <!-- Modal Tambah Kelas Manual -->
+        <div id="modalTambahKelas" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">Tambah Rombongan Belajar / Kelas</h3>
+                    <button type="button" onclick="document.getElementById('modalTambahKelas').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+                </div>
+                <form action="{{ route('rapor_kurnas.references.store_manual') }}" method="POST" class="space-y-4 text-xs">
+                    @csrf
+                    <input type="hidden" name="type" value="school_class">
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Rombel / Kelas *</label>
+                        <input type="text" name="name" required placeholder="Contoh: X Merdeka 1 atau X-1" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Tingkat *</label>
+                            <select name="grade" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="X">Kelas X (Fase E)</option>
+                                <option value="XI">Kelas XI (Fase F)</option>
+                                <option value="XII">Kelas XII (Fase F)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Guru Wali Kelas</label>
+                            <select name="homeroom_teacher_id" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="">-- Belum Ditentukan --</option>
+                                @foreach($allTeachers as $t)
+                                    <option value="{{ $t->id }}">{{ $t->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="pt-3 flex justify-end gap-2">
+                        <button type="button" onclick="document.getElementById('modalTambahKelas').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 font-bold cursor-pointer">Simpan Rombel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal Edit Kelas Manual -->
+        <div id="modalEditKelas" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">Edit Data Rombongan Belajar</h3>
+                    <button type="button" onclick="document.getElementById('modalEditKelas').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+                </div>
+                <form id="formEditKelas" method="POST" class="space-y-4 text-xs">
+                    @csrf
+                    @method('PUT')
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Rombel / Kelas *</label>
+                        <input type="text" id="editKelasName" name="name" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Tingkat *</label>
+                            <select id="editKelasGrade" name="grade" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="X">Kelas X (Fase E)</option>
+                                <option value="XI">Kelas XI (Fase F)</option>
+                                <option value="XII">Kelas XII (Fase F)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Guru Wali Kelas</label>
+                            <select id="editKelasHomeroomTeacherId" name="homeroom_teacher_id" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="">-- Belum Ditentukan --</option>
+                                @foreach($allTeachers as $t)
+                                    <option value="{{ $t->id }}">{{ $t->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="pt-3 flex justify-end gap-2">
+                        <button type="button" onclick="document.getElementById('modalEditKelas').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-amber-600 hover:bg-amber-700 font-bold cursor-pointer">Perbarui Rombel</button>
+                    </div>
+                </form>
             </div>
         </div>
     @endif
@@ -430,8 +655,8 @@
                     <p class="text-xs text-slate-500 mt-0.5">Daftar muatan mata pelajaran umum, pilihan, dan muatan lokal</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button onclick="document.getElementById('modalTambahMapel').classList.remove('hidden')" 
-                            class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1.5 shadow-xs">
+                    <button type="button" onclick="document.getElementById('modalTambahMapel').classList.remove('hidden')" 
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                         <span>Tambah Mapel Manual</span>
                     </button>
@@ -446,6 +671,7 @@
                             <th class="py-3 px-4">Kode Mapel</th>
                             <th class="py-3 px-4">Nama Mata Pelajaran</th>
                             <th class="py-3 px-4">Kategori Pelajaran</th>
+                            <th class="py-3 px-4 text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
@@ -456,13 +682,29 @@
                                 <td class="py-3 px-4 font-bold text-indigo-700 dark:text-indigo-300">{{ $m->name }}</td>
                                 <td class="py-3 px-4">
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                                        {{ $m->category ?: 'Wajib' }}
+                                        {{ $m->group ?: ($m->category ?: 'Wajib') }}
                                     </span>
+                                </td>
+                                <td class="py-3 px-4 text-center whitespace-nowrap">
+                                    <div class="flex items-center justify-center gap-1.5">
+                                        <button type="button" 
+                                                onclick="openEditMapelModal({{ $m->id }}, '{{ addslashes($m->name) }}', '{{ addslashes($m->code) }}', '{{ addslashes($m->group ?? ($m->category ?? 'Wajib')) }}')" 
+                                                class="px-2.5 py-1 rounded-lg text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 font-bold text-[11px] border border-amber-200 dark:border-amber-800 transition cursor-pointer">
+                                            Edit
+                                        </button>
+                                        <form action="{{ route('rapor_kurnas.references.destroy_manual', ['type' => 'subject', 'id' => $m->id]) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus mata pelajaran {{ addslashes($m->name) }}?')" class="inline">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="px-2.5 py-1 rounded-lg text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 font-bold text-[11px] border border-rose-200 dark:border-rose-800 transition cursor-pointer">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="py-8 text-center text-slate-400">Tidak ada data mata pelajaran.</td>
+                                <td colspan="5" class="py-8 text-center text-slate-400">Tidak ada data mata pelajaran.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -477,7 +719,7 @@
             <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <h3 class="text-base font-black text-slate-900 dark:text-white">Tambah Mata Pelajaran Manual</h3>
-                    <button onclick="document.getElementById('modalTambahMapel').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">&times;</button>
+                    <button type="button" onclick="document.getElementById('modalTambahMapel').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
                 </div>
                 <form action="{{ route('rapor_kurnas.references.store_manual') }}" method="POST" class="space-y-4 text-xs">
                     @csrf
@@ -493,16 +735,52 @@
                         </div>
                         <div>
                             <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Kategori Pelajaran *</label>
-                            <select name="category" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                                <option value="Wajib">Wajib (Umum)</option>
+                            <select name="group" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="Umum">Umum (Wajib)</option>
                                 <option value="Pilihan">Pilihan</option>
                                 <option value="Muatan Lokal">Muatan Lokal</option>
                             </select>
                         </div>
                     </div>
                     <div class="pt-3 flex justify-end gap-2">
-                        <button type="button" onclick="document.getElementById('modalTambahMapel').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold">Batal</button>
-                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 font-bold">Simpan Mapel</button>
+                        <button type="button" onclick="document.getElementById('modalTambahMapel').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 font-bold cursor-pointer">Simpan Mapel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal Edit Mapel Manual -->
+        <div id="modalEditMapel" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">Edit Data Mata Pelajaran</h3>
+                    <button type="button" onclick="document.getElementById('modalEditMapel').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+                </div>
+                <form id="formEditMapel" method="POST" class="space-y-4 text-xs">
+                    @csrf
+                    @method('PUT')
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Mata Pelajaran *</label>
+                        <input type="text" id="editMapelName" name="name" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Kode Mapel *</label>
+                            <input type="text" id="editMapelCode" name="code" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Kategori Pelajaran *</label>
+                            <select id="editMapelGroup" name="group" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="Umum">Umum (Wajib)</option>
+                                <option value="Pilihan">Pilihan</option>
+                                <option value="Muatan Lokal">Muatan Lokal</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="pt-3 flex justify-end gap-2">
+                        <button type="button" onclick="document.getElementById('modalEditMapel').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-amber-600 hover:bg-amber-700 font-bold cursor-pointer">Perbarui Mapel</button>
                     </div>
                 </form>
             </div>
@@ -512,19 +790,30 @@
     <!-- TAB 6: DATA PEMBELAJARAN (MAPPING GURU-MAPEL-KELAS) -->
     @if($tab === 'pembelajaran')
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2">
                 <div>
                     <h2 class="text-lg font-black text-slate-900 dark:text-white">Data Pembelajaran (Mapping Rombel-Mapel-Pengampu)</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">Penugasan guru mata pelajaran untuk tiap rombongan belajar</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Penugasan guru mata pelajaran untuk tiap rombongan belajar (Tersinkron dengan Jadwal KBM)</p>
                 </div>
-                <form action="{{ route('rapor_kurnas.references.sync_master') }}" method="POST">
-                    @csrf
-                    <input type="hidden" name="target" value="courses">
-                    <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1.5 shadow-xs">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                        <span>Auto-Generate Mapping Pembelajaran</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <form action="{{ route('rapor_kurnas.references.sync_kbm') }}" method="POST" onsubmit="return confirm('Sinkronkan seluruh pemetaan 28 guru pengampu & 22 rombel dari Jadwal KBM Resmi SMAN 1 Lengkong 2026/2027?')">
+                        @csrf
+                        <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer" title="Otomatis petakan 28 guru dan 22 rombel">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                            <span>Sync Jadwal KBM Resmi</span>
+                        </button>
+                    </form>
+                    <button type="button" onclick="document.getElementById('modalUploadKbm').classList.remove('hidden')" 
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        <span>Upload Berkas KBM</span>
                     </button>
-                </form>
+                    <button type="button" onclick="document.getElementById('modalTambahPembelajaran').classList.remove('hidden')" 
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        <span>+ Tambah Mapping Manual</span>
+                    </button>
+                </div>
             </div>
 
             <!-- Filter Kelas -->
@@ -549,7 +838,7 @@
                             <th class="py-3 px-4">Rombel / Kelas</th>
                             <th class="py-3 px-4">Mata Pelajaran</th>
                             <th class="py-3 px-4">Guru Pengampu</th>
-                            <th class="py-3 px-4">Semester</th>
+                            <th class="py-3 px-4 text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
@@ -562,10 +851,25 @@
                                 <td class="py-3 px-4 font-bold text-slate-900 dark:text-white">
                                     {{ $crs->subject ? $crs->subject->name : '-' }}
                                 </td>
-                                <td class="py-3 px-4">
+                                <td class="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200">
                                     {{ $crs->teacher ? $crs->teacher->name : 'Belum Ditentukan' }}
                                 </td>
-                                <td class="py-3 px-4">Semester {{ $crs->semester }}</td>
+                                <td class="py-3 px-4 text-center whitespace-nowrap">
+                                    <div class="flex items-center justify-center gap-1.5">
+                                        <button type="button" 
+                                                onclick="openEditPembelajaranModal({{ $crs->id }}, '{{ $crs->class_id }}', '{{ $crs->subject_id }}', '{{ $crs->teacher_id }}')" 
+                                                class="px-2.5 py-1 rounded-lg text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 font-bold text-[11px] border border-amber-200 dark:border-amber-800 transition cursor-pointer">
+                                            Edit
+                                        </button>
+                                        <form action="{{ route('rapor_kurnas.references.destroy_manual', ['type' => 'course_class', 'id' => $crs->id]) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus mapping pembelajaran ini?')" class="inline">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="px-2.5 py-1 rounded-lg text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 font-bold text-[11px] border border-rose-200 dark:border-rose-800 transition cursor-pointer">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
                             </tr>
                         @empty
                             <tr>
@@ -578,19 +882,139 @@
 
             <div>{{ $courses->links() }}</div>
         </div>
+
+        <!-- Modal Tambah Pembelajaran Manual -->
+        <div id="modalTambahPembelajaran" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">Tambah Mapping Pembelajaran</h3>
+                    <button type="button" onclick="document.getElementById('modalTambahPembelajaran').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+                </div>
+                <form action="{{ route('rapor_kurnas.references.store_manual') }}" method="POST" class="space-y-4 text-xs">
+                    @csrf
+                    <input type="hidden" name="type" value="course_class">
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Rombongan Belajar / Kelas *</label>
+                        <select name="class_id" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            @foreach($allClasses as $c)
+                                <option value="{{ $c->id }}">{{ $c->name }} (Tingkat {{ $c->grade }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Mata Pelajaran *</label>
+                        <select name="subject_id" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            @foreach($allSubjects as $s)
+                                <option value="{{ $s->id }}">{{ $s->name }} ({{ $s->code }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Guru Pengampu</label>
+                        <select name="teacher_id" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            <option value="">-- Belum Ditentukan --</option>
+                            @foreach($allTeachers as $t)
+                                <option value="{{ $t->id }}">{{ $t->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="pt-3 flex justify-end gap-2">
+                        <button type="button" onclick="document.getElementById('modalTambahPembelajaran').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 font-bold cursor-pointer">Simpan Mapping</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal Edit Pembelajaran Manual -->
+        <div id="modalEditPembelajaran" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">Edit Mapping Pembelajaran</h3>
+                    <button type="button" onclick="document.getElementById('modalEditPembelajaran').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+                </div>
+                <form id="formEditPembelajaran" method="POST" class="space-y-4 text-xs">
+                    @csrf
+                    @method('PUT')
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Rombongan Belajar / Kelas *</label>
+                        <select id="editPembelajaranClassId" name="class_id" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            @foreach($allClasses as $c)
+                                <option value="{{ $c->id }}">{{ $c->name }} (Tingkat {{ $c->grade }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Mata Pelajaran *</label>
+                        <select id="editPembelajaranSubjectId" name="subject_id" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            @foreach($allSubjects as $s)
+                                <option value="{{ $s->id }}">{{ $s->name }} ({{ $s->code }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Guru Pengampu</label>
+                        <select id="editPembelajaranTeacherId" name="teacher_id" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            <option value="">-- Belum Ditentukan --</option>
+                            @foreach($allTeachers as $t)
+                                <option value="{{ $t->id }}">{{ $t->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="pt-3 flex justify-end gap-2">
+                        <button type="button" onclick="document.getElementById('modalEditPembelajaran').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-amber-600 hover:bg-amber-700 font-bold cursor-pointer">Perbarui Mapping</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal Upload Berkas Jadwal KBM -->
+        <div id="modalUploadKbm" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div>
+                        <h3 class="text-base font-black text-slate-900 dark:text-white">Unggah Berkas Jadwal KBM</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Ekstraksi otomatis guru pengampu dan mata pelajaran</p>
+                    </div>
+                    <button type="button" onclick="document.getElementById('modalUploadKbm').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+                </div>
+                <form action="{{ route('rapor_kurnas.references.upload_kbm') }}" method="POST" enctype="multipart/form-data" class="space-y-4 text-xs">
+                    @csrf
+                    <div class="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 text-indigo-900 dark:text-indigo-300 text-[11px] leading-relaxed">
+                        💡 <strong>Format Didukung:</strong> CSV, Excel (.xlsx, .xls), atau file teks jadwal. Sistem otomatis mencocokkan kode guru (1-28), rombel (X-1 s/d XII-7), serta menstandarisasi nama mata pelajaran sesuai Kurikulum Nasional.
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Pilih File Berkas KBM *</label>
+                        <input type="file" name="file" required accept=".csv,.txt,.xlsx,.xls,.pdf" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div class="pt-3 flex justify-end gap-2">
+                        <button type="button" onclick="document.getElementById('modalUploadKbm').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-amber-600 hover:bg-amber-700 font-bold cursor-pointer">Unggah & Proses</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     @endif
 
     <!-- TAB 7: DATA EKSTRAKURIKULER -->
     @if($tab === 'ekskul')
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-5">
-            <div class="flex items-center justify-between pb-2">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
                 <div>
                     <h2 class="text-lg font-black text-slate-900 dark:text-white">Data Ekstrakurikuler</h2>
                     <p class="text-xs text-slate-500 mt-0.5">Daftar kegiatan pengembangan bakat dan minat siswa</p>
                 </div>
-                <a href="{{ route('rapor_kurnas.extracurriculars') }}" class="px-4 py-2 bg-indigo-600 text-white font-bold rounded-xl text-xs hover:bg-indigo-700 transition">
-                    Input Nilai Ekskul &rarr;
-                </a>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="document.getElementById('modalTambahEkskul').classList.remove('hidden')" 
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        <span>+ Tambah Ekskul Manual</span>
+                    </button>
+                    <a href="{{ route('rapor_kurnas.extracurriculars') }}" class="px-4 py-2 bg-emerald-600 text-white font-bold rounded-xl text-xs hover:bg-emerald-700 transition">
+                        Input Nilai Ekskul &rarr;
+                    </a>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -604,8 +1028,92 @@
                         <div class="text-xs text-slate-500">
                             Pembina: <strong class="text-slate-800 dark:text-slate-200">{{ $e->pembina_display ?: ($e->teacher_names ?: ($e->teacher?->name ?: 'Belum Ditentukan')) }}</strong>
                         </div>
+                        <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-1.5">
+                            <button type="button" 
+                                    onclick="openEditEkskulModal({{ $e->id }}, '{{ addslashes($e->name) }}', '{{ addslashes($e->category ?? 'Umum') }}', '{{ $e->teacher_id }}')" 
+                                    class="px-2.5 py-1 rounded-lg text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 font-bold text-[11px] border border-amber-200 dark:border-amber-800 transition cursor-pointer">
+                                Edit
+                            </button>
+                            <form action="{{ route('rapor_kurnas.references.destroy_manual', ['type' => 'extracurricular', 'id' => $e->id]) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus ekskul {{ addslashes($e->name) }}?')" class="inline">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="px-2.5 py-1 rounded-lg text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 font-bold text-[11px] border border-rose-200 dark:border-rose-800 transition cursor-pointer">
+                                    Hapus
+                                </button>
+                            </form>
+                        </div>
                     </div>
                 @endforeach
+            </div>
+        </div>
+
+        <!-- Modal Tambah Ekskul Manual -->
+        <div id="modalTambahEkskul" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">Tambah Ekstrakurikuler Manual</h3>
+                    <button type="button" onclick="document.getElementById('modalTambahEkskul').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+                </div>
+                <form action="{{ route('rapor_kurnas.references.store_manual') }}" method="POST" class="space-y-4 text-xs">
+                    @csrf
+                    <input type="hidden" name="type" value="extracurricular">
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Ekstrakurikuler *</label>
+                        <input type="text" name="name" required placeholder="Contoh: Paskibra, PMR, Pramuka" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Kategori</label>
+                        <input type="text" name="category" placeholder="Contoh: Olahraga, Seni, Kepemimpinan" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Guru Pembina</label>
+                        <select name="teacher_id" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            <option value="">-- Belum Ditentukan --</option>
+                            @foreach($allTeachers as $t)
+                                <option value="{{ $t->id }}">{{ $t->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="pt-3 flex justify-end gap-2">
+                        <button type="button" onclick="document.getElementById('modalTambahEkskul').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 font-bold cursor-pointer">Simpan Ekskul</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal Edit Ekskul Manual -->
+        <div id="modalEditEkskul" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">Edit Data Ekstrakurikuler</h3>
+                    <button type="button" onclick="document.getElementById('modalEditEkskul').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+                </div>
+                <form id="formEditEkskul" method="POST" class="space-y-4 text-xs">
+                    @csrf
+                    @method('PUT')
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Ekstrakurikuler *</label>
+                        <input type="text" id="editEkskulName" name="name" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Kategori</label>
+                        <input type="text" id="editEkskulCategory" name="category" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Guru Pembina</label>
+                        <select id="editEkskulTeacherId" name="teacher_id" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            <option value="">-- Belum Ditentukan --</option>
+                            @foreach($allTeachers as $t)
+                                <option value="{{ $t->id }}">{{ $t->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="pt-3 flex justify-end gap-2">
+                        <button type="button" onclick="document.getElementById('modalEditEkskul').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-amber-600 hover:bg-amber-700 font-bold cursor-pointer">Perbarui Ekskul</button>
+                    </div>
+                </form>
             </div>
         </div>
     @endif
@@ -691,4 +1199,57 @@
         </div>
     @endif
 </div>
+
+<script>
+    function openEditGuruModal(id, name, nip, nuptk, gender) {
+        document.getElementById('formEditGuru').action = '/rapor-kurnas/references/teacher/' + id;
+        document.getElementById('editGuruName').value = name || '';
+        document.getElementById('editGuruNip').value = nip || '';
+        document.getElementById('editGuruNuptk').value = nuptk || '';
+        document.getElementById('editGuruGender').value = gender || 'L';
+        document.getElementById('modalEditGuru').classList.remove('hidden');
+    }
+
+    function openEditSiswaModal(id, name, nisn, nis, gender, classId) {
+        document.getElementById('formEditSiswa').action = '/rapor-kurnas/references/student/' + id;
+        document.getElementById('editSiswaName').value = name || '';
+        document.getElementById('editSiswaNisn').value = nisn || '';
+        document.getElementById('editSiswaNis').value = nis || '';
+        document.getElementById('editSiswaGender').value = gender || 'L';
+        document.getElementById('editSiswaClassId').value = classId || '';
+        document.getElementById('modalEditSiswa').classList.remove('hidden');
+    }
+
+    function openEditKelasModal(id, name, grade, homeroomTeacherId) {
+        document.getElementById('formEditKelas').action = '/rapor-kurnas/references/school_class/' + id;
+        document.getElementById('editKelasName').value = name || '';
+        document.getElementById('editKelasGrade').value = grade || 'X';
+        document.getElementById('editKelasHomeroomTeacherId').value = homeroomTeacherId || '';
+        document.getElementById('modalEditKelas').classList.remove('hidden');
+    }
+
+    function openEditMapelModal(id, name, code, group) {
+        document.getElementById('formEditMapel').action = '/rapor-kurnas/references/subject/' + id;
+        document.getElementById('editMapelName').value = name || '';
+        document.getElementById('editMapelCode').value = code || '';
+        document.getElementById('editMapelGroup').value = group || 'Umum';
+        document.getElementById('modalEditMapel').classList.remove('hidden');
+    }
+
+    function openEditPembelajaranModal(id, classId, subjectId, teacherId) {
+        document.getElementById('formEditPembelajaran').action = '/rapor-kurnas/references/course_class/' + id;
+        document.getElementById('editPembelajaranClassId').value = classId || '';
+        document.getElementById('editPembelajaranSubjectId').value = subjectId || '';
+        document.getElementById('editPembelajaranTeacherId').value = teacherId || '';
+        document.getElementById('modalEditPembelajaran').classList.remove('hidden');
+    }
+
+    function openEditEkskulModal(id, name, category, teacherId) {
+        document.getElementById('formEditEkskul').action = '/rapor-kurnas/references/extracurricular/' + id;
+        document.getElementById('editEkskulName').value = name || '';
+        document.getElementById('editEkskulCategory').value = category || 'Umum';
+        document.getElementById('editEkskulTeacherId').value = teacherId || '';
+        document.getElementById('modalEditEkskul').classList.remove('hidden');
+    }
+</script>
 @endsection

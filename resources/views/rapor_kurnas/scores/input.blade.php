@@ -101,14 +101,27 @@
         </div>
 
         @if($learningGoals->isEmpty())
-            <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-300 text-xs flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2">
+            <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-300 text-xs flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 max-w-2xl">
                     <span class="text-lg">⚠️</span>
-                    <span>Belum ada Tujuan Pembelajaran (TP) untuk mapel <strong>{{ $selectedCourse->subject->name }}</strong> di semester ini. Anda tetap dapat menginput nilai angka, namun disarankan menambahkan TP agar deskripsi rapor terisi otomatis.</span>
+                    <span>Belum ada Tujuan Pembelajaran (TP) untuk mapel <strong>{{ $selectedCourse->subject->name }}</strong> di semester ini. Anda dapat meng-generate TP Standar secara instan atau menambahkan secara mandiri agar deskripsi capaian rapor terisi otomatis.</span>
                 </div>
-                <a href="{{ route('rapor_kurnas.learning_goals', ['subject_id' => $selectedCourse->subject_id]) }}" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold whitespace-nowrap">
-                    + Tambah TP Sekarang
-                </a>
+                <div class="flex items-center gap-2 shrink-0">
+                    <form action="{{ route('rapor_kurnas.learning_goals.generate_default') }}" method="POST">
+                        @csrf
+                        <input type="hidden" name="subject_id" value="{{ $selectedCourse->subject_id }}">
+                        <input type="hidden" name="grade" value="{{ $selectedCourse->schoolClass->grade ?? 'X' }}">
+                        <input type="hidden" name="semester" value="{{ $setting->semester }}">
+                        <input type="hidden" name="redirect_course" value="{{ $selectedCourse->id }}">
+                        <button type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold whitespace-nowrap flex items-center gap-1.5 shadow-xs cursor-pointer">
+                            <span>⚡</span>
+                            <span>Generate TP Standar</span>
+                        </button>
+                    </form>
+                    <a href="{{ route('rapor_kurnas.learning_goals', ['subject_id' => $selectedCourse->subject_id]) }}" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold whitespace-nowrap">
+                        + Tambah TP Mandiri
+                    </a>
+                </div>
             </div>
         @endif
 
@@ -173,7 +186,7 @@
                                     </td>
                                     <td class="p-3">
                                         <div class="space-y-1 max-h-24 overflow-y-auto scrollbar-thin">
-                                            @foreach($learningGoals as $goal)
+                                            @forelse($learningGoals as $goal)
                                                 <label class="flex items-center gap-1.5 text-[11px] text-slate-700 dark:text-slate-300 cursor-pointer hover:text-emerald-600">
                                                     <input type="checkbox" 
                                                            name="scores[{{ $index }}][optimal_tp][]" 
@@ -185,12 +198,14 @@
                                                     <span class="font-semibold">{{ $goal->code }}</span>
                                                     <span class="truncate text-[10px] text-slate-400" title="{{ $goal->description }}">{{ Str::limit($goal->description, 28) }}</span>
                                                 </label>
-                                            @endforeach
+                                            @empty
+                                                <span class="text-[10px] text-slate-400 dark:text-slate-500 italic block py-1">Belum ada TP terdaftar</span>
+                                            @endforelse
                                         </div>
                                     </td>
                                     <td class="p-3">
                                         <div class="space-y-1 max-h-24 overflow-y-auto scrollbar-thin">
-                                            @foreach($learningGoals as $goal)
+                                            @forelse($learningGoals as $goal)
                                                 <label class="flex items-center gap-1.5 text-[11px] text-slate-700 dark:text-slate-300 cursor-pointer hover:text-rose-600">
                                                     <input type="checkbox" 
                                                            name="scores[{{ $index }}][improvement_tp][]" 
@@ -202,7 +217,9 @@
                                                     <span class="font-semibold">{{ $goal->code }}</span>
                                                     <span class="truncate text-[10px] text-slate-400" title="{{ $goal->description }}">{{ Str::limit($goal->description, 28) }}</span>
                                                 </label>
-                                            @endforeach
+                                            @empty
+                                                <span class="text-[10px] text-slate-400 dark:text-slate-500 italic block py-1">Belum ada TP terdaftar</span>
+                                            @endforelse
                                         </div>
                                     </td>
                                     <td class="p-3">

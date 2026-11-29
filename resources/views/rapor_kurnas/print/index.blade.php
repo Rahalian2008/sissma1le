@@ -19,10 +19,10 @@
             </p>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
             <form method="GET" action="{{ route('rapor_kurnas.print_hub') }}" class="flex items-center gap-2">
                 <label class="text-xs font-bold text-slate-500 shrink-0">Pilih Kelas:</label>
-                <select name="class_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2 font-semibold">
+                <select name="class_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3.5 py-2 font-semibold min-w-[200px] cursor-pointer">
                     @foreach($classes as $cls)
                         <option value="{{ $cls->id }}" {{ $selectedClassId == $cls->id ? 'selected' : '' }}>
                             {{ $cls->name }} ({{ $cls->students()->count() }} Siswa)
@@ -32,11 +32,11 @@
             </form>
 
             @if($selectedClass)
-                <a href="{{ route('rapor_kurnas.print_leger_pts', $selectedClass->id) }}" target="_blank" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs shadow-md transition inline-flex items-center gap-1.5 shrink-0">
+                <a href="{{ route('rapor_kurnas.print_leger_pts', $selectedClass->id) }}" target="_blank" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs shadow-md transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
                     <span>⏱️</span>
                     <span>Leger PTS</span>
                 </a>
-                <a href="{{ route('rapor_kurnas.print_leger', $selectedClass->id) }}" target="_blank" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs shadow-md transition inline-flex items-center gap-1.5 shrink-0">
+                <a href="{{ route('rapor_kurnas.print_leger', $selectedClass->id) }}" target="_blank" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs shadow-md transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
                     <span>📑</span>
                     <span>Cetak Leger Kelas</span>
                 </a>

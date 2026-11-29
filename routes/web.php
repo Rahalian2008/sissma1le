@@ -1047,6 +1047,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/learning-goals', [RaporKurnasController::class, 'storeLearningGoal'])->name('learning_goals.store');
         Route::put('/learning-goals/{goal}', [RaporKurnasController::class, 'updateLearningGoal'])->name('learning_goals.update');
         Route::delete('/learning-goals/{goal}', [RaporKurnasController::class, 'destroyLearningGoal'])->name('learning_goals.destroy');
+        Route::post('/learning-goals/generate-default', [RaporKurnasController::class, 'generateDefaultLearningGoals'])->name('learning_goals.generate_default');
 
         // Input Nilai Mata Pelajaran (Guru Mapel)
         Route::get('/scores', [RaporKurnasController::class, 'scores'])->name('scores');
@@ -1062,6 +1063,8 @@ Route::middleware('auth')->group(function () {
         // Kokurikuler / Projek P5
         Route::get('/cocurricular', [RaporKurnasController::class, 'cocurricular'])->name('cocurricular');
         Route::post('/cocurricular/project', [RaporKurnasController::class, 'storeCocurricularProject'])->name('cocurricular.store_project');
+        Route::put('/cocurricular/project/{project}', [RaporKurnasController::class, 'updateCocurricularProject'])->name('cocurricular.update_project');
+        Route::delete('/cocurricular/project/{project}', [RaporKurnasController::class, 'destroyCocurricularProject'])->name('cocurricular.destroy_project');
         Route::post('/cocurricular/{project}/scores', [RaporKurnasController::class, 'storeCocurricularScores'])->name('cocurricular.store_scores');
 
         // Menu Wali Kelas
@@ -1116,7 +1119,11 @@ Route::middleware('auth')->group(function () {
         // Data Referensi Terpadu e-Rapor SMA (Sekolah, Guru, Siswa, Kelas, Mapel, Pembelajaran, Ekskul, Logo/Kop, Titimangsa)
         Route::get('/references', [RaporKurnasController::class, 'references'])->name('references');
         Route::post('/references/sync-master', [RaporKurnasController::class, 'syncFromMasterData'])->name('references.sync_master');
+        Route::post('/references/sync-kbm', [RaporKurnasController::class, 'syncKbmSchedule'])->name('references.sync_kbm');
+        Route::post('/references/upload-kbm', [RaporKurnasController::class, 'uploadKbmSchedule'])->name('references.upload_kbm');
         Route::post('/references/store-manual', [RaporKurnasController::class, 'storeManualReference'])->name('references.store_manual');
+        Route::put('/references/{type}/{id}', [RaporKurnasController::class, 'updateManualReference'])->name('references.update_manual');
+        Route::delete('/references/{type}/{id}', [RaporKurnasController::class, 'destroyManualReference'])->name('references.destroy_manual');
 
         // Cetak Rapor PTS & Leger PTS
         Route::get('/print/pts/{student}', [RaporKurnasController::class, 'printPts'])->name('print_pts');

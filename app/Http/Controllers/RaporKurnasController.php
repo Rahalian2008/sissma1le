@@ -24,6 +24,7 @@ use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\EraporBridgeService;
+use App\Services\KbmScheduleService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -858,6 +859,38 @@ class RaporKurnasController extends Controller
         ]);
 
         return back()->with('success', 'Tema & Kegiatan Projek Kokurikuler berhasil ditambahkan.');
+    }
+
+    public function updateCocurricularProject(Request $request, KurnasCocurricularProject $project): RedirectResponse
+    {
+        $validated = $request->validate([
+            'grade' => 'required|string|max:10',
+            'fase' => 'required|in:E,F',
+            'theme' => 'required|string|max:100',
+            'title' => 'required|string|max:200',
+            'description' => 'required|string',
+            'target_dimensions' => 'required|array|min:1',
+            'coordinator_teacher_id' => 'nullable|exists:teachers,id',
+        ]);
+
+        $project->update([
+            'grade' => $validated['grade'],
+            'fase' => $validated['fase'],
+            'theme' => $validated['theme'],
+            'title' => $validated['title'],
+            'description' => $validated['description'],
+            'target_dimensions' => $validated['target_dimensions'],
+            'coordinator_teacher_id' => $validated['coordinator_teacher_id'] ?? null,
+        ]);
+
+        return back()->with('success', 'Tema & Kegiatan Projek Kokurikuler berhasil diperbarui.');
+    }
+
+    public function destroyCocurricularProject(KurnasCocurricularProject $project): RedirectResponse
+    {
+        $project->delete();
+
+        return back()->with('success', 'Tema & Kegiatan Projek Kokurikuler berhasil dihapus.');
     }
 
     public function storeCocurricularScores(Request $request, KurnasCocurricularProject $project): RedirectResponse
@@ -2059,8 +2092,8 @@ class RaporKurnasController extends Controller
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('username', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('username', 'like', "%{$search}%");
             });
         }
 
@@ -2116,7 +2149,7 @@ class RaporKurnasController extends Controller
             case 'guru':
                 $q = Teacher::query()->orderBy('name');
                 if ($search) {
-                    $q->where(fn($sub) => $sub->where('name', 'like', "%$search%")->orWhere('nip', 'like', "%$search%"));
+                    $q->where(fn ($sub) => $sub->where('name', 'like', "%$search%")->orWhere('nip', 'like', "%$search%"));
                 }
                 $teachers = $q->paginate(25)->withQueryString();
                 break;
@@ -2124,7 +2157,7 @@ class RaporKurnasController extends Controller
             case 'siswa':
                 $q = Student::with('schoolClass')->orderBy('name');
                 if ($search) {
-                    $q->where(fn($sub) => $sub->where('name', 'like', "%$search%")->orWhere('nisn', 'like', "%$search%")->orWhere('nis', 'like', "%$search%"));
+                    $q->where(fn ($sub) => $sub->where('name', 'like', "%$search%")->orWhere('nisn', 'like', "%$search%")->orWhere('nis', 'like', "%$search%"));
                 }
                 if ($request->get('class_id')) {
                     $q->where('class_id', $request->get('class_id'));
@@ -2151,7 +2184,7 @@ class RaporKurnasController extends Controller
                     $q->where('class_id', $request->get('class_id'));
                 }
                 if ($search) {
-                    $q->whereHas('subject', fn($sq) => $sq->where('name', 'like', "%$search%"));
+                    $q->whereHas('subject', fn ($sq) => $sq->where('name', 'like', "%$search%"));
                 }
                 $courses = $q->paginate(25)->withQueryString();
                 break;
@@ -2224,7 +2257,7 @@ class RaporKurnasController extends Controller
                             'class_id' => $class->id,
                             'subject_id' => $subject->id,
                             'academic_year_id' => $academicYear?->id,
-                            'semester' => $setting->semester,
+                            'is_active' => true,
                         ]);
                         $created++;
                     }
@@ -2263,6 +2296,7 @@ class RaporKurnasController extends Controller
                     'gender' => $validated['gender'],
                     'is_active' => true,
                 ]);
+
                 return back()->with('success', "Guru/PTK {$validated['name']} berhasil ditambahkan secara manual.");
 
             case 'student':
@@ -2281,6 +2315,7 @@ class RaporKurnasController extends Controller
                     'class_id' => $validated['school_class_id'],
                     'status' => 'active',
                 ]);
+
                 return back()->with('success', "Peserta didik {$validated['name']} berhasil ditambahkan secara manual.");
 
             case 'subject':
@@ -2295,6 +2330,7 @@ class RaporKurnasController extends Controller
                     'group' => $request->input('group', $request->input('category', 'Umum')),
                     'is_active' => true,
                 ]);
+
                 return back()->with('success', "Mata pelajaran {$validated['name']} berhasil ditambahkan secara manual.");
 
             case 'school_class':
@@ -2304,11 +2340,275 @@ class RaporKurnasController extends Controller
                     'homeroom_teacher_id' => 'nullable|exists:teachers,id',
                 ]);
                 SchoolClass::create($validated);
+
                 return back()->with('success', "Rombel/Kelas {$validated['name']} berhasil ditambahkan.");
+
+            case 'course_class':
+                $validated = $request->validate([
+                    'class_id' => 'required|exists:school_classes,id',
+                    'subject_id' => 'required|exists:subjects,id',
+                    'teacher_id' => 'nullable|exists:teachers,id',
+                ]);
+                $setting = $this->getActiveSetting();
+                $academicYearId = $setting->academic_year_id ?? AcademicYear::where('is_active', true)->first()?->id ?? 1;
+                CourseClass::create([
+                    'class_id' => $validated['class_id'],
+                    'subject_id' => $validated['subject_id'],
+                    'teacher_id' => $validated['teacher_id'] ?: null,
+                    'academic_year_id' => $academicYearId,
+                    'kktp' => 75,
+                    'is_active' => true,
+                    'weight_material' => 30.0,
+                    'weight_assignment' => 30.0,
+                    'weight_quiz' => 20.0,
+                    'weight_attendance' => 20.0,
+                ]);
+
+                return back()->with('success', 'Mapping pembelajaran baru berhasil ditambahkan.');
+
+            case 'extracurricular':
+                $validated = $request->validate([
+                    'name' => 'required|string|max:150',
+                    'category' => 'nullable|string|max:100',
+                    'teacher_id' => 'nullable|exists:teachers,id',
+                ]);
+                $code = 'EKS-'.strtoupper(Str::slug($validated['name'], ''));
+                if (strlen($code) > 20) {
+                    $code = substr($code, 0, 20);
+                }
+                Extracurricular::create([
+                    'name' => $validated['name'],
+                    'code' => $code,
+                    'category' => $validated['category'] ?: 'Umum',
+                    'teacher_id' => $validated['teacher_id'] ?: null,
+                    'is_active' => true,
+                ]);
+
+                return back()->with('success', "Kegiatan ekstrakurikuler {$validated['name']} berhasil ditambahkan.");
 
             default:
                 return back()->with('error', 'Tipe referensi tidak valid.');
         }
+    }
+
+    public function updateManualReference(Request $request, string $type, int $id): RedirectResponse
+    {
+        $user = Auth::user();
+        if (! $this->isCurriculumAdmin($user)) {
+            abort(403);
+        }
+
+        switch ($type) {
+            case 'teacher':
+                $teacher = Teacher::findOrFail($id);
+                $validated = $request->validate([
+                    'name' => 'required|string|max:150',
+                    'nip' => 'nullable|string|max:30',
+                    'nuptk' => 'nullable|string|max:30',
+                    'gender' => 'required|in:L,P',
+                ]);
+                $teacher->update([
+                    'name' => $validated['name'],
+                    'nip' => $validated['nip'] ?: null,
+                    'nuptk' => $validated['nuptk'] ?: null,
+                    'gender' => $validated['gender'],
+                ]);
+
+                return back()->with('success', "Data Guru {$teacher->name} berhasil diperbarui.");
+
+            case 'student':
+                $student = Student::findOrFail($id);
+                $validated = $request->validate([
+                    'name' => 'required|string|max:150',
+                    'nis' => 'nullable|string|max:30',
+                    'nisn' => 'nullable|string|max:20',
+                    'gender' => 'required|in:L,P',
+                    'class_id' => 'nullable|exists:school_classes,id',
+                ]);
+                $student->update([
+                    'name' => $validated['name'],
+                    'nis' => $validated['nis'] ?: null,
+                    'nisn' => $validated['nisn'] ?: null,
+                    'gender' => $validated['gender'],
+                    'class_id' => $validated['class_id'] ?? $student->class_id,
+                ]);
+
+                return back()->with('success', "Data Siswa {$student->name} berhasil diperbarui.");
+
+            case 'subject':
+                $subject = Subject::findOrFail($id);
+                $validated = $request->validate([
+                    'name' => 'required|string|max:150',
+                    'code' => 'required|string|max:50',
+                    'group' => 'nullable|string|max:50',
+                ]);
+                $subject->update([
+                    'name' => $validated['name'],
+                    'code' => $validated['code'],
+                    'group' => $request->input('group', $request->input('category', $subject->group)),
+                ]);
+
+                return back()->with('success', "Data Mata Pelajaran {$subject->name} berhasil diperbarui.");
+
+            case 'school_class':
+                $cls = SchoolClass::findOrFail($id);
+                $validated = $request->validate([
+                    'name' => 'required|string|max:50',
+                    'grade' => 'required|in:X,XI,XII',
+                    'homeroom_teacher_id' => 'nullable|exists:teachers,id',
+                ]);
+                $cls->update([
+                    'name' => $validated['name'],
+                    'grade' => $validated['grade'],
+                    'homeroom_teacher_id' => $validated['homeroom_teacher_id'] ?: null,
+                ]);
+
+                return back()->with('success', "Data Rombel {$cls->name} berhasil diperbarui.");
+
+            case 'course_class':
+                $course = CourseClass::findOrFail($id);
+                $validated = $request->validate([
+                    'teacher_id' => 'nullable|exists:teachers,id',
+                    'class_id' => 'required|exists:school_classes,id',
+                    'subject_id' => 'required|exists:subjects,id',
+                ]);
+                $course->update([
+                    'teacher_id' => $validated['teacher_id'] ?: null,
+                    'class_id' => $validated['class_id'],
+                    'subject_id' => $validated['subject_id'],
+                ]);
+
+                return back()->with('success', 'Data Pembelajaran (Rombel-Mapel-Pengampu) berhasil diperbarui.');
+
+            case 'extracurricular':
+                $extra = Extracurricular::findOrFail($id);
+                $validated = $request->validate([
+                    'name' => 'required|string|max:150',
+                    'category' => 'nullable|string|max:100',
+                    'teacher_id' => 'nullable|exists:teachers,id',
+                ]);
+                $extra->update($validated);
+
+                return back()->with('success', "Data Ekstrakurikuler {$extra->name} berhasil diperbarui.");
+
+            default:
+                return back()->with('error', 'Tipe referensi tidak valid.');
+        }
+    }
+
+    public function destroyManualReference(string $type, int $id): RedirectResponse
+    {
+        $user = Auth::user();
+        if (! $this->isCurriculumAdmin($user)) {
+            abort(403);
+        }
+
+        switch ($type) {
+            case 'teacher':
+                $item = Teacher::findOrFail($id);
+                $name = $item->name;
+                $item->delete();
+
+                return back()->with('success', "Data Guru {$name} berhasil dihapus.");
+
+            case 'student':
+                $item = Student::findOrFail($id);
+                $name = $item->name;
+                $item->delete();
+
+                return back()->with('success', "Data Siswa {$name} berhasil dihapus.");
+
+            case 'subject':
+                $item = Subject::findOrFail($id);
+                $name = $item->name;
+                $item->delete();
+
+                return back()->with('success', "Mata Pelajaran {$name} berhasil dihapus.");
+
+            case 'school_class':
+                $item = SchoolClass::findOrFail($id);
+                $name = $item->name;
+                $item->delete();
+
+                return back()->with('success', "Rombel Kelas {$name} berhasil dihapus.");
+
+            case 'course_class':
+                $item = CourseClass::findOrFail($id);
+                $item->delete();
+
+                return back()->with('success', 'Data Pembelajaran berhasil dihapus.');
+
+            case 'extracurricular':
+                $item = Extracurricular::findOrFail($id);
+                $name = $item->name;
+                $item->delete();
+
+                return back()->with('success', "Ekstrakurikuler {$name} berhasil dihapus.");
+
+            default:
+                return back()->with('error', 'Tipe referensi tidak valid.');
+        }
+    }
+
+    public function syncKbmSchedule(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+        if (! $this->isCurriculumAdmin($user)) {
+            abort(403);
+        }
+
+        $res = KbmScheduleService::syncOfficialSchedule();
+
+        return back()->with('success', "Sinkronisasi Jadwal KBM Resmi SMAN 1 Lengkong 2026/2027 Berhasil! {$res['created']} rombel mapel dibuat baru, {$res['updated']} diperbarui sesuai jadwal.");
+    }
+
+    public function uploadKbmSchedule(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+        if (! $this->isCurriculumAdmin($user)) {
+            abort(403);
+        }
+
+        $request->validate([
+            'file' => 'required|file|mimes:csv,txt,xlsx,xls|max:5120',
+        ]);
+
+        $setting = $this->getActiveSetting();
+        $file = $request->file('file');
+
+        try {
+            $res = KbmScheduleService::importFromUploadedFile($file, $setting->academic_year_id ?? 1, $setting->semester ?? '1');
+
+            return back()->with('success', "Berhasil mengimpor {$res['imported']} data jadwal KBM dan pembelajaran.");
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Gagal memproses file jadwal: '.$e->getMessage());
+        }
+    }
+
+    public function generateDefaultLearningGoals(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+        $validated = $request->validate([
+            'subject_id' => 'required|exists:subjects,id',
+            'grade' => 'required|string|max:10',
+            'semester' => 'required|string|max:10',
+            'redirect_course' => 'nullable|integer',
+        ]);
+
+        $teacherId = $user?->teacher?->id;
+        $count = KbmScheduleService::generateDefaultLearningGoals(
+            (int) $validated['subject_id'],
+            $validated['grade'],
+            $validated['semester'],
+            $teacherId
+        );
+
+        if (! empty($validated['redirect_course'])) {
+            return redirect()->route('rapor_kurnas.scores', ['course_class_id' => $validated['redirect_course']])
+                ->with('success', "Berhasil men-generate {$count} Tujuan Pembelajaran (TP) Standar Kurikulum Nasional untuk mata pelajaran ini.");
+        }
+
+        return back()->with('success', "Berhasil men-generate {$count} Tujuan Pembelajaran (TP) Standar Kurikulum Nasional.");
     }
 
     /**
@@ -2357,9 +2657,10 @@ class RaporKurnasController extends Controller
 
         try {
             $result = $bridge->importFromErapor();
+
             return back()->with('success', $result['message'])->with('sync_logs', $result['logs']);
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal menyinkronkan data dari e-Rapor SMA: ' . $e->getMessage());
+            return back()->with('error', 'Gagal menyinkronkan data dari e-Rapor SMA: '.$e->getMessage());
         }
     }
 
@@ -2375,9 +2676,10 @@ class RaporKurnasController extends Controller
 
         try {
             $result = $bridge->exportToErapor();
+
             return back()->with('success', $result['message'])->with('sync_logs', $result['logs']);
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal mengirim data ke e-Rapor SMA: ' . $e->getMessage());
+            return back()->with('error', 'Gagal mengirim data ke e-Rapor SMA: '.$e->getMessage());
         }
     }
 
@@ -2393,9 +2695,10 @@ class RaporKurnasController extends Controller
 
         try {
             $filePath = $bridge->dumpSqlBackup();
+
             return response()->download($filePath, basename($filePath));
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal membuat file backup SQL: ' . $e->getMessage());
+            return back()->with('error', 'Gagal membuat file backup SQL: '.$e->getMessage());
         }
     }
 
@@ -2411,9 +2714,10 @@ class RaporKurnasController extends Controller
 
         try {
             $filePath = $bridge->getLatestXspBackup();
+
             return response()->download($filePath, basename($filePath));
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal membuat file backup .xsp: ' . $e->getMessage());
+            return back()->with('error', 'Gagal membuat file backup .xsp: '.$e->getMessage());
         }
     }
 
@@ -2438,20 +2742,22 @@ class RaporKurnasController extends Controller
             return back()->with('error', 'Format file tidak didukung. Harap upload file .sql atau .xsp resmi e-Rapor SMA.');
         }
 
-        $tempPath = $file->storeAs('temp_uploads', 'restore_' . time() . '.' . $ext);
-        $fullPath = storage_path('app/' . $tempPath);
+        $tempPath = $file->storeAs('temp_uploads', 'restore_'.time().'.'.$ext);
+        $fullPath = storage_path('app/'.$tempPath);
 
         try {
             $res = $bridge->restoreFromFile($fullPath);
             if (file_exists($fullPath)) {
                 unlink($fullPath);
             }
+
             return back()->with('success', $res['message'])->with('sync_logs', $res['import_logs'] ?? []);
         } catch (\Exception $e) {
             if (file_exists($fullPath)) {
                 unlink($fullPath);
             }
-            return back()->with('error', 'Gagal memulihkan file backup: ' . $e->getMessage());
+
+            return back()->with('error', 'Gagal memulihkan file backup: '.$e->getMessage());
         }
     }
 

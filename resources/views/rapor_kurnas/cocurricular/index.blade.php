@@ -67,13 +67,33 @@
             <h2 class="text-base font-bold text-indigo-950 dark:text-white">{{ $selectedProject->title }}</h2>
             <p class="text-slate-600 dark:text-slate-300 leading-relaxed">{{ $selectedProject->description }}</p>
             
-            <div class="pt-2 flex flex-wrap items-center gap-1.5">
-                <span class="font-bold text-[11px] text-slate-500 mr-1">Dimensi yang Dinilai:</span>
-                @foreach($selectedProject->target_dimensions ?? [] as $dim)
-                    <span class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-indigo-300 dark:border-indigo-700 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
-                        ✓ {{ $dim }}
-                    </span>
-                @endforeach
+            <div class="pt-2 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-bold text-[11px] text-slate-500 mr-1">Dimensi yang Dinilai:</span>
+                    @foreach($selectedProject->target_dimensions ?? [] as $dim)
+                        <span class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-indigo-300 dark:border-indigo-700 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                            ✓ {{ $dim }}
+                        </span>
+                    @endforeach
+                </div>
+                @if($canManage)
+                    <div class="flex items-center gap-2">
+                        <button type="button" 
+                                onclick="openEditProjectModal({{ $selectedProject->id }}, '{{ addslashes($selectedProject->title) }}', '{{ addslashes($selectedProject->theme) }}', '{{ addslashes($selectedProject->grade) }}', '{{ addslashes($selectedProject->description) }}', '{{ $selectedProject->coordinator_teacher_id }}', {{ json_encode($selectedProject->target_dimensions ?? []) }})" 
+                                class="px-3 py-1.5 rounded-xl text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60 hover:bg-amber-200 font-bold text-xs border border-amber-300 dark:border-amber-700 transition flex items-center gap-1 cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            <span>Edit Projek</span>
+                        </button>
+                        <form action="{{ route('rapor_kurnas.cocurricular.destroy_project', $selectedProject->id) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus projek P5 ini beserta seluruh lembar nilai yang telah diisi?')" class="inline">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="px-3 py-1.5 rounded-xl text-rose-700 dark:text-rose-300 bg-rose-100 dark:bg-rose-950/60 hover:bg-rose-200 font-bold text-xs border border-rose-300 dark:border-rose-700 transition flex items-center gap-1 cursor-pointer">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                <span>Hapus</span>
+                            </button>
+                        </form>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -247,11 +267,107 @@
             </div>
 
             <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <button type="button" onclick="document.getElementById('modalAddProject').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-xs">Batal</button>
-                <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 font-bold text-xs text-white shadow-md">Simpan Projek</button>
+                <button type="button" onclick="document.getElementById('modalAddProject').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-xs cursor-pointer">Batal</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 font-bold text-xs text-white shadow-md cursor-pointer">Simpan Projek</button>
             </div>
         </form>
     </div>
 </div>
+
+<!-- Modal Edit Projek Kokurikuler (P5) -->
+<div id="modalEditProject" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-xl w-full shadow-2xl space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+            <h3 class="text-base font-bold text-slate-800 dark:text-white">Edit Projek Kokurikuler (P5)</h3>
+            <button type="button" onclick="document.getElementById('modalEditProject').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg cursor-pointer">&times;</button>
+        </div>
+
+        <form id="formEditProject" method="POST" class="space-y-3.5 text-xs">
+            @csrf
+            @method('PUT')
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-bold mb-1">Tingkat Sasaran</label>
+                    <select id="editProjectGrade" name="grade" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs px-3 py-2">
+                        <option value="X">Kelas X (Fase E)</option>
+                        <option value="XI">Kelas XI (Fase F)</option>
+                        <option value="XII">Kelas XII (Fase F)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block font-bold mb-1">Tema Projek Resmi</label>
+                    <select id="editProjectTheme" name="theme" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs px-3 py-2">
+                        <option value="Gaya Hidup Berkelanjutan">Gaya Hidup Berkelanjutan</option>
+                        <option value="Kearifan Lokal">Kearifan Lokal</option>
+                        <option value="Bhinneka Tunggal Ika">Bhinneka Tunggal Ika</option>
+                        <option value="Bangunlah Jiwa dan Raganya">Bangunlah Jiwa dan Raganya</option>
+                        <option value="Suara Demokrasi">Suara Demokrasi</option>
+                        <option value="Rekayasa dan Teknologi">Rekayasa dan Teknologi</option>
+                        <option value="Kewirausahaan">Kewirausahaan</option>
+                        <option value="Kebekerjaan">Kebekerjaan</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block font-bold mb-1">Judul Kegiatan Projek</label>
+                <input type="text" id="editProjectTitle" name="title" required class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs px-3 py-2">
+            </div>
+
+            <div>
+                <label class="block font-bold mb-1">Deskripsi Singkat Projek</label>
+                <textarea id="editProjectDescription" name="description" rows="2.5" required class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs px-3 py-2"></textarea>
+            </div>
+
+            <div>
+                <label class="block font-bold mb-1">Koordinator / Fasilitator Guru</label>
+                <select id="editProjectCoordinator" name="coordinator_teacher_id" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs px-3 py-2">
+                    <option value="">-- Pilih Guru Koordinator (Opsional) --</option>
+                    @foreach($teachers as $tch)
+                        <option value="{{ $tch->id }}">{{ $tch->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label class="block font-bold mb-1.5">Pilih Target Dimensi Profil Lulusan (P5)</label>
+                <div class="space-y-1.5 max-h-36 overflow-y-auto p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" id="editProjectDimensionsContainer">
+                    @foreach($standardDims as $dim)
+                        <label class="flex items-center gap-2 cursor-pointer hover:text-indigo-600">
+                            <input type="checkbox" name="target_dimensions[]" value="{{ $dim }}" class="edit-dim-check rounded text-indigo-600">
+                            <span>{{ $dim }}</span>
+                        </label>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button type="button" onclick="document.getElementById('modalEditProject').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-xs cursor-pointer">Batal</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 font-bold text-xs text-white shadow-md cursor-pointer">Perbarui Projek</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openEditProjectModal(id, title, theme, grade, description, coordinatorId, dimensions) {
+        document.getElementById('formEditProject').action = '/rapor-kurnas/cocurricular/project/' + id;
+        document.getElementById('editProjectTitle').value = title || '';
+        document.getElementById('editProjectTheme').value = theme || '';
+        document.getElementById('editProjectGrade').value = grade || 'X';
+        document.getElementById('editProjectDescription').value = description || '';
+        document.getElementById('editProjectCoordinator').value = coordinatorId || '';
+
+        var dims = Array.isArray(dimensions) ? dimensions : [];
+        var checkboxes = document.querySelectorAll('.edit-dim-check');
+        checkboxes.forEach(function(cb) {
+            cb.checked = dims.indexOf(cb.value) !== -1;
+        });
+
+        document.getElementById('modalEditProject').classList.remove('hidden');
+    }
+</script>
 @endsection
 
