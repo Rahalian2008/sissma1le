@@ -153,6 +153,10 @@ class Extracurricular extends Model
         $currentDayName = $now->locale('id')->isoFormat('dddd');
         $currentTimeStr = $now->format('H:i');
 
+        $startTimeStr = $this->effective_start_time;
+        $endTimeStr = $this->effective_end_time;
+        $effectiveDays = $this->effective_days;
+
         $hasCustom = $this->hasCustomSchedule();
         if (! $hasCustom) {
             $isDefaultEnabled = SchoolSetting::get('enable_default_extra_schedule', '1') === '1';
@@ -170,9 +174,6 @@ class Extracurricular extends Model
             }
         }
 
-        $startTimeStr = $this->effective_start_time;
-        $endTimeStr = $this->effective_end_time;
-        $effectiveDays = $this->effective_days;
         $scheduleTypeLabel = $hasCustom ? "Jadwal Khusus {$this->name}" : 'Jadwal Standar Master Ekstrakurikuler';
 
         $isCorrectDay = in_array(strtolower($currentDayName), $effectiveDays, true);

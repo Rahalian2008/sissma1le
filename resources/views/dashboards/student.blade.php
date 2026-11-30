@@ -429,8 +429,15 @@
                         </span>
                     </div>
                     <div>
-                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400 truncate">Ekstrakurikuler</h4>
-                        <p class="text-[10px] text-slate-400 truncate">{{ $primaryExtra->name }}</p>
+                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400 truncate">Presensi Ekstrakurikuler</h4>
+                        <div class="text-[9px] font-bold text-cyan-600 dark:text-cyan-400 uppercase tracking-wider">KEANGGOTAAN EKSTRAKURIKULER</div>
+                        <p class="text-[10px] text-slate-400 truncate">
+                            @if($isExtraSec)
+                                ABSENKAN ANGGOTA EKSKUL ({{ $primaryExtra->name }})
+                            @else
+                                {{ $primaryExtra->name }}
+                            @endif
+                        </p>
                     </div>
                 </a>
             @endif

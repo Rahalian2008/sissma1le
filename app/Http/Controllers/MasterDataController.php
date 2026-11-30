@@ -22,6 +22,8 @@ use App\Models\ViolationCategory;
 use App\Models\ViolationItem;
 use App\Services\AttendanceService;
 use App\Services\CsvImportService;
+use App\Services\StaffMasterService;
+use App\Services\TeacherMasterService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -921,16 +923,26 @@ class MasterDataController extends Controller
         if ($type === 'guru') {
             $query->where(function ($q) {
                 $q->where('employment_type', 'Guru')
-                    ->orWhereNull('employment_type')
-                    ->orWhereHas('user.employee', fn ($eq) => $eq->where('employment_type', 'Guru'));
+                    ->orWhere(function ($sub) {
+                        $sub->whereNull('employment_type')
+                            ->whereDoesntHave('user', fn ($uq) => $uq->whereIn('role', ['satpam', 'security', 'staff', 'tu', 'kepala_administrasi']));
+                    });
             })->where(function ($q) {
-                $q->where('employment_type', 'not like', '%Satpam%')
-                    ->where('employment_type', 'not like', '%Keamanan%')
-                    ->where('employment_type', 'not like', '%Kependidikan%')
-                    ->where('title', 'not like', '%Kependidikan%')
-                    ->where('position', 'not like', '%Satpam%')
-                    ->where('position', 'not like', '%Keamanan%');
-            })->whereDoesntHave('user', fn ($uq) => $uq->whereIn('role', ['satpam', 'security', 'staff', 'tu']));
+                $q->whereNull('employment_type')
+                    ->orWhere(function ($sub) {
+                        $sub->where('employment_type', 'not like', '%Satpam%')
+                            ->where('employment_type', 'not like', '%Keamanan%')
+                            ->where('employment_type', 'not like', '%Kependidikan%');
+                    });
+            })->where(function ($q) {
+                $q->whereNull('position')
+                    ->orWhere(function ($sub) {
+                        $sub->where('position', 'not like', '%Satpam%')
+                            ->where('position', 'not like', '%Keamanan%')
+                            ->where('position', 'not like', '%Tata Usaha%')
+                            ->where('position', 'not like', '%Administrasi%');
+                    });
+            })->whereDoesntHave('user', fn ($uq) => $uq->whereIn('role', ['satpam', 'security', 'staff', 'tu', 'kepala_administrasi']));
         } elseif ($type === 'tendik') {
             $query->where(function ($q) {
                 $q->where('employment_type', 'Tenaga Kependidikan')
@@ -943,10 +955,17 @@ class MasterDataController extends Controller
                     ->orWhereHas('user', fn ($uq) => $uq->whereIn('role', ['staff', 'tu', 'operator', 'kepala_administrasi', 'bendahara', 'ta_kesiswaan', 'ta_kepegawaian', 'ta_persuratan', 'ta_sarpras']))
                     ->orWhereHas('user.employee', fn ($eq) => $eq->where('employment_type', 'Tenaga Kependidikan')->orWhere('employment_type', 'like', '%Kependidikan%'));
             })->where(function ($q) {
-                $q->where('employment_type', 'not like', '%Satpam%')
-                    ->where('employment_type', 'not like', '%Keamanan%')
-                    ->where('position', 'not like', '%Satpam%')
-                    ->where('position', 'not like', '%Keamanan%');
+                $q->whereNull('employment_type')
+                    ->orWhere(function ($sub) {
+                        $sub->where('employment_type', 'not like', '%Satpam%')
+                            ->where('employment_type', 'not like', '%Keamanan%');
+                    });
+            })->where(function ($q) {
+                $q->whereNull('position')
+                    ->orWhere(function ($sub) {
+                        $sub->where('position', 'not like', '%Satpam%')
+                            ->where('position', 'not like', '%Keamanan%');
+                    });
             })->whereDoesntHave('user', fn ($uq) => $uq->whereIn('role', ['satpam', 'security']));
         } elseif ($type === 'satpam') {
             $query->where(function ($q) {
@@ -1034,38 +1053,59 @@ class MasterDataController extends Controller
                     $s->where('employment_type', '!=', 'Guru')->whereNotNull('employment_type');
                 });
         })->where(function ($q) {
-            $q->where('employment_type', 'not like', '%Satpam%')
-                ->where('employment_type', 'not like', '%Keamanan%')
-                ->where('position', 'not like', '%Satpam%')
-                ->where('position', 'not like', '%Keamanan%');
+            $q->where(function ($sq) {
+                $sq->whereNull('employment_type')
+                    ->orWhere(function ($sub) {
+                        $sub->where('employment_type', 'not like', '%Satpam%')
+                            ->where('employment_type', 'not like', '%Keamanan%');
+                    });
+            })->where(function ($sq) {
+                $sq->whereNull('position')
+                    ->orWhere(function ($sub) {
+                        $sub->where('position', 'not like', '%Satpam%')
+                            ->where('position', 'not like', '%Keamanan%');
+                    });
+            });
         })->whereDoesntHave('user', fn ($uq) => $uq->whereIn('role', ['satpam', 'security']))->count();
 
         $totalGuru = Teacher::where(function ($q) {
             $q->where('employment_type', 'Guru')
-                ->orWhereNull('employment_type');
+                ->orWhere(function ($sub) {
+                    $sub->whereNull('employment_type')
+                        ->whereDoesntHave('user', fn ($uq) => $uq->whereIn('role', ['satpam', 'security', 'staff', 'tu', 'kepala_administrasi']));
+                });
         })->where(function ($q) {
-            $q->where('employment_type', 'not like', '%Satpam%')
-                ->where('employment_type', 'not like', '%Keamanan%')
-                ->where('employment_type', 'not like', '%Kependidikan%')
-                ->where('title', 'not like', '%Kependidikan%')
-                ->where('position', 'not like', '%Satpam%')
-                ->where('position', 'not like', '%Keamanan%')
-                ->where('position', 'not like', '%Tata Usaha%')
-                ->where('position', 'not like', '%Administrasi%');
+            $q->whereNull('employment_type')
+                ->orWhere(function ($sub) {
+                    $sub->where('employment_type', 'not like', '%Satpam%')
+                        ->where('employment_type', 'not like', '%Keamanan%')
+                        ->where('employment_type', 'not like', '%Kependidikan%');
+                });
+        })->where(function ($q) {
+            $q->whereNull('position')
+                ->orWhere(function ($sub) {
+                    $sub->where('position', 'not like', '%Satpam%')
+                        ->where('position', 'not like', '%Keamanan%')
+                        ->where('position', 'not like', '%Tata Usaha%')
+                        ->where('position', 'not like', '%Administrasi%');
+                });
         })->whereDoesntHave('user', fn ($uq) => $uq->whereIn('role', ['satpam', 'security', 'staff', 'tu', 'kepala_administrasi']))->count();
 
         return view('master.teachers', compact('teachers', 'search', 'type', 'status', 'extracurriculars', 'totalPtk', 'totalGuru', 'totalTendik', 'totalSatpam'));
     }
 
     /**
-     * Pulihkan dan sinkronkan data Tenaga Kependidikan (TU) dan Satpam / Keamanan
+     * Pulihkan dan sinkronkan data Tenaga Pendidik (Guru), TU, dan Satpam / Keamanan
      */
     public function restoreStaff(): RedirectResponse
     {
-        $result = \App\Services\StaffMasterService::seedOrRestoreStaff();
+        $guruResult = TeacherMasterService::seedOrSyncTeachers();
+        $staffResult = StaffMasterService::seedOrRestoreStaff();
+
+        $totalAll = $guruResult['teachers_count'] + $staffResult['total'];
 
         return redirect()->route('master.teachers')
-            ->with('success', "Berhasil memulihkan & menyinkronkan {$result['tu_count']} Staf Tata Usaha (TU) dan {$result['satpam_count']} Petugas Satpam / Keamanan (Total: {$result['total']} pegawai).");
+            ->with('success', "Berhasil memulihkan & menyinkronkan {$guruResult['teachers_count']} Tenaga Pendidik (Guru), {$staffResult['tu_count']} Staf TU, dan {$staffResult['satpam_count']} Satpam (Total: {$totalAll} PTK resmi).");
     }
 
     /**
@@ -1849,6 +1889,8 @@ class MasterDataController extends Controller
         if ($request->has('enable_default_extra_schedule')) {
             $val = $request->input('enable_default_extra_schedule');
             $inputs['enable_default_extra_schedule'] = in_array($val, ['1', 1, true, 'on', 'true'], true) ? '1' : '0';
+        } elseif ($request->has('extra_attendance_days') || $request->has('extra_attendance_start')) {
+            $inputs['enable_default_extra_schedule'] = '1';
         } else {
             $inputs['enable_default_extra_schedule'] = '0';
         }

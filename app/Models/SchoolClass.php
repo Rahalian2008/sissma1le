@@ -49,5 +49,4 @@ class SchoolClass extends Model
     {
         return $this->belongsTo(Teacher::class, 'homeroom_teacher_id');
     }
-
 }

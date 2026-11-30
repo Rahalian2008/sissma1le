@@ -15,11 +15,11 @@
             <p class="text-xs text-slate-300 mt-1">Basis data tunggal Guru & PTK: Terhubung otomatis 1-to-1 dengan Adm. Kepegawaian, Buku Induk Pegawai, NIP/Golongan, dan Akun Sistem Login.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
-            <form action="{{ route('master.teachers.restore_staff') }}" method="POST" onsubmit="return confirm('Pulihkan dan sinkronkan data Tenaga Kependidikan (TU) dan Satpam / Keamanan seperti semula?')">
+            <form action="{{ route('master.teachers.restore_staff') }}" method="POST" onsubmit="return confirm('Pulihkan dan sinkronkan data lengkap Tenaga Pendidik (Guru), Staf TU, dan Satpam seperti semula?')">
                 @csrf
-                <button type="submit" class="w-full sm:w-auto justify-center px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-xs transition cursor-pointer" title="Adakan kembali data Tenaga Kependidikan (TU) dan Satpam seperti semula">
+                <button type="submit" class="w-full sm:w-auto justify-center px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-xs transition cursor-pointer" title="Pulihkan dan sinkronkan data lengkap Guru, Staf TU, dan Satpam">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                    Pulihkan Data TU & Satpam
+                    Pulihkan / Sinkronkan Data PTK
                 </button>
             </form>
             <button onclick="document.getElementById('importTeacherModal').classList.remove('hidden')" class="w-full sm:w-auto justify-center px-4 py-2.5 bg-teal-600 hover:bg-teal-500 text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-xs transition cursor-pointer">

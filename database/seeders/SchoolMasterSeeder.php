@@ -25,6 +25,7 @@ use App\Models\User;
 use App\Models\Violation;
 use App\Models\ViolationCategory;
 use App\Models\ViolationItem;
+use App\Services\StaffMasterService;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -1112,6 +1113,6 @@ class SchoolMasterSeeder extends Seeder
         }
 
         // 16. Pastikan seluruh Staf Tata Usaha (TU) dan Satpam / Keamanan terisi lengkap
-        \App\Services\StaffMasterService::seedOrRestoreStaff();
+        StaffMasterService::seedOrRestoreStaff();
     }
 }

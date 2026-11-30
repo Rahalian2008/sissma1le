@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Services\StaffMasterService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -97,7 +98,7 @@ class EnsureActiveAccountsCommand extends Command
 
         // 2b. Pastikan Tenaga Kependidikan (TU) dan Satpam / Keamanan hadir lengkap di database
         $this->info('2b. Memastikan kelengkapan Tenaga Kependidikan (TU) & Satpam / Keamanan...');
-        \App\Services\StaffMasterService::seedOrRestoreStaff();
+        StaffMasterService::seedOrRestoreStaff();
 
         // 3. Sinkronisasi Akun Guru & Tenaga Kependidikan (Teacher)
         $this->info('3. Memeriksa relasi dan akun untuk seluruh Data Guru & Tenaga Kependidikan...');

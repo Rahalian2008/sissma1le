@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\WebsiteContentController;
 use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\Role;
@@ -339,7 +340,7 @@ class StaffMasterService
 
         // Re-sync website staff setting so Website Sekolah and Kios also have full staff
         try {
-            $liveStaff = \App\Http\Controllers\WebsiteContentController::buildInitialStaffFromMaster();
+            $liveStaff = WebsiteContentController::buildInitialStaffFromMaster();
             SchoolSetting::set('website_staff_json', json_encode(array_values($liveStaff)), 'website', 'Daftar Guru, Staf TU & Satpam Website');
         } catch (\Throwable $e) {
             // Non-critical if website controller is unavailable

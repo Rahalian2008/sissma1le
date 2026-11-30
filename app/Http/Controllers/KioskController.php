@@ -1342,12 +1342,12 @@ class KioskController extends Controller
                 ->limit(6)
                 ->get()
                 ->map(fn ($v) => [
-                'name' => $v->name,
-                'type' => $v->visitor_type === 'siswa' ? 'Siswa' : ($v->visitor_type === 'guru' ? 'Guru/Tendik' : 'Tamu Umum'),
-                'class' => $v->class_or_institution ?: '-',
-                'purpose' => $v->purpose,
-                'time' => $v->visited_at ? $v->visited_at->format('H:i') : ($v->created_at ? $v->created_at->format('H:i') : '-'),
-            ]);
+                    'name' => $v->name,
+                    'type' => $v->visitor_type === 'siswa' ? 'Siswa' : ($v->visitor_type === 'guru' ? 'Guru/Tendik' : 'Tamu Umum'),
+                    'class' => $v->class_or_institution ?: '-',
+                    'purpose' => $v->purpose,
+                    'time' => $v->visited_at ? $v->visited_at->format('H:i') : ($v->created_at ? $v->created_at->format('H:i') : '-'),
+                ]);
         } catch (\Throwable $e) {
             // Graceful fallback if any column/table differs
         }
@@ -1633,14 +1633,14 @@ class KioskController extends Controller
                 ->limit(6)
                 ->get()
                 ->map(fn ($g) => [
-                'ticket' => $g->ticket_number,
-                'name' => $g->name,
-                'institution' => $g->institution ?: 'Masyarakat Umum',
-                'destination' => $g->destination_department ?: 'Tata Usaha / Kepala Sekolah',
-                'purpose' => $g->purpose ?: 'Kunjungan',
-                'time' => $g->check_in_at ? $g->check_in_at->format('H:i') : ($g->created_at ? $g->created_at->format('H:i') : '-'),
-                'status' => ucfirst($g->status ?? 'menunggu'),
-            ]);
+                    'ticket' => $g->ticket_number,
+                    'name' => $g->name,
+                    'institution' => $g->institution ?: 'Masyarakat Umum',
+                    'destination' => $g->destination_department ?: 'Tata Usaha / Kepala Sekolah',
+                    'purpose' => $g->purpose ?: 'Kunjungan',
+                    'time' => $g->check_in_at ? $g->check_in_at->format('H:i') : ($g->created_at ? $g->created_at->format('H:i') : '-'),
+                    'status' => ucfirst($g->status ?? 'menunggu'),
+                ]);
         } catch (\Throwable $e) {
             // Graceful fallback
         }
