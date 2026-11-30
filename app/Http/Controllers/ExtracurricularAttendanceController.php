@@ -9,11 +9,13 @@ use App\Models\ExtracurricularAttendance;
 use App\Models\SchoolClass;
 use App\Models\SchoolSetting;
 use App\Models\Student;
+use App\Services\ExtracurricularSyncService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
@@ -44,6 +46,16 @@ class ExtracurricularAttendanceController extends Controller
      */
     public function index(Request $request): View|RedirectResponse
     {
+        // Auto-sinkronisasi jika data anggota ekstrakurikuler di live server masih kosong / belum termuat (< 100 anggota)
+        try {
+            $totalActiveMembers = DB::table('extracurricular_student')->count();
+            if ($totalActiveMembers < 100) {
+                ExtracurricularSyncService::syncAll();
+            }
+        } catch (\Throwable $e) {
+            // Non-blocking fallback
+        }
+
         $user = Auth::user();
         $today = Carbon::today('Asia/Jakarta')->toDateString();
         $selectedDate = $request->query('date', $today);
@@ -258,6 +270,20 @@ class ExtracurricularAttendanceController extends Controller
             'activeTab',
             'allStudents'
         ));
+    }
+
+    /**
+     * Sinkronkan 558 Peserta Ekstrakurikuler Aktif Terverifikasi Dapodik
+     */
+    public function syncMembersDapodik(): RedirectResponse
+    {
+        try {
+            $result = ExtracurricularSyncService::syncAll();
+
+            return back()->with('success', "Sinkronisasi berhasil! Sebanyak {$result['total_matched']} peserta ekstrakurikuler aktif terverifikasi Dapodik telah dimasukkan ke database.");
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Gagal menyinkronkan data ekstrakurikuler: '.$e->getMessage());
+        }
     }
 
     /**

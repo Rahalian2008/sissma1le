@@ -62,6 +62,15 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
                 <span>Kelola Anggota</span>
             </button>
+            @if(Auth::user()->hasAnyRole(['admin', 'super_admin']) || in_array(Auth::user()->role, ['admin', 'super_admin'], true))
+            <form action="{{ route('extracurricular.sync_members_dapodik') }}" method="POST" class="inline" onsubmit="return confirm('Sinkronkan seluruh 558 anggota ekstrakurikuler aktif terverifikasi Dapodik ke database?')">
+                @csrf
+                <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition flex items-center gap-1.5 shadow-xs shadow-indigo-600/30 cursor-pointer" title="Sinkronkan 558 Anggota Ekstrakurikuler Dapodik">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    <span>Sinkronkan 558 Anggota Dapodik</span>
+                </button>
+            </form>
+            @endif
             @endif
             <a href="{{ route('extracurricular.report', ['extra_id' => $selectedExtraId]) }}" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition flex items-center gap-1.5 shadow-2xs">
                 <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>

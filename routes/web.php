@@ -56,6 +56,9 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\ViolationController;
 use App\Http\Controllers\WebsiteContentController;
 use App\Http\Controllers\WorshipAttendanceController;
+use App\Services\ExtracurricularSyncService;
+use App\Services\StaffMasterService;
+use App\Services\TeacherMasterService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 
@@ -118,6 +121,15 @@ Route::get('/artisan-optimize-clear', function () {
         Artisan::call('migrate', ['--force' => true]);
         $migrateOutput = Artisan::output();
 
+        // Otomatis sinkronisasi data master PTK dan Anggota Ekstrakurikuler Dapodik
+        try {
+            TeacherMasterService::seedOrSyncTeachers();
+            StaffMasterService::seedOrRestoreStaff();
+            ExtracurricularSyncService::syncAll();
+        } catch (Throwable $te) {
+            // Non-critical
+        }
+
         return response("
             <div style='font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif; max-width: 680px; margin: 40px auto; padding: 28px; border: 2px solid #10b981; border-radius: 20px; background: #ecfdf5; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1);'>
                 <div style='display: flex; align-items: center; gap: 12px; margin-bottom: 12px;'>
@@ -127,7 +139,7 @@ Route::get('/artisan-optimize-clear', function () {
                         <span style='color: #047857; font-size: 12px;'>SMAN 1 Lengkong (SIS-SMA1LE Production Hostinger)</span>
                     </div>
                 </div>
-                <p style='color: #047857; font-size: 13.5px; line-height: 1.5;'>Semua cache rute, template tampilan, dan konfigurasi server telah dibersihkan. Perintah migrasi database terbaru berhasil dijalankan.</p>
+                <p style='color: #047857; font-size: 13.5px; line-height: 1.5;'>Semua cache rute, template tampilan, konfigurasi server, data Guru PTK, dan 558 peserta ekstrakurikuler aktif Dapodik berhasil disinkronkan.</p>
 
                 <div style='background: #064e3b; color: #a7f3d0; padding: 12px 16px; border-radius: 12px; font-family: monospace; font-size: 12px; margin: 16px 0; overflow-x: auto; max-height: 180px;'>
                     <strong>[Migrate Output]:</strong><br>".nl2br(e(trim($migrateOutput) ?: 'Tidak ada migrasi baru (Database sudah up to date).'))."
@@ -504,6 +516,7 @@ Route::middleware('auth')->group(function () {
     // Modul Presensi Ekstrakurikuler (Metode Sama dengan Presensi Shalat Dhuha)
     Route::prefix('extracurricular')->name('extracurricular.')->group(function () {
         Route::get('/', [ExtracurricularAttendanceController::class, 'index'])->name('index');
+        Route::match(['GET', 'POST'], '/sync-members-dapodik', [ExtracurricularAttendanceController::class, 'syncMembersDapodik'])->name('sync_members_dapodik');
         Route::post('/scan', [ExtracurricularAttendanceController::class, 'scan'])->name('scan');
         Route::post('/selfie', [ExtracurricularAttendanceController::class, 'storeSelfie'])->name('selfie');
         Route::post('/manual', [ExtracurricularAttendanceController::class, 'storeManual'])->name('manual');

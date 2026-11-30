@@ -142,7 +142,7 @@ class ExtracurricularSyncService
                 'code' => 'EKS-CC',
                 'name' => 'Computer Club',
                 'category' => 'Teknologi & Multimedia',
-                'pembinas' => ['Rahmat Hidayat, S.Kom.'],
+                'pembinas' => ['Burhanudin Yusuf, S.Kom.', 'Rahmat Hidayat, S.Kom.'],
                 'schedule_day' => 'Jumat',
                 'start_time' => '14:00:00',
                 'end_time' => '17:30:00',

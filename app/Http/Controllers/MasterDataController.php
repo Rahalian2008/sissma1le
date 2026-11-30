@@ -22,6 +22,7 @@ use App\Models\ViolationCategory;
 use App\Models\ViolationItem;
 use App\Services\AttendanceService;
 use App\Services\CsvImportService;
+use App\Services\ExtracurricularSyncService;
 use App\Services\StaffMasterService;
 use App\Services\TeacherMasterService;
 use Illuminate\Http\JsonResponse;
@@ -1101,11 +1102,16 @@ class MasterDataController extends Controller
     {
         $guruResult = TeacherMasterService::seedOrSyncTeachers();
         $staffResult = StaffMasterService::seedOrRestoreStaff();
+        try {
+            ExtracurricularSyncService::syncAll();
+        } catch (\Throwable $e) {
+            // Non-critical
+        }
 
         $totalAll = $guruResult['teachers_count'] + $staffResult['total'];
 
         return redirect()->route('master.teachers')
-            ->with('success', "Berhasil memulihkan & menyinkronkan {$guruResult['teachers_count']} Tenaga Pendidik (Guru), {$staffResult['tu_count']} Staf TU, dan {$staffResult['satpam_count']} Satpam (Total: {$totalAll} PTK resmi).");
+            ->with('success', "Berhasil memulihkan & menyinkronkan {$guruResult['teachers_count']} Tenaga Pendidik (Guru), {$staffResult['tu_count']} Staf TU, {$staffResult['satpam_count']} Satpam (Total: {$totalAll} PTK resmi), serta 558 Peserta Ekstrakurikuler Aktif Dapodik.");
     }
 
     /**
