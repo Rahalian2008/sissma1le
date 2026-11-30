@@ -191,68 +191,35 @@
 
     <!-- ==================== 1 & 2. STICKY TOP HEADER & NAVIGATION WRAPPER ==================== -->
     <div id="sticky-header-wrapper" class="sticky top-0 z-50 w-full transition-all duration-300 shadow-md bg-gradient-to-r from-indigo-700 via-indigo-600 to-blue-700 dark:from-slate-950 dark:via-indigo-950 dark:to-slate-950">
-        <!-- 1. TOP ANNOUNCEMENT TICKER (Rapih, Fleksibel, Responsif & Tidak Terpotong) -->
+        <!-- 1. TOP ANNOUNCEMENT TICKER (Proporsional, Presisi di Tengah & Terpadu) -->
         <aside aria-label="Pengumuman Resmi Sekolah" class="w-full bg-gradient-to-r from-indigo-700/95 via-indigo-600/95 to-blue-700/95 dark:from-indigo-950/95 dark:via-slate-900/95 dark:to-indigo-950/95 backdrop-blur-md text-white py-1.5 sm:py-2 shadow-xs border-b border-indigo-500/30 dark:border-indigo-900/50 pt-[env(safe-area-inset-top,0px)]">
-            <div class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+            <div class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
                 
-                <!-- Left: Identitas Resmi & Info Sekolah (Adaptif Tanpa Terpotong Teks) -->
-                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <!-- Left: Identitas Resmi & Akreditasi Sekolah (Sejajar Logo Navbar) -->
+                <div class="flex-1 flex items-center justify-start gap-1.5 sm:gap-2 min-w-0 shrink-0">
                     <span class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] sm:text-[10px] font-black uppercase tracking-wider shrink-0 shadow-xs">
                         <span class="w-1.5 h-1.5 rounded-full bg-slate-950 animate-ping"></span>
                         Resmi
                     </span>
-                    <div class="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-indigo-100 font-medium whitespace-nowrap">
+                    <div class="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-indigo-100 font-medium whitespace-nowrap truncate">
                         <span class="font-bold text-white">{{ $settings['school_name'] ?? 'SMAN 1 Lengkong' }}</span>
                         <span class="hidden sm:inline text-indigo-300/60">•</span>
                         <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold text-emerald-300 bg-emerald-400/15 border border-emerald-300/25">Akreditasi A</span>
-                        <span class="hidden lg:inline text-indigo-300/60">•</span>
-                        <span class="hidden lg:inline text-indigo-200 text-[11px]">NPSN: {{ $settings['school_npsn'] ?? '20202265' }}</span>
                         <span class="hidden 2xl:inline text-indigo-300/60">•</span>
-                        <span class="hidden 2xl:inline text-indigo-200 text-[11px]">Ekosistem <strong class="text-amber-300 font-bold">{{ $settings['app_name'] ?? 'SIS-SMA1LE' }}</strong></span>
+                        <span class="hidden 2xl:inline text-indigo-200 text-[11px]">NPSN: {{ $settings['school_npsn'] ?? '20202265' }}</span>
                     </div>
                 </div>
 
-                <!-- Right: Quick Utilities & Akses Kiosk Digital (Scrollable Horizontal di Mobile, Tidak Terpotong) -->
-                <div class="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar scroll-smooth shrink-0 py-0.5">
-                    <!-- Status Online (Layar 2xl) -->
-                    <span class="hidden 2xl:inline-flex items-center gap-1.5 text-[11px] text-emerald-300 font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 whitespace-nowrap">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                        Sistem Online
-                    </span>
-
-                    <!-- Kios TV Display (Layar lg+) -->
-                    <a href="{{ route('kiosk.index') }}" target="_blank" class="hidden lg:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-sky-400/15 hover:bg-sky-400/25 text-sky-300 font-bold text-[10px] sm:text-[11px] transition border border-sky-400/30 shadow-2xs whitespace-nowrap" title="Layar Display TV Informasi Lobby">
-                        <span>📺 Kios TV</span>
-                    </a>
-
-                    <!-- Bel Sekolah Kiosk Direct Link (Layar 2xl+) -->
-                    <a href="{{ route('school_bell.index') }}" target="_blank" class="hidden 2xl:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 font-bold text-[10px] sm:text-[11px] transition border border-amber-400/30 shadow-2xs whitespace-nowrap" title="Bel Sekolah Digital & Murottal 114 Surah">
-                        <span>🔔 Bel Sekolah</span>
-                    </a>
-
-                    <!-- Kios Tamu Resepsionis (Layar lg+) -->
-                    <a href="{{ route('guests.kiosk') }}" target="_blank" class="hidden lg:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-white/10 hover:bg-white/20 text-white font-medium text-[10px] sm:text-[11px] transition border border-white/10 shadow-2xs whitespace-nowrap" title="Kios Buku Tamu Digital Resepsionis">
-                        <span>👥 Kios Tamu</span>
-                    </a>
-
-                    <!-- Kios Buku Tamu Perpustakaan (Layar xl+) -->
-                    <a href="{{ route('library.guest_book.index') }}" target="_blank" class="hidden xl:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-white/10 hover:bg-white/20 text-white font-medium text-[10px] sm:text-[11px] transition border border-white/10 shadow-2xs whitespace-nowrap" title="Kios Mandiri Perpustakaan">
-                        <span>📚 Kios Perpus</span>
-                    </a>
-
-                    <!-- Kios Pos Satpam & Gerbang (Layar 2xl+) -->
-                    <a href="{{ route('attendance.kiosk-satpam') }}" target="_blank" class="hidden 2xl:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-teal-400/15 hover:bg-teal-400/25 text-teal-300 font-bold text-[10px] sm:text-[11px] transition border border-teal-400/30 shadow-2xs whitespace-nowrap" title="Kios Pos Satpam & Perizinan Siswa">
-                        <span>🛡️ Kios Satpam</span>
-                    </a>
-
-                    <!-- Quick Kios Launcher Button (Di Ponsel & Layar Sedang) -->
+                <!-- Center: Menu Cepat Layanan Publik & Ekosistem Sekolah (Tepat di Tengah Layar) -->
+                <div class="flex items-center justify-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar scroll-smooth shrink-0 py-0.5">
+                    <!-- Quick Kios Launcher Button (Di Ponsel & Layar Kecil) -->
                     <button type="button" onclick="openPortalModal()" class="inline-flex lg:hidden items-center gap-1 px-2 py-0.5 sm:py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-[10px] sm:text-[11px] transition border border-white/20 shadow-2xs whitespace-nowrap" title="Buka Ekosistem Kios Digital Mandiri">
                         <span>🏛️ Kios</span>
                     </button>
 
-                    <!-- Portal Orang Tua (sm+) -->
-                    <a href="{{ route('parent.portal') }}" class="hidden sm:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-indigo-500/30 hover:bg-indigo-500/50 text-indigo-100 hover:text-white font-semibold text-[10px] sm:text-[11px] transition border border-indigo-400/30 shadow-2xs whitespace-nowrap" title="Portal Orang Tua Siswa Tanpa Login">
-                        <span>👨‍👩‍👧‍👦 <span class="hidden md:inline">Portal </span>Orang Tua</span>
+                    <!-- Portal Orang Tua (Monitoring Siswa Tanpa Login) -->
+                    <a href="{{ route('parent.portal') }}" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-indigo-500/25 hover:bg-indigo-500/40 text-indigo-100 hover:text-white font-semibold text-[10px] sm:text-[11px] transition border border-indigo-400/30 shadow-2xs whitespace-nowrap" title="Portal Orang Tua Siswa (Cek NISN Tanpa Login)">
+                        <span>👨‍👩‍👧‍👦 <span class="hidden xs:inline">Portal </span>Ortu</span>
                     </a>
 
                     <!-- Kanal Pengaduan & Aspirasi Publik -->
@@ -260,14 +227,49 @@
                         <span>📢 Pengaduan</span>
                     </a>
 
-                    <!-- Kuesioner Tracer Study Alumni -->
+                    <!-- Tracer Alumni -->
                     <a href="{{ route('bk.tracer.public_form') }}" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-amber-400/30 shadow-2xs whitespace-nowrap" title="Kuesioner Penelusuran Tamatan & Alumni SMAN 1 Lengkong">
                         <span>🎓 Tracer Alumni</span>
                     </a>
 
-                    <!-- Quick SPMB Registration Pill (Selalu Muncul & Menarik) -->
+                    <!-- Al-Qur'an Digital 30 Juz & Audio Murottal -->
+                    <a href="{{ route('quran.index') }}" target="_blank" class="hidden sm:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-emerald-400/30 shadow-2xs whitespace-nowrap" title="Al-Qur'an Digital 30 Juz & Audio Murottal SMAN 1 Lengkong">
+                        <span>📖 Al-Qur'an</span>
+                    </a>
+
+                    <!-- Kios TV Display Lobby -->
+                    <a href="{{ route('kiosk.index') }}" target="_blank" class="hidden md:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-sky-500/25 hover:bg-sky-500/40 text-sky-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-sky-400/30 shadow-2xs whitespace-nowrap" title="Layar Display TV Informasi Lobby Sekolah">
+                        <span>📺 Kios TV</span>
+                    </a>
+
+                    <!-- Perpustakaan Digital -->
+                    <a href="{{ route('library.guest_book.index') }}" target="_blank" class="hidden lg:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-purple-500/25 hover:bg-purple-500/40 text-purple-200 hover:text-white font-medium text-[10px] sm:text-[11px] transition border border-purple-400/30 shadow-2xs whitespace-nowrap" title="Kios Buku Tamu & Katalog Perpustakaan">
+                        <span>📚 Perpus</span>
+                    </a>
+
+                    <!-- Bel Sekolah Digital -->
+                    <a href="{{ route('school_bell.index') }}" target="_blank" class="hidden xl:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-amber-400/20 hover:bg-amber-400/35 text-amber-300 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-amber-400/30 shadow-2xs whitespace-nowrap" title="Bel Sekolah Digital Otomatis & Suara Pelajaran">
+                        <span>🔔 Bel Sekolah</span>
+                    </a>
+
+                    <!-- Kios Buku Tamu Resepsionis -->
+                    <a href="{{ route('guests.kiosk') }}" target="_blank" class="hidden 2xl:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-white/10 hover:bg-white/20 text-white font-medium text-[10px] sm:text-[11px] transition border border-white/15 shadow-2xs whitespace-nowrap" title="Kios Buku Tamu Resepsionis Mandiri">
+                        <span>👥 Buku Tamu</span>
+                    </a>
+                </div>
+
+                <!-- Right: Status Online & CTA SPMB (Sejajar Tombol Masuk/Dashboard Navbar) -->
+                <div class="flex-1 flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
+                    <!-- Status Online Indikator -->
+                    <span class="hidden sm:inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] text-emerald-300 font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 whitespace-nowrap">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span class="hidden md:inline">Sistem </span>Online
+                    </span>
+
+                    <!-- Quick SPMB Registration Pill (Selalu Muncul & Menarik di Ujung Kanan) -->
                     <a href="{{ route('spmb.public.register') }}" class="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-300 hover:from-emerald-300 hover:to-teal-200 text-slate-950 font-black text-[10px] sm:text-[11px] shadow-sm transition hover:scale-105 flex items-center gap-1 shrink-0 whitespace-nowrap">
                         <span>🎓 <span class="hidden xs:inline">Daftar </span>SPMB</span>
+                        <svg class="w-3 h-3 hidden xs:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
                     </a>
                 </div>
 
@@ -462,6 +464,20 @@
                         <span>🎓 Kuesioner Tracer Alumni</span>
                     </span>
                     <span class="text-[10px] bg-white/20 text-white px-2 py-0.5 rounded-md font-bold">Isi Form</span>
+                </a>
+                <a href="{{ route('parent.portal') }}" class="mobile-nav-link px-3 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 text-white font-bold transition flex items-center justify-between shadow-sm">
+                    <span class="flex items-center gap-2">
+                        <span>👨‍👩‍👧‍👦 Portal Orang Tua Siswa (Cek NISN)</span>
+                    </span>
+                    <span class="text-[10px] bg-white/20 text-white px-2 py-0.5 rounded-md font-bold">Akses</span>
+                </a>
+                <a href="{{ route('quran.index') }}" target="_blank" class="mobile-nav-link px-3 py-2 rounded-xl hover:bg-emerald-50 dark:hover:bg-slate-800 hover:text-emerald-600 transition flex items-center justify-between">
+                    <span>📖 Al-Qur'an Digital 30 Juz</span>
+                    <span class="text-[10px] text-emerald-500 font-bold">Murottal</span>
+                </a>
+                <a href="{{ route('kiosk.index') }}" target="_blank" class="mobile-nav-link px-3 py-2 rounded-xl hover:bg-sky-50 dark:hover:bg-slate-800 hover:text-sky-600 transition flex items-center justify-between">
+                    <span>📺 Kios TV Display Lobby</span>
+                    <span class="text-[10px] text-sky-500 font-bold">Live</span>
                 </a>
                 <a href="#sambutan" class="mobile-nav-link px-3 py-2 rounded-xl hover:bg-indigo-50 dark:hover:bg-slate-800 hover:text-indigo-600 transition flex items-center justify-between">
                     <span>💬 Sambutan Kepala Sekolah</span>
