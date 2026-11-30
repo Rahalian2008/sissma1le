@@ -32,6 +32,7 @@ class TeacherMasterService
                 'employment_status' => 'PNS',
                 'rank_group' => 'IV/a',
                 'teaching_subject' => 'Kimia',
+                'photo' => 'images/website/staff/teacher_7_1794077659.jpg',
             ],
             [
                 'no' => 2,
@@ -47,6 +48,7 @@ class TeacherMasterService
                 'employment_status' => 'PNS',
                 'rank_group' => 'IV/a',
                 'teaching_subject' => 'Bahasa Indonesia',
+                'photo' => 'images/website/staff/teacher_8_1794366332.png',
             ],
             [
                 'no' => 3,
@@ -62,6 +64,7 @@ class TeacherMasterService
                 'employment_status' => 'PNS',
                 'rank_group' => 'IV/a',
                 'teaching_subject' => 'Pendidikan Jasmani, Olahraga, dan Kesehatan',
+                'photo' => 'images/website/staff/teacher_9_1794366264.png',
             ],
             [
                 'no' => 4,
@@ -77,6 +80,7 @@ class TeacherMasterService
                 'employment_status' => 'PNS',
                 'rank_group' => 'IV/a',
                 'teaching_subject' => 'Fisika',
+                'photo' => 'images/website/staff/teacher_10_1794366251.png',
             ],
             [
                 'no' => 5,
@@ -92,6 +96,7 @@ class TeacherMasterService
                 'employment_status' => 'PNS',
                 'rank_group' => 'IV/a',
                 'teaching_subject' => 'Sejarah',
+                'photo' => 'images/website/staff/teacher_11_1794103559.png',
             ],
             [
                 'no' => 6,
@@ -107,6 +112,7 @@ class TeacherMasterService
                 'employment_status' => 'PNS',
                 'rank_group' => 'III/d',
                 'teaching_subject' => 'Biologi',
+                'photo' => 'images/website/staff/teacher_12_1794077794.JPG',
             ],
             [
                 'no' => 7,
@@ -122,6 +128,7 @@ class TeacherMasterService
                 'employment_status' => 'PNS',
                 'rank_group' => 'III/c',
                 'teaching_subject' => 'Matematika',
+                'photo' => 'images/website/staff/teacher_13_1794077910.jpg',
             ],
             [
                 'no' => 8,
@@ -137,6 +144,7 @@ class TeacherMasterService
                 'employment_status' => 'PNS',
                 'rank_group' => 'III/c',
                 'teaching_subject' => 'Bahasa Indonesia',
+                'photo' => 'images/website/staff/teacher_14_1794366221.png',
             ],
             [
                 'no' => 9,
@@ -152,6 +160,7 @@ class TeacherMasterService
                 'employment_status' => 'PNS',
                 'rank_group' => 'III/b',
                 'teaching_subject' => 'Ekonomi',
+                'photo' => null,
             ],
             [
                 'no' => 10,
@@ -167,6 +176,7 @@ class TeacherMasterService
                 'employment_status' => 'PNS',
                 'rank_group' => 'III/b',
                 'teaching_subject' => 'Ekonomi',
+                'photo' => 'images/website/staff/teacher_16_1794078232.jpg',
             ],
             [
                 'no' => 11,
@@ -182,6 +192,7 @@ class TeacherMasterService
                 'employment_status' => 'PNS',
                 'rank_group' => 'III/b',
                 'teaching_subject' => 'Kimia',
+                'photo' => 'images/website/staff/teacher_17_1794077761.jpg',
             ],
             [
                 'no' => 12,
@@ -197,6 +208,7 @@ class TeacherMasterService
                 'employment_status' => 'PNS',
                 'rank_group' => 'III/c',
                 'teaching_subject' => 'Biologi',
+                'photo' => 'images/website/staff/teacher_18_1794100963.jpg',
             ],
             [
                 'no' => 13,
@@ -212,6 +224,7 @@ class TeacherMasterService
                 'employment_status' => 'PPPK',
                 'rank_group' => 'IX',
                 'teaching_subject' => 'Sosiologi',
+                'photo' => 'images/website/staff/teacher_19_1794077862.jpg',
             ],
             [
                 'no' => 14,
@@ -227,6 +240,7 @@ class TeacherMasterService
                 'employment_status' => 'PPPK',
                 'rank_group' => 'IX',
                 'teaching_subject' => 'Bahasa Inggris',
+                'photo' => 'images/website/staff/teacher_20_1794078149.jpg',
             ],
             [
                 'no' => 15,
@@ -242,6 +256,7 @@ class TeacherMasterService
                 'employment_status' => 'PPPK',
                 'rank_group' => 'IX',
                 'teaching_subject' => 'Matematika',
+                'photo' => 'images/website/staff/teacher_21_1794077809.jpg',
             ],
             [
                 'no' => 16,
@@ -257,6 +272,7 @@ class TeacherMasterService
                 'employment_status' => 'PPPK',
                 'rank_group' => 'IX',
                 'teaching_subject' => 'Matematika',
+                'photo' => 'images/website/staff/teacher_22_1794103579.png',
             ],
             [
                 'no' => 17,
@@ -272,6 +288,7 @@ class TeacherMasterService
                 'employment_status' => 'PPPK',
                 'rank_group' => 'IX',
                 'teaching_subject' => 'Informatika',
+                'photo' => 'images/website/staff/teacher_23_1794077838.jpg',
             ],
             [
                 'no' => 18,
@@ -287,6 +304,7 @@ class TeacherMasterService
                 'employment_status' => 'PPPK',
                 'rank_group' => 'IX',
                 'teaching_subject' => 'Informatika',
+                'photo' => 'images/website/staff/teacher_24_1794078129.jpg',
             ],
             [
                 'no' => 19,
@@ -302,6 +320,7 @@ class TeacherMasterService
                 'employment_status' => 'PPPK',
                 'rank_group' => 'IX',
                 'teaching_subject' => 'Seni Budaya',
+                'photo' => 'images/website/staff/teacher_25_1794078022.jpg',
             ],
             [
                 'no' => 20,
@@ -317,6 +336,7 @@ class TeacherMasterService
                 'employment_status' => 'PPPK',
                 'rank_group' => 'IX',
                 'teaching_subject' => 'Informatika',
+                'photo' => 'images/website/staff/teacher_26_1794077893.jpeg',
             ],
             [
                 'no' => 21,
@@ -332,6 +352,7 @@ class TeacherMasterService
                 'employment_status' => 'PPPK',
                 'rank_group' => 'IX',
                 'teaching_subject' => 'Pendidikan Pancasila',
+                'photo' => 'images/website/staff/teacher_27_1794077685.jpg',
             ],
             [
                 'no' => 22,
@@ -347,6 +368,7 @@ class TeacherMasterService
                 'employment_status' => 'PPPK',
                 'rank_group' => 'IX',
                 'teaching_subject' => 'Pendidikan Jasmani, Olahraga, dan Kesehatan',
+                'photo' => 'images/website/staff/teacher_34_1794077879.jpg',
             ],
             [
                 'no' => 23,
@@ -362,6 +384,7 @@ class TeacherMasterService
                 'employment_status' => 'PPPK PW',
                 'rank_group' => 'IX',
                 'teaching_subject' => 'Bahasa Arab',
+                'photo' => 'images/website/staff/teacher_28_1794366349.png',
             ],
             [
                 'no' => 24,
@@ -377,6 +400,7 @@ class TeacherMasterService
                 'employment_status' => 'PPPK PW',
                 'rank_group' => 'IX',
                 'teaching_subject' => 'Matematika Tingkat Lanjut',
+                'photo' => 'images/website/staff/teacher_29_1794078181.JPG',
             ],
             [
                 'no' => 25,
@@ -392,6 +416,7 @@ class TeacherMasterService
                 'employment_status' => 'PPPK PW',
                 'rank_group' => 'IX',
                 'teaching_subject' => 'Bahasa Inggris',
+                'photo' => 'images/website/staff/teacher_30_1794366281.png',
             ],
             [
                 'no' => 26,
@@ -407,6 +432,7 @@ class TeacherMasterService
                 'employment_status' => 'PPPK PW',
                 'rank_group' => 'IX',
                 'teaching_subject' => 'Sejarah',
+                'photo' => 'images/website/staff/teacher_31_1794103288.jpg',
             ],
             [
                 'no' => 27,
@@ -422,6 +448,7 @@ class TeacherMasterService
                 'employment_status' => 'PPPK PW',
                 'rank_group' => 'IX',
                 'teaching_subject' => 'Sosiologi',
+                'photo' => 'images/website/staff/teacher_32_1794366295.png',
             ],
             [
                 'no' => 28,
@@ -437,6 +464,7 @@ class TeacherMasterService
                 'employment_status' => 'GTT',
                 'rank_group' => '-',
                 'teaching_subject' => 'Kimia',
+                'photo' => 'images/website/staff/teacher_33_1794078047.jpg',
             ],
         ];
     }
@@ -472,6 +500,7 @@ class TeacherMasterService
                 $user = User::where('name', 'like', "%{$cleanName}%")->first();
             }
 
+            $photo = $data['photo'] ?? null;
             $userData = [
                 'name' => $name,
                 'nip' => $nip,
@@ -481,6 +510,9 @@ class TeacherMasterService
                 'roles' => $roles,
                 'is_active' => true,
             ];
+            if ($photo) {
+                $userData['avatar'] = $photo;
+            }
 
             if (! $user) {
                 $userData['password'] = Hash::make($nip ?: 'sman1lengkong');
@@ -526,18 +558,22 @@ class TeacherMasterService
             $teachersCount++;
 
             // 3. Employee record
+            $employeeData = [
+                'nip' => $nip,
+                'name' => $name,
+                'gender' => $data['gender'],
+                'employment_type' => 'Guru',
+                'employment_status' => $data['employment_status'],
+                'rank_group' => $data['rank_group'],
+                'position' => $data['position'],
+                'teaching_subject' => $data['teaching_subject'],
+            ];
+            if ($photo) {
+                $employeeData['photo_path'] = $photo;
+            }
             Employee::updateOrCreate(
                 ['user_id' => $user->id],
-                [
-                    'nip' => $nip,
-                    'name' => $name,
-                    'gender' => $data['gender'],
-                    'employment_type' => 'Guru',
-                    'employment_status' => $data['employment_status'],
-                    'rank_group' => $data['rank_group'],
-                    'position' => $data['position'],
-                    'teaching_subject' => $data['teaching_subject'],
-                ]
+                $employeeData
             );
 
             $details[] = "Guru {$name} ({$nip}) tersinkron.";

@@ -261,10 +261,11 @@ class SchoolMasterSeeder extends Seeder
         // Koordinator BK (Bimbingan Konseling)
         $nipKoordinatorBk = '197803102008012006';
         $userKoordinatorBk = User::updateOrCreate(
-            ['email' => 'koordinator_bk@sma1le.sch.id'],
+            ['username' => $nipKoordinatorBk],
             [
+                'email' => 'koordinator_bk@sma1le.sch.id',
                 'name' => 'Ida Marttin Maolidah SE, SP.,M.Pd.',
-                'username' => $nipKoordinatorBk,
+                'nip' => $nipKoordinatorBk,
                 'role' => 'koordinator_bk',
                 'roles' => ['koordinator_bk', 'guru'],
                 'phone' => '081234567895',
@@ -287,10 +288,11 @@ class SchoolMasterSeeder extends Seeder
         // Guru BK (Bimbingan Konseling)
         $nipBk = '197503102002122002';
         $userBk = User::updateOrCreate(
-            ['email' => 'bk@sma1le.sch.id'],
+            ['username' => $nipBk],
             [
+                'email' => 'bk@sma1le.sch.id',
                 'name' => 'Dra. Nur Indah Pratiwi',
-                'username' => $nipBk,
+                'nip' => $nipBk,
                 'role' => 'bk',
                 'roles' => ['bk', 'guru'],
                 'phone' => '081234567894',
@@ -313,10 +315,11 @@ class SchoolMasterSeeder extends Seeder
         // Wakasek Bid. Kesiswaan
         $nipKesiswaan = '197911162008012007';
         $userKesiswaan = User::updateOrCreate(
-            ['email' => 'kesiswaan@sma1le.sch.id'],
+            ['username' => $nipKesiswaan],
             [
+                'email' => 'kesiswaan@sma1le.sch.id',
                 'name' => 'Winda Dwi Atyani, S.Pd., M.Pd.',
-                'username' => $nipKesiswaan,
+                'nip' => $nipKesiswaan,
                 'role' => 'wakasek_kesiswaan',
                 'roles' => ['wakasek_kesiswaan', 'guru'],
                 'phone' => '081234567895',
@@ -339,10 +342,11 @@ class SchoolMasterSeeder extends Seeder
         // Wakasek Bid. Kurikulum
         $nipKurikulum = '198009132008011005';
         $userKurikulum = User::updateOrCreate(
-            ['email' => 'kurikulum@sma1le.sch.id'],
+            ['username' => $nipKurikulum],
             [
+                'email' => 'kurikulum@sma1le.sch.id',
                 'name' => 'Pian Sopian, S.Pd., MM.Pd.',
-                'username' => $nipKurikulum,
+                'nip' => $nipKurikulum,
                 'role' => 'wakasek_kurikulum',
                 'roles' => ['wakasek_kurikulum', 'guru'],
                 'phone' => '081234567822',
@@ -365,10 +369,11 @@ class SchoolMasterSeeder extends Seeder
         // Wakasek Bid. Humas
         $nipHumas = '197006121991032004';
         $userHumas = User::updateOrCreate(
-            ['email' => 'humas@sma1le.sch.id'],
+            ['username' => $nipHumas],
             [
+                'email' => 'humas@sma1le.sch.id',
                 'name' => 'Eti Nurhayati, M.Pd.',
-                'username' => $nipHumas,
+                'nip' => $nipHumas,
                 'role' => 'wakasek_humas',
                 'roles' => ['wakasek_humas', 'guru'],
                 'phone' => '081234567823',
@@ -391,10 +396,11 @@ class SchoolMasterSeeder extends Seeder
         // Wakasek Bid. Sarpras
         $nipSarpras = '197405212014101002';
         $userSarpras = User::updateOrCreate(
-            ['email' => 'sarpras@sma1le.sch.id'],
+            ['username' => $nipSarpras],
             [
+                'email' => 'sarpras@sma1le.sch.id',
                 'name' => 'Duduh Aliansah, ST., S.Pd.',
-                'username' => $nipSarpras,
+                'nip' => $nipSarpras,
                 'role' => 'wakasek_sarpras',
                 'roles' => ['wakasek_sarpras', 'guru'],
                 'phone' => '081234567824',

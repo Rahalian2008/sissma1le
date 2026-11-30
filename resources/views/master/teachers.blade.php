@@ -138,35 +138,55 @@
                             data-search="{{ strtolower($t->name . ' ' . $t->nip . ' ' . $t->nuptk . ' ' . $posName . ' ' . $teachingSubj . ' ' . $rankGroup . ' ' . $empStatus . ' ' . $eduMajor . ' ' . $eduCampus . ' ' . ($t->user->username ?? '') . ' ' . ($t->user->email ?? '') . ' ' . ($t->user->role ?? '')) }}">
                             <!-- 1. Nama Pegawai / PTK -->
                             <td class="py-3 px-4">
-                                <div class="flex items-center gap-1.5 flex-wrap">
-                                    <span class="font-bold text-slate-900 dark:text-white">{{ $t->name }}</span>
-                                    @php
-                                        $isSatpamRow = str_contains(strtolower($empType ?? ''), 'keamanan') || str_contains(strtolower($empType ?? ''), 'satpam') || str_contains(strtolower($posName ?? ''), 'satpam') || str_contains(strtolower($posName ?? ''), 'keamanan') || ($t->user?->role === 'satpam');
-                                    @endphp
-                                    @if($isSatpamRow)
-                                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-700 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                                            🛡️ Satpam
-                                        </span>
-                                    @elseif($empType === 'Guru')
-                                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                                            Guru
-                                        </span>
+                                @php
+                                    $rawAvatar = $t->user?->avatar ?: ($t->user?->employee?->photo_path ?: null);
+                                    $photoUrl = null;
+                                    if ($rawAvatar) {
+                                        $photoUrl = str_starts_with($rawAvatar, 'http') || str_starts_with($rawAvatar, 'images/') || str_starts_with($rawAvatar, 'storage/')
+                                            ? asset($rawAvatar)
+                                            : asset('storage/' . $rawAvatar);
+                                    }
+                                @endphp
+                                <div class="flex items-center gap-3">
+                                    @if($photoUrl)
+                                        <img src="{{ $photoUrl }}" alt="{{ $t->name }}" class="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-xs shrink-0">
                                     @else
-                                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-teal-100 text-teal-700 dark:bg-teal-950/80 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
-                                            Tendik / TU
-                                        </span>
+                                        <div class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center font-bold text-xs text-slate-500 shrink-0">
+                                            {{ strtoupper(substr($t->name, 0, 1)) }}
+                                        </div>
                                     @endif
-                                    <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold {{ $t->gender === 'P' ? 'bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-300' : 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300' }}">
-                                        {{ $t->gender === 'P' ? 'P' : 'L' }}
-                                    </span>
-                                </div>
-                                <div class="text-[10px] text-slate-400 dark:text-slate-500 font-mono mt-0.5 flex items-center gap-2 flex-wrap">
-                                    @if($ttl)
-                                        <span>TTL: {{ $ttl }}</span>
-                                    @endif
-                                    @if($t->phone)
-                                        <span>Telp: {{ $t->phone }}</span>
-                                    @endif
+                                    <div>
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span class="font-bold text-slate-900 dark:text-white">{{ $t->name }}</span>
+                                            @php
+                                                $isSatpamRow = str_contains(strtolower($empType ?? ''), 'keamanan') || str_contains(strtolower($empType ?? ''), 'satpam') || str_contains(strtolower($posName ?? ''), 'satpam') || str_contains(strtolower($posName ?? ''), 'keamanan') || ($t->user?->role === 'satpam');
+                                            @endphp
+                                            @if($isSatpamRow)
+                                                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-700 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                                    🛡️ Satpam
+                                                </span>
+                                            @elseif($empType === 'Guru')
+                                                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                                                    Guru
+                                                </span>
+                                            @else
+                                                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-teal-100 text-teal-700 dark:bg-teal-950/80 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                                                    Tendik / TU
+                                                </span>
+                                            @endif
+                                            <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold {{ $t->gender === 'P' ? 'bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-300' : 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300' }}">
+                                                {{ $t->gender === 'P' ? 'P' : 'L' }}
+                                            </span>
+                                        </div>
+                                        <div class="text-[10px] text-slate-400 dark:text-slate-500 font-mono mt-0.5 flex items-center gap-2 flex-wrap">
+                                            @if($ttl)
+                                                <span>TTL: {{ $ttl }}</span>
+                                            @endif
+                                            @if($t->phone)
+                                                <span>Telp: {{ $t->phone }}</span>
+                                            @endif
+                                        </div>
+                                    </div>
                                 </div>
                             </td>
 

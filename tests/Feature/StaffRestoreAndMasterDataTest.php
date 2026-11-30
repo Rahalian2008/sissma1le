@@ -35,9 +35,9 @@ beforeEach(function () {
 test('StaffMasterService populates TU and Satpam completely into teachers, users, and employees', function () {
     $result = StaffMasterService::seedOrRestoreStaff();
 
-    expect($result['tu_count'])->toBe(7);
+    expect($result['tu_count'])->toBe(9);
     expect($result['satpam_count'])->toBe(3);
-    expect($result['total'])->toBe(10);
+    expect($result['total'])->toBe(12);
 
     // Verify Kaur TU
     $rachmat = Teacher::where('nip', '198112282025211059')->first();
@@ -53,33 +53,31 @@ test('StaffMasterService populates TU and Satpam completely into teachers, users
     expect($rian->name)->toBe('Rian Hadiansyah, S.Pd.');
     expect($rian->employment_type)->toBe('Tenaga Kependidikan');
 
-    // Verify Satpam
-    $asep = Teacher::where('nip', '20202265004')->first();
-    expect($asep)->not->toBeNull();
-    expect($asep->name)->toBe('Asep Saepudin');
-    expect($asep->employment_type)->toBe('Tenaga Keamanan');
-    expect($asep->employment_status)->toBe('Satpam/Keamanan');
-    expect($asep->user->role)->toBe('satpam');
+    // Verify Herdiansyah & Ahmad Fauji
+    $herdiansyah = Teacher::where('name', 'Herdiansyah')->first();
+    expect($herdiansyah)->not->toBeNull();
+    expect($herdiansyah->user->avatar)->toBe('images/website/staff/tu_1795717572_xRoU_1795758995.jpg');
 
-    $bambang = Teacher::where('nip', '20202265006')->first();
-    expect($bambang)->not->toBeNull();
-    expect($bambang->name)->toBe('Bambang Sudibyo');
-    expect($bambang->position)->toBe('Komandan Regu (Danru) Satpam');
+    $ahmadFauji = Teacher::where('name', 'Ahmad Fauji')->first();
+    expect($ahmadFauji)->not->toBeNull();
+    expect($ahmadFauji->user->avatar)->toBe('images/website/staff/tu_1795758978_fNcF.jpg');
+
+    // Verify Satpam (Anjas, Deni Abdul Malik, Deden Apriansyah)
+    $anjas = Teacher::where('name', 'Anjas')->first();
+    expect($anjas)->not->toBeNull();
+    expect($anjas->employment_type)->toBe('Tenaga Keamanan');
+    expect($anjas->user->role)->toBe('satpam');
+
+    $deden = Teacher::where('name', 'Deden Apriansyah')->first();
+    expect($deden)->not->toBeNull();
+    expect($deden->user->avatar)->toBe('images/website/staff/satpam_1795717076_gwGc_1795758790.jpg');
+
+    // Dummy satpams should not exist
+    expect(Teacher::where('name', 'Asep Saepudin')->exists())->toBeFalse();
+    expect(Teacher::where('name', 'Bambang Sudibyo')->exists())->toBeFalse();
 });
 
 test('admin can access master teachers page with categories and restore staff action', function () {
-    // Create 1 teacher
-    Teacher::create([
-        'name' => 'Guru Matematika Test',
-        'nip' => '198001012005011001',
-        'employment_type' => 'Guru',
-        'employment_status' => 'PNS',
-        'title' => 'Guru Matematika',
-        'position' => 'Guru Mata Pelajaran',
-        'gender' => 'L',
-        'is_active' => true,
-    ]);
-
     // Restore TU & Satpam
     $postRes = $this->actingAs($this->admin)->post(route('master.teachers.restore_staff'));
     $postRes->assertRedirect(route('master.teachers'));
@@ -90,31 +88,30 @@ test('admin can access master teachers page with categories and restore staff ac
     $resAll->assertStatus(200);
     $resAll->assertSee('Semua PTK');
     $resAll->assertSee('Tenaga Pendidik (Guru)');
-    $resAll->assertSee('Tenaga Kependidikan (TU) (7)');
+    $resAll->assertSee('Tenaga Kependidikan (TU) (9)');
     $resAll->assertSee('Satpam / Keamanan (3)');
     $resAll->assertSee('Rachmat Sugiarto, A.Md.');
-    $resAll->assertSee('Asep Saepudin');
+    $resAll->assertSee('Deden Apriansyah');
 
     // Filter Tendik
     $resTendik = $this->actingAs($this->admin)->get(route('master.teachers', ['type' => 'tendik']));
     $resTendik->assertStatus(200);
     $resTendik->assertSee('Rachmat Sugiarto, A.Md.');
     $resTendik->assertSee('Rian Hadiansyah, S.Pd.');
-    $resTendik->assertDontSee('Asep Saepudin');
-    $resTendik->assertDontSee('Guru Matematika Test');
+    $resTendik->assertSee('Herdiansyah');
+    $resTendik->assertSee('Ahmad Fauji');
+    $resTendik->assertDontSee('Deden Apriansyah');
 
     // Filter Satpam
     $resSatpam = $this->actingAs($this->admin)->get(route('master.teachers', ['type' => 'satpam']));
     $resSatpam->assertStatus(200);
-    $resSatpam->assertSee('Asep Saepudin');
-    $resSatpam->assertSee('Bambang Sudibyo');
+    $resSatpam->assertSee('Anjas');
+    $resSatpam->assertSee('Deden Apriansyah');
     $resSatpam->assertDontSee('Rachmat Sugiarto, A.Md.');
-    $resSatpam->assertDontSee('Guru Matematika Test');
 
     // Filter Guru
     $resGuru = $this->actingAs($this->admin)->get(route('master.teachers', ['type' => 'guru']));
     $resGuru->assertStatus(200);
-    $resGuru->assertSee('Guru Matematika Test');
-    $resGuru->assertDontSee('Rachmat Sugiarto, A.Md.');
-    $resGuru->assertDontSee('Asep Saepudin');
+    $resGuru->assertSee('Pian Sopian');
+    $resGuru->assertDontSee('Deden Apriansyah');
 });

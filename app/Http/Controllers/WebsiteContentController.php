@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\SchoolSetting;
 use App\Models\Teacher;
+use App\Services\StaffMasterService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -199,236 +200,73 @@ class WebsiteContentController extends Controller
      * Data Standar Dewan Guru & Staf Tata Usaha (TU)
      */
     /**
-     * Staf Tata Usaha (TU) Bawaan dengan Tugas Pengganti Form Mapel
+     * Staf Tata Usaha (TU) Bawaan Resmi SMAN 1 Lengkong (9 Orang)
      */
     public static function getDefaultTuStaff(int $startOrder = 1): array
     {
+        $tuList = StaffMasterService::getTuStaffList();
+        $staff = [];
         $order = $startOrder;
 
-        return [
-            [
-                'id' => 'tu_1',
+        foreach ($tuList as $tu) {
+            $staff[] = [
+                'id' => 'tu_staff_'.$order,
                 'category' => 'staf_tu',
-                'name' => 'Hj. Enok Hernawati, S.AP.',
-                'nip' => '197608152007012011',
-                'gender' => 'P',
-                'employment_status' => 'PNS / ASN',
+                'name' => $tu['name'],
+                'nip' => $tu['nip'],
+                'gender' => $tu['gender'] ?? 'L',
+                'employment_status' => $tu['employment_status'] ?? 'Tenaga Kependidikan',
                 'mapel' => '',
-                'duty' => 'Kepala Urusan Tata Usaha',
-                'tu_duty' => 'Kepala Urusan Tata Usaha (Kaur TU)',
-                'photo' => null,
-                'phone' => '',
+                'duty' => $tu['position'] ?? 'Tenaga Administrasi Sekolah',
+                'tu_duty' => $tu['position'] ?? 'Tenaga Administrasi Sekolah',
+                'satpam_duty' => $tu['position'] ?? 'Tenaga Administrasi Sekolah',
+                'photo' => $tu['photo'] ?? null,
+                'phone' => $tu['phone'] ?? '',
                 'order' => $order++,
                 'is_active' => true,
-            ],
-            [
-                'id' => 'tu_2',
-                'category' => 'staf_tu',
-                'name' => 'Asep Saepuloh, S.Kom.',
-                'nip' => '198504122010011018',
-                'gender' => 'L',
-                'employment_status' => 'PNS / ASN',
-                'mapel' => '',
-                'duty' => 'Administrasi Kesiswaan & Dapodik',
-                'tu_duty' => 'Pengadministrasi Layanan Kesiswaan & Operator Dapodik',
-                'photo' => null,
-                'phone' => '',
-                'order' => $order++,
-                'is_active' => true,
-            ],
-            [
-                'id' => 'tu_3',
-                'category' => 'staf_tu',
-                'name' => 'Rina Marlina, S.E.',
-                'nip' => '198909202022212008',
-                'gender' => 'P',
-                'employment_status' => 'PPPK',
-                'mapel' => '',
-                'duty' => 'Bendahara Sekolah & BOS/BOP',
-                'tu_duty' => 'Bendahara Pengeluaran Pembantu & BOP/BOS',
-                'photo' => null,
-                'phone' => '',
-                'order' => $order++,
-                'is_active' => true,
-            ],
-            [
-                'id' => 'tu_4',
-                'category' => 'staf_tu',
-                'name' => 'Dedi Kurniawan, A.Md.',
-                'nip' => '199103152020121009',
-                'gender' => 'L',
-                'employment_status' => 'PPPK',
-                'mapel' => '',
-                'duty' => 'Layanan Persuratan & Kepegawaian',
-                'tu_duty' => 'Pengadministrasi Layanan Kepegawaian & Persuratan',
-                'photo' => null,
-                'phone' => '',
-                'order' => $order++,
-                'is_active' => true,
-            ],
-            [
-                'id' => 'tu_5',
-                'category' => 'staf_tu',
-                'name' => 'Hendra Gunawan, S.Kom.',
-                'nip' => '199307252022211005',
-                'gender' => 'L',
-                'employment_status' => 'PPPK',
-                'mapel' => '',
-                'duty' => 'Teknisi Jaringan & Lab Komputer',
-                'tu_duty' => 'Teknisi Jaringan, Server CBT & Laboran Komputer',
-                'photo' => null,
-                'phone' => '',
-                'order' => $order++,
-                'is_active' => true,
-            ],
-            [
-                'id' => 'tu_6',
-                'category' => 'staf_tu',
-                'name' => 'Siti Fatimah, S.I.Pust.',
-                'nip' => '199511102024212015',
-                'gender' => 'P',
-                'employment_status' => 'PPPK',
-                'mapel' => '',
-                'duty' => 'Pengelola Perpustakaan Digital',
-                'tu_duty' => 'Pengelola & Pustakawan Perpustakaan Digital',
-                'photo' => null,
-                'phone' => '',
-                'order' => $order++,
-                'is_active' => true,
-            ],
-        ];
+            ];
+        }
+
+        return $staff;
     }
 
     /**
-     * Data Petugas Satpam / Keamanan Sekolah Bawaan
+     * Data Petugas Satpam / Keamanan Sekolah Bawaan Resmi (3 Orang)
      */
     public static function getDefaultSatpamStaff(int $startOrder = 1): array
     {
+        $satpamList = StaffMasterService::getSatpamStaffList();
+        $staff = [];
         $order = $startOrder;
 
-        return [
-            [
-                'id' => 'satpam_1',
+        foreach ($satpamList as $satpam) {
+            $staff[] = [
+                'id' => 'satpam_staff_'.$order,
                 'category' => 'satpam',
-                'name' => 'Asep Saepudin',
-                'nip' => '20202265004',
-                'gender' => 'L',
+                'name' => $satpam['name'],
+                'nip' => $satpam['nip'],
+                'gender' => $satpam['gender'] ?? 'L',
                 'employment_status' => 'Satpam / Keamanan',
                 'mapel' => '-',
-                'duty' => 'Petugas Keamanan / Satpam Gerbang Utama',
-                'tu_duty' => 'Petugas Keamanan / Satpam Gerbang Utama',
-                'photo' => null,
-                'phone' => '081234567896',
+                'duty' => $satpam['position'] ?? 'Petugas Keamanan Gerbang Utama (Satpam)',
+                'tu_duty' => $satpam['position'] ?? 'Petugas Keamanan Gerbang Utama (Satpam)',
+                'satpam_duty' => $satpam['position'] ?? 'Petugas Keamanan Gerbang Utama (Satpam)',
+                'photo' => $satpam['photo'] ?? null,
+                'phone' => $satpam['phone'] ?? '',
                 'order' => $order++,
                 'is_active' => true,
-            ],
-        ];
+            ];
+        }
+
+        return $staff;
     }
 
     /**
-     * Data Standar Dewan Guru & Staf Tata Usaha (TU)
+     * Data Standar Dewan Guru, Staf TU & Satpam SMAN 1 Lengkong (40 Orang Lengkap)
      */
     public static function getDefaultStaff(): array
     {
-        $staff = [];
-        $order = 1;
-
-        try {
-            $teachers = Teacher::with('homeroomClass', 'user')->where('is_active', true)->orderBy('name')->get();
-        } catch (\Throwable $e) {
-            $teachers = collect();
-        }
-
-        if ($teachers->isNotEmpty()) {
-            foreach ($teachers as $t) {
-                $duty = 'Guru Pengajar';
-                if ($t->title && stripos($t->title, 'Kepala') !== false) {
-                    $duty = 'Kepala SMAN 1 Lengkong';
-                } elseif ($t->user && in_array('wakasek_kurikulum', $t->user->all_roles, true)) {
-                    $duty = 'Wakasek Bid. Kurikulum';
-                } elseif ($t->user && in_array('wakasek_kesiswaan', $t->user->all_roles, true)) {
-                    $duty = 'Wakasek Bid. Kesiswaan';
-                } elseif ($t->user && in_array('wakasek_humas', $t->user->all_roles, true)) {
-                    $duty = 'Wakasek Bid. Humas';
-                } elseif ($t->user && in_array('wakasek_sarpras', $t->user->all_roles, true)) {
-                    $duty = 'Wakasek Bid. Sarpras';
-                } elseif ($t->user && in_array('bk', $t->user->all_roles, true)) {
-                    $duty = 'Guru Bimbingan & Konseling (BK)';
-                } elseif ($t->homeroomClass) {
-                    $duty = 'Wali Kelas '.$t->homeroomClass->name;
-                }
-
-                $mapel = $t->title ?: 'Mata Pelajaran Umum';
-                if (stripos($t->name, 'Pian Sopian') !== false) {
-                    $duty = 'Kepala SMAN 1 Lengkong';
-                    $mapel = 'Kimia';
-                }
-
-                $staff[] = [
-                    'id' => 'teacher_'.$t->id,
-                    'category' => 'guru',
-                    'name' => $t->name,
-                    'nip' => $t->nip ?: '-',
-                    'gender' => $t->gender ?: 'L',
-                    'employment_status' => 'PNS / ASN',
-                    'mapel' => $mapel,
-                    'duty' => $duty,
-                    'tu_duty' => '',
-                    'photo' => null,
-                    'phone' => $t->phone ?: '',
-                    'order' => $order++,
-                    'is_active' => true,
-                ];
-            }
-        } else {
-            $staff[] = [
-                'id' => 'sample_guru_1',
-                'category' => 'guru',
-                'name' => 'Pian Sopian, S.Pd., M.M.Pd.',
-                'nip' => '198009132008011005',
-                'gender' => 'L',
-                'employment_status' => 'PNS / ASN',
-                'mapel' => 'Kimia',
-                'duty' => 'Kepala SMAN 1 Lengkong',
-                'tu_duty' => '',
-                'photo' => null,
-                'phone' => '',
-                'order' => $order++,
-                'is_active' => true,
-            ];
-            $staff[] = [
-                'id' => 'sample_guru_2',
-                'category' => 'guru',
-                'name' => 'Eti Nurhayati, M.Pd.',
-                'nip' => '197006121991032004',
-                'gender' => 'P',
-                'employment_status' => 'PNS / ASN',
-                'mapel' => 'Bahasa Indonesia',
-                'duty' => 'Wakasek Bid. Humas',
-                'tu_duty' => '',
-                'photo' => null,
-                'phone' => '',
-                'order' => $order++,
-                'is_active' => true,
-            ];
-            $staff[] = [
-                'id' => 'sample_guru_3',
-                'category' => 'guru',
-                'name' => 'Duduh Aliansah, ST., S.Pd.',
-                'nip' => '197405212014101002',
-                'gender' => 'L',
-                'employment_status' => 'PNS / ASN',
-                'mapel' => 'Matematika',
-                'duty' => 'Wali Kelas & Pembina Ekstra',
-                'tu_duty' => '',
-                'photo' => null,
-                'phone' => '',
-                'order' => $order++,
-                'is_active' => true,
-            ];
-        }
-
-        return array_merge($staff, self::getDefaultTuStaff($order), self::getDefaultSatpamStaff($order + count(self::getDefaultTuStaff($order))));
+        return StaffMasterService::syncAuthoritativeWebsiteStaffJson();
     }
 
     /**
@@ -507,6 +345,128 @@ class WebsiteContentController extends Controller
     }
 
     /**
+     * Memformat path URL foto pegawai dengan aman
+     */
+    public static function formatStaffPhoto(?string $rawPath, ?string $nip = null, ?string $name = null): ?string
+    {
+        if (! empty($rawPath)) {
+            $rawPath = trim($rawPath);
+            if (str_starts_with($rawPath, 'http') || str_starts_with($rawPath, 'images/')) {
+                return $rawPath;
+            }
+            if (str_starts_with($rawPath, '/')) {
+                return ltrim($rawPath, '/');
+            }
+            if (str_starts_with($rawPath, 'storage/')) {
+                return $rawPath;
+            }
+
+            return 'storage/'.$rawPath;
+        }
+
+        return self::findKnownStaffPhoto($nip, $name);
+    }
+
+    /**
+     * Menemukan berkas foto fisik staf resmi jika foto profil belum tersinkron
+     */
+    public static function findKnownStaffPhoto(?string $nip, ?string $name): ?string
+    {
+        $map = [
+            '198009132008011005' => 'images/website/staff/teacher_7_1794077659.jpg',
+            '196806122000101001' => 'images/website/staff/teacher_9_1794366264.png',
+            '198004172010012014' => 'images/website/staff/teacher_12_1794077794.JPG',
+            '197911162008012007' => 'images/website/staff/teacher_11_1794103559.png',
+            '197006121991032004' => 'images/website/staff/teacher_8_1794366332.png',
+            '197405212014101002' => 'images/website/staff/teacher_13_1794077910.jpg',
+            '197803102008012006' => 'images/website/staff/teacher_10_1794366251.png',
+            '197510262014102001' => 'images/website/staff/teacher_14_1794366221.png',
+            '198205112014112001' => 'images/website/staff/teacher_18_1794100963.jpg',
+            '199708122020122023' => 'images/website/staff/teacher_17_1794077761.jpg',
+            '199412242020122026' => 'images/website/staff/teacher_16_1794078232.jpg',
+            '198012172022212004' => 'images/website/staff/teacher_19_1794077862.jpg',
+            '198709062022212004' => 'images/website/staff/teacher_21_1794077809.jpg',
+            '199212042022211003' => 'images/website/staff/teacher_23_1794077838.jpg',
+            '198406252022212012' => 'images/website/staff/teacher_20_1794078149.jpg',
+            '198905162022212015' => 'images/website/staff/teacher_22_1794103579.png',
+            '198303242022211010' => 'images/website/staff/teacher_24_1794078129.jpg',
+            '199411192022211003' => 'images/website/staff/teacher_25_1794078022.jpg',
+            '199502202022211007' => 'images/website/staff/teacher_26_1794077893.jpeg',
+            '197708262024211002' => 'images/website/staff/teacher_27_1794077685.jpg',
+            '198507312023211004' => 'images/website/staff/teacher_34_1794077879.jpg',
+            '198807012025211201' => 'images/website/staff/teacher_30_1794366281.png',
+            '197601032025211052' => 'images/website/staff/teacher_28_1794366349.png',
+            '199010232025211127' => 'images/website/staff/teacher_32_1794366295.png',
+            '198812302025212129' => 'images/website/staff/teacher_29_1794078181.JPG',
+            '199202142025212166' => 'images/website/staff/teacher_31_1794103288.jpg',
+            '20202265001' => 'images/website/staff/teacher_33_1794078047.jpg',
+            // TU
+            '198112282025211059' => 'images/website/staff/teacher_35_1794077560.png',
+            '197201282025212013' => 'images/website/staff/teacher_36_1794366375.png',
+            '199501172025211109' => 'images/website/staff/teacher_38_1794077536.jpg',
+            '199511252025211112' => 'images/website/staff/teacher_37_1794077600.jpg',
+            '199311022025211103' => 'images/website/staff/teacher_39_1794078349.png',
+            '20202265003' => 'images/website/staff/teacher_41_1794101337.jpg',
+            '20202265005' => 'images/website/staff/tu_1795717572_xRoU_1795758995.jpg',
+            '20202265007' => 'images/website/staff/tu_1795758978_fNcF.jpg',
+            // Satpam
+            '20202265010' => 'images/website/staff/satpam_1795717076_gwGc_1795758790.jpg',
+        ];
+
+        if ($nip && isset($map[$nip])) {
+            return $map[$nip];
+        }
+
+        if ($name) {
+            $nameMap = [
+                'Pian Sopian' => 'images/website/staff/teacher_7_1794077659.jpg',
+                'Undang Mulyana' => 'images/website/staff/teacher_9_1794366264.png',
+                'Anne Listiyani' => 'images/website/staff/teacher_12_1794077794.JPG',
+                'Winda Dwi Atyani' => 'images/website/staff/teacher_11_1794103559.png',
+                'Eti Nurhayati' => 'images/website/staff/teacher_8_1794366332.png',
+                'Duduh Aliansah' => 'images/website/staff/teacher_13_1794077910.jpg',
+                'Ida Marttin' => 'images/website/staff/teacher_10_1794366251.png',
+                'Nani Widyaningsih' => 'images/website/staff/teacher_14_1794366221.png',
+                'Vamil Setiawati' => 'images/website/staff/teacher_18_1794100963.jpg',
+                'Ai Kartini' => 'images/website/staff/teacher_17_1794077761.jpg',
+                'Tri Lestari' => 'images/website/staff/teacher_16_1794078232.jpg',
+                'Danti Sudianti' => 'images/website/staff/teacher_19_1794077862.jpg',
+                'Ata Sri Mulyanti' => 'images/website/staff/teacher_21_1794077809.jpg',
+                'Burhanudin Yusuf' => 'images/website/staff/teacher_23_1794077838.jpg',
+                'Rani Ramayanti' => 'images/website/staff/teacher_20_1794078149.jpg',
+                'Melisa Irvianti' => 'images/website/staff/teacher_22_1794103579.png',
+                'Rahmat Hidayat' => 'images/website/staff/teacher_24_1794078129.jpg',
+                'Fajar Wahid' => 'images/website/staff/teacher_25_1794078022.jpg',
+                'Din Puji' => 'images/website/staff/teacher_26_1794077893.jpeg',
+                'Agus Setiawan' => 'images/website/staff/teacher_27_1794077685.jpg',
+                'Dery Nurmansyah' => 'images/website/staff/teacher_34_1794077879.jpg',
+                'Muhyidin' => 'images/website/staff/teacher_30_1794366281.png',
+                'Bahrul Ulum' => 'images/website/staff/teacher_28_1794366349.png',
+                'Sujandi' => 'images/website/staff/teacher_32_1794366295.png',
+                'Restu' => 'images/website/staff/teacher_29_1794078181.JPG',
+                'Neng Siti Irma' => 'images/website/staff/teacher_31_1794103288.jpg',
+                'Ilham Maulana' => 'images/website/staff/teacher_33_1794078047.jpg',
+                'Rachmat Sugiarto' => 'images/website/staff/teacher_35_1794077560.png',
+                'Yeti Nurhayati' => 'images/website/staff/teacher_36_1794366375.png',
+                'Rian Hadiansyah' => 'images/website/staff/teacher_38_1794077536.jpg',
+                'Rayi Nopian' => 'images/website/staff/teacher_37_1794077600.jpg',
+                'Hasbi' => 'images/website/staff/teacher_39_1794078349.png',
+                'Deti Kurnia' => 'images/website/staff/teacher_41_1794101337.jpg',
+                'Herdiansyah' => 'images/website/staff/tu_1795717572_xRoU_1795758995.jpg',
+                'Ahmad Fauji' => 'images/website/staff/tu_1795758978_fNcF.jpg',
+                'Deden Apriansyah' => 'images/website/staff/satpam_1795717076_gwGc_1795758790.jpg',
+            ];
+            foreach ($nameMap as $n => $p) {
+                if (stripos($name, $n) !== false) {
+                    return $p;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Membangun daftar awal seluruh dewan guru & staf dari Master Data Teacher & User (PTK).
      */
     public static function buildInitialStaffFromMaster(): array
@@ -527,10 +487,7 @@ class WebsiteContentController extends Controller
 
         if ($teachers->isNotEmpty()) {
             foreach ($teachers as $t) {
-                $photo = null;
-                if ($t->user?->avatar) {
-                    $photo = 'storage/'.$t->user->avatar;
-                }
+                $photo = self::formatStaffPhoto($t->user?->avatar ?: ($t->user?->employee?->photo_path ?: null), $t->nip, $t->name);
 
                 $isSatpam = ($t->employment_type && (stripos($t->employment_type, 'Keamanan') !== false || stripos($t->employment_type, 'Satpam') !== false))
                     || ($t->position && (stripos($t->position, 'Satpam') !== false || stripos($t->position, 'Keamanan') !== false))
@@ -668,7 +625,7 @@ class WebsiteContentController extends Controller
                         'mapel' => '',
                         'duty' => $dutyTitle ?: 'Staf Administrasi',
                         'tu_duty' => $dutyTitle ?: 'Staf Tata Usaha',
-                        'photo' => $u->avatar ? 'storage/'.$u->avatar : null,
+                        'photo' => self::formatStaffPhoto($u->avatar ?: ($u->employee?->photo_path ?: null), $u->nip, $u->name),
                         'phone' => $u->phone ?: '',
                         'order' => 500 + count($tuList),
                         'is_active' => true,
@@ -711,7 +668,7 @@ class WebsiteContentController extends Controller
                         'duty' => 'Petugas Keamanan / Satpam',
                         'tu_duty' => 'Petugas Keamanan / Satpam',
                         'satpam_duty' => 'Petugas Keamanan / Satpam',
-                        'photo' => $u->avatar ? 'storage/'.$u->avatar : null,
+                        'photo' => self::formatStaffPhoto($u->avatar ?: ($u->employee?->photo_path ?: null), $u->nip, $u->name),
                         'phone' => $u->phone ?: '',
                         'order' => 900 + count($satpamList),
                         'is_active' => true,
@@ -778,7 +735,7 @@ class WebsiteContentController extends Controller
                         'duty' => $t->position ?: 'Petugas Keamanan / Satpam',
                         'mapel' => '-',
                         'phone' => $t->phone ?: '',
-                        'photo' => $t->user?->avatar ? 'storage/'.$t->user->avatar : null,
+                        'photo' => self::formatStaffPhoto($t->user?->avatar ?: ($t->user?->employee?->photo_path ?: null), $t->nip, $t->name),
                     ];
                 } elseif ($isTendik) {
                     $list[] = [
@@ -791,7 +748,7 @@ class WebsiteContentController extends Controller
                         'duty' => $t->position ?: ($t->title ?: 'Staf Tenaga Kependidikan'),
                         'mapel' => '',
                         'phone' => $t->phone ?: '',
-                        'photo' => $t->user?->avatar ? 'storage/'.$t->user->avatar : null,
+                        'photo' => self::formatStaffPhoto($t->user?->avatar ?: ($t->user?->employee?->photo_path ?: null), $t->nip, $t->name),
                     ];
                 } else {
                     $duty = 'Guru Pengajar';
@@ -821,7 +778,7 @@ class WebsiteContentController extends Controller
                         'duty' => $duty,
                         'mapel' => $t->title ?: 'Mata Pelajaran Umum',
                         'phone' => $t->phone ?: '',
-                        'photo' => $t->user?->avatar ? 'storage/'.$t->user->avatar : null,
+                        'photo' => self::formatStaffPhoto($t->user?->avatar ?: ($t->user?->employee?->photo_path ?: null), $t->nip, $t->name),
                     ];
                 }
             }
@@ -849,7 +806,7 @@ class WebsiteContentController extends Controller
                     'duty' => $dutyTitle ?: 'Staf Administrasi',
                     'mapel' => '',
                     'phone' => $u->phone ?: '',
-                    'photo' => $u->avatar ? 'storage/'.$u->avatar : null,
+                    'photo' => self::formatStaffPhoto($u->avatar ?: ($u->employee?->photo_path ?: null), $u->nip, $u->name),
                 ];
             }
         } catch (\Throwable $e) {
@@ -879,7 +836,7 @@ class WebsiteContentController extends Controller
                         'duty' => 'Petugas Keamanan / Satpam Gerbang Utama',
                         'mapel' => '-',
                         'phone' => $u->phone ?: '',
-                        'photo' => $u->avatar ? 'storage/'.$u->avatar : null,
+                        'photo' => self::formatStaffPhoto($u->avatar ?: ($u->employee?->photo_path ?: null), $u->nip, $u->name),
                     ];
                 }
             }
