@@ -360,7 +360,7 @@
                 </button>
                 <button type="button" id="btnPlayPause" onclick="togglePlayPause()" class="px-2 py-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 font-bold transition flex items-center gap-1" title="Jeda / Lanjutkan Auto Slide">
                     <span id="playPauseIcon">⏸️</span>
-                    <span id="slideCountdownLabel" class="font-mono text-[11px] text-teal-300">18s</span>
+                    <span id="slideCountdownLabel" class="font-mono text-[11px] text-teal-300">20s</span>
                 </button>
                 <button type="button" onclick="nextSlide()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition" title="Slide Berikutnya (Panah Kanan)">
                     <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
@@ -393,7 +393,7 @@
         </div>
     </header>
 
-    <!-- 2. TOP COUNTDOWN PROGRESS BAR (15 seconds slide duration) -->
+    <!-- 2. TOP COUNTDOWN PROGRESS BAR (20 seconds slide duration) -->
     <div class="relative z-20 w-full bg-slate-950 h-1 shrink-0 overflow-hidden">
         <div id="slideProgressBar" class="h-full bg-gradient-to-r from-teal-400 via-indigo-500 to-emerald-400 transition-all duration-200 ease-linear" style="width: 0%;"></div>
     </div>
@@ -3691,7 +3691,7 @@
     <script>
         // Slide Deck State
         const TOTAL_SLIDES = 16;
-        const SLIDE_DURATION = 18; // 18 detik per slide untuk rotasi tayangan
+        const SLIDE_DURATION = 20; // 20 detik per slide untuk rotasi tayangan
         let currentSlideIdx = 0;
         let slideRemainingTime = SLIDE_DURATION;
         let isPaused = false;
