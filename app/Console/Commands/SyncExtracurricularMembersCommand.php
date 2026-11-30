@@ -19,30 +19,28 @@ class SyncExtracurricularMembersCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Sinkronisasi 11 Ekstrakurikuler dan Pesertanya dari Dokumen 2025 ke Database SMAN 1 Lengkong';
+    protected $description = 'Sinkronisasi 558 Anggota Ekstrakurikuler Aktif Terverifikasi Dapodik ke Database SMAN 1 Lengkong';
 
     /**
      * Execute the console command.
      */
     public function handle(): int
     {
-        $this->info('Memulai sinkronisasi data peserta ekstrakurikuler tahun 2025...');
+        $this->info('Memulai sinkronisasi data peserta ekstrakurikuler aktif terverifikasi Dapodik...');
         $result = ExtracurricularSyncService::syncAll();
 
         $this->info("Total Peserta Input: {$result['total_input']}");
-        $this->info("Total Peserta Berhasil Dicocokkan & Dimasukkan: {$result['total_matched']}");
+        $this->info("Total Peserta Berhasil Dimasukkan: {$result['total_matched']}");
 
         $tableData = [];
         foreach ($result['summary'] as $name => $s) {
             $tableData[] = [
                 'Ekstrakurikuler' => $name,
-                'Input' => $s['total_input'],
-                'Cocok' => $s['matched'],
-                'Belum (Alumni/Lulus)' => $s['unmatched'],
+                'Jumlah Siswa Aktif' => $s['matched'],
             ];
         }
 
-        $this->table(['Ekstrakurikuler', 'Input', 'Cocok', 'Belum (Alumni/Lulus)'], $tableData);
+        $this->table(['Ekstrakurikuler', 'Jumlah Siswa Aktif'], $tableData);
 
         return self::SUCCESS;
     }
