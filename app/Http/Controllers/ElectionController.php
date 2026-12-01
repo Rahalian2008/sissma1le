@@ -373,6 +373,17 @@ class ElectionController extends Controller
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
+            'category' => ['nullable', Rule::in([
+                Election::CATEGORY_OSIS,
+                Election::CATEGORY_MPK,
+                Election::CATEGORY_EXTRACURRICULAR,
+            ])],
+            'extracurricular_id' => [
+                'nullable',
+                'integer',
+                'exists:extracurriculars,id',
+                Rule::requiredIf(fn () => ($request->input('category', $election->category)) === Election::CATEGORY_EXTRACURRICULAR),
+            ],
             'period_label' => ['required', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:2000'],
             'voter_scope' => ['required', Rule::in([
@@ -382,22 +393,63 @@ class ElectionController extends Controller
                 Election::SCOPE_GRADE_XI,
                 Election::SCOPE_GRADE_XII,
             ])],
+            'status' => ['nullable', Rule::in([
+                Election::STATUS_DRAFT,
+                Election::STATUS_ACTIVE,
+                Election::STATUS_PAUSED,
+                Election::STATUS_CLOSED,
+            ])],
             'allow_public_quick_count' => ['nullable', 'boolean'],
             'enable_booth_mode' => ['nullable', 'boolean'],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
         ]);
 
+        $newCategory = $validated['category'] ?? $election->category;
+        $isFullManager = $user->hasAnyRole(['super_admin', 'admin', 'kepala_sekolah', 'wakasek_kesiswaan', 'kesiswaan', 'ta_kesiswaan'])
+            || in_array($user->role, ['super_admin', 'admin', 'kepala_sekolah', 'wakasek_kesiswaan', 'kesiswaan', 'ta_kesiswaan'], true);
+
+        if (! $isFullManager && $newCategory !== Election::CATEGORY_EXTRACURRICULAR) {
+            abort(403, 'Pembina Ekstrakurikuler hanya dapat mengelola pemilihan Ketua Ekstrakurikuler.');
+        }
+
+        $newStatus = $validated['status'] ?? $election->status;
+        if ($newStatus === Election::STATUS_ACTIVE && $election->candidates()->count() === 0) {
+            $redirectRoute = $request->input('redirect_to') === 'index'
+                ? route('elections.index')
+                : route('elections.show', ['election' => $election, 'tab' => 'candidates']);
+
+            return redirect($redirectRoute)
+                ->with('error', 'Tambahkan minimal 1 kandidat/paslon sebelum mengaktifkan pemungutan suara.');
+        }
+
+        $extraId = $newCategory === Election::CATEGORY_EXTRACURRICULAR
+            ? ($validated['extracurricular_id'] ?? $election->extracurricular_id)
+            : null;
+
         $election->update([
             'title' => $validated['title'],
+            'category' => $newCategory,
+            'extracurricular_id' => $extraId,
             'period_label' => $validated['period_label'],
             'description' => $validated['description'] ?? null,
             'voter_scope' => $validated['voter_scope'],
+            'status' => $newStatus,
             'allow_public_quick_count' => $request->boolean('allow_public_quick_count'),
             'enable_booth_mode' => $request->boolean('enable_booth_mode'),
             'starts_at' => ! empty($validated['starts_at']) ? Carbon::parse($validated['starts_at'], 'Asia/Jakarta') : null,
             'ends_at' => ! empty($validated['ends_at']) ? Carbon::parse($validated['ends_at'], 'Asia/Jakarta') : null,
         ]);
+
+        if ($newStatus === Election::STATUS_CLOSED) {
+            $this->electionService->finalizeAndSyncWinner($election);
+        }
+
+        if ($request->input('redirect_to') === 'index') {
+            return redirect()
+                ->route('elections.index')
+                ->with('success', "Pemilihan '{$election->title}' berhasil diperbarui.");
+        }
 
         return redirect()
             ->route('elections.show', ['election' => $election, 'tab' => 'settings'])

@@ -389,9 +389,49 @@ test('candidate CRUD, authorization boundaries, starter pack, and sidebar naviga
 
     expect(ElectionCandidate::find($cand->id))->toBeNull();
 
-    // Admin dashboard/elections page contains Kesiswaan sidebar menu item
+    // Admin dashboard/elections page contains Kesiswaan sidebar menu item and Edit/Delete controls
     $this->actingAs($admin)
         ->get(route('elections.index'))
         ->assertOk()
-        ->assertSee('Pemilihan OSIS/MPK/Ekskul');
+        ->assertSee('Pemilihan OSIS/MPK/Ekskul')
+        ->assertSee('Edit')
+        ->assertSee('Hapus');
+
+    // Admin edits election directly from index modal
+    $this->actingAs($admin)
+        ->put(route('elections.update', $osis), [
+            'redirect_to' => 'index',
+            'title' => 'Pemilihan OSIS Baru Diedit',
+            'category' => 'osis',
+            'period_label' => '2026/2027',
+            'voter_scope' => 'all_students',
+            'status' => 'draft',
+            'allow_public_quick_count' => '1',
+            'enable_booth_mode' => '1',
+        ])
+        ->assertRedirect(route('elections.index'))
+        ->assertSessionHas('success');
+
+    expect($osis->fresh()->title)->toBe('Pemilihan OSIS Baru Diedit');
+
+    // Student cannot edit or delete election
+    $this->actingAs($siswa)
+        ->put(route('elections.update', $osis), [
+            'title' => 'Hacked Title',
+            'period_label' => '2026/2027',
+            'voter_scope' => 'all_students',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($siswa)
+        ->delete(route('elections.destroy', $osis))
+        ->assertForbidden();
+
+    // Admin deletes election from index card
+    $this->actingAs($admin)
+        ->delete(route('elections.destroy', $osis))
+        ->assertRedirect(route('elections.index'))
+        ->assertSessionHas('success');
+
+    expect(Election::find($osis->id))->toBeNull();
 });

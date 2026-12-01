@@ -6,10 +6,25 @@
 <div class="max-w-7xl 2xl:max-w-[1600px] mx-auto space-y-5 sm:space-y-6"
      x-data="{
         openCreateModal: false,
+        openEditModal: false,
         category: '{{ old('category', 'osis') }}',
         voterScope: '{{ old('voter_scope', 'all_students') }}',
         selectedExtraId: '{{ old('extracurricular_id', '') }}',
         titleText: '{{ old('title', '') }}',
+        editForm: {
+            action: '',
+            title: '',
+            category: 'osis',
+            extracurricular_id: '',
+            period_label: '',
+            voter_scope: 'all_students',
+            status: 'draft',
+            starts_at: '',
+            ends_at: '',
+            description: '',
+            allow_public_quick_count: true,
+            enable_booth_mode: true
+        },
         onCategoryChange() {
             if (this.category === 'ekstrakurikuler') {
                 this.voterScope = 'extracurricular_members';
@@ -17,6 +32,18 @@
                 this.voterScope = 'all_students';
                 this.selectedExtraId = '';
             }
+        },
+        onEditCategoryChange() {
+            if (this.editForm.category === 'ekstrakurikuler') {
+                this.editForm.voter_scope = 'extracurricular_members';
+            } else {
+                this.editForm.voter_scope = 'all_students';
+                this.editForm.extracurricular_id = '';
+            }
+        },
+        openEditElection(data) {
+            this.editForm = Object.assign({}, data);
+            this.openEditModal = true;
         }
      }">
 
@@ -313,33 +340,71 @@
                     </div>
 
                     <!-- Card Action Footer -->
-                    <div class="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                        @if($student && $election->student_can_vote_now)
-                            <a href="{{ route('elections.show', ['election' => $election, 'tab' => 'ballot']) }}"
-                               class="flex-1 text-center px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs shadow-sm transition">
-                                🗳️ Masuk Bilik Suara
-                            </a>
-                        @else
-                            <a href="{{ route('elections.show', $election) }}"
-                               class="flex-1 text-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-xs transition">
-                                {{ $canManageThis ? '⚙️ Kelola & Quick Count' : '👁️ Lihat Pemilihan' }}
-                            </a>
-                        @endif
+                    <div class="px-4 sm:px-5 py-3.5 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            @if($student && $election->student_can_vote_now)
+                                <a href="{{ route('elections.show', ['election' => $election, 'tab' => 'ballot']) }}"
+                                   class="flex-1 text-center px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs shadow-sm transition">
+                                    🗳️ Masuk Bilik Suara
+                                </a>
+                            @else
+                                <a href="{{ route('elections.show', $election) }}"
+                                   class="flex-1 text-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-xs transition">
+                                    {{ $canManageThis ? '⚙️ Kelola & Quick Count' : '👁️ Lihat Pemilihan' }}
+                                </a>
+                            @endif
 
-                        @if($canManageThis)
-                            <div class="flex items-center gap-1.5">
-                                @if($election->enable_booth_mode)
+                            @if($canManageThis && $election->enable_booth_mode)
                                 <a href="{{ route('elections.booth', $election) }}"
                                    title="Buka Mode Bilik Suara TPS (Scan RFID / NISN)"
-                                   class="p-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/60 dark:hover:bg-amber-900 text-amber-800 dark:text-amber-300 transition text-xs font-bold">
+                                   class="px-2.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/60 dark:hover:bg-amber-900 text-amber-800 dark:text-amber-300 transition text-xs font-bold shrink-0">
                                     🖥️ TPS
                                 </a>
-                                @endif
+                            @endif
+                        </div>
+
+                        @if($canManageThis)
+                            <div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-700/60">
+                                <button type="button"
+                                        @click="openEditElection(@js([
+                                            'action' => route('elections.update', $election),
+                                            'title' => $election->title,
+                                            'category' => $election->category,
+                                            'extracurricular_id' => $election->extracurricular_id ? (string) $election->extracurricular_id : '',
+                                            'period_label' => $election->period_label,
+                                            'voter_scope' => $election->voter_scope,
+                                            'status' => $election->status,
+                                            'starts_at' => $election->starts_at?->timezone('Asia/Jakarta')->format('Y-m-d\TH:i') ?? '',
+                                            'ends_at' => $election->ends_at?->timezone('Asia/Jakarta')->format('Y-m-d\TH:i') ?? '',
+                                            'description' => $election->description ?? '',
+                                            'allow_public_quick_count' => (bool) $election->allow_public_quick_count,
+                                            'enable_booth_mode' => (bool) $election->enable_booth_mode,
+                                        ]))"
+                                        title="Edit Pengaturan & Jadwal Pemilihan"
+                                        class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/70 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-bold text-[11px] flex items-center justify-center gap-1 transition cursor-pointer">
+                                    <span>✏️</span>
+                                    <span>Edit</span>
+                                </button>
+
                                 <a href="{{ route('elections.print_minutes', $election) }}" target="_blank"
                                    title="Cetak Berita Acara Pemilihan"
-                                   class="p-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition text-xs font-bold">
-                                    🖨️
+                                   class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-bold text-[11px] flex items-center justify-center gap-1 transition">
+                                    <span>🖨️</span>
+                                    <span>Cetak</span>
                                 </a>
+
+                                <form action="{{ route('elections.destroy', $election) }}" method="POST"
+                                      onsubmit="return confirm('Hapus permanen agenda {{ addslashes($election->title) }} beserta seluruh kandidat dan catatan suaranya?')"
+                                      class="w-full">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit"
+                                            title="Hapus Pemilihan"
+                                            class="w-full px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/70 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60 font-bold text-[11px] flex items-center justify-center gap-1 transition cursor-pointer">
+                                        <span>🗑️</span>
+                                        <span>Hapus</span>
+                                    </button>
+                                </form>
                             </div>
                         @endif
                     </div>
@@ -474,6 +539,139 @@
                     <button type="submit"
                             class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs shadow-md shadow-indigo-600/25 cursor-pointer">
                         Simpan &amp; Lanjut Tambah Kandidat →
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL EDIT PEMILIHAN -->
+    <div x-show="openEditModal" x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs"
+         @keydown.escape.window="openEditModal = false">
+        <div @click.away="openEditModal = false"
+             class="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-6 py-4 bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 flex items-center justify-between shrink-0">
+                <div>
+                    <h3 class="text-base sm:text-lg font-black">✏️ Edit Agenda Pemilihan</h3>
+                    <p class="text-[11px] font-semibold text-slate-900/80">Perbarui judul, kategori, status, jadwal, atau cakupan pemilih</p>
+                </div>
+                <button type="button" @click="openEditModal = false" class="p-1.5 rounded-xl bg-black/10 hover:bg-black/20 text-slate-950 font-bold cursor-pointer">✕</button>
+            </div>
+
+            <form :action="editForm.action" method="POST" class="p-6 space-y-4 overflow-y-auto">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="redirect_to" value="index">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kategori Pemilihan *</label>
+                        <select name="category" x-model="editForm.category" @change="onEditCategoryChange()"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                            @if($isFullManager)
+                                <option value="osis">🏛️ Pemilihan OSIS</option>
+                                <option value="mpk">⚖️ Pemilihan MPK</option>
+                            @endif
+                            <option value="ekstrakurikuler">🏆 Pemilihan Ketua Ekstrakurikuler</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Periode Kepengurusan *</label>
+                        <input type="text" name="period_label" x-model="editForm.period_label" required
+                               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                    </div>
+                </div>
+
+                <div x-show="editForm.category === 'ekstrakurikuler'" x-cloak>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Ekstrakurikuler *</label>
+                    <select name="extracurricular_id" x-model="editForm.extracurricular_id"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                        <option value="">-- Pilih Ekstrakurikuler --</option>
+                        @foreach($extracurriculars as $ekskul)
+                            <option value="{{ $ekskul->id }}">{{ $ekskul->name }} ({{ $ekskul->category }})</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Judul Pemilihan *</label>
+                    <input type="text" name="title" x-model="editForm.title" required
+                           class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Cakupan Pemilih Tetap (DPT) *</label>
+                        <select name="voter_scope" x-model="editForm.voter_scope"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                            <option value="all_students">Seluruh Siswa Aktif ({{ $allStats['total_dpt_school'] }} Siswa)</option>
+                            <option value="extracurricular_members">Khusus Anggota Ekstrakurikuler Terdaftar</option>
+                            <option value="grade_x">Khusus Siswa Kelas X</option>
+                            <option value="grade_xi">Khusus Siswa Kelas XI</option>
+                            <option value="grade_xii">Khusus Siswa Kelas XII</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Status Pemilihan *</label>
+                        <select name="status" x-model="editForm.status"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                            <option value="draft">📝 Draf Persiapan</option>
+                            <option value="active">🟢 Aktif (Live Voting)</option>
+                            <option value="paused">⏸️ Dijeda Sementara</option>
+                            <option value="closed">⏹️ Selesai &amp; Ditutup Resmi</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Jadwal Mulai (WIB - Opsional)</label>
+                        <input type="datetime-local" name="starts_at" x-model="editForm.starts_at"
+                               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Jadwal Selesai (WIB - Opsional)</label>
+                        <input type="datetime-local" name="ends_at" x-model="editForm.ends_at"
+                               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Deskripsi / Ketentuan Pemilihan</label>
+                    <textarea name="description" x-model="editForm.description" rows="2"
+                              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                        <input type="checkbox" name="allow_public_quick_count" value="1" x-model="editForm.allow_public_quick_count" class="mt-0.5 rounded text-amber-500 focus:ring-amber-500">
+                        <div>
+                            <div class="text-xs font-bold text-slate-800 dark:text-white">Tampilkan Live Quick Count Publik</div>
+                            <div class="text-[10.5px] text-slate-500 dark:text-slate-400">Jika dimatikan, suara dirahasiakan sampai pemilu ditutup.</div>
+                        </div>
+                    </label>
+
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                        <input type="checkbox" name="enable_booth_mode" value="1" x-model="editForm.enable_booth_mode" class="mt-0.5 rounded text-amber-500 focus:ring-amber-500">
+                        <div>
+                            <div class="text-xs font-bold text-slate-800 dark:text-white">Aktifkan Mode Bilik TPS</div>
+                            <div class="text-[10.5px] text-slate-500 dark:text-slate-400">Siswa dapat mencoblos lewat scan RFID / NISN di bilik TPS sekolah.</div>
+                        </div>
+                    </label>
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" @click="openEditModal = false"
+                            class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit"
+                            class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-md shadow-amber-500/25 cursor-pointer">
+                        ✓ Simpan Perubahan
                     </button>
                 </div>
             </form>
