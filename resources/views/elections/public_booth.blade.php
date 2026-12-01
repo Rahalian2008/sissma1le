@@ -18,6 +18,7 @@
 <body class="min-h-full flex flex-col bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-slate-100"
       x-data="{
           confirmOpen: false,
+          submitting: false,
           modalTitle: '',
           modalAction: '',
           modalCandidateId: '',
@@ -25,6 +26,7 @@
           modalCandidateName: '',
           modalCastMethod: 'booth_nisn',
           openVoteConfirm(data) {
+              this.submitting = false;
               this.modalTitle = data.electionTitle;
               this.modalAction = data.action;
               this.modalCandidateId = data.candidateId;
@@ -78,6 +80,37 @@
 
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         <!-- Flash Notifications -->
+        @if(session('vote_completed'))
+            @php $vc = session('vote_completed'); @endphp
+            <div x-data="{ show: true, sec: 6 }"
+                 x-init="let t = setInterval(() => { sec--; if (sec <= 0) { show = false; clearInterval(t); } }, 1000)"
+                 x-show="show" x-transition
+                 class="rounded-3xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 border border-emerald-300/40 p-5 sm:p-6 text-white shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex items-start sm:items-center gap-4">
+                    <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl shrink-0">✓</div>
+                    <div>
+                        <div class="text-[11px] font-black uppercase tracking-widest text-emerald-100">
+                            Pencoblosan Otomatis Selesai &bull; Hak Pilih Terkunci
+                        </div>
+                        <h3 class="text-lg sm:text-xl font-black mt-0.5">Terima Kasih, {{ $vc['voter_name'] }}!</h3>
+                        <p class="text-xs sm:text-sm text-emerald-50 mt-0.5">
+                            Suara Anda pada <strong>{{ $vc['election_title'] }}</strong> sah tercatat pada {{ $vc['voted_at'] }} dan tidak dapat memilih ulang.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:items-end gap-2 shrink-0">
+                    <div class="px-4 py-2 rounded-xl bg-slate-950/35 border border-white/20 font-mono text-sm font-black tracking-wider">
+                        {{ $vc['receipt_code'] }}
+                    </div>
+                    <button type="button" @click="show = false"
+                            class="text-[11px] font-bold text-emerald-100 hover:text-white underline cursor-pointer">
+                        Tutup Sekarang (otomatis dalam <span x-text="sec"></span>s)
+                    </button>
+                </div>
+            </div>
+        @endif
+
         @if(session('success'))
             <div class="p-4 sm:p-5 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs sm:text-sm font-bold flex items-start gap-3 shadow-lg">
                 <span class="text-xl shrink-0">✅</span>
@@ -327,21 +360,23 @@
                 </p>
             </div>
 
-            <form :action="modalAction" method="POST" class="flex gap-2.5 pt-2">
+            <form :action="modalAction" method="POST" @submit="submitting = true" class="flex gap-2.5 pt-2">
                 @csrf
                 <input type="hidden" name="identifier" value="{{ $identifier }}">
                 <input type="hidden" name="voter_type" value="{{ $voterType }}">
                 <input type="hidden" name="voter_id" value="{{ $voter?->id }}">
                 <input type="hidden" name="candidate_id" :value="modalCandidateId">
                 <input type="hidden" name="cast_method" :value="modalCastMethod">
+                <input type="hidden" name="single_election" value="{{ $election ? '1' : '0' }}">
 
-                <button type="button" @click="confirmOpen = false"
-                        class="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs cursor-pointer">
+                <button type="button" @click="confirmOpen = false" :disabled="submitting"
+                        class="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 font-bold text-xs cursor-pointer">
                     Batal
                 </button>
-                <button type="submit"
-                        class="flex-1 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs shadow-lg cursor-pointer">
-                    ✓ YA, SAHKAN PILIHAN
+                <button type="submit" :disabled="submitting"
+                        class="flex-1 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-60 text-slate-950 font-black text-xs shadow-lg cursor-pointer">
+                    <span x-show="!submitting">✓ YA, SAHKAN PILIHAN</span>
+                    <span x-show="submitting" x-cloak>Menyimpan Suara...</span>
                 </button>
             </form>
         </div>

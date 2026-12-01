@@ -198,10 +198,12 @@ class PublicElectionController extends Controller
             'voter_id' => ['required', 'integer'],
             'candidate_id' => ['required', 'integer', 'exists:election_candidates,id'],
             'cast_method' => ['nullable', Rule::in(['booth_rfid', 'booth_nisn', 'booth_nip'])],
+            'single_election' => ['nullable', 'boolean'],
         ]);
 
         $candidate = ElectionCandidate::where('election_id', $election->id)->findOrFail($validated['candidate_id']);
         $identifier = trim($validated['identifier']);
+        $isSingleElection = $request->boolean('single_election');
 
         try {
             if ($validated['voter_type'] === 'ptk') {
@@ -215,6 +217,14 @@ class PublicElectionController extends Controller
                     $request->ip()
                 );
                 $voterName = $teacher->name;
+
+                $remainingEligibleCount = $isSingleElection ? 0 : Election::where('enable_booth_mode', true)
+                    ->where('status', Election::STATUS_ACTIVE)
+                    ->where('id', '!=', $election->id)
+                    ->where('include_ptk', true)
+                    ->get()
+                    ->filter(fn (Election $el) => $this->electionService->evaluatePtkVoterStatus($el, $teacher, $teacher->user)['eligible'])
+                    ->count();
             } else {
                 $student = Student::with('schoolClass')->where('is_active', true)->findOrFail($validated['voter_id']);
                 $method = (! empty($student->rfid_uid) && $identifier === trim($student->rfid_uid)) ? 'booth_rfid' : 'booth_nisn';
@@ -227,14 +237,37 @@ class PublicElectionController extends Controller
                     $request->ip()
                 );
                 $voterName = $student->name;
+
+                $remainingEligibleCount = $isSingleElection ? 0 : Election::where('enable_booth_mode', true)
+                    ->where('status', Election::STATUS_ACTIVE)
+                    ->where('id', '!=', $election->id)
+                    ->get()
+                    ->filter(fn (Election $el) => $this->electionService->evaluateVoterStatus($el, $student)['eligible'])
+                    ->count();
+            }
+
+            if ($remainingEligibleCount === 0) {
+                $targetRoute = $isSingleElection
+                    ? route('public.elections.booth', $election)
+                    : route('public.elections.booth');
+
+                return redirect($targetRoute)->with('vote_completed', [
+                    'voter_name' => $voterName,
+                    'election_title' => $election->title,
+                    'receipt_code' => $participation->receipt_code,
+                    'voted_at' => $participation->voted_at->timezone('Asia/Jakarta')->format('d M Y, H:i:s').' WIB',
+                ]);
             }
 
             return redirect()
                 ->route('public.elections.booth', ['nisn' => $identifier])
-                ->with('success', "Terima kasih {$voterName}! Suara Anda pada {$election->title} telah sah tercatat. Kode Bukti: {$participation->receipt_code}");
+                ->with('success', "Terima kasih {$voterName}! Suara Anda pada {$election->title} telah sah tercatat (Kode Bukti: {$participation->receipt_code}). Masih ada {$remainingEligibleCount} pemilihan lain yang dapat Anda pilih di bawah.");
         } catch (ValidationException $e) {
             return redirect()
-                ->route('public.elections.booth', ['nisn' => $identifier])
+                ->route('public.elections.booth', array_filter([
+                    'election' => $isSingleElection ? $election->id : null,
+                    'nisn' => $identifier,
+                ]))
                 ->with('error', collect($e->errors())->flatten()->first() ?: 'Gagal menyimpan suara.');
         }
     }

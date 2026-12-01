@@ -1099,16 +1099,20 @@
                 </p>
             </div>
 
-            <form action="{{ route('elections.vote', $election) }}" method="POST" class="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <form action="{{ route('elections.vote', $election) }}" method="POST"
+                  x-data="{ submittingVote: false }"
+                  @submit="if (submittingVote) { $event.preventDefault(); } else { submittingVote = true; }"
+                  class="flex flex-col sm:flex-row gap-2.5 pt-2">
                 @csrf
                 <input type="hidden" name="candidate_id" :value="selectedBallot?.id">
-                <button type="button" @click="confirmModalOpen = false"
-                        class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer">
+                <button type="button" @click="confirmModalOpen = false" :disabled="submittingVote"
+                        class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer">
                     Batal / Cek Lagi
                 </button>
-                <button type="submit"
-                        class="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs shadow-lg shadow-emerald-600/25 cursor-pointer">
-                    ✓ YA, SAHKAN PILIHAN
+                <button type="submit" :disabled="submittingVote"
+                        class="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 text-white font-black text-xs shadow-lg shadow-emerald-600/25 cursor-pointer">
+                    <span x-show="!submittingVote">✓ YA, SAHKAN PILIHAN</span>
+                    <span x-show="submittingVote" x-cloak>Menyimpan Suara...</span>
                 </button>
             </form>
         </div>

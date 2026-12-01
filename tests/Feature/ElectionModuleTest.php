@@ -593,15 +593,22 @@ test('public live monitor and public bilik suara work without authentication for
         ->assertSee('Siswa Tanpa HP')
         ->assertSee('Paslon Publik 1');
 
-    // Student votes through Public Bilik Suara without login
+    // Student votes through Public Bilik Suara without login -> automatically completes & redirects to clean booth URL
     $this->post(route('public.elections.booth.vote', $election), [
         'identifier' => $student->nisn,
         'voter_type' => 'student',
         'voter_id' => $student->id,
         'candidate_id' => $cand1->id,
+        'single_election' => '1',
     ])
-        ->assertRedirect()
-        ->assertSessionHas('success');
+        ->assertRedirect(route('public.elections.booth', $election))
+        ->assertSessionHas('vote_completed');
+
+    // Repeating lookup with same NISN locks ballot (zero Coblos buttons)
+    $this->get(route('public.elections.booth', ['nisn' => $student->nisn]))
+        ->assertOk()
+        ->assertSee('SUDAH MEMILIH')
+        ->assertDontSee('COBLOS NO.');
 
     // Duplicate student vote via Public Bilik Suara fails
     $this->post(route('public.elections.booth.vote', $election), [
@@ -613,7 +620,14 @@ test('public live monitor and public bilik suara work without authentication for
         ->assertRedirect()
         ->assertSessionHas('error');
 
-    // Teacher votes through Public Bilik Suara using NIP without login
+    // Create a User account sharing the same NIP (even if teacher.user_id is null) to verify cross-channel locking
+    $guruUserByNip = User::factory()->create([
+        'role' => 'guru',
+        'roles' => ['guru'],
+        'nip' => $guru->nip,
+    ]);
+
+    // Teacher votes through Public Bilik Suara using NIP without login -> auto-finishes back to clean booth
     $this->get(route('public.elections.booth', ['nisn' => $guru->nip]))
         ->assertOk()
         ->assertSee('Guru Bilik Suara');
@@ -623,9 +637,33 @@ test('public live monitor and public bilik suara work without authentication for
         'voter_type' => 'ptk',
         'voter_id' => $guru->id,
         'candidate_id' => $cand1->id,
+        'single_election' => '1',
     ])
+        ->assertRedirect(route('public.elections.booth', $election))
+        ->assertSessionHas('vote_completed');
+
+    // That teacher CANNOT vote again when logged in via their User account (NIP cross-match lock)
+    $this->actingAs($guruUserByNip)
+        ->get(route('elections.show', $election))
+        ->assertOk()
+        ->assertSee('Hak Pilih Sudah Digunakan')
+        ->assertDontSee('COBLOS NO.');
+
+    $this->actingAs($guruUserByNip)
+        ->post(route('elections.vote', $election), ['candidate_id' => $cand1->id])
+        ->assertRedirect()
+        ->assertSessionHas('error');
+
+    // Admin account (without teacher row) can vote once and is blocked from a second vote
+    $this->actingAs($admin)
+        ->post(route('elections.vote', $election), ['candidate_id' => $cand1->id])
         ->assertRedirect()
         ->assertSessionHas('success');
+
+    $this->actingAs($admin)
+        ->post(route('elections.vote', $election), ['candidate_id' => $cand1->id])
+        ->assertRedirect()
+        ->assertSessionHas('error');
 
     // Public Monitor displays page & returns live JSON counts without auth
     $this->get(route('public.elections.monitor', $election))
@@ -636,10 +674,10 @@ test('public live monitor and public bilik suara work without authentication for
         ->assertOk()
         ->assertJson([
             'public_hidden' => false,
-            'participations_count' => 2,
+            'participations_count' => 3,
             'student_voted_count' => 1,
-            'ptk_voted_count' => 1,
-            'votes_cast' => 2,
+            'ptk_voted_count' => 2,
+            'votes_cast' => 3,
         ]);
 
     // Blind mode hides candidate vote tally on public monitor JSON
@@ -648,9 +686,9 @@ test('public live monitor and public bilik suara work without authentication for
         ->assertOk()
         ->assertJson([
             'public_hidden' => true,
-            'participations_count' => 2,
+            'participations_count' => 3,
             'student_voted_count' => 1,
-            'ptk_voted_count' => 1,
+            'ptk_voted_count' => 2,
         ])
         ->assertJsonMissingPath('ranked_candidates');
 });

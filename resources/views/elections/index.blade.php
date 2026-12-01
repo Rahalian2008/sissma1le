@@ -54,12 +54,12 @@
      }">
 
     <!-- 1. HERO HEADER E-VOTING KESISWAAN -->
-    <div class="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-5 sm:p-7 lg:p-8 text-white shadow-xl border border-slate-800">
+    <div class="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-5 sm:p-6 lg:p-7 text-white shadow-xl border border-slate-800">
         <div class="absolute -right-12 -top-12 w-64 h-64 rounded-full bg-indigo-500/15 blur-3xl pointer-events-none"></div>
         <div class="absolute -left-12 -bottom-12 w-64 h-64 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none"></div>
 
-        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-            <div class="space-y-2 max-w-2xl">
+        <div class="relative z-10 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
                 <div class="inline-flex flex-wrap items-center gap-2">
                     <span class="px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1.5">
                         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -69,28 +69,34 @@
                         Kesiswaan SMAN 1 Lengkong
                     </span>
                 </div>
-                <h1 class="text-xl sm:text-3xl font-black tracking-tight text-white">
-                    E-Voting Pemilihan OSIS, MPK &amp; Ketua Ekstrakurikuler
-                </h1>
-                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                    Sistem pemungutan suara elektronik terintegrasi Daftar Pemilih Tetap ({{ number_format($allStats['total_dpt_school']) }} siswa aktif + {{ number_format($allStats['total_ptk_dpt']) }} Kepsek, Guru &amp; TU) serta 15 ekstrakurikuler resmi. Menjamin asas LUBER &amp; JURDIL dengan validasi anti-duplikasi suara dan monitor real-time publik.
-                </p>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('public.elections.monitor', $activeMonitorElection) }}" target="_blank"
+                       class="px-3.5 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/30 font-bold text-xs transition flex items-center gap-1.5 backdrop-blur-xs">
+                        <span>📺</span>
+                        <span>Monitor Real-Time</span>
+                    </a>
+
+                    <a href="{{ route('public.elections.booth', $activeMonitorElection) }}" target="_blank"
+                       class="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/30 font-bold text-xs transition flex items-center gap-1.5 backdrop-blur-xs">
+                        <span>🗳️</span>
+                        <span>Bilik Suara Publik</span>
+                    </a>
+                </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                <a href="{{ route('public.elections.monitor', $activeMonitorElection) }}" target="_blank"
-                   class="px-3.5 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/30 font-bold text-xs sm:text-sm transition flex items-center gap-2 backdrop-blur-xs">
-                    <span>📺</span>
-                    <span>Monitor Real-Time</span>
-                </a>
-
-                <a href="{{ route('public.elections.booth', $activeMonitorElection) }}" target="_blank"
-                   class="px-3.5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/30 font-bold text-xs sm:text-sm transition flex items-center gap-2 backdrop-blur-xs">
-                    <span>🗳️</span>
-                    <span>Bilik Suara Publik</span>
-                </a>
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                <div class="space-y-1.5 max-w-3xl">
+                    <h1 class="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white leading-tight">
+                        E-Voting Pemilihan OSIS, MPK &amp; Ketua Ekstrakurikuler
+                    </h1>
+                    <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                        Terintegrasi Daftar Pemilih Tetap ({{ number_format($allStats['total_dpt_school']) }} siswa aktif + {{ number_format($allStats['total_ptk_dpt']) }} Kepsek, Guru &amp; TU) serta 15 ekstrakurikuler resmi. Terenkripsi, bebas duplikasi suara, dan dilengkapi monitor real-time publik.
+                    </p>
+                </div>
 
                 @if($canManageAny)
+                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
                     @if($isFullManager)
                     <form action="{{ route('elections.starter_pack') }}" method="POST" class="inline"
                           onsubmit="return confirm('Siapkan template otomatis Pemilihan OSIS, MPK, dan seluruh 15 Ekstrakurikuler (status Draf Persiapan)?')">
@@ -111,12 +117,13 @@
                         </svg>
                         <span>Buat Pemilihan Baru</span>
                     </button>
+                </div>
                 @endif
             </div>
         </div>
 
         <!-- 4 KPI Stats Cards -->
-        <div class="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-6 pt-5 border-t border-white/10">
+        <div class="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-5 pt-4 border-t border-white/10">
             <div class="bg-white/5 backdrop-blur-xs rounded-2xl p-3.5 border border-white/10">
                 <div class="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider">Total Agenda Pemilihan</div>
                 <div class="text-2xl sm:text-3xl font-black text-white mt-1 tabular-nums">{{ $allStats['total_elections'] }}</div>

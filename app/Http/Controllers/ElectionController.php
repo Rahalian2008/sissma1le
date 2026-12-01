@@ -63,7 +63,7 @@ class ElectionController extends Controller
         // Hitung DPT & status pemilih (Siswa maupun Kepala Sekolah / Guru / TU)
         $student = $user ? $this->electionService->resolveAuthenticatedStudent($user) : null;
         $isPtkVoter = $user && ! $student && $this->electionService->isUserEligibleAsPtk($user);
-        $teacher = $isPtkVoter ? $user->teacher : null;
+        $teacher = $isPtkVoter ? $this->electionService->resolveAuthenticatedTeacher($user) : null;
 
         $studentExtraIds = $student
             ? $student->extracurriculars()->pluck('extracurriculars.id')->all()
@@ -762,15 +762,16 @@ class ElectionController extends Controller
                 );
                 $voterName = $student->name;
             } else {
+                $teacher = $this->electionService->resolveAuthenticatedTeacher($user);
                 $participation = $this->electionService->castPtkVote(
                     $election,
                     $candidate,
-                    $user->teacher,
+                    $teacher,
                     $user,
                     'online',
                     $request->ip()
                 );
-                $voterName = $user->teacher?->name ?? $user->name;
+                $voterName = $teacher?->name ?? $user->name;
             }
 
             return redirect()

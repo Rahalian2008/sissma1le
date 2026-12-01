@@ -90,6 +90,22 @@ class ElectionService
     }
 
     /**
+     * Mendapatkan profil Teacher aktif untuk User yang sedang login (via relasi user_id atau NIP).
+     */
+    public function resolveAuthenticatedTeacher(User $user): ?Teacher
+    {
+        if ($user->teacher) {
+            return $user->teacher;
+        }
+
+        if (! empty($user->nip)) {
+            return Teacher::where('nip', trim((string) $user->nip))->first();
+        }
+
+        return null;
+    }
+
+    /**
      * Memeriksa apakah User merupakan Kepala Sekolah, Guru, atau Staf TU yang berhak memilih.
      */
     public function isUserEligibleAsPtk(User $user): bool
@@ -98,7 +114,7 @@ class ElectionService
             return false;
         }
 
-        $teacher = $user->teacher;
+        $teacher = $this->resolveAuthenticatedTeacher($user);
         if ($teacher && $teacher->is_active && in_array($teacher->employment_type, ['Guru', 'Tenaga Kependidikan', null], true)) {
             return true;
         }
@@ -119,7 +135,9 @@ class ElectionService
         }
 
         if ($this->isUserEligibleAsPtk($user)) {
-            return array_merge($this->evaluatePtkVoterStatus($election, $user->teacher, $user), ['voter_type' => 'ptk']);
+            $teacher = $this->resolveAuthenticatedTeacher($user);
+
+            return array_merge($this->evaluatePtkVoterStatus($election, $teacher, $user), ['voter_type' => 'ptk']);
         }
 
         return [
@@ -184,21 +202,24 @@ class ElectionService
      */
     public function evaluatePtkVoterStatus(Election $election, ?Teacher $teacher = null, ?User $user = null): array
     {
-        $participationQuery = ElectionParticipation::where('election_id', $election->id);
-        $hasIdentifier = false;
+        $resolvedTeacher = $teacher ?: ($user ? $this->resolveAuthenticatedTeacher($user) : null);
+        $resolvedUser = $user ?: $resolvedTeacher?->user;
+        if (! $resolvedUser && $resolvedTeacher && ! empty($resolvedTeacher->nip)) {
+            $resolvedUser = User::where('nip', trim((string) $resolvedTeacher->nip))->first();
+        }
 
         $participation = null;
-        if ($teacher || $user) {
-            $participation = $participationQuery->where(function (Builder $q) use ($teacher, $user, &$hasIdentifier) {
-                if ($teacher) {
-                    $q->orWhere('teacher_id', $teacher->id);
-                    $hasIdentifier = true;
-                }
-                if ($user) {
-                    $q->orWhere('user_id', $user->id);
-                    $hasIdentifier = true;
-                }
-            })->first();
+        if ($resolvedTeacher || $resolvedUser) {
+            $participation = ElectionParticipation::where('election_id', $election->id)
+                ->where(function (Builder $q) use ($resolvedTeacher, $resolvedUser) {
+                    if ($resolvedTeacher) {
+                        $q->orWhere('teacher_id', $resolvedTeacher->id);
+                    }
+                    if ($resolvedUser) {
+                        $q->orWhere('user_id', $resolvedUser->id);
+                    }
+                })
+                ->first();
         }
 
         if ($participation) {
@@ -219,7 +240,7 @@ class ElectionService
             ];
         }
 
-        if ($teacher && ! in_array($teacher->employment_type, ['Guru', 'Tenaga Kependidikan', null], true)) {
+        if ($resolvedTeacher && ! in_array($resolvedTeacher->employment_type, ['Guru', 'Tenaga Kependidikan', null], true)) {
             return [
                 'eligible' => false,
                 'has_voted' => false,
@@ -407,19 +428,25 @@ class ElectionService
             ]);
         }
 
-        if (! $teacher && ! $user) {
+        $resolvedTeacher = $teacher ?: ($user ? $this->resolveAuthenticatedTeacher($user) : null);
+        $resolvedUser = $user ?: $resolvedTeacher?->user;
+        if (! $resolvedUser && $resolvedTeacher && ! empty($resolvedTeacher->nip)) {
+            $resolvedUser = User::where('nip', trim((string) $resolvedTeacher->nip))->first();
+        }
+
+        if (! $resolvedTeacher && ! $resolvedUser) {
             throw ValidationException::withMessages([
                 'vote' => 'Identitas pemilih GTK tidak ditemukan.',
             ]);
         }
 
-        $lockSuffix = $teacher ? 'teacher_'.$teacher->id : 'user_'.$user->id;
+        $lockSuffix = $resolvedTeacher ? 'teacher_'.$resolvedTeacher->id : 'user_'.$resolvedUser->id;
         $lockKey = "election_vote_{$election->id}_{$lockSuffix}";
 
-        return Cache::lock($lockKey, 10)->block(5, function () use ($election, $candidate, $teacher, $user, $castMethod, $ipAddress) {
-            return DB::transaction(function () use ($election, $candidate, $teacher, $user, $castMethod, $ipAddress) {
+        return Cache::lock($lockKey, 10)->block(5, function () use ($election, $candidate, $resolvedTeacher, $resolvedUser, $castMethod, $ipAddress) {
+            return DB::transaction(function () use ($election, $candidate, $resolvedTeacher, $resolvedUser, $castMethod, $ipAddress) {
                 $freshElection = Election::lockForUpdate()->findOrFail($election->id);
-                $evaluation = $this->evaluatePtkVoterStatus($freshElection, $teacher, $user);
+                $evaluation = $this->evaluatePtkVoterStatus($freshElection, $resolvedTeacher, $resolvedUser);
 
                 if (! $evaluation['eligible']) {
                     throw ValidationException::withMessages([
@@ -428,12 +455,12 @@ class ElectionService
                 }
 
                 $alreadyVoted = ElectionParticipation::where('election_id', $freshElection->id)
-                    ->where(function (Builder $q) use ($teacher, $user) {
-                        if ($teacher) {
-                            $q->orWhere('teacher_id', $teacher->id);
+                    ->where(function (Builder $q) use ($resolvedTeacher, $resolvedUser) {
+                        if ($resolvedTeacher) {
+                            $q->orWhere('teacher_id', $resolvedTeacher->id);
                         }
-                        if ($user) {
-                            $q->orWhere('user_id', $user->id);
+                        if ($resolvedUser) {
+                            $q->orWhere('user_id', $resolvedUser->id);
                         }
                     })
                     ->lockForUpdate()
@@ -448,16 +475,13 @@ class ElectionService
                 $now = Carbon::now('Asia/Jakarta');
                 $receiptCode = $this->generateUniqueReceiptCode($freshElection->id);
 
-                $resolvedUserId = $user?->id;
-                if (! $resolvedUserId && $teacher?->user_id && User::where('id', $teacher->user_id)->exists()) {
-                    $resolvedUserId = $teacher->user_id;
-                }
+                $resolvedUserId = $resolvedUser?->id;
 
                 $participation = ElectionParticipation::create([
                     'election_id' => $freshElection->id,
                     'voter_type' => 'ptk',
                     'student_id' => null,
-                    'teacher_id' => $teacher?->id,
+                    'teacher_id' => $resolvedTeacher?->id,
                     'user_id' => $resolvedUserId,
                     'cast_method' => $castMethod,
                     'receipt_code' => $receiptCode,
@@ -465,8 +489,8 @@ class ElectionService
                     'voted_at' => $now,
                 ]);
 
-                $voterGroup = $this->resolvePtkGroup($teacher, $user);
-                $gender = strtoupper((string) ($teacher?->gender ?? ''));
+                $voterGroup = $this->resolvePtkGroup($resolvedTeacher, $resolvedUser);
+                $gender = strtoupper((string) ($resolvedTeacher?->gender ?? ''));
                 if (! in_array($gender, ['L', 'P'], true)) {
                     $gender = null;
                 }
