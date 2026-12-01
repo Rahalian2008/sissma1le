@@ -393,7 +393,7 @@ test('candidate CRUD, authorization boundaries, starter pack, and sidebar naviga
     $this->actingAs($admin)
         ->get(route('elections.index'))
         ->assertOk()
-        ->assertSee('Pemilihan OSIS/MPK/Ekskul')
+        ->assertSee('E-VOTING')
         ->assertSee('Edit')
         ->assertSee('Hapus');
 
