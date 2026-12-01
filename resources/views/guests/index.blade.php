@@ -67,60 +67,65 @@
 
     <!-- Filter Bar -->
     <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
-        <form action="{{ route('guests.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3 text-xs">
-            <div class="md:col-span-2">
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pencarian Tamu</label>
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama tamu, instansi, tiket, atau HP..." 
-                       class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500">
-            </div>
-            <div class="md:col-span-2">
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Rentang Tanggal Kunjungan</label>
-                <div class="flex items-center gap-1.5">
-                    <input type="date" name="date_from" value="{{ $dateFrom ?? date('Y-m-d') }}" 
-                           class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" title="Dari Tanggal">
-                    <span class="text-slate-400 font-bold text-xs shrink-0">s.d.</span>
-                    <input type="date" name="date_to" value="{{ $dateTo ?? date('Y-m-d') }}" 
-                           class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" title="Sampai Tanggal">
+        <form action="{{ route('guests.index') }}" method="GET" class="space-y-3 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
+                <div class="md:col-span-2">
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pencarian Tamu</label>
+                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama tamu, instansi, tiket, atau HP..." 
+                           class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Rentang Tanggal Kunjungan</label>
+                    <div class="flex items-center gap-1.5">
+                        <input type="date" name="date_from" value="{{ $dateFrom ?? date('Y-m-d') }}" 
+                               class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" title="Dari Tanggal">
+                        <span class="text-slate-400 font-bold text-xs shrink-0">s.d.</span>
+                        <input type="date" name="date_to" value="{{ $dateTo ?? date('Y-m-d') }}" 
+                               class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" title="Sampai Tanggal">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Status Kunjungan</label>
+                    <select name="status" onchange="this.form.submit()" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl">
+                        <option value="">Semua Status</option>
+                        <option value="menunggu" {{ request('status') === 'menunggu' ? 'selected' : '' }}>Menunggu</option>
+                        <option value="bertemu" {{ request('status') === 'bertemu' ? 'selected' : '' }}>Sedang Bertemu</option>
+                        <option value="selesai" {{ request('status') === 'selesai' ? 'selected' : '' }}>Selesai</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tujuan Bagian</label>
+                    <select name="department" onchange="this.form.submit()" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl">
+                        <option value="">Semua Tujuan Bagian</option>
+                        @foreach($departments as $dept)
+                            <option value="{{ $dept }}" {{ request('department') === $dept ? 'selected' : '' }}>{{ $dept }}</option>
+                        @endforeach
+                    </select>
                 </div>
             </div>
-            <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Status Kunjungan</label>
-                <select name="status" onchange="this.form.submit()" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl">
-                    <option value="">Semua Status</option>
-                    <option value="menunggu" {{ request('status') === 'menunggu' ? 'selected' : '' }}>Menunggu</option>
-                    <option value="bertemu" {{ request('status') === 'bertemu' ? 'selected' : '' }}>Sedang Bertemu</option>
-                    <option value="selesai" {{ request('status') === 'selesai' ? 'selected' : '' }}>Selesai</option>
-                </select>
-            </div>
-            <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tujuan Bagian</label>
-                <select name="department" onchange="this.form.submit()" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl">
-                    <option value="">Semua Tujuan Bagian</option>
-                    @foreach($departments as $dept)
-                        <option value="{{ $dept }}" {{ request('department') === $dept ? 'selected' : '' }}>{{ $dept }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="md:col-span-6 flex flex-col sm:flex-row items-start sm:items-center justify-between text-[11px] text-slate-500 pt-1 gap-2">
-                <div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-slate-500 pt-2.5 border-t border-slate-100 gap-2.5">
+                <div class="flex flex-wrap items-center gap-1.5">
                     @if(!request()->has('filter_all'))
                         @if(($dateFrom ?? '') === ($dateTo ?? ''))
                             <span>Menampilkan tamu tanggal <strong>{{ \Carbon\Carbon::parse($dateFrom ?? date('Y-m-d'))->translatedFormat('d F Y') }}</strong>.</span>
                         @else
                             <span>Menampilkan tamu periode <strong>{{ \Carbon\Carbon::parse($dateFrom)->translatedFormat('d F Y') }}</strong> s.d. <strong>{{ \Carbon\Carbon::parse($dateTo)->translatedFormat('d F Y') }}</strong>.</span>
                         @endif
-                        <a href="{{ route('guests.index', ['filter_all' => 1]) }}" class="text-indigo-600 font-semibold hover:underline ml-1">Tampilkan Seluruh Riwayat</a>
+                        <a href="{{ route('guests.index', ['filter_all' => 1]) }}" class="text-indigo-600 font-semibold hover:underline">Tampilkan Seluruh Riwayat</a>
                     @else
                         <span>Menampilkan <strong>seluruh riwayat buku tamu</strong>.</span>
-                        <a href="{{ route('guests.index') }}" class="text-indigo-600 font-semibold hover:underline ml-1">Kembali ke Hari Ini</a>
+                        <a href="{{ route('guests.index') }}" class="text-indigo-600 font-semibold hover:underline">Kembali ke Hari Ini</a>
                     @endif
                 </div>
-                <div class="flex items-center gap-2">
-                    <button type="submit" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg transition shadow-xs cursor-pointer">
-                        🔍 Terapkan Filter
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg transition shadow-xs cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
+                        <span>🔍</span>
+                        <span>Terapkan Filter</span>
                     </button>
-                    <a href="{{ route('guests.report.print', ['date_from' => $dateFrom ?? date('Y-m-d'), 'date_to' => $dateTo ?? date('Y-m-d')]) }}" target="_blank" class="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg transition border border-slate-200 flex items-center gap-1 cursor-pointer">
-                        🖨️ Cetak Periode Ini
+                    <a href="{{ route('guests.report.print', ['date_from' => $dateFrom ?? date('Y-m-d'), 'date_to' => $dateTo ?? date('Y-m-d')]) }}" target="_blank" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg transition border border-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                        <span>🖨️</span>
+                        <span>Cetak Periode Ini</span>
                     </a>
                 </div>
             </div>
