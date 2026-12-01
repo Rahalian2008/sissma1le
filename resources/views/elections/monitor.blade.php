@@ -1,27 +1,103 @@
 <!DOCTYPE html>
-<html lang="id" class="h-full bg-slate-950 text-slate-100">
+<html lang="id" class="dark h-full">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Monitor Real-Time Pemilihan - {{ $selectedElection?->title ?? 'E-Voting' }} | {{ $schoolName }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
     <link rel="icon" type="image/png" href="{{ $school->logo_url ?? asset('images/logo.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <script>
+        if (localStorage.getItem('monitor_theme') === 'light') {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.classList.add('light');
+        } else {
+            document.documentElement.classList.add('dark');
+            document.documentElement.classList.remove('light');
+        }
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { darkMode: 'class' };
+    </script>
     <script defer src="{{ asset('js/alpine.min.js') }}"></script>
     <style>
-        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            background-color: #040711;
+            color: #f1f5f9;
+        }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
         [x-cloak] { display: none !important; }
-        @media (min-width: 1024px) {
-            body.monitor-screen {
-                height: 100vh;
-                overflow: hidden;
-            }
+        .glass-panel {
+            background: rgba(12, 18, 34, 0.86);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-color: rgba(255, 255, 255, 0.08);
+        }
+        .glass-card {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        @keyframes monitorSlideUp {
+            0% { opacity: 0.2; transform: translateY(28px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .monitor-slide-active {
+            animation: monitorSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes tickerMove {
+            0% { transform: translateX(100%); }
+            100% { transform: translateX(-100%); }
+        }
+        .animate-ticker-marquee {
+            display: inline-block;
+            white-space: nowrap;
+            animation: tickerMove 65s linear infinite;
+        }
+        .animate-ticker-marquee:hover { animation-play-state: paused; }
+
+        /* Light mode adjustments matching Kiosk TV */
+        html.light, html.light body {
+            background-color: #f1f5f9 !important;
+            color: #0f172a !important;
+        }
+        html.light .glass-panel {
+            background: rgba(255, 255, 255, 0.94) !important;
+            border-color: rgba(15, 23, 42, 0.08) !important;
+        }
+        html.light .glass-card,
+        html.light .monitor-panel {
+            background: rgba(255, 255, 255, 0.95) !important;
+            border-color: rgba(15, 23, 42, 0.1) !important;
+            color: #0f172a !important;
+        }
+        html.light .monitor-subcard {
+            background: #f8fafc !important;
+            border-color: rgba(15, 23, 42, 0.08) !important;
+            color: #0f172a !important;
+        }
+        html.light .text-white { color: #0f172a !important; }
+        html.light .text-slate-200 { color: #1e293b !important; }
+        html.light .text-slate-300 { color: #334155 !important; }
+        html.light .text-slate-400 { color: #64748b !important; }
+        html.light .bg-slate-950\/70,
+        html.light .bg-slate-950\/80,
+        html.light .bg-slate-900\/90 {
+            background-color: #f8fafc !important;
         }
     </style>
 </head>
-<body class="monitor-screen min-h-full flex flex-col bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-slate-100 selection:bg-emerald-500 selection:text-slate-950"
+<body class="min-h-screen lg:h-screen lg:max-h-screen lg:overflow-hidden flex flex-col justify-between antialiased selection:bg-teal-500 selection:text-white"
       x-data="publicMonitor({
           hasElection: {{ $selectedElection ? 'true' : 'false' }},
           liveUrl: '{{ $selectedElection ? route('public.elections.monitor.data', $selectedElection) : '' }}',
@@ -35,256 +111,265 @@
       @keydown.window.arrow-left="prevSlide()"
       @keydown.window.space.prevent="togglePlay()">
 
-    <!-- TOP BROADCAST BAR -->
-    <header class="shrink-0 z-40 border-b border-white/10 bg-slate-950/90 backdrop-blur-xl">
-        <div class="max-w-7xl 2xl:max-w-[1680px] mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2.5">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-500 to-emerald-400 p-0.5 shadow-lg shadow-emerald-500/20 shrink-0">
-                    <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center font-black text-white text-xs overflow-hidden">
-                        @if($school->has_logo)
-                            <img src="{{ $school->logo_url }}" alt="Logo" class="w-full h-full object-contain p-1">
-                        @else
-                            1LE
-                        @endif
-                    </div>
-                </div>
-                <div class="min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <span class="font-black text-xs sm:text-sm tracking-tight text-white truncate">{{ strtoupper($schoolName) }}</span>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1.5">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                            LIVE &bull; SYNC 4S
-                        </span>
-                    </div>
-                    <p class="text-[10px] text-slate-400 truncate hidden sm:block">Monitor Publik Real-Time E-Voting SMAN 1 Lengkong (Tanpa Login)</p>
+    <!-- AMBIENT GLOW BACKDROP -->
+    <div class="fixed top-0 left-1/4 w-96 h-96 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none z-0"></div>
+    <div class="fixed bottom-0 right-1/4 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl pointer-events-none z-0"></div>
+
+    <!-- 1. COMPACT KIOSK HEADER BAR (Identik Kiosk TV) -->
+    <header class="relative z-30 h-14 sm:h-16 shrink-0 glass-panel border-b px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-3 shadow-xl overflow-hidden">
+        <!-- Brand Identity -->
+        <div class="flex items-center gap-2.5 shrink-0">
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-teal-500 via-indigo-500 to-sky-400 p-0.5 shadow-md shrink-0">
+                <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center overflow-hidden p-0.5">
+                    @if($school->has_logo)
+                        <img src="{{ $school->logo_url }}" alt="Logo" class="w-full h-full object-contain">
+                    @else
+                        <span class="text-xs font-black text-teal-300">S1L</span>
+                    @endif
                 </div>
             </div>
-
-            <!-- SLIDE SWITCHER CONTROLS (1 - 3 SLIDE) -->
-            @if($selectedElection)
-            <div class="flex flex-wrap items-center gap-1.5 bg-slate-900/90 border border-white/10 rounded-xl p-1">
-                <button type="button" @click="goToSlide(1)"
-                        :class="currentSlide === 1 ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-300 hover:bg-white/10'"
-                        class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer whitespace-nowrap">
-                    1. Perolehan Suara
-                </button>
-                <button type="button" @click="goToSlide(2)"
-                        :class="currentSlide === 2 ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-300 hover:bg-white/10'"
-                        class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer whitespace-nowrap">
-                    2. Unsur &amp; Tingkat
-                </button>
-                <button type="button" @click="goToSlide(3)"
-                        :class="currentSlide === 3 ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-300 hover:bg-white/10'"
-                        class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer whitespace-nowrap">
-                    3. Peta Rombel
-                </button>
-
-                <div class="flex items-center gap-1 pl-1 border-l border-white/10">
-                    <button type="button" @click="prevSlide()" title="Slide Sebelumnya (Panah Kiri)"
-                            class="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 text-white text-xs font-black flex items-center justify-center cursor-pointer">
-                        ‹
-                    </button>
-                    <button type="button" @click="togglePlay()" :title="slidePaused ? 'Lanjutkan Auto-Slide' : 'Jeda Auto-Slide'"
-                            class="px-2 h-6 rounded-md bg-white/10 hover:bg-white/20 text-[10px] font-mono font-bold text-emerald-300 flex items-center gap-1 cursor-pointer whitespace-nowrap">
-                        <span x-text="slidePaused ? '▶' : '⏸'"></span>
-                        <span x-text="slidePaused ? 'Jeda' : (slideCountdown + 's')"></span>
-                    </button>
-                    <button type="button" @click="nextSlide()" title="Slide Berikutnya (Panah Kanan)"
-                            class="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 text-white text-xs font-black flex items-center justify-center cursor-pointer">
-                        ›
-                    </button>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs sm:text-sm font-black tracking-tight text-white uppercase whitespace-nowrap">{{ $schoolName }}</span>
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-extrabold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> LIVE E-VOTING
+                    </span>
                 </div>
+                <p class="text-[10px] text-slate-400 hidden xl:block leading-tight">Monitor Real-Time Terbuka (Sync 4 Detik)</p>
+            </div>
+        </div>
+
+        <!-- Slide Navigation Pills (Kiosk TV Style) -->
+        @if($selectedElection)
+        <div class="hidden md:flex items-center gap-1 bg-slate-950/80 border border-white/10 rounded-xl p-1 shrink min-w-0 max-w-fit overflow-x-auto no-scrollbar">
+            <template x-for="slide in slidesMeta" :key="slide.id">
+                <button type="button" @click="goToSlide(slide.id)"
+                        :class="currentSlide === slide.id ? 'bg-teal-500 text-slate-950 shadow-sm' : 'text-slate-400 hover:text-white hover:bg-white/5'"
+                        class="px-2.5 py-1 rounded-lg font-extrabold text-[11px] transition whitespace-nowrap cursor-pointer"
+                        x-text="slide.label"></button>
+            </template>
+        </div>
+        @endif
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            @if($elections->isNotEmpty())
+            <select onchange="window.location.href = '{{ url('/pemilihan-monitor') }}/' + this.value"
+                    class="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-[11px] font-bold text-white outline-none focus:border-teal-400 cursor-pointer max-w-[165px] sm:max-w-[230px] truncate">
+                @foreach($elections as $el)
+                    <option value="{{ $el->id }}" {{ $selectedElection && $selectedElection->id === $el->id ? 'selected' : '' }}>
+                        {{ $el->category_label }}: {{ \Illuminate\Support\Str::limit($el->title, 28) }}
+                    </option>
+                @endforeach
+            </select>
+            @endif
+
+            @if($selectedElection)
+            <div class="flex items-center bg-slate-950/80 border border-white/10 rounded-xl p-0.5 text-xs">
+                <button type="button" @click="prevSlide()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer" title="Slide Sebelumnya (Panah Kiri)">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+                </button>
+                <button type="button" @click="togglePlay()" class="px-2 py-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 font-bold transition flex items-center gap-1 cursor-pointer" title="Jeda / Putar Slide (Spasi)">
+                    <span class="text-[11px]" x-text="slidePaused ? '▶️' : '⏸️'"></span>
+                    <span class="font-mono text-[11px] text-teal-300" x-text="slideCountdown + 's'"></span>
+                </button>
+                <button type="button" @click="nextSlide()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer" title="Slide Berikutnya (Panah Kanan)">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                </button>
             </div>
             @endif
 
-            <div class="flex flex-wrap items-center gap-2">
-                @if($elections->isNotEmpty())
-                <select onchange="window.location.href = '{{ url('/pemilihan-monitor') }}/' + this.value"
-                        class="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-xs font-bold text-white outline-none focus:border-emerald-400 cursor-pointer max-w-xs truncate">
-                    @foreach($elections as $el)
-                        <option value="{{ $el->id }}" {{ $selectedElection && $selectedElection->id === $el->id ? 'selected' : '' }}>
-                            {{ $el->category_label }}: {{ \Illuminate\Support\Str::limit($el->title, 28) }}
-                        </option>
-                    @endforeach
-                </select>
-                @endif
+            <a href="{{ route('public.elections.booth', $selectedElection) }}"
+               class="px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] transition shadow-sm flex items-center gap-1 whitespace-nowrap">
+                <span>🗳️</span>
+                <span class="hidden sm:inline">Bilik</span>
+            </a>
 
-                <a href="{{ route('public.elections.booth', $selectedElection) }}"
-                   class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs transition shadow-md flex items-center gap-1 whitespace-nowrap">
-                    <span>🗳️</span>
-                    <span>Bilik Suara</span>
-                </a>
+            <button type="button" @click="toggleTheme()"
+                    class="p-1.5 sm:p-2 rounded-xl bg-slate-900/90 border border-white/10 hover:border-teal-500/50 text-slate-300 hover:text-white transition cursor-pointer"
+                    title="Ganti Tema (Gelap / Terang)">
+                <span class="text-xs sm:text-sm" x-text="isLightTheme ? '☀️' : '🌙'"></span>
+            </button>
 
-                <button type="button" onclick="toggleFullscreenMonitor()"
-                        class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/15 transition cursor-pointer whitespace-nowrap"
-                        title="Mode Layar Penuh TV / Proyektor">
-                    ⛶ Fullscreen
-                </button>
+            <button type="button" @click="cycleZoom()"
+                    class="px-2 py-1.5 rounded-xl bg-slate-900/90 border border-white/10 hover:border-teal-500/50 text-slate-300 hover:text-white transition flex items-center gap-1 cursor-pointer"
+                    title="Skala Tampilan Layar TV / Laptop">
+                <span class="text-xs">📺</span>
+                <span class="font-mono text-[10px] font-bold text-teal-300" x-text="zoomLabel"></span>
+            </button>
 
-                <div class="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-white/10 font-mono text-xs font-bold text-teal-300 whitespace-nowrap" x-text="clockText"></div>
+            <button type="button" onclick="toggleFullscreenMonitor()"
+                    class="p-1.5 sm:p-2 rounded-xl bg-slate-900/90 border border-white/10 hover:border-teal-500/50 text-slate-300 hover:text-white transition cursor-pointer"
+                    title="Layar Penuh (F11)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+                </svg>
+            </button>
+
+            <!-- Live Clock -->
+            <div class="bg-slate-950/90 border border-indigo-500/30 rounded-xl px-2.5 py-1 text-right shrink-0 hidden sm:block">
+                <div class="text-xs font-mono font-black text-teal-300 tracking-wider leading-tight" x-text="clockText"></div>
+                <div class="text-[9px] text-slate-400 font-semibold leading-tight" x-text="dateText"></div>
             </div>
         </div>
     </header>
 
-    <!-- MAIN FULL-SCREEN VIEWPORT -->
-    <main class="flex-1 min-h-0 flex flex-col max-w-7xl 2xl:max-w-[1680px] w-full mx-auto px-4 sm:px-6 py-3 gap-3">
+    <!-- 2. TOP PROGRESS BAR (Slide Timer Progress) -->
+    <div class="relative z-20 w-full bg-slate-950 h-1 shrink-0 overflow-hidden">
+        <div class="h-full bg-gradient-to-r from-teal-400 via-indigo-500 to-emerald-400 transition-all duration-300 ease-linear"
+             :style="'width:' + slideProgressPct + '%'"></div>
+    </div>
+
+    <!-- 3. MAIN VIEWPORT (Flexibly Fits 1 Full Screen Like Kiosk TV) -->
+    <main class="relative z-10 flex-1 min-h-0 w-full overflow-y-auto lg:overflow-hidden p-3 sm:p-4 lg:p-5 flex flex-col">
         @if(! $selectedElection)
             <div class="flex-1 flex items-center justify-center">
-                <div class="rounded-3xl bg-slate-900/90 border border-white/10 p-12 text-center space-y-3 max-w-lg">
+                <div class="glass-card rounded-3xl p-12 text-center space-y-3 max-w-lg">
                     <div class="text-5xl">📺</div>
                     <h2 class="text-xl font-black text-white">Belum Ada Agenda Pemilihan</h2>
                     <p class="text-sm text-slate-400">Panitia Kesiswaan belum menyiapkan agenda pemilihan OSIS, MPK, atau Ekstrakurikuler.</p>
                 </div>
             </div>
         @else
-            <!-- PERSISTENT COMPACT HEADER & 4 KPI STRIP -->
-            <div class="shrink-0 space-y-2.5">
-                <div class="rounded-2xl bg-gradient-to-r from-slate-900/95 via-indigo-950/90 to-slate-900/95 border border-indigo-500/30 px-4 py-2.5 sm:px-5 shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-                    <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-indigo-500/25 text-indigo-200 border border-indigo-400/30 shrink-0">
-                            {{ $selectedElection->category_label }}
-                        </span>
-                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border shrink-0"
-                              :class="effectiveState === 'live' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40' : (effectiveState === 'closed' ? 'bg-amber-500/20 text-amber-300 border-amber-400/40' : 'bg-white/10 text-slate-300 border-white/15')"
-                              x-text="statusLabel">
-                        </span>
-                        <h1 class="text-base sm:text-xl font-black tracking-tight text-white truncate">
-                            {{ $selectedElection->title }}
-                        </h1>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/20 text-teal-200 border border-teal-400/25 hidden sm:inline">
-                            {{ $selectedElection->scope_label }}
-                        </span>
-                    </div>
 
-                    <div class="flex items-center gap-2 shrink-0">
-                        <div x-show="countdownText" x-cloak
-                             class="px-3 py-1 rounded-xl bg-slate-950/70 border border-teal-500/30 text-xs font-mono font-black text-teal-300 whitespace-nowrap">
-                            ⏱️ <span x-text="countdownText"></span>
-                        </div>
-                        <div class="px-3 py-1 rounded-xl bg-slate-950/70 border border-white/10 text-xs font-mono text-emerald-300 whitespace-nowrap">
-                            Update: <strong x-text="analytics.updated_at"></strong>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 4 COMPACT KPI TILES -->
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-                    <div class="rounded-xl bg-slate-900/90 border border-white/10 px-4 py-2.5 shadow-sm flex items-center justify-between gap-2">
-                        <div>
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total DPT Terdaftar</div>
-                            <div class="text-[11px] text-indigo-300 mt-0.5">
-                                <span x-text="analytics.student_dpt_count"></span> Siswa
-                                <template x-if="analytics.include_ptk">
-                                    <span> + <span x-text="analytics.ptk_dpt_count"></span> GTK</span>
-                                </template>
+            <!-- =============================================================== -->
+            <!-- SLIDE 1..N: RINGKASAN DPT & PEROLEHAN SUARA REAL-TIME KANDIDAT  -->
+            <!-- =============================================================== -->
+            <template x-for="(candChunk, candIdx) in candidateChunks" :key="'cand-slide-' + candIdx">
+                <section x-show="currentSlide === (1 + candIdx)" x-cloak
+                         :class="currentSlide === (1 + candIdx) ? 'monitor-slide-active' : ''"
+                         class="h-full w-full flex flex-col justify-between gap-3 overflow-hidden">
+                    <!-- Slide Title Row -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 shrink-0 pb-2 border-b border-white/10">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-300 flex items-center justify-center font-black text-sm shrink-0"
+                                 x-text="String(1 + candIdx).padStart(2, '0')"></div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-indigo-500/25 text-indigo-200 border border-indigo-400/30">
+                                        {{ $selectedElection->category_label }}
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase border"
+                                          :class="effectiveState === 'live' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40' : (effectiveState === 'closed' ? 'bg-amber-500/20 text-amber-300 border-amber-400/40' : 'bg-white/10 text-slate-300 border-white/15')"
+                                          x-text="statusLabel"></span>
+                                    <h2 class="text-sm sm:text-lg font-extrabold text-white truncate">
+                                        {{ $selectedElection->title }}
+                                        <span class="text-teal-300 font-bold" x-show="candidateChunks.length > 1"
+                                              x-text="'(Paslon ' + (candIdx + 1) + '/' + candidateChunks.length + ')'"></span>
+                                    </h2>
+                                </div>
+                                <p class="text-[11px] text-slate-400">Perolehan Suara Real-Time Kandidat &bull; DPT: {{ $selectedElection->scope_label }} &bull; Periode {{ $selectedElection->period_label }}</p>
                             </div>
                         </div>
-                        <div class="text-2xl sm:text-3xl font-black text-white tabular-nums" x-text="analytics.dpt_count"></div>
-                    </div>
 
-                    <div class="rounded-xl bg-slate-900/90 border border-emerald-500/30 px-4 py-2.5 shadow-sm flex items-center justify-between gap-3">
-                        <div class="flex-1 min-w-0">
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Suara Masuk Sah</div>
-                            <div class="w-full h-1.5 rounded-full bg-slate-800 mt-1.5 overflow-hidden">
-                                <div class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-700"
-                                     :style="'width:' + Math.min(100, analytics.turnout_pct) + '%'"></div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <div x-show="countdownText" x-cloak
+                                 class="px-3 py-1 rounded-xl bg-slate-900/90 border border-teal-500/30 text-xs font-mono font-black text-teal-300">
+                                ⏱️ <span x-text="countdownText"></span>
+                            </div>
+                            <div class="px-3 py-1 rounded-xl bg-slate-900/90 border border-white/10 text-[11px] font-mono text-emerald-300">
+                                Sync: <strong x-text="analytics.updated_at"></strong>
                             </div>
                         </div>
-                        <div class="text-right shrink-0">
-                            <div class="text-2xl sm:text-3xl font-black text-emerald-400 tabular-nums leading-none" x-text="analytics.participations_count"></div>
-                            <div class="text-[11px] font-extrabold text-emerald-200 tabular-nums mt-0.5" x-text="analytics.turnout_pct + '%'"></div>
-                        </div>
                     </div>
 
-                    <div class="rounded-xl bg-slate-900/90 border border-white/10 px-4 py-2.5 shadow-sm flex items-center justify-between gap-2">
-                        <div>
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Belum Memilih</div>
-                            <div class="text-[11px] text-slate-400 mt-0.5">Menunggu giliran suara</div>
-                        </div>
-                        <div class="text-2xl sm:text-3xl font-black text-amber-300 tabular-nums" x-text="analytics.remaining_voters"></div>
-                    </div>
-
-                    <div class="rounded-xl bg-slate-900/90 border border-white/10 px-4 py-2.5 shadow-sm flex items-center justify-between gap-2">
-                        <div>
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-sky-300">Audit Kotak Suara</div>
-                            <div class="text-xs font-black text-sky-300 mt-0.5" x-text="analytics.integrity_verified ? '100% Sah & Akurat' : 'Audit Data'"></div>
-                        </div>
-                        <div class="text-2xl shrink-0">🛡️</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- =================================================================== -->
-            <!-- ACTIVE SLIDE STAGE (1 INFORMASI = 1 LAYAR PENUH TANPA SCROLL)       -->
-            <!-- =================================================================== -->
-            <div class="flex-1 min-h-0 flex flex-col">
-
-                <!-- SLIDE 1: PEROLEHAN SUARA REAL-TIME KANDIDAT -->
-                <section x-show="currentSlide === 1" x-cloak
-                         class="flex-1 min-h-0 rounded-2xl sm:rounded-3xl bg-slate-900/90 border border-white/10 p-4 sm:p-6 shadow-xl flex flex-col justify-between gap-4">
-                    <div class="flex items-center justify-between border-b border-white/10 pb-3 shrink-0">
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <span class="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 text-[10px] font-black uppercase">Slide 1 / 3</span>
-                                <h2 class="text-base sm:text-xl font-black text-white">📊 Perolehan Suara Real-Time Kandidat</h2>
+                    <!-- 4 KPI Ribbon -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+                        <div class="glass-card monitor-panel rounded-2xl px-4 py-2.5 flex items-center justify-between gap-2">
+                            <div>
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total DPT Terdaftar</div>
+                                <div class="text-[11px] text-indigo-300 mt-0.5">
+                                    <span x-text="analytics.student_dpt_count"></span> Siswa
+                                    <template x-if="analytics.include_ptk"><span> + <span x-text="analytics.ptk_dpt_count"></span> GTK</span></template>
+                                </div>
                             </div>
-                            <p class="text-xs text-slate-400 mt-0.5">Rekapitulasi langsung kotak suara elektronik tanpa penundaan.</p>
+                            <div class="text-2xl sm:text-3xl font-black text-white tabular-nums" x-text="analytics.dpt_count"></div>
                         </div>
-                        <template x-if="!publicHidden && analytics.is_tie">
-                            <span class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 text-xs font-black">
-                                ⚖️ Imbang Teratas
-                            </span>
-                        </template>
+
+                        <div class="glass-card monitor-panel rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 border-emerald-500/30">
+                            <div class="flex-1 min-w-0">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Suara Masuk Sah</div>
+                                <div class="w-full h-2 rounded-full bg-slate-800 mt-2 overflow-hidden">
+                                    <div class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-700"
+                                         :style="'width:' + Math.min(100, analytics.turnout_pct) + '%'"></div>
+                                </div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div class="text-2xl sm:text-3xl font-black text-emerald-400 tabular-nums leading-none" x-text="analytics.participations_count"></div>
+                                <div class="text-xs font-extrabold text-emerald-300 tabular-nums mt-0.5" x-text="analytics.turnout_pct + '%'"></div>
+                            </div>
+                        </div>
+
+                        <div class="glass-card monitor-panel rounded-2xl px-4 py-2.5 flex items-center justify-between gap-2">
+                            <div>
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Belum Memilih</div>
+                                <div class="text-[11px] text-slate-400 mt-0.5">Pemilih menunggu giliran</div>
+                            </div>
+                            <div class="text-2xl sm:text-3xl font-black text-amber-300 tabular-nums" x-text="analytics.remaining_voters"></div>
+                        </div>
+
+                        <div class="glass-card monitor-panel rounded-2xl px-4 py-2.5 flex items-center justify-between gap-2">
+                            <div>
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-sky-300">Integritas Kotak Suara</div>
+                                <div class="text-xs sm:text-sm font-black text-sky-300 mt-0.5" x-text="analytics.integrity_verified ? '100% Sah & Akurat' : 'Audit Data'"></div>
+                            </div>
+                            <div class="text-2xl shrink-0">🛡️</div>
+                        </div>
                     </div>
 
-                    <div class="flex-1 min-h-0 flex flex-col justify-center">
+                    <!-- Candidates Main Stage -->
+                    <div class="flex-1 min-h-0 flex items-center">
                         <template x-if="publicHidden">
-                            <div class="rounded-2xl bg-slate-950/70 border border-indigo-500/30 p-8 sm:p-10 text-center space-y-3 max-w-2xl mx-auto">
+                            <div class="glass-card monitor-panel rounded-3xl border border-indigo-500/30 p-8 sm:p-10 text-center space-y-3 max-w-2xl mx-auto">
                                 <div class="text-5xl">🔒</div>
-                                <h3 class="text-xl font-black text-white">Mode Blind Voting Aktif</h3>
-                                <p class="text-sm text-slate-400">
-                                    Perolehan suara masing-masing kandidat disegel sementara oleh panitia hingga pemungutan suara resmi ditutup. Progres partisipasi DPT dan Peta Rombel tetap tayang pada Slide 2 &amp; Slide 3.
+                                <h3 class="text-xl sm:text-2xl font-black text-white">Mode Blind Voting Aktif</h3>
+                                <p class="text-xs sm:text-sm text-slate-400">
+                                    Perolehan suara masing-masing kandidat disegel sementara oleh panitia hingga pemungutan suara resmi ditutup. Statistik partisipasi DPT dan Peta Rombel tayang pada slide berikutnya.
                                 </p>
                             </div>
                         </template>
 
-                        <template x-if="!publicHidden && analytics.ranked_candidates && analytics.ranked_candidates.length > 0">
-                            <div class="grid gap-4"
-                                 :class="analytics.ranked_candidates.length === 2 ? 'grid-cols-1 md:grid-cols-2' : (analytics.ranked_candidates.length >= 3 ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1 max-w-2xl mx-auto w-full')">
-                                <template x-for="cand in analytics.ranked_candidates" :key="cand.id">
-                                    <div class="p-4 sm:p-5 rounded-2xl border transition-all duration-500 flex flex-col justify-between gap-4"
-                                         :class="cand.is_sole_leader ? 'bg-gradient-to-br from-amber-500/15 via-emerald-500/10 to-slate-900 border-amber-400/60 shadow-lg shadow-amber-500/10' : 'bg-slate-950/65 border-white/10'">
-                                        <div class="flex items-start justify-between gap-3">
-                                            <div class="flex items-center gap-3.5 min-w-0">
-                                                <div class="w-12 h-12 rounded-2xl font-black text-xl flex items-center justify-center shrink-0 shadow-md"
-                                                     :class="cand.is_sole_leader ? 'bg-amber-400 text-slate-950' : 'bg-indigo-600 text-white'"
-                                                     x-text="cand.formatted_number"></div>
+                        <template x-if="!publicHidden && candChunk.length > 0">
+                            <div class="grid gap-4 w-full"
+                                 :class="candChunk.length === 1 ? 'grid-cols-1 max-w-2xl mx-auto' : (candChunk.length === 3 ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2')">
+                                <template x-for="cand in candChunk" :key="cand.id">
+                                    <div class="glass-card monitor-panel rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 border transition-all duration-500"
+                                         :class="cand.is_sole_leader ? 'bg-gradient-to-br from-amber-500/15 via-emerald-500/10 to-slate-900 border-amber-400/60 shadow-xl' : 'border-white/10'">
+                                        <div class="flex items-center gap-3.5 min-w-0">
+                                            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl font-black text-lg sm:text-xl flex items-center justify-center shrink-0 shadow-md"
+                                                 :class="cand.is_sole_leader ? 'bg-amber-400 text-slate-950' : 'bg-indigo-600 text-white'"
+                                                 x-text="cand.formatted_number"></div>
 
-                                                <template x-if="cand.photo_url">
-                                                    <img :src="cand.photo_url" :alt="cand.display_name"
-                                                         class="w-16 h-20 sm:w-20 sm:h-24 rounded-2xl object-cover border border-white/20 shrink-0 shadow-md">
-                                                </template>
+                                            <template x-if="cand.photo_url">
+                                                <img :src="cand.photo_url" :alt="cand.display_name"
+                                                     class="w-16 h-20 sm:w-20 sm:h-24 rounded-2xl object-cover border-2 border-white/20 shrink-0 shadow-lg">
+                                            </template>
 
-                                                <div class="min-w-0">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="flex items-center gap-2 flex-wrap mb-0.5">
                                                     <span x-show="cand.is_sole_leader"
-                                                          class="inline-block mb-1 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black uppercase">
-                                                        👑 <span x-text="effectiveState === 'closed' ? 'PEMENANG' : 'UNGGUL'"></span>
+                                                          class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black uppercase">
+                                                        👑 <span x-text="effectiveState === 'closed' ? 'PEMENANG RESMI' : 'UNGGUL SEMENTARA'"></span>
                                                     </span>
-                                                    <h3 class="text-base sm:text-xl font-black text-white leading-snug" x-text="cand.display_name"></h3>
-                                                    <div class="text-xs text-indigo-300 font-semibold mt-0.5" x-text="cand.primary_class || ''"></div>
+                                                    <span x-show="analytics.is_tie && cand.is_leading"
+                                                          class="px-2.5 py-0.5 rounded-full bg-indigo-500/30 text-indigo-200 text-[10px] font-black uppercase">
+                                                        ⚖️ IMBANG
+                                                    </span>
                                                 </div>
+                                                <h3 class="text-base sm:text-xl font-black text-white leading-tight" x-text="cand.display_name"></h3>
+                                                <div class="text-xs text-indigo-300 font-bold mt-0.5" x-text="cand.primary_class || ''"></div>
                                             </div>
                                         </div>
 
-                                        <div class="space-y-2 pt-2 border-t border-white/10">
+                                        <div class="space-y-2 pt-2.5 border-t border-white/10">
                                             <div class="flex items-baseline justify-between">
-                                                <div class="text-3xl sm:text-4xl font-black text-white tabular-nums">
+                                                <div class="text-2xl sm:text-4xl font-black text-white tabular-nums">
                                                     <span x-text="cand.votes"></span>
-                                                    <span class="text-sm font-bold text-slate-400">suara sah</span>
+                                                    <span class="text-xs sm:text-sm font-bold text-slate-400">suara sah</span>
                                                 </div>
-                                                <div class="text-2xl sm:text-3xl font-black text-emerald-400 tabular-nums" x-text="cand.percentage + '%'"></div>
+                                                <div class="text-xl sm:text-3xl font-black text-emerald-400 tabular-nums" x-text="cand.percentage + '%'"></div>
                                             </div>
-                                            <div class="w-full h-4 rounded-full bg-slate-800 overflow-hidden">
+                                            <div class="w-full h-3.5 sm:h-4 rounded-full bg-slate-800 overflow-hidden">
                                                 <div class="h-full rounded-full transition-all duration-700"
                                                      :class="cand.is_sole_leader ? 'bg-gradient-to-r from-amber-400 via-emerald-400 to-teal-400' : 'bg-gradient-to-r from-indigo-500 to-sky-400'"
                                                      :style="'width:' + Math.min(100, cand.percentage) + '%'"></div>
@@ -296,166 +381,196 @@
                         </template>
 
                         <template x-if="!publicHidden && (!analytics.ranked_candidates || analytics.ranked_candidates.length === 0)">
-                            <div class="p-8 text-center text-sm text-slate-400">Belum ada kandidat terdaftar pada pemilihan ini.</div>
+                            <div class="w-full text-center text-sm text-slate-400 py-8">Belum ada kandidat terdaftar pada pemilihan ini.</div>
                         </template>
                     </div>
-
-                    <div class="shrink-0 flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-white/10">
-                        <span>Anonim &bull; Terenkripsi SHA-256 &bull; 1 Pemilih 1 Suara</span>
-                        <span>Berikutnya: Slide 2 — Partisipasi Unsur Sekolah &amp; Tingkat</span>
-                    </div>
                 </section>
+            </template>
 
-                <!-- SLIDE 2: PARTISIPASI UNSUR SEKOLAH, TINGKAT KELAS & SALURAN -->
-                <section x-show="currentSlide === 2" x-cloak
-                         class="flex-1 min-h-0 rounded-2xl sm:rounded-3xl bg-slate-900/90 border border-white/10 p-4 sm:p-6 shadow-xl flex flex-col justify-between gap-4">
-                    <div class="flex items-center justify-between border-b border-white/10 pb-3 shrink-0">
+            <!-- =============================================================== -->
+            <!-- SLIDE UNSUR SEKOLAH, TINGKAT KELAS & SALURAN                    -->
+            <!-- =============================================================== -->
+            <section x-show="currentSlide === participationSlideNumber" x-cloak
+                     :class="currentSlide === participationSlideNumber ? 'monitor-slide-active' : ''"
+                     class="h-full w-full flex flex-col justify-between gap-3 overflow-hidden">
+                <!-- Slide Title Row -->
+                <div class="flex flex-wrap items-center justify-between gap-2 shrink-0 pb-2 border-b border-white/10">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-black text-sm shrink-0"
+                             x-text="String(participationSlideNumber).padStart(2, '0')"></div>
                         <div>
-                            <div class="flex items-center gap-2">
-                                <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-black uppercase">Slide 2 / 3</span>
-                                <h2 class="text-base sm:text-xl font-black text-white">🏫 Partisipasi Unsur Sekolah, Tingkat Kelas &amp; Saluran</h2>
-                            </div>
-                            <p class="text-xs text-slate-400 mt-0.5">Rekap keterlibatan Siswa, Kepala Sekolah, Guru, TU serta metode pencoblosan.</p>
+                            <h2 class="text-sm sm:text-lg font-extrabold text-white">Partisipasi Unsur Sekolah, Tingkat Kelas &amp; Saluran Suara</h2>
+                            <p class="text-[11px] text-slate-400">{{ $selectedElection->title }} &bull; Total Suara Masuk: <strong class="text-emerald-400" x-text="analytics.participations_count + ' / ' + analytics.dpt_count + ' (' + analytics.turnout_pct + '%)'"></strong></p>
                         </div>
                     </div>
+                    <div class="text-xs font-mono text-emerald-300 px-3 py-1 rounded-xl bg-slate-900/90 border border-white/10">
+                        Sync: <strong x-text="analytics.updated_at"></strong>
+                    </div>
+                </div>
 
-                    <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
-                        <!-- Kolom 1: Unsur Sekolah (Siswa & GTK) -->
-                        <div class="rounded-2xl bg-slate-950/65 border border-white/10 p-4 sm:p-5 flex flex-col justify-between gap-3">
-                            <h3 class="text-sm sm:text-base font-black text-white">Unsur Pemilih Sekolah</h3>
-                            <div class="space-y-3 flex-1 flex flex-col justify-center">
-                                <div class="p-3.5 rounded-2xl bg-slate-900 border border-white/10 space-y-2">
+                <!-- 3 Balanced Broadcast Columns -->
+                <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+                    <!-- Col 1: Unsur Sekolah -->
+                    <div class="glass-card monitor-panel rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm sm:text-base font-black text-white">👥 Unsur Pemilih Sekolah</h3>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300">Siswa &amp; GTK</span>
+                        </div>
+
+                        <div class="space-y-3 flex-1 flex flex-col justify-center">
+                            <div class="monitor-subcard p-4 rounded-2xl bg-slate-950/70 border border-white/10 space-y-2">
+                                <div class="flex items-center justify-between text-xs sm:text-sm">
+                                    <span class="font-bold text-sky-300">🎓 Peserta Didik (Siswa)</span>
+                                    <span class="font-black text-white tabular-nums">
+                                        <span x-text="analytics.student_voted_count"></span>/<span x-text="analytics.student_dpt_count"></span>
+                                        (<span x-text="analytics.student_turnout_pct"></span>%)
+                                    </span>
+                                </div>
+                                <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden">
+                                    <div class="h-full bg-sky-500 transition-all duration-500"
+                                         :style="'width:' + Math.min(100, analytics.student_turnout_pct) + '%'"></div>
+                                </div>
+                            </div>
+
+                            <template x-if="analytics.include_ptk">
+                                <div class="monitor-subcard p-4 rounded-2xl bg-slate-950/70 border border-emerald-500/25 space-y-2.5">
                                     <div class="flex items-center justify-between text-xs sm:text-sm">
-                                        <span class="font-bold text-sky-300">🎓 Peserta Didik (Siswa)</span>
+                                        <span class="font-bold text-emerald-300">👔 Kepsek, Guru &amp; TU</span>
                                         <span class="font-black text-white tabular-nums">
-                                            <span x-text="analytics.student_voted_count"></span>/<span x-text="analytics.student_dpt_count"></span>
-                                            (<span x-text="analytics.student_turnout_pct"></span>%)
+                                            <span x-text="analytics.ptk_voted_count"></span>/<span x-text="analytics.ptk_dpt_count"></span>
+                                            (<span x-text="analytics.ptk_turnout_pct"></span>%)
                                         </span>
                                     </div>
                                     <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden">
-                                        <div class="h-full bg-sky-500 transition-all duration-500"
-                                             :style="'width:' + Math.min(100, analytics.student_turnout_pct) + '%'"></div>
+                                        <div class="h-full bg-emerald-500 transition-all duration-500"
+                                             :style="'width:' + Math.min(100, analytics.ptk_turnout_pct) + '%'"></div>
+                                    </div>
+                                    <div class="grid grid-cols-3 gap-2 text-center pt-1">
+                                        <div class="p-2 rounded-xl bg-slate-900 border border-white/10">
+                                            <div class="text-[10px] text-slate-400">Kepsek</div>
+                                            <div class="text-lg font-black text-white tabular-nums" x-text="analytics.voter_group_breakdown?.kepala_sekolah ?? 0"></div>
+                                        </div>
+                                        <div class="p-2 rounded-xl bg-slate-900 border border-white/10">
+                                            <div class="text-[10px] text-slate-400">Guru</div>
+                                            <div class="text-lg font-black text-white tabular-nums" x-text="analytics.voter_group_breakdown?.guru ?? 0"></div>
+                                        </div>
+                                        <div class="p-2 rounded-xl bg-slate-900 border border-white/10">
+                                            <div class="text-[10px] text-slate-400">Staf TU</div>
+                                            <div class="text-lg font-black text-white tabular-nums" x-text="analytics.voter_group_breakdown?.tu ?? 0"></div>
+                                        </div>
                                     </div>
                                 </div>
+                            </template>
+                        </div>
+                    </div>
 
-                                <template x-if="analytics.include_ptk">
-                                    <div class="p-3.5 rounded-2xl bg-slate-900 border border-emerald-500/25 space-y-2.5">
-                                        <div class="flex items-center justify-between text-xs sm:text-sm">
-                                            <span class="font-bold text-emerald-300">👔 Kepsek, Guru &amp; TU</span>
-                                            <span class="font-black text-white tabular-nums">
-                                                <span x-text="analytics.ptk_voted_count"></span>/<span x-text="analytics.ptk_dpt_count"></span>
-                                                (<span x-text="analytics.ptk_turnout_pct"></span>%)
-                                            </span>
-                                        </div>
-                                        <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden">
-                                            <div class="h-full bg-emerald-500 transition-all duration-500"
-                                                 :style="'width:' + Math.min(100, analytics.ptk_turnout_pct) + '%'"></div>
-                                        </div>
-                                        <div class="grid grid-cols-3 gap-2 text-center pt-1">
-                                            <div class="p-2 rounded-xl bg-slate-950/80 border border-white/5">
-                                                <div class="text-[10px] text-slate-400">Kepsek</div>
-                                                <div class="text-base font-black text-white tabular-nums" x-text="analytics.voter_group_breakdown?.kepala_sekolah ?? 0"></div>
-                                            </div>
-                                            <div class="p-2 rounded-xl bg-slate-950/80 border border-white/5">
-                                                <div class="text-[10px] text-slate-400">Guru</div>
-                                                <div class="text-base font-black text-white tabular-nums" x-text="analytics.voter_group_breakdown?.guru ?? 0"></div>
-                                            </div>
-                                            <div class="p-2 rounded-xl bg-slate-950/80 border border-white/5">
-                                                <div class="text-[10px] text-slate-400">Staf TU</div>
-                                                <div class="text-base font-black text-white tabular-nums" x-text="analytics.voter_group_breakdown?.tu ?? 0"></div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
+                    <!-- Col 2: Progres Per Tingkat Kelas -->
+                    <div class="glass-card monitor-panel rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm sm:text-base font-black text-white">🏫 Progres per Tingkat Kelas</h3>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/20 text-teal-300">X &bull; XI &bull; XII</span>
                         </div>
 
-                        <!-- Kolom 2: Progres Per Tingkat Kelas -->
-                        <div class="rounded-2xl bg-slate-950/65 border border-white/10 p-4 sm:p-5 flex flex-col justify-between gap-3">
-                            <h3 class="text-sm sm:text-base font-black text-white">Partisipasi per Tingkat Kelas</h3>
-                            <div class="space-y-4 flex-1 flex flex-col justify-center">
-                                <template x-for="lvl in Object.values(analytics.level_breakdown)" :key="lvl.grade">
-                                    <div class="p-3.5 rounded-2xl bg-slate-900 border border-white/10 space-y-2">
-                                        <div class="flex justify-between text-xs sm:text-sm">
-                                            <span class="font-extrabold text-slate-200" x-text="'Kelas ' + lvl.grade"></span>
-                                            <span class="font-black text-white tabular-nums">
-                                                <span x-text="lvl.voted"></span>/<span x-text="lvl.dpt"></span>
-                                                (<span x-text="lvl.turnout_pct"></span>%)
-                                            </span>
-                                        </div>
-                                        <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden">
-                                            <div class="h-full bg-gradient-to-r from-indigo-500 to-teal-400 transition-all duration-500"
-                                                 :style="'width:' + Math.min(100, lvl.turnout_pct) + '%'"></div>
-                                        </div>
+                        <div class="space-y-3 flex-1 flex flex-col justify-center">
+                            <template x-for="lvl in Object.values(analytics.level_breakdown)" :key="lvl.grade">
+                                <div class="monitor-subcard p-4 rounded-2xl bg-slate-950/70 border border-white/10 space-y-2">
+                                    <div class="flex justify-between text-xs sm:text-sm">
+                                        <span class="font-extrabold text-slate-200" x-text="'Kelas ' + lvl.grade"></span>
+                                        <span class="font-black text-white tabular-nums">
+                                            <span x-text="lvl.voted"></span>/<span x-text="lvl.dpt"></span>
+                                            (<span x-text="lvl.turnout_pct"></span>%)
+                                        </span>
                                     </div>
-                                </template>
-                            </div>
+                                    <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden">
+                                        <div class="h-full bg-gradient-to-r from-indigo-500 to-teal-400 transition-all duration-500"
+                                             :style="'width:' + Math.min(100, lvl.turnout_pct) + '%'"></div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- Col 3: Saluran & Demografi -->
+                    <div class="glass-card monitor-panel rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm sm:text-base font-black text-white">📡 Saluran Suara &amp; Gender</h3>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-300">Real-Time</span>
                         </div>
 
-                        <!-- Kolom 3: Saluran Pencoblosan & Gender -->
-                        <div class="rounded-2xl bg-slate-950/65 border border-white/10 p-4 sm:p-5 flex flex-col justify-between gap-3">
-                            <h3 class="text-sm sm:text-base font-black text-white">Saluran Suara &amp; Demografi</h3>
-                            <div class="space-y-3 flex-1 flex flex-col justify-center">
-                                <div class="p-3.5 rounded-2xl bg-slate-900 border border-white/10 flex items-center justify-between">
-                                    <span class="text-xs sm:text-sm font-bold text-slate-300">🌐 Online Akun Sekolah</span>
-                                    <span class="text-xl font-black text-white tabular-nums" x-text="analytics.method_breakdown?.online ?? 0"></span>
+                        <div class="space-y-3 flex-1 flex flex-col justify-center">
+                            <div class="monitor-subcard p-4 rounded-2xl bg-slate-950/70 border border-white/10 flex items-center justify-between">
+                                <span class="text-xs sm:text-sm font-bold text-slate-300">🌐 Online Akun Sekolah</span>
+                                <span class="text-2xl font-black text-white tabular-nums" x-text="analytics.method_breakdown?.online ?? 0"></span>
+                            </div>
+                            <div class="monitor-subcard p-4 rounded-2xl bg-slate-950/70 border border-white/10 flex items-center justify-between">
+                                <span class="text-xs sm:text-sm font-bold text-slate-300">🖥️ Bilik Suara (NISN/RFID/NIP)</span>
+                                <span class="text-2xl font-black text-emerald-400 tabular-nums"
+                                      x-text="(analytics.method_breakdown?.booth_nisn ?? 0) + (analytics.method_breakdown?.booth_rfid ?? 0) + (analytics.method_breakdown?.booth_nip ?? 0)"></span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="monitor-subcard p-3.5 rounded-2xl bg-sky-500/15 border border-sky-400/25 text-center">
+                                    <div class="text-xs font-bold text-sky-300">Laki-Laki (L)</div>
+                                    <div class="text-2xl sm:text-3xl font-black text-white mt-1 tabular-nums" x-text="analytics.gender_breakdown?.L ?? 0"></div>
                                 </div>
-                                <div class="p-3.5 rounded-2xl bg-slate-900 border border-white/10 flex items-center justify-between">
-                                    <span class="text-xs sm:text-sm font-bold text-slate-300">🖥️ Bilik Suara (NISN/RFID/NIP)</span>
-                                    <span class="text-xl font-black text-emerald-300 tabular-nums"
-                                          x-text="(analytics.method_breakdown?.booth_nisn ?? 0) + (analytics.method_breakdown?.booth_rfid ?? 0) + (analytics.method_breakdown?.booth_nip ?? 0)"></span>
-                                </div>
-                                <div class="grid grid-cols-2 gap-3 pt-1">
-                                    <div class="p-3.5 rounded-2xl bg-sky-500/15 border border-sky-400/25 text-center">
-                                        <div class="text-xs font-bold text-sky-300">Laki-Laki (L)</div>
-                                        <div class="text-2xl font-black text-white mt-1 tabular-nums" x-text="analytics.gender_breakdown?.L ?? 0"></div>
-                                    </div>
-                                    <div class="p-3.5 rounded-2xl bg-rose-500/15 border border-rose-400/25 text-center">
-                                        <div class="text-xs font-bold text-rose-300">Perempuan (P)</div>
-                                        <div class="text-2xl font-black text-white mt-1 tabular-nums" x-text="analytics.gender_breakdown?.P ?? 0"></div>
-                                    </div>
+                                <div class="monitor-subcard p-3.5 rounded-2xl bg-rose-500/15 border border-rose-400/25 text-center">
+                                    <div class="text-xs font-bold text-rose-300">Perempuan (P)</div>
+                                    <div class="text-2xl sm:text-3xl font-black text-white mt-1 tabular-nums" x-text="analytics.gender_breakdown?.P ?? 0"></div>
                                 </div>
                             </div>
                         </div>
                     </div>
+                </div>
+            </section>
 
-                    <div class="shrink-0 flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-white/10">
-                        <span>Data diperbarui otomatis tiap 4 detik</span>
-                        <span>Berikutnya: Slide 3 — Peta Kehadiran 22 Rombel</span>
-                    </div>
-                </section>
-
-                <!-- SLIDE 3: PETA KEHADIRAN 22 ROMBEL -->
-                <section x-show="currentSlide === 3" x-cloak
-                         class="flex-1 min-h-0 rounded-2xl sm:rounded-3xl bg-slate-900/90 border border-white/10 p-4 sm:p-6 shadow-xl flex flex-col justify-between gap-3">
-                    <div class="flex items-center justify-between border-b border-white/10 pb-3 shrink-0">
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <span class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 text-[10px] font-black uppercase">Slide 3 / 3</span>
-                                <h2 class="text-base sm:text-xl font-black text-white">📋 Peta Kehadiran Pemilih per Rombongan Belajar</h2>
+            <!-- =============================================================== -->
+            <!-- SLIDE ROMBEL (FLEKSIBEL 12 ROMBEL PER SLIDE)                    -->
+            <!-- =============================================================== -->
+            <template x-for="(chunk, chunkIdx) in classChunks" :key="'rombel-slide-' + chunkIdx">
+                <section x-show="currentSlide === (classSlideStart + chunkIdx)" x-cloak
+                         :class="currentSlide === (classSlideStart + chunkIdx) ? 'monitor-slide-active' : ''"
+                         class="h-full w-full flex flex-col justify-between gap-3 overflow-hidden">
+                    <!-- Slide Title Row -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 shrink-0 pb-2 border-b border-white/10">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-xl bg-sky-500/20 text-sky-300 flex items-center justify-center font-black text-sm shrink-0"
+                                 x-text="String(classSlideStart + chunkIdx).padStart(2, '0')"></div>
+                            <div>
+                                <h2 class="text-sm sm:text-lg font-extrabold text-white">
+                                    Peta Kehadiran Pemilih per Rombel
+                                    <span class="text-teal-300 font-bold" x-show="classChunks.length > 1"
+                                          x-text="'(Bagian ' + (chunkIdx + 1) + ' dari ' + classChunks.length + ')'"></span>
+                                </h2>
+                                <p class="text-[11px] text-slate-400">{{ $selectedElection->title }} &bull; Total {{ count($analytics['class_breakdown'] ?? []) }} Rombongan Belajar Terdaftar</p>
                             </div>
-                            <p class="text-xs text-slate-400 mt-0.5">Memantau kelengkapan partisipasi seluruh kelas secara real-time.</p>
                         </div>
-                        <span class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-xs font-black"
-                              x-text="analytics.class_breakdown.length + ' Rombel Aktif'"></span>
+
+                        <div class="flex items-center gap-2">
+                            <span class="px-3 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-xs font-black">
+                                <span x-text="analytics.participations_count"></span> / <span x-text="analytics.dpt_count"></span> Suara (<span x-text="analytics.turnout_pct"></span>%)
+                            </span>
+                        </div>
                     </div>
 
+                    <!-- Spacious 4x3 Class Cards Grid (Max 12 Rombel = Dijamin Muat 1 Layar Penuh) -->
                     <div class="flex-1 min-h-0 flex items-center">
-                        <div class="w-full grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3">
-                            <template x-for="cls in analytics.class_breakdown" :key="cls.class_id">
-                                <div class="p-3 rounded-2xl bg-slate-950/75 border space-y-1.5 transition"
+                        <div class="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                            <template x-for="cls in chunk" :key="cls.class_id">
+                                <div class="glass-card monitor-panel p-4 sm:p-5 rounded-2xl border flex flex-col justify-between gap-2.5 transition"
                                      :class="cls.turnout_pct >= 100 ? 'border-emerald-500/60 bg-emerald-950/35' : 'border-white/10'">
-                                    <div class="flex items-center justify-between gap-1">
-                                        <span class="text-xs font-extrabold text-white truncate" x-text="cls.class_name"></span>
-                                        <span class="text-[10px] font-black px-1.5 py-0.5 rounded-md tabular-nums"
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-sm sm:text-base font-black text-white truncate" x-text="cls.class_name"></span>
+                                        <span class="text-xs font-black px-2 py-0.5 rounded-lg tabular-nums shrink-0"
                                               :class="cls.turnout_pct >= 100 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-indigo-500/20 text-indigo-300'"
                                               x-text="cls.turnout_pct + '%'"></span>
                                     </div>
-                                    <div class="flex items-baseline justify-between text-xs">
-                                        <span class="font-black text-white tabular-nums" x-text="cls.voted + ' / ' + cls.dpt"></span>
-                                        <span class="text-[10px] text-slate-400">Sisa: <strong class="text-amber-300" x-text="cls.remaining"></strong></span>
+                                    <div class="flex items-baseline justify-between">
+                                        <div class="text-xl sm:text-2xl font-black text-white tabular-nums">
+                                            <span x-text="cls.voted"></span>
+                                            <span class="text-xs font-bold text-slate-400">/ <span x-text="cls.dpt"></span></span>
+                                        </div>
+                                        <span class="text-xs text-slate-400">Sisa: <strong class="text-amber-300" x-text="cls.remaining"></strong></span>
                                     </div>
-                                    <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                                    <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
                                         <div class="h-full transition-all duration-500"
                                              :class="cls.turnout_pct >= 100 ? 'bg-emerald-400' : 'bg-indigo-500'"
                                              :style="'width:' + Math.min(100, cls.turnout_pct) + '%'"></div>
@@ -464,16 +579,24 @@
                             </template>
                         </div>
                     </div>
-
-                    <div class="shrink-0 flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-white/10">
-                        <span>Tekan Spasi untuk Jeda/Putar &bull; Panah Kiri/Kanan untuk pindah slide</span>
-                        <span>Kembali ke: Slide 1 — Perolehan Suara Kandidat</span>
-                    </div>
                 </section>
+            </template>
 
-            </div>
         @endif
     </main>
+
+    <!-- 4. BOTTOM RUNNING TICKER FOOTER (Identik Kiosk TV) -->
+    <footer class="relative z-30 h-9 shrink-0 glass-panel border-t px-4 flex items-center gap-3 overflow-hidden text-xs">
+        <span class="px-2.5 py-0.5 rounded-md bg-teal-500 text-slate-950 font-black text-[10px] uppercase tracking-wider shrink-0">
+            INFO PEMILIHAN
+        </span>
+        <div class="flex-1 overflow-hidden">
+            <div class="animate-ticker-marquee font-semibold text-slate-300" x-text="tickerText"></div>
+        </div>
+        <span class="text-[10px] text-slate-400 font-mono hidden md:inline shrink-0">
+            [Spasi] Jeda &bull; [←/→] Ganti Slide
+        </span>
+    </footer>
 
     <script>
         function toggleFullscreenMonitor() {
@@ -500,15 +623,107 @@
                 statusLabel: config.initialStatusLabel,
                 countdownText: '',
                 clockText: '--:--:-- WIB',
+                dateText: '--',
                 currentSlide: 1,
-                totalSlides: 3,
-                slideDuration: 12,
-                slideCountdown: 12,
+                slideDuration: 15,
+                slideCountdown: 15,
                 slidePaused: false,
+                isLightTheme: localStorage.getItem('monitor_theme') === 'light',
+                zoomLevels: [
+                    { label: 'Auto', value: 'auto' },
+                    { label: '90%', value: '0.9' },
+                    { label: '100%', value: '1' },
+                    { label: '110%', value: '1.1' },
+                    { label: '125%', value: '1.25' }
+                ],
+                zoomIdx: 0,
+
+                get zoomLabel() {
+                    return this.zoomLevels[this.zoomIdx]?.label || 'Auto';
+                },
+
+                get candidateChunks() {
+                    if (this.publicHidden) return [[]];
+                    const list = Array.isArray(this.analytics.ranked_candidates) ? this.analytics.ranked_candidates : [];
+                    if (list.length === 0) return [[]];
+                    const chunks = [];
+                    for (let i = 0; i < list.length; i += 4) {
+                        chunks.push(list.slice(i, i + 4));
+                    }
+                    return chunks;
+                },
+
+                get participationSlideNumber() {
+                    return this.candidateChunks.length + 1;
+                },
+
+                get classSlideStart() {
+                    return this.participationSlideNumber + 1;
+                },
+
+                get classChunks() {
+                    const list = Array.isArray(this.analytics.class_breakdown) ? this.analytics.class_breakdown : [];
+                    if (list.length === 0) return [[]];
+                    const chunks = [];
+                    for (let i = 0; i < list.length; i += 12) {
+                        chunks.push(list.slice(i, i + 12));
+                    }
+                    return chunks;
+                },
+
+                get totalSlides() {
+                    return this.candidateChunks.length + 1 + this.classChunks.length;
+                },
+
+                get slidesMeta() {
+                    const slides = [];
+                    const candCount = this.candidateChunks.length;
+                    for (let i = 0; i < candCount; i++) {
+                        const no = 1 + i;
+                        slides.push({
+                            id: no,
+                            label: candCount > 1 ? `${no}. Suara (${i + 1})` : `${no}. Perolehan Suara`
+                        });
+                    }
+                    slides.push({
+                        id: this.participationSlideNumber,
+                        label: `${this.participationSlideNumber}. Unsur & Tingkat`
+                    });
+                    const totalChunks = this.classChunks.length;
+                    for (let i = 0; i < totalChunks; i++) {
+                        const slideNo = this.classSlideStart + i;
+                        slides.push({
+                            id: slideNo,
+                            label: totalChunks > 1 ? `${slideNo}. Rombel (${i + 1})` : `${slideNo}. Peta Rombel`
+                        });
+                    }
+                    return slides;
+                },
+
+                get slideProgressPct() {
+                    return Math.round(((this.slideDuration - this.slideCountdown) / this.slideDuration) * 100);
+                },
+
+                get tickerText() {
+                    const dpt = this.analytics.dpt_count || 0;
+                    const voted = this.analytics.participations_count || 0;
+                    const pct = this.analytics.turnout_pct || 0;
+                    const rem = this.analytics.remaining_voters || 0;
+                    let leaderInfo = 'Hasil perolehan kandidat disegel (Mode Blind Voting).';
+                    if (!this.publicHidden && Array.isArray(this.analytics.ranked_candidates) && this.analytics.ranked_candidates.length > 0) {
+                        leaderInfo = this.analytics.ranked_candidates
+                            .map(c => `No. ${c.formatted_number} ${c.display_name}: ${c.votes} suara (${c.percentage}%)`)
+                            .join('  •  ');
+                    }
+                    return `MONITOR REAL-TIME E-VOTING {{ strtoupper($schoolName) }}  •  Total DPT: ${dpt} Pemilih  •  Suara Masuk: ${voted} (${pct}%)  •  Belum Memilih: ${rem}  •  ${leaderInfo}`;
+                },
 
                 init() {
                     this.updateClock();
                     this.updateCountdown();
+                    this.applyZoom();
+                    window.addEventListener('resize', () => this.applyZoom());
+
                     setInterval(() => {
                         this.updateClock();
                         this.updateCountdown();
@@ -517,6 +732,38 @@
 
                     if (config.hasElection && config.liveUrl) {
                         setInterval(() => this.pollLiveData(), 4000);
+                    }
+                },
+
+                toggleTheme() {
+                    this.isLightTheme = !this.isLightTheme;
+                    if (this.isLightTheme) {
+                        document.documentElement.classList.remove('dark');
+                        document.documentElement.classList.add('light');
+                        localStorage.setItem('monitor_theme', 'light');
+                    } else {
+                        document.documentElement.classList.add('dark');
+                        document.documentElement.classList.remove('light');
+                        localStorage.setItem('monitor_theme', 'dark');
+                    }
+                },
+
+                cycleZoom() {
+                    this.zoomIdx = (this.zoomIdx + 1) % this.zoomLevels.length;
+                    this.applyZoom();
+                },
+
+                applyZoom() {
+                    const preset = this.zoomLevels[this.zoomIdx]?.value || 'auto';
+                    if (preset === 'auto') {
+                        if (window.innerWidth >= 1024 && window.innerHeight < 760) {
+                            const scale = Math.max(0.84, Math.min(1, window.innerHeight / 780));
+                            document.documentElement.style.zoom = scale.toFixed(2);
+                        } else {
+                            document.documentElement.style.zoom = '1';
+                        }
+                    } else {
+                        document.documentElement.style.zoom = preset;
                     }
                 },
 
@@ -539,7 +786,7 @@
                 },
 
                 goToSlide(n) {
-                    this.currentSlide = n;
+                    this.currentSlide = Math.max(1, Math.min(this.totalSlides, n));
                     this.slideCountdown = this.slideDuration;
                 },
 
@@ -578,6 +825,10 @@
                         } else {
                             this.analytics = data;
                         }
+
+                        if (this.currentSlide > this.totalSlides) {
+                            this.currentSlide = 1;
+                        }
                     } catch (e) {
                         // Retry on next 4s tick
                     }
@@ -585,14 +836,22 @@
 
                 updateClock() {
                     const now = new Date();
-                    const fmt = new Intl.DateTimeFormat('id-ID', {
+                    const fmtTime = new Intl.DateTimeFormat('id-ID', {
                         timeZone: 'Asia/Jakarta',
                         hour: '2-digit',
                         minute: '2-digit',
                         second: '2-digit',
                         hour12: false
                     }).format(now);
-                    this.clockText = fmt.replace(/\./g, ':') + ' WIB';
+                    const fmtDate = new Intl.DateTimeFormat('id-ID', {
+                        timeZone: 'Asia/Jakarta',
+                        weekday: 'short',
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric'
+                    }).format(now);
+                    this.clockText = fmtTime.replace(/\./g, ':') + ' WIB';
+                    this.dateText = fmtDate;
                 },
 
                 updateCountdown() {
@@ -608,7 +867,7 @@
                         prefix = 'Dibuka: ';
                     } else if (endMs && now < endMs && this.effectiveState === 'live') {
                         diff = endMs - now;
-                        prefix = 'Sisa Waktu: ';
+                        prefix = 'Sisa: ';
                     } else {
                         this.countdownText = '';
                         return;
