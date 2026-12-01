@@ -692,3 +692,73 @@ test('public live monitor and public bilik suara work without authentication for
         ])
         ->assertJsonMissingPath('ranked_candidates');
 });
+
+test('extracurricular election modal exposes extracurricular type filter, member DPT metadata, and candidate member picker', function () {
+    $admin = User::factory()->create(['role' => 'admin', 'roles' => ['admin']]);
+    $class = SchoolClass::first();
+
+    $extra = Extracurricular::create([
+        'code' => 'EKS-CCTEST-99',
+        'name' => 'Computer Club Test',
+        'category' => 'Teknologi & Multimedia',
+        'is_active' => true,
+    ]);
+
+    $member = Student::create([
+        'nis' => '252610995',
+        'nisn' => '0099887795',
+        'name' => 'Anggota CC Satu',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'current_class_level' => $class->grade,
+        'current_rombel' => $class->name,
+        'is_active' => true,
+        'status' => 'aktif',
+    ]);
+
+    DB::table('extracurricular_student')->insert([
+        'extracurricular_id' => $extra->id,
+        'student_id' => $member->id,
+        'role' => 'Anggota',
+        'joined_at' => now()->toDateString(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    // Shortcut on extracurricular attendance page
+    $this->actingAs($admin)
+        ->get(route('extracurricular.index', ['extra_id' => $extra->id]))
+        ->assertOk()
+        ->assertSee('E-Voting Ketua');
+
+    // Filtered /pemilihan?category=ekstrakurikuler exposes type filter, extracurricular details & defaults
+    $this->actingAs($admin)
+        ->get(route('elections.index', ['category' => 'ekstrakurikuler', 'create' => 1, 'extracurricular_id' => $extra->id]))
+        ->assertOk()
+        ->assertSee('Filter Jenis / Bidang Ekstra')
+        ->assertSee('Teknologi & Multimedia')
+        ->assertSee('Computer Club Test');
+
+    // Creating extracurricular election restricts DPT to registered members
+    $this->actingAs($admin)
+        ->post(route('elections.store'), [
+            'title' => 'Pemilihan Ketua Computer Club Test 2026/2027',
+            'category' => 'ekstrakurikuler',
+            'extracurricular_id' => $extra->id,
+            'period_label' => '2026/2027',
+            'voter_scope' => 'extracurricular_members',
+            'status' => 'draft',
+        ])
+        ->assertRedirect();
+
+    $ekstraElection = Election::where('extracurricular_id', $extra->id)->first();
+    expect($ekstraElection)->not->toBeNull();
+    expect((bool) $ekstraElection->include_ptk)->toBeFalse();
+    expect($ekstraElection->voter_scope)->toBe('extracurricular_members');
+
+    $this->actingAs($admin)
+        ->get(route('elections.show', $ekstraElection))
+        ->assertOk()
+        ->assertSee('Khusus Anggota Computer Club Test')
+        ->assertSee('Teknologi & Multimedia');
+});

@@ -43,6 +43,7 @@ class ElectionController extends Controller
 
         $query = Election::with([
             'extracurricular.teacher',
+            'extracurricular.teachers',
             'winnerCandidate',
             'candidates' => fn ($q) => $q->orderBy('candidate_number'),
         ])
@@ -139,7 +140,10 @@ class ElectionController extends Controller
             || in_array($user->role, ['super_admin', 'admin', 'kepala_sekolah', 'wakasek_kesiswaan', 'kesiswaan', 'ta_kesiswaan'], true)
         );
 
-        $extracurricularsQuery = Extracurricular::where('is_active', true)->orderBy('name');
+        $extracurricularsQuery = Extracurricular::with(['teacher', 'teachers'])
+            ->withCount(['students' => fn ($sq) => $sq->where('students.is_active', true)])
+            ->where('is_active', true)
+            ->orderBy('name');
         if ($user && ! $isFullManager && $user->hasRole('pembina_ekstra') && $user->teacher) {
             $teacherId = $user->teacher->id;
             $extracurricularsQuery->where(function ($q) use ($teacherId) {
@@ -148,6 +152,14 @@ class ElectionController extends Controller
             });
         }
         $extracurriculars = $extracurricularsQuery->get();
+        $extraCategories = $extracurriculars->pluck('category')->filter()->unique()->sort()->values();
+        $extracurricularsJson = $extracurriculars->map(fn (Extracurricular $ex) => [
+            'id' => (string) $ex->id,
+            'name' => $ex->name,
+            'category' => $ex->category ?? 'Umum',
+            'teacher_names' => $ex->teacher_names,
+            'members_count' => (int) ($ex->students_count ?? 0),
+        ])->values()->all();
 
         $allStats = [
             'total_elections' => Election::count(),
@@ -161,6 +173,8 @@ class ElectionController extends Controller
         ];
 
         $activeMonitorElection = $elections->firstWhere('status', Election::STATUS_ACTIVE) ?? $elections->first();
+        $shouldAutoOpenCreate = $canManageAny && $request->boolean('create');
+        $preselectedExtraId = $request->query('extracurricular_id') ? (string) $request->query('extracurricular_id') : '';
 
         return view('elections.index', compact(
             'elections',
@@ -169,12 +183,16 @@ class ElectionController extends Controller
             'canManageAny',
             'isFullManager',
             'extracurriculars',
+            'extraCategories',
+            'extracurricularsJson',
             'allStats',
             'student',
             'isPtkVoter',
             'teacher',
             'pendingStudentBallots',
-            'activeMonitorElection'
+            'activeMonitorElection',
+            'shouldAutoOpenCreate',
+            'preselectedExtraId'
         ));
     }
 
@@ -297,6 +315,8 @@ class ElectionController extends Controller
 
         // Data tambahan khusus Pengelola (Kandidat Picker & DPT)
         $studentsForPicker = collect();
+        $extraMemberIds = [];
+        $extracurricularsForSettings = collect();
         $dptStudents = null;
         $dptParticipations = [];
         $classes = collect();
@@ -305,6 +325,19 @@ class ElectionController extends Controller
         $dptStatusFilter = $request->query('dpt_status', 'all');
 
         if ($canManage) {
+            if ($election->extracurricular_id && $election->extracurricular) {
+                $extraMemberIds = $election->extracurricular
+                    ->students()
+                    ->where('students.is_active', true)
+                    ->pluck('students.id')
+                    ->all();
+            }
+
+            $extracurricularsForSettings = Extracurricular::withCount(['students' => fn ($sq) => $sq->where('students.is_active', true)])
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get();
+
             $studentsForPicker = Student::with('schoolClass:id,name')
                 ->where('is_active', true)
                 ->select('id', 'name', 'nis', 'nisn', 'class_id', 'current_rombel', 'gender')
@@ -353,6 +386,8 @@ class ElectionController extends Controller
             'voterStatus',
             'activeTab',
             'studentsForPicker',
+            'extraMemberIds',
+            'extracurricularsForSettings',
             'dptStudents',
             'dptParticipations',
             'classes',

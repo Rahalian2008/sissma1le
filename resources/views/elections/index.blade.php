@@ -3,55 +3,24 @@
 @section('title', 'Pemilihan OSIS, MPK & Ketua Ekstrakurikuler')
 
 @section('content')
+@php
+    $defaultCreateCategory = old('category', in_array($categoryFilter, ['osis', 'mpk', 'ekstrakurikuler'], true)
+        ? $categoryFilter
+        : ($isFullManager ? 'osis' : 'ekstrakurikuler'));
+    $defaultVoterScope = old('voter_scope', $defaultCreateCategory === 'ekstrakurikuler' ? 'extracurricular_members' : 'all_students');
+@endphp
+
 <div class="max-w-7xl 2xl:max-w-[1600px] mx-auto space-y-5 sm:space-y-6"
-     x-data="{
-        openCreateModal: false,
-        openEditModal: false,
-        category: '{{ old('category', 'osis') }}',
-        voterScope: '{{ old('voter_scope', 'all_students') }}',
-        selectedExtraId: '{{ old('extracurricular_id', '') }}',
-        titleText: '{{ old('title', '') }}',
-        includePtk: {{ old('category', 'osis') === 'ekstrakurikuler' ? 'false' : 'true' }},
-        editForm: {
-            action: '',
-            title: '',
-            category: 'osis',
-            extracurricular_id: '',
-            period_label: '',
-            voter_scope: 'all_students',
-            status: 'draft',
-            starts_at: '',
-            ends_at: '',
-            description: '',
-            allow_public_quick_count: true,
-            enable_booth_mode: true,
-            include_ptk: true
-        },
-        onCategoryChange() {
-            if (this.category === 'ekstrakurikuler') {
-                this.voterScope = 'extracurricular_members';
-                this.includePtk = false;
-            } else {
-                this.voterScope = 'all_students';
-                this.selectedExtraId = '';
-                this.includePtk = true;
-            }
-        },
-        onEditCategoryChange() {
-            if (this.editForm.category === 'ekstrakurikuler') {
-                this.editForm.voter_scope = 'extracurricular_members';
-                this.editForm.include_ptk = false;
-            } else {
-                this.editForm.voter_scope = 'all_students';
-                this.editForm.extracurricular_id = '';
-                this.editForm.include_ptk = true;
-            }
-        },
-        openEditElection(data) {
-            this.editForm = Object.assign({}, data);
-            this.openEditModal = true;
-        }
-     }">
+     x-data="electionHub({
+        openCreateModal: {{ ($shouldAutoOpenCreate ?? false) || $errors->any() ? 'true' : 'false' }},
+        category: @js($defaultCreateCategory),
+        voterScope: @js($defaultVoterScope),
+        selectedExtraId: @js(old('extracurricular_id', $preselectedExtraId ?? '')),
+        titleText: @js(old('title', '')),
+        periodLabel: @js(old('period_label', '2026/2027')),
+        includePtk: {{ $defaultCreateCategory === 'ekstrakurikuler' ? 'false' : 'true' }},
+        extracurriculars: @js($extracurricularsJson ?? [])
+     })">
 
     <!-- 1. HERO HEADER E-VOTING KESISWAAN -->
     <div class="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-5 sm:p-6 lg:p-7 text-white shadow-xl border border-slate-800">
@@ -301,10 +270,20 @@
                                 @if($election->extracurricular)
                                     <span>&bull;</span>
                                     <span class="font-bold text-amber-600 dark:text-amber-400">{{ $election->extracurricular->name }}</span>
+                                    @if($election->extracurricular->category)
+                                        <span class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+                                            {{ $election->extracurricular->category }}
+                                        </span>
+                                    @endif
                                 @endif
                                 <span>&bull;</span>
                                 <span>{{ $election->scope_label }}</span>
                             </div>
+                            @if($election->extracurricular)
+                                <div class="text-[10.5px] text-slate-500 dark:text-slate-400 mt-1">
+                                    Pembina: <strong class="text-slate-700 dark:text-slate-300">{{ $election->extracurricular->teacher_names }}</strong>
+                                </div>
+                            @endif
                         </div>
 
                         <!-- Candidate Preview Strip -->
@@ -471,7 +450,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kategori Pemilihan *</label>
-                        <select name="category" x-model="category" @change="onCategoryChange()"
+                        <select name="category" x-model="category" @change="onCategoryChange($event.target.value)"
                                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
                             @if($isFullManager)
                                 <option value="osis">🏛️ Pemilihan OSIS</option>
@@ -483,22 +462,68 @@
 
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Periode Kepengurusan *</label>
-                        <input type="text" name="period_label" value="{{ old('period_label', '2026/2027') }}" required
+                        <input type="text" name="period_label" x-model="periodLabel" required
                                placeholder="Contoh: 2026/2027"
                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
                     </div>
                 </div>
 
-                <!-- Pilihan Ekstrakurikuler jika kategori = ekstrakurikuler -->
-                <div x-show="category === 'ekstrakurikuler'" x-cloak>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Ekstrakurikuler *</label>
-                    <select name="extracurricular_id" x-model="selectedExtraId"
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
-                        <option value="">-- Pilih Ekstrakurikuler --</option>
-                        @foreach($extracurriculars as $ekskul)
-                            <option value="{{ $ekskul->id }}">{{ $ekskul->name }} ({{ $ekskul->category }})</option>
-                        @endforeach
-                    </select>
+                <!-- Pilihan Jenis & Ekstrakurikuler jika kategori = ekstrakurikuler -->
+                <div x-show="category === 'ekstrakurikuler'"
+                     class="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-300/80 dark:border-amber-700/60 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="text-xs font-black uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                            <span>🏆</span>
+                            <span>Konfigurasi Pemilihan Ketua Ekstrakurikuler</span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-800 dark:text-amber-200">
+                            Pemilih Khusus Anggota Ekstra
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Filter Jenis / Bidang Ekstra</label>
+                            <select x-model="extraTypeFilter"
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                                <option value="">Semua Jenis Ekstrakurikuler</option>
+                                @foreach($extraCategories ?? [] as $cat)
+                                    <option value="{{ $cat }}">{{ $cat }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Ekstrakurikuler *</label>
+                            <select name="extracurricular_id" x-model="selectedExtraId"
+                                    @change="onExtraSelected($event.target.value)"
+                                    :required="category === 'ekstrakurikuler'"
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                                <option value="">-- Pilih Jenis Ekstrakurikuler --</option>
+                                <template x-for="ex in filteredCreateExtras" :key="ex.id">
+                                    <option :value="ex.id" x-text="ex.name + ' • ' + ex.category + ' (' + ex.members_count + ' Anggota)'"></option>
+                                </template>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Info DPT Otomatis Anggota Ekskul -->
+                    <template x-if="selectedExtra">
+                        <div class="p-3 rounded-xl bg-white/80 dark:bg-slate-900/90 border border-emerald-300/70 dark:border-emerald-700/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div class="space-y-0.5">
+                                <div class="font-extrabold text-slate-900 dark:text-white">
+                                    <span x-text="selectedExtra.name"></span>
+                                    <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300" x-text="selectedExtra.category"></span>
+                                </div>
+                                <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                                    Pembina: <strong class="text-slate-700 dark:text-slate-200" x-text="selectedExtra.teacher_names || '-'"></strong>
+                                </div>
+                            </div>
+                            <div class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-black text-xs">
+                                DPT: <span x-text="selectedExtra.members_count"></span> Anggota Terdaftar
+                            </div>
+                        </div>
+                    </template>
                 </div>
 
                 <div>
@@ -613,7 +638,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kategori Pemilihan *</label>
-                        <select name="category" x-model="editForm.category" @change="onEditCategoryChange()"
+                        <select name="category" x-model="editForm.category" @change="onEditCategoryChange($event.target.value)"
                                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
                             @if($isFullManager)
                                 <option value="osis">🏛️ Pemilihan OSIS</option>
@@ -630,15 +655,48 @@
                     </div>
                 </div>
 
-                <div x-show="editForm.category === 'ekstrakurikuler'" x-cloak>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Ekstrakurikuler *</label>
-                    <select name="extracurricular_id" x-model="editForm.extracurricular_id"
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
-                        <option value="">-- Pilih Ekstrakurikuler --</option>
-                        @foreach($extracurriculars as $ekskul)
-                            <option value="{{ $ekskul->id }}">{{ $ekskul->name }} ({{ $ekskul->category }})</option>
-                        @endforeach
-                    </select>
+                <div x-show="editForm.category === 'ekstrakurikuler'"
+                     class="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-300/80 dark:border-amber-700/60 space-y-3">
+                    <div class="text-xs font-black uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                        <span>🏆</span>
+                        <span>Jenis &amp; Ekstrakurikuler</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Filter Jenis / Bidang Ekstra</label>
+                            <select x-model="editExtraTypeFilter"
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                                <option value="">Semua Jenis Ekstrakurikuler</option>
+                                @foreach($extraCategories ?? [] as $cat)
+                                    <option value="{{ $cat }}">{{ $cat }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Ekstrakurikuler *</label>
+                            <select name="extracurricular_id" x-model="editForm.extracurricular_id"
+                                    :required="editForm.category === 'ekstrakurikuler'"
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                                <option value="">-- Pilih Jenis Ekstrakurikuler --</option>
+                                <template x-for="ex in filteredEditExtras" :key="ex.id">
+                                    <option :value="ex.id" x-text="ex.name + ' • ' + ex.category + ' (' + ex.members_count + ' Anggota)'"></option>
+                                </template>
+                            </select>
+                        </div>
+                    </div>
+
+                    <template x-if="selectedEditExtra">
+                        <div class="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/90 border border-emerald-300/70 dark:border-emerald-700/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span class="font-bold text-slate-800 dark:text-white">
+                                <span x-text="selectedEditExtra.name"></span> &bull; Pembina: <span x-text="selectedEditExtra.teacher_names || '-'"></span>
+                            </span>
+                            <span class="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-black">
+                                DPT: <span x-text="selectedEditExtra.members_count"></span> Anggota
+                            </span>
+                        </div>
+                    </template>
                 </div>
 
                 <div>
@@ -733,4 +791,118 @@
     </div>
     @endif
 </div>
+
+<script>
+    function electionHub(config) {
+        return {
+            openCreateModal: Boolean(config.openCreateModal),
+            openEditModal: false,
+            category: config.category || 'osis',
+            voterScope: config.voterScope || 'all_students',
+            selectedExtraId: String(config.selectedExtraId || ''),
+            extraTypeFilter: '',
+            titleText: config.titleText || '',
+            periodLabel: config.periodLabel || '2026/2027',
+            includePtk: Boolean(config.includePtk),
+            extracurriculars: Array.isArray(config.extracurriculars) ? config.extracurriculars : [],
+            editExtraTypeFilter: '',
+            editForm: {
+                action: '',
+                title: '',
+                category: 'osis',
+                extracurricular_id: '',
+                period_label: '',
+                voter_scope: 'all_students',
+                status: 'draft',
+                starts_at: '',
+                ends_at: '',
+                description: '',
+                allow_public_quick_count: true,
+                enable_booth_mode: true,
+                include_ptk: true
+            },
+
+            init() {
+                this.$watch('category', (val) => this.applyCategoryDefaults(val));
+                this.$watch('editForm.category', (val) => this.applyEditCategoryDefaults(val));
+
+                if (this.selectedExtraId && this.category === 'ekstrakurikuler' && !this.titleText) {
+                    this.onExtraSelected(this.selectedExtraId);
+                }
+            },
+
+            get filteredCreateExtras() {
+                if (!this.extraTypeFilter) return this.extracurriculars;
+                return this.extracurriculars.filter(e => e.category === this.extraTypeFilter);
+            },
+
+            get selectedExtra() {
+                if (!this.selectedExtraId) return null;
+                return this.extracurriculars.find(e => String(e.id) === String(this.selectedExtraId)) || null;
+            },
+
+            get filteredEditExtras() {
+                if (!this.editExtraTypeFilter) return this.extracurriculars;
+                return this.extracurriculars.filter(e => e.category === this.editExtraTypeFilter);
+            },
+
+            get selectedEditExtra() {
+                if (!this.editForm.extracurricular_id) return null;
+                return this.extracurriculars.find(e => String(e.id) === String(this.editForm.extracurricular_id)) || null;
+            },
+
+            onCategoryChange(val) {
+                this.category = val;
+                this.applyCategoryDefaults(val);
+            },
+
+            applyCategoryDefaults(val) {
+                if (val === 'ekstrakurikuler') {
+                    this.voterScope = 'extracurricular_members';
+                    this.includePtk = false;
+                } else {
+                    this.voterScope = 'all_students';
+                    this.selectedExtraId = '';
+                    this.extraTypeFilter = '';
+                    this.includePtk = true;
+                }
+            },
+
+            onExtraSelected(extraId) {
+                this.selectedExtraId = String(extraId || '');
+                const found = this.selectedExtra;
+                if (found) {
+                    this.voterScope = 'extracurricular_members';
+                    this.includePtk = false;
+                    if (!this.titleText.trim() || this.titleText.startsWith('Pemilihan Ketua ')) {
+                        this.titleText = `Pemilihan Ketua ${found.name} Periode ${this.periodLabel || '2026/2027'}`;
+                    }
+                }
+            },
+
+            onEditCategoryChange(val) {
+                this.editForm.category = val;
+                this.applyEditCategoryDefaults(val);
+            },
+
+            applyEditCategoryDefaults(val) {
+                if (val === 'ekstrakurikuler') {
+                    this.editForm.voter_scope = 'extracurricular_members';
+                    this.editForm.include_ptk = false;
+                } else {
+                    this.editForm.voter_scope = 'all_students';
+                    this.editForm.extracurricular_id = '';
+                    this.editExtraTypeFilter = '';
+                    this.editForm.include_ptk = true;
+                }
+            },
+
+            openEditElection(data) {
+                this.editExtraTypeFilter = '';
+                this.editForm = Object.assign({}, data);
+                this.openEditModal = true;
+            }
+        };
+    }
+</script>
 @endsection

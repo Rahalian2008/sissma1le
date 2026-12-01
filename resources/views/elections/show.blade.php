@@ -14,14 +14,17 @@
         default => ['bg' => 'bg-white/10 text-slate-200 border-white/20', 'dot' => 'bg-slate-300', 'text' => 'DRAF PERSIAPAN'],
     };
 
+    $extraMemberIdLookup = array_flip($extraMemberIds ?? []);
     $studentsPickerJson = $canManage
         ? $studentsForPicker->map(fn ($s) => [
             'id' => $s->id,
             'name' => $s->name,
             'nisn' => $s->nisn,
             'class' => $s->schoolClass?->name ?? $s->current_rombel ?? '-',
+            'is_extra_member' => isset($extraMemberIdLookup[$s->id]),
         ])->values()->all()
         : [];
+    $isExtraElection = $election->category === 'ekstrakurikuler' && $election->extracurricular_id;
 @endphp
 
 <div class="max-w-7xl 2xl:max-w-[1600px] mx-auto space-y-5 sm:space-y-6"
@@ -67,6 +70,9 @@
                     <span>Cakupan DPT: <strong class="text-white">{{ $election->scope_label }}</strong></span>
                     @if($election->extracurricular)
                         <span>Ekstrakurikuler: <strong class="text-amber-300">{{ $election->extracurricular->name }}</strong></span>
+                        @if($election->extracurricular->category)
+                            <span>Jenis Ekstra: <strong class="text-emerald-300">{{ $election->extracurricular->category }}</strong></span>
+                        @endif
                         <span>Pembina: <strong class="text-slate-100">{{ $election->extracurricular->teacher_names }}</strong></span>
                     @endif
                     @if($election->starts_at || $election->ends_at)
@@ -680,19 +686,30 @@
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <!-- Calon Ketua / Utama -->
                     <div class="p-4 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-800 space-y-3"
-                         x-data="studentPicker(studentsPicker, 'primary')">
-                        <div class="text-xs font-black uppercase text-indigo-700 dark:text-indigo-300">1. Calon Ketua / Kandidat Utama *</div>
+                         x-data="studentPicker(studentsPicker, 'primary', {{ $isExtraElection ? 'true' : 'false' }})">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="text-xs font-black uppercase text-indigo-700 dark:text-indigo-300">1. Calon Ketua / Kandidat Utama *</div>
+                            @if($isExtraElection)
+                                <label class="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-amber-700 dark:text-amber-300 cursor-pointer">
+                                    <input type="checkbox" x-model="onlyExtraMembers" class="rounded text-amber-500">
+                                    <span>⭐ Khusus Anggota {{ $election->extracurricular->name }}</span>
+                                </label>
+                            @endif
+                        </div>
                         <div class="relative">
                             <input type="text" x-model="search" @focus="open = true" @click.away="open = false"
-                                   placeholder="🔍 Ketik nama atau NISN siswa (dari 798 siswa)..."
+                                   placeholder="🔍 Ketik nama atau NISN siswa{{ $isExtraElection ? ' anggota ' . $election->extracurricular->name : ' (dari 798 siswa)' }}..."
                                    class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
                             <div x-show="open && filtered.length > 0" x-cloak
                                  class="absolute z-30 left-0 right-0 mt-1 max-h-48 overflow-y-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl divide-y divide-slate-100 dark:divide-slate-800">
                                 <template x-for="st in filtered" :key="st.id">
                                     <button type="button" @mousedown.prevent="selectStudent(st)"
-                                            class="w-full text-left px-3 py-2 text-xs hover:bg-indigo-50 dark:hover:bg-indigo-950/60 flex items-center justify-between cursor-pointer">
-                                        <span class="font-bold text-slate-800 dark:text-white" x-text="st.name"></span>
-                                        <span class="text-[10.5px] font-semibold text-indigo-600 dark:text-indigo-300" x-text="st.class"></span>
+                                            class="w-full text-left px-3 py-2 text-xs hover:bg-indigo-50 dark:hover:bg-indigo-950/60 flex items-center justify-between gap-2 cursor-pointer">
+                                        <span class="font-bold text-slate-800 dark:text-white truncate">
+                                            <span x-text="st.name"></span>
+                                            <span x-show="st.is_extra_member" class="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[9.5px] font-black">Anggota</span>
+                                        </span>
+                                        <span class="text-[10.5px] font-semibold text-indigo-600 dark:text-indigo-300 shrink-0" x-text="st.class"></span>
                                     </button>
                                 </template>
                             </div>
@@ -717,7 +734,7 @@
 
                     <!-- Calon Wakil Ketua (Opsional) -->
                     <div class="p-4 rounded-2xl bg-teal-50/50 dark:bg-teal-950/20 border border-teal-200/80 dark:border-teal-800 space-y-3"
-                         x-data="studentPicker(studentsPicker, 'secondary')">
+                         x-data="studentPicker(studentsPicker, 'secondary', {{ $isExtraElection ? 'true' : 'false' }})">
                         <div class="flex items-center justify-between">
                             <div class="text-xs font-black uppercase text-teal-700 dark:text-teal-300">2. Calon Wakil Ketua (Opsional)</div>
                             <button type="button" x-show="studentId || name" @click="clear()" class="text-[10px] font-bold text-rose-500 hover:underline cursor-pointer">Kosongkan</button>
@@ -993,6 +1010,21 @@
                     </div>
                 </div>
 
+                @if($election->category === 'ekstrakurikuler')
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Jenis &amp; Nama Ekstrakurikuler *</label>
+                    <select name="extracurricular_id" required
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white">
+                        <option value="">-- Pilih Ekstrakurikuler --</option>
+                        @foreach($extracurricularsForSettings ?? [] as $exOpt)
+                            <option value="{{ $exOpt->id }}" {{ (int) $election->extracurricular_id === (int) $exOpt->id ? 'selected' : '' }}>
+                                {{ $exOpt->name }} ({{ $exOpt->category }} &bull; {{ $exOpt->students_count ?? 0 }} Anggota DPT)
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                @endif
+
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Cakupan Pemilih Tetap (DPT)</label>
@@ -1211,17 +1243,21 @@
 </div>
 
 <script>
-    function studentPicker(students, prefix) {
+    function studentPicker(students, prefix, onlyMembersDefault = false) {
         return {
             search: '',
             open: false,
             studentId: '',
             name: '',
             className: '',
+            onlyExtraMembers: Boolean(onlyMembersDefault),
             get filtered() {
+                const pool = this.onlyExtraMembers
+                    ? students.filter(s => Boolean(s.is_extra_member))
+                    : students;
                 const q = this.search.trim().toLowerCase();
-                if (!q) return students.slice(0, 20);
-                return students.filter(s =>
+                if (!q) return pool.slice(0, 20);
+                return pool.filter(s =>
                     (s.name && s.name.toLowerCase().includes(q)) ||
                     (s.nisn && String(s.nisn).toLowerCase().includes(q)) ||
                     (s.class && s.class.toLowerCase().includes(q))

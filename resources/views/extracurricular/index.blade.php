@@ -62,6 +62,14 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
                 <span>Kelola Anggota</span>
             </button>
+            @if($extra)
+            <a href="{{ route('elections.index', ['category' => 'ekstrakurikuler', 'create' => 1, 'extracurricular_id' => $extra->id]) }}"
+               class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition flex items-center gap-1.5 shadow-xs shadow-indigo-600/30"
+               title="Buat Pemilihan Ketua Ekstrakurikuler {{ $extra->name }}">
+                <span>🗳️</span>
+                <span>E-Voting Ketua</span>
+            </a>
+            @endif
             @if(Auth::user()->hasAnyRole(['admin', 'super_admin']) || in_array(Auth::user()->role, ['admin', 'super_admin'], true))
             <form action="{{ route('extracurricular.sync_members_dapodik') }}" method="POST" class="inline" onsubmit="return confirm('Sinkronkan seluruh 558 anggota ekstrakurikuler aktif terverifikasi Dapodik ke database?')">
                 @csrf
