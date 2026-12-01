@@ -227,6 +227,7 @@
                         || request()->routeIs('ai.*')
                         || request()->routeIs('raport.*')
                         || request()->routeIs('spmb.*')
+                        || request()->routeIs('elections.*')
                         || request()->routeIs('kiosk.*');
                     $isKurikulumActive = request()->routeIs('lms.*')
                         || request()->routeIs('cbt.*')
@@ -351,6 +352,14 @@
                     <span class="sidebar-label">Al-Qur'an Digital</span>
                 </a>
 
+                <!-- Pemilihan OSIS, MPK & Ekskul -->
+                <a href="{{ route('elections.index') }}" data-tooltip="Pemilihan OSIS & MPK" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('elections.*') ? 'bg-indigo-600 text-white shadow-xs shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                    <svg class="w-4.5 h-4.5 shrink-0 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span class="sidebar-label font-bold text-teal-300">Pemilihan OSIS &amp; MPK</span>
+                </a>
+
                 <!-- Khusus Siswa bertugas Admin Web (adm_web) -->
                 @if($canNav('website_content'))
                 <a href="{{ route('master.website_content') }}" data-tooltip="Kelola Konten Web" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('master.website_content*') ? 'bg-indigo-600 text-white shadow-xs shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
@@ -453,6 +462,18 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                             </svg>
                             <span class="sidebar-label">Raport Digital (AI)</span>
+                        </a>
+                        @endif
+
+                        <!-- Pemilihan OSIS, MPK & Ketua Ekskul -->
+                        @if($canNav('elections'))
+                        <a href="{{ route('elections.index') }}" data-tooltip="Pemilihan OSIS, MPK & Ekskul" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('elections.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <svg class="w-4 h-4 shrink-0 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
+                                </svg>
+                                <span class="sidebar-label truncate">Pemilihan OSIS/MPK/Ekskul</span>
+                            </div>
                         </a>
                         @endif
                     </div>
@@ -1214,6 +1235,14 @@
                     <span>Al-Qur'an Digital</span>
                 </a>
 
+                <!-- Pemilihan OSIS, MPK & Ekskul -->
+                <a href="{{ route('elections.index') }}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('elections.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                    <svg class="w-4.5 h-4.5 shrink-0 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span class="font-bold text-teal-300">Pemilihan OSIS &amp; MPK</span>
+                </a>
+
                 <!-- Khusus Siswa bertugas Admin Web (adm_web) -->
                 @if($canNav('website_content'))
                 <a href="{{ route('master.website_content') }}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('master.website_content*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
@@ -1316,6 +1345,16 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                             </svg>
                             <span>Raport Digital (AI)</span>
+                        </a>
+                        @endif
+
+                        @if($canNav('elections'))
+                        <!-- Pemilihan OSIS, MPK & Ketua Ekskul -->
+                        <a href="{{ route('elections.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('elections.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <svg class="w-4 h-4 shrink-0 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
+                            </svg>
+                            <span>Pemilihan OSIS/MPK/Ekskul</span>
                         </a>
                         @endif
                     </div>

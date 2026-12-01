@@ -29,6 +29,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DigitalRaportController;
 use App\Http\Controllers\DisciplineController;
 use App\Http\Controllers\EarlyLeaveController;
+use App\Http\Controllers\ElectionController;
 use App\Http\Controllers\ExtracurricularAttendanceController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\GuidanceController;
@@ -528,6 +529,28 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/members', [ExtracurricularAttendanceController::class, 'addMember'])->name('members.add');
         Route::put('/{id}/members/{studentId}/role', [ExtracurricularAttendanceController::class, 'updateMemberRole'])->name('members.role');
         Route::delete('/{id}/members/{studentId}', [ExtracurricularAttendanceController::class, 'removeMember'])->name('members.remove');
+    });
+
+    // Modul Pemilihan OSIS, MPK & Ketua Ekstrakurikuler (E-Voting Kesiswaan)
+    Route::prefix('pemilihan')->name('elections.')->group(function () {
+        Route::get('/', [ElectionController::class, 'index'])->name('index');
+        Route::post('/', [ElectionController::class, 'store'])->name('store');
+        Route::post('/starter-pack', [ElectionController::class, 'generateStarterPack'])->name('starter_pack');
+        Route::get('/{election}', [ElectionController::class, 'show'])->name('show');
+        Route::put('/{election}', [ElectionController::class, 'update'])->name('update');
+        Route::patch('/{election}/status', [ElectionController::class, 'updateStatus'])->name('status');
+        Route::delete('/{election}', [ElectionController::class, 'destroy'])->name('destroy');
+        Route::get('/{election}/live-data', [ElectionController::class, 'liveData'])->name('live_data');
+        Route::post('/{election}/vote', [ElectionController::class, 'castVote'])->name('vote');
+        Route::post('/{election}/sync-winner', [ElectionController::class, 'syncWinner'])->name('sync_winner');
+        Route::get('/{election}/bilik-suara', [ElectionController::class, 'booth'])->name('booth');
+        Route::post('/{election}/bilik-suara/lookup', [ElectionController::class, 'boothLookup'])->name('booth.lookup');
+        Route::post('/{election}/bilik-suara/vote', [ElectionController::class, 'boothVote'])->name('booth.vote');
+        Route::get('/{election}/berita-acara', [ElectionController::class, 'printMinutes'])->name('print_minutes');
+        Route::get('/{election}/dpt/print', [ElectionController::class, 'printDpt'])->name('print_dpt');
+        Route::post('/{election}/candidates', [ElectionController::class, 'storeCandidate'])->name('candidates.store');
+        Route::put('/{election}/candidates/{candidate}', [ElectionController::class, 'updateCandidate'])->name('candidates.update');
+        Route::delete('/{election}/candidates/{candidate}', [ElectionController::class, 'destroyCandidate'])->name('candidates.destroy');
     });
 
     // Modul Buku Kontrol Digital Setoran Hafalan Al-Qur'an (Tahfidz Juz 30)

@@ -93,6 +93,13 @@ class RolePermissionMatrix
                 'pembina_ekstra', 'sekretaris_ekstra', 'siswa',
             ],
 
+            'elections' => [
+                'super_admin', 'admin', 'kepala_sekolah',
+                'wakasek_kesiswaan', 'kesiswaan', 'ta_kesiswaan',
+                'pembina_ekstra', 'wali_kelas', 'guru',
+                'siswa', 'sekretaris_kelas', 'sekretaris_ekstra', 'adm_web',
+            ],
+
             'discipline' => [
                 'super_admin', 'admin', 'kepala_sekolah',
                 'wakasek_kesiswaan', 'kesiswaan',

@@ -363,6 +363,34 @@
             </div>
         </a>
 
+        <!-- ================= KESISWAAN: PEMILIHAN OSIS, MPK & EKSKUL ================= -->
+        <a href="{{ route('elections.index') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-teal-50/50 dark:bg-teal-950/25 border border-teal-200/80 dark:border-teal-900/60 hover:border-teal-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
+            <div>
+                <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
+                    <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center font-bold text-base sm:text-lg group-hover:scale-110 transition shrink-0">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                    </div>
+                    <span class="px-1.5 sm:px-2 py-0.5 rounded-full text-[8.5px] sm:text-[10px] font-extrabold bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300 shrink-0 whitespace-nowrap">
+                        E-VOTING
+                    </span>
+                </div>
+                <div>
+                    <h4 class="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition truncate">
+                        Pemilihan OSIS, MPK &amp; Ekskul
+                    </h4>
+                    <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 line-clamp-1 sm:line-clamp-2">
+                        E-Voting OSIS, MPK, Ketua Ekskul &amp; TPS
+                    </p>
+                </div>
+            </div>
+            <div class="mt-2.5 sm:mt-3 pt-2 sm:pt-2.5 border-t border-teal-200/60 dark:border-teal-900/40 flex items-center justify-between text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">
+                <span class="font-semibold text-teal-600 dark:text-teal-400 truncate">Demokrasi</span>
+                <span class="font-bold text-teal-600 dark:text-teal-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Buka →</span>
+            </div>
+        </a>
+
         <!-- ================= BIMBINGAN KONSELING 360° ================= -->
         <a href="{{ route('bk.dashboard') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-pink-50/40 dark:bg-pink-950/20 border border-pink-200/80 dark:border-pink-900/60 hover:border-pink-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
             <div>

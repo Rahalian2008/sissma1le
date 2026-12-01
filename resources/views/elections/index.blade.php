@@ -1,0 +1,484 @@
+@extends('layouts.app')
+
+@section('title', 'Pemilihan OSIS, MPK & Ketua Ekstrakurikuler')
+
+@section('content')
+<div class="max-w-7xl 2xl:max-w-[1600px] mx-auto space-y-5 sm:space-y-6"
+     x-data="{
+        openCreateModal: false,
+        category: '{{ old('category', 'osis') }}',
+        voterScope: '{{ old('voter_scope', 'all_students') }}',
+        selectedExtraId: '{{ old('extracurricular_id', '') }}',
+        titleText: '{{ old('title', '') }}',
+        onCategoryChange() {
+            if (this.category === 'ekstrakurikuler') {
+                this.voterScope = 'extracurricular_members';
+            } else {
+                this.voterScope = 'all_students';
+                this.selectedExtraId = '';
+            }
+        }
+     }">
+
+    <!-- 1. HERO HEADER E-VOTING KESISWAAN -->
+    <div class="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-5 sm:p-7 lg:p-8 text-white shadow-xl border border-slate-800">
+        <div class="absolute -right-12 -top-12 w-64 h-64 rounded-full bg-indigo-500/15 blur-3xl pointer-events-none"></div>
+        <div class="absolute -left-12 -bottom-12 w-64 h-64 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none"></div>
+
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div class="space-y-2 max-w-2xl">
+                <div class="inline-flex flex-wrap items-center gap-2">
+                    <span class="px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        LUBER &bull; JURDIL &bull; REAL-TIME
+                    </span>
+                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/10 text-indigo-200 border border-white/10">
+                        Kesiswaan SMAN 1 Lengkong
+                    </span>
+                </div>
+                <h1 class="text-xl sm:text-3xl font-black tracking-tight text-white">
+                    E-Voting Pemilihan OSIS, MPK &amp; Ketua Ekstrakurikuler
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    Sistem pemungutan suara elektronik terintegrasi Daftar Pemilih Tetap ({{ number_format($allStats['total_dpt_school']) }} siswa aktif) dan keanggotaan 15 ekstrakurikuler resmi. Menjamin asas Langsung, Umum, Bebas, Rahasia, Jujur, dan Adil dengan validasi anti-duplikasi suara.
+                </p>
+            </div>
+
+            @if($canManageAny)
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                @if($isFullManager)
+                <form action="{{ route('elections.starter_pack') }}" method="POST" class="inline"
+                      onsubmit="return confirm('Siapkan template otomatis Pemilihan OSIS, MPK, dan seluruh 15 Ekstrakurikuler (status Draf Persiapan)?')">
+                    @csrf
+                    <input type="hidden" name="include_all_extras" value="1">
+                    <button type="submit"
+                            class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 font-bold text-xs sm:text-sm transition flex items-center gap-2 cursor-pointer backdrop-blur-xs">
+                        <span>⚡</span>
+                        <span>Siapkan Paket Lengkap</span>
+                    </button>
+                </form>
+                @endif
+
+                <button type="button" @click="openCreateModal = true"
+                        class="px-4 sm:px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition flex items-center gap-2 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>Buat Pemilihan Baru</span>
+                </button>
+            </div>
+            @endif
+        </div>
+
+        <!-- 4 KPI Stats Cards -->
+        <div class="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-6 pt-5 border-t border-white/10">
+            <div class="bg-white/5 backdrop-blur-xs rounded-2xl p-3.5 border border-white/10">
+                <div class="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider">Total Agenda Pemilihan</div>
+                <div class="text-2xl sm:text-3xl font-black text-white mt-1 tabular-nums">{{ $allStats['total_elections'] }}</div>
+                <div class="text-[11px] text-indigo-300 mt-0.5">OSIS ({{ $allStats['osis_count'] }}) &bull; MPK ({{ $allStats['mpk_count'] }}) &bull; Ekskul ({{ $allStats['ekstra_count'] }})</div>
+            </div>
+
+            <div class="bg-white/5 backdrop-blur-xs rounded-2xl p-3.5 border border-white/10">
+                <div class="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider">Pemilihan Berlangsung</div>
+                <div class="text-2xl sm:text-3xl font-black text-emerald-400 mt-1 tabular-nums">{{ $allStats['active_elections'] }}</div>
+                <div class="text-[11px] text-emerald-200/80 mt-0.5">Status Live Voting Aktif</div>
+            </div>
+
+            <div class="bg-white/5 backdrop-blur-xs rounded-2xl p-3.5 border border-white/10">
+                <div class="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider">DPT Sekolah Aktif</div>
+                <div class="text-2xl sm:text-3xl font-black text-sky-300 mt-1 tabular-nums">{{ number_format($allStats['total_dpt_school']) }}</div>
+                <div class="text-[11px] text-slate-300 mt-0.5">Peserta Didik Terverifikasi (22 Rombel)</div>
+            </div>
+
+            <div class="bg-white/5 backdrop-blur-xs rounded-2xl p-3.5 border border-white/10">
+                <div class="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider">Total Suara Masuk</div>
+                <div class="text-2xl sm:text-3xl font-black text-amber-300 mt-1 tabular-nums">{{ number_format($allStats['total_votes_cast']) }}</div>
+                <div class="text-[11px] text-slate-300 mt-0.5">Terenkripsi &amp; Bebas Duplikasi</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. STUDENT BALLOT CALL-TO-ACTION ALERT -->
+    @if($student)
+        @if($pendingStudentBallots > 0)
+            <div class="rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/60 dark:to-teal-950/50 border border-emerald-300 dark:border-emerald-700 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                <div class="flex items-start sm:items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-xl shrink-0 shadow-md shadow-emerald-600/30 animate-bounce">
+                        🗳️
+                    </div>
+                    <div>
+                        <h3 class="text-sm sm:text-base font-black text-emerald-950 dark:text-emerald-100">
+                            Ada {{ $pendingStudentBallots }} Pemilihan Menunggu Suara Anda!
+                        </h3>
+                        <p class="text-xs text-emerald-800 dark:text-emerald-300 mt-0.5">
+                            Halo <strong>{{ $student->name }}</strong> ({{ $student->schoolClass?->name ?? $student->current_rombel }}), gunakan hak pilih Anda sekarang sebelum waktu pemungutan suara berakhir.
+                        </p>
+                    </div>
+                </div>
+                <span class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold self-start sm:self-center shrink-0">
+                    Pilih Kartu di Bawah ↓
+                </span>
+            </div>
+        @else
+            <div class="rounded-2xl bg-slate-100/80 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-lg shrink-0">✓</div>
+                <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                    Halo <strong>{{ $student->name }}</strong> ({{ $student->schoolClass?->name ?? $student->current_rombel }}). Tidak ada surat suara tertunda untuk Anda saat ini.
+                </p>
+            </div>
+        @endif
+    @endif
+
+    <!-- 3. FILTER KATEGORI & STATUS -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs">
+        <div class="flex flex-wrap items-center gap-1.5">
+            @php
+                $categoryTabs = [
+                    'all' => ['label' => 'Semua Kategori', 'icon' => '🌐'],
+                    'osis' => ['label' => 'Pemilihan OSIS', 'icon' => '🏛️'],
+                    'mpk' => ['label' => 'Pemilihan MPK', 'icon' => '⚖️'],
+                    'ekstrakurikuler' => ['label' => 'Ketua Ekstrakurikuler', 'icon' => '🏆'],
+                ];
+            @endphp
+            @foreach($categoryTabs as $key => $tab)
+                <a href="{{ route('elections.index', ['category' => $key, 'status' => $statusFilter]) }}"
+                   class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 {{ $categoryFilter === $key ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700' }}">
+                    <span>{{ $tab['icon'] }}</span>
+                    <span>{{ $tab['label'] }}</span>
+                </a>
+            @endforeach
+        </div>
+
+        <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold text-slate-400 uppercase">Status:</span>
+            @php
+                $statusPills = [
+                    'all' => 'Semua',
+                    'active' => 'Live Voting',
+                    'draft' => 'Draf',
+                    'closed' => 'Selesai',
+                ];
+            @endphp
+            <div class="flex flex-wrap items-center gap-1">
+                @foreach($statusPills as $sKey => $sLabel)
+                    <a href="{{ route('elections.index', ['category' => $categoryFilter, 'status' => $sKey]) }}"
+                       class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition {{ $statusFilter === $sKey ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900' : 'bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700' }}">
+                        {{ $sLabel }}
+                    </a>
+                @endforeach
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. DAFTAR AGENDA PEMILIHAN -->
+    @if($elections->isEmpty())
+        <div class="bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 p-10 sm:p-14 text-center space-y-4">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-3xl">
+                🗳️
+            </div>
+            <div class="max-w-md mx-auto">
+                <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">Belum Ada Agenda Pemilihan</h3>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+                    @if($canManageAny)
+                        Klik <strong>"Buat Pemilihan Baru"</strong> atau gunakan <strong>"Siapkan Paket Lengkap"</strong> untuk membuat agenda pemilihan OSIS, MPK, dan Ketua Ekstrakurikuler secara instan.
+                    @else
+                        Panitia Kesiswaan belum menerbitkan agenda pemilihan untuk kategori ini. Silakan periksa kembali secara berkala.
+                    @endif
+                </p>
+            </div>
+            @if($canManageAny)
+                <div class="flex flex-wrap justify-center gap-3 pt-2">
+                    <button type="button" @click="openCreateModal = true"
+                            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm transition shadow-md cursor-pointer">
+                        + Buat Pemilihan Pertama
+                    </button>
+                </div>
+            @endif
+        </div>
+    @else
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+            @foreach($elections as $election)
+                @php
+                    $effectiveState = $election->getEffectiveState();
+                    $canManageThis = Auth::user() ? app(\App\Services\ElectionService::class)->canUserManageElection(Auth::user(), $election) : false;
+
+                    $catBadge = match ($election->category) {
+                        'osis' => ['bg' => 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800', 'icon' => '🏛️', 'label' => 'OSIS'],
+                        'mpk' => ['bg' => 'bg-teal-100 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300 border-teal-200 dark:border-teal-800', 'icon' => '⚖️', 'label' => 'MPK'],
+                        default => ['bg' => 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border-amber-200 dark:border-amber-800', 'icon' => '🏆', 'label' => 'EKSTRAKURIKULER'],
+                    };
+
+                    $stateBadge = match ($effectiveState) {
+                        'live' => ['class' => 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30', 'dot' => 'bg-emerald-500 animate-pulse', 'text' => 'LIVE VOTING'],
+                        'scheduled' => ['class' => 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30', 'dot' => 'bg-sky-500', 'text' => 'TERJADWAL'],
+                        'ended' => ['class' => 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30', 'dot' => 'bg-amber-500', 'text' => 'WAKTU HABIS'],
+                        'paused' => ['class' => 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30', 'dot' => 'bg-rose-500', 'text' => 'DIJEDA'],
+                        'closed' => ['class' => 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-700', 'dot' => 'bg-slate-500', 'text' => 'SELESAI'],
+                        default => ['class' => 'bg-slate-100 text-slate-600 dark:bg-slate-800/80 dark:text-slate-400 border-slate-200 dark:border-slate-700', 'dot' => 'bg-slate-400', 'text' => 'DRAF'],
+                    };
+                @endphp
+
+                <div class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500/60 shadow-xs hover:shadow-xl transition-all duration-200 flex flex-col justify-between overflow-hidden">
+                    <div class="p-5 space-y-4">
+                        <!-- Top Badges Row -->
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black border {{ $catBadge['bg'] }}">
+                                <span>{{ $catBadge['icon'] }}</span>
+                                <span>{{ $catBadge['label'] }}</span>
+                            </span>
+
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold border {{ $stateBadge['class'] }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ $stateBadge['dot'] }}"></span>
+                                <span>{{ $stateBadge['text'] }}</span>
+                            </span>
+                        </div>
+
+                        <!-- Title & Meta -->
+                        <div>
+                            <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition leading-snug">
+                                {{ $election->title }}
+                            </h3>
+                            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
+                                <span class="font-semibold text-slate-700 dark:text-slate-300">Periode {{ $election->period_label }}</span>
+                                @if($election->extracurricular)
+                                    <span>&bull;</span>
+                                    <span class="font-bold text-amber-600 dark:text-amber-400">{{ $election->extracurricular->name }}</span>
+                                @endif
+                                <span>&bull;</span>
+                                <span>{{ $election->scope_label }}</span>
+                            </div>
+                        </div>
+
+                        <!-- Candidate Preview Strip -->
+                        <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                            <div class="flex items-center -space-x-2 overflow-hidden">
+                                @forelse($election->candidates->take(4) as $cand)
+                                    @if($cand->photo_url)
+                                        <img src="{{ $cand->photo_url }}" alt="{{ $cand->display_name }}" class="inline-block h-9 w-9 rounded-full ring-2 ring-white dark:ring-slate-900 object-cover">
+                                    @else
+                                        <div class="inline-flex h-9 w-9 rounded-full ring-2 ring-white dark:ring-slate-900 bg-gradient-to-br from-indigo-500 to-teal-500 text-white items-center justify-center font-black text-xs">
+                                            {{ $cand->formatted_number }}
+                                        </div>
+                                    @endif
+                                @empty
+                                    <span class="text-xs italic text-slate-400">Belum ada kandidat</span>
+                                @endforelse
+                            </div>
+                            <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                                {{ $election->candidates_count }} Kandidat
+                            </span>
+                        </div>
+
+                        <!-- Turnout Progress -->
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-semibold text-slate-500 dark:text-slate-400">Partisipasi DPT</span>
+                                <span class="font-black text-slate-900 dark:text-white tabular-nums">
+                                    {{ number_format($election->participations_count) }} / {{ number_format($election->dpt_count) }}
+                                    <span class="text-indigo-600 dark:text-indigo-400">({{ $election->turnout_pct }}%)</span>
+                                </span>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                                <div class="h-full rounded-full bg-gradient-to-r from-indigo-500 via-teal-500 to-emerald-500 transition-all duration-500"
+                                     style="width: {{ min(100, $election->turnout_pct) }}%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Winner Banner or Student Vote Status -->
+                        @if($election->winnerCandidate)
+                            <div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex items-center gap-2 text-xs">
+                                <span class="text-base">👑</span>
+                                <div class="min-w-0">
+                                    <div class="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">Terpilih Resmi</div>
+                                    <div class="font-black text-slate-900 dark:text-white truncate">{{ $election->winnerCandidate->display_name }}</div>
+                                </div>
+                            </div>
+                        @elseif($student && $election->student_has_voted)
+                            <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between gap-2 text-xs">
+                                <span class="font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                                    <span>✓</span> Sudah Memilih
+                                </span>
+                                <span class="font-mono text-[10px] font-bold text-emerald-800 dark:text-emerald-200 bg-emerald-100 dark:bg-emerald-900 px-2 py-0.5 rounded">
+                                    {{ $election->student_participation?->receipt_code }}
+                                </span>
+                            </div>
+                        @elseif($student && $election->student_can_vote_now)
+                            <div class="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-xs">
+                                <span class="font-extrabold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-indigo-500 animate-ping"></span>
+                                    Hak Pilih Anda Tersedia!
+                                </span>
+                            </div>
+                        @endif
+                    </div>
+
+                    <!-- Card Action Footer -->
+                    <div class="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                        @if($student && $election->student_can_vote_now)
+                            <a href="{{ route('elections.show', ['election' => $election, 'tab' => 'ballot']) }}"
+                               class="flex-1 text-center px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs shadow-sm transition">
+                                🗳️ Masuk Bilik Suara
+                            </a>
+                        @else
+                            <a href="{{ route('elections.show', $election) }}"
+                               class="flex-1 text-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-xs transition">
+                                {{ $canManageThis ? '⚙️ Kelola & Quick Count' : '👁️ Lihat Pemilihan' }}
+                            </a>
+                        @endif
+
+                        @if($canManageThis)
+                            <div class="flex items-center gap-1.5">
+                                @if($election->enable_booth_mode)
+                                <a href="{{ route('elections.booth', $election) }}"
+                                   title="Buka Mode Bilik Suara TPS (Scan RFID / NISN)"
+                                   class="p-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/60 dark:hover:bg-amber-900 text-amber-800 dark:text-amber-300 transition text-xs font-bold">
+                                    🖥️ TPS
+                                </a>
+                                @endif
+                                <a href="{{ route('elections.print_minutes', $election) }}" target="_blank"
+                                   title="Cetak Berita Acara Pemilihan"
+                                   class="p-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition text-xs font-bold">
+                                    🖨️
+                                </a>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    @endif
+
+    <!-- MODAL BUAT PEMILIHAN BARU -->
+    @if($canManageAny)
+    <div x-show="openCreateModal" x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs"
+         @keydown.escape.window="openCreateModal = false">
+        <div @click.away="openCreateModal = false"
+             class="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-6 py-4 bg-gradient-to-r from-indigo-600 to-teal-600 text-white flex items-center justify-between shrink-0">
+                <div>
+                    <h3 class="text-base sm:text-lg font-black">Buat Agenda Pemilihan Baru</h3>
+                    <p class="text-[11px] text-indigo-100">OSIS, MPK, atau Ketua Ekstrakurikuler SMAN 1 Lengkong</p>
+                </div>
+                <button type="button" @click="openCreateModal = false" class="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer">✕</button>
+            </div>
+
+            <form action="{{ route('elections.store') }}" method="POST" class="p-6 space-y-4 overflow-y-auto">
+                @csrf
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kategori Pemilihan *</label>
+                        <select name="category" x-model="category" @change="onCategoryChange()"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                            @if($isFullManager)
+                                <option value="osis">🏛️ Pemilihan OSIS</option>
+                                <option value="mpk">⚖️ Pemilihan MPK</option>
+                            @endif
+                            <option value="ekstrakurikuler">🏆 Pemilihan Ketua Ekstrakurikuler</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Periode Kepengurusan *</label>
+                        <input type="text" name="period_label" value="{{ old('period_label', '2026/2027') }}" required
+                               placeholder="Contoh: 2026/2027"
+                               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <!-- Pilihan Ekstrakurikuler jika kategori = ekstrakurikuler -->
+                <div x-show="category === 'ekstrakurikuler'" x-cloak>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Ekstrakurikuler *</label>
+                    <select name="extracurricular_id" x-model="selectedExtraId"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="">-- Pilih Ekstrakurikuler --</option>
+                        @foreach($extracurriculars as $ekskul)
+                            <option value="{{ $ekskul->id }}">{{ $ekskul->name }} ({{ $ekskul->category }})</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Judul Pemilihan *</label>
+                    <input type="text" name="title" x-model="titleText" required
+                           placeholder="Contoh: Pemilihan Ketua & Wakil Ketua OSIS Periode 2026/2027"
+                           class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Cakupan Pemilih Tetap (DPT) *</label>
+                        <select name="voter_scope" x-model="voterScope"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="all_students">Seluruh Siswa Aktif ({{ $allStats['total_dpt_school'] }} Siswa)</option>
+                            <option value="extracurricular_members">Khusus Anggota Ekstrakurikuler Terdaftar</option>
+                            <option value="grade_x">Khusus Siswa Kelas X</option>
+                            <option value="grade_xi">Khusus Siswa Kelas XI</option>
+                            <option value="grade_xii">Khusus Siswa Kelas XII</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Status Awal</label>
+                        <select name="status"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="draft">📝 Draf Persiapan (Input Kandidat Dulu)</option>
+                            <option value="active">🟢 Langsung Aktif (Terjadwal)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Jadwal Mulai (WIB - Opsional)</label>
+                        <input type="datetime-local" name="starts_at" value="{{ old('starts_at') }}"
+                               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Jadwal Selesai (WIB - Opsional)</label>
+                        <input type="datetime-local" name="ends_at" value="{{ old('ends_at') }}"
+                               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Deskripsi / Ketentuan Pemilihan</label>
+                    <textarea name="description" rows="2" placeholder="Catatan singkat pelaksanaan atau aturan pemungutan suara..."
+                              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">{{ old('description') }}</textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                        <input type="checkbox" name="allow_public_quick_count" value="1" checked class="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500">
+                        <div>
+                            <div class="text-xs font-bold text-slate-800 dark:text-white">Tampilkan Live Quick Count Publik</div>
+                            <div class="text-[10.5px] text-slate-500 dark:text-slate-400">Jika dimatikan, suara dirahasiakan sampai pemilu ditutup.</div>
+                        </div>
+                    </label>
+
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                        <input type="checkbox" name="enable_booth_mode" value="1" checked class="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500">
+                        <div>
+                            <div class="text-xs font-bold text-slate-800 dark:text-white">Aktifkan Mode Bilik TPS</div>
+                            <div class="text-[10.5px] text-slate-500 dark:text-slate-400">Siswa dapat mencoblos lewat scan RFID / NISN di bilik TPS sekolah.</div>
+                        </div>
+                    </label>
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" @click="openCreateModal = false"
+                            class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit"
+                            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs shadow-md shadow-indigo-600/25 cursor-pointer">
+                        Simpan &amp; Lanjut Tambah Kandidat →
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    @endif
+</div>
+@endsection

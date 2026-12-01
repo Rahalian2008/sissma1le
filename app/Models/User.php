@@ -659,6 +659,17 @@ class User extends Authenticatable
         return $this->hasAnyRole(['admin', 'super_admin', 'pembina_ekstra', 'kesiswaan', 'wakasek_kesiswaan']);
     }
 
+    public function canManageElections(): bool
+    {
+        return $this->hasAnyRole([
+            'admin', 'super_admin', 'kepala_sekolah',
+            'wakasek_kesiswaan', 'kesiswaan', 'ta_kesiswaan', 'pembina_ekstra',
+        ]) || in_array($this->role, [
+            'admin', 'super_admin', 'kepala_sekolah',
+            'wakasek_kesiswaan', 'kesiswaan', 'ta_kesiswaan', 'pembina_ekstra',
+        ], true);
+    }
+
     public function isExtracurricularSecretary(): bool
     {
         return $this->hasAnyRole(['sekretaris_ekstra', 'sekretaris_kelas', 'admin', 'super_admin']);
