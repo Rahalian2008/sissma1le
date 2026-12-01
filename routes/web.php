@@ -40,6 +40,7 @@ use App\Http\Controllers\LmsController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PortfolioController;
+use App\Http\Controllers\PublicElectionController;
 use App\Http\Controllers\PublicPortalController;
 use App\Http\Controllers\QuranDigitalController;
 use App\Http\Controllers\QuranTahfidzController;
@@ -86,6 +87,12 @@ Route::get('/portal', [PublicPortalController::class, 'portalSelection'])->name(
 // Portal Orang Tua Publik (Tanpa Perlu Login - Cukup Masukkan NISN Siswa)
 Route::match(['get', 'post'], '/portal-ortu', [PublicPortalController::class, 'index'])->name('parent.portal');
 Route::get('/portal-ortu/raport/{student}', [PublicPortalController::class, 'printRaport'])->name('parent.portal.raport');
+
+// Monitor Real-Time & Bilik Suara Publik E-Voting (Tanpa Login - Layar Banyak Orang & Bilik NISN/NIP/RFID)
+Route::get('/pemilihan-monitor/{election}/data', [PublicElectionController::class, 'monitorData'])->name('public.elections.monitor.data');
+Route::get('/pemilihan-monitor/{election?}', [PublicElectionController::class, 'monitor'])->name('public.elections.monitor');
+Route::post('/bilik-suara/{election}/coblos', [PublicElectionController::class, 'publicBoothVote'])->name('public.elections.booth.vote');
+Route::match(['get', 'post'], '/bilik-suara/{election?}', [PublicElectionController::class, 'publicBooth'])->name('public.elections.booth');
 
 // Buku Tamu Kiosk Perpustakaan Mandiri (Tanpa Perlu Login - Masukkan NISN Siswa / NIP Guru-Tendik / Tamu Umum)
 Route::get('/perpustakaan/buku-tamu', [LibraryController::class, 'guestBook'])->name('library.guest_book.index');

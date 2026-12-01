@@ -1,0 +1,241 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Election;
+use App\Models\ElectionCandidate;
+use App\Models\SchoolIdentity;
+use App\Models\SchoolSetting;
+use App\Models\Student;
+use App\Models\Teacher;
+use App\Services\ElectionService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class PublicElectionController extends Controller
+{
+    public function __construct(
+        protected ElectionService $electionService
+    ) {}
+
+    /**
+     * Layar Monitor Real-Time Publik (Dapat Dilihat Banyak Orang di TV / Proyektor Aula / Web Tanpa Login).
+     */
+    public function monitor(Request $request, ?Election $election = null): View
+    {
+        $elections = Election::with(['extracurricular', 'winnerCandidate'])
+            ->orderByRaw("CASE WHEN status = 'active' THEN 0 WHEN status = 'closed' THEN 1 WHEN status = 'paused' THEN 2 ELSE 3 END")
+            ->latest('id')
+            ->get();
+
+        $selectedElection = $election;
+        if (! $selectedElection) {
+            $requestedId = $request->query('election_id');
+            if ($requestedId) {
+                $selectedElection = $elections->firstWhere('id', (int) $requestedId);
+            }
+        }
+        if (! $selectedElection) {
+            $selectedElection = $elections->first();
+        }
+
+        if ($selectedElection) {
+            $selectedElection->load([
+                'extracurricular.teacher',
+                'winnerCandidate',
+                'candidates' => fn ($q) => $q->orderBy('candidate_number'),
+            ]);
+        }
+
+        $analytics = $selectedElection ? $this->electionService->getAnalytics($selectedElection) : null;
+        $school = SchoolIdentity::current();
+        $schoolName = SchoolSetting::get('school_name', $school->name);
+
+        $canShowCandidateTally = $selectedElection
+            ? ($selectedElection->allow_public_quick_count || $selectedElection->status === Election::STATUS_CLOSED)
+            : false;
+
+        return view('elections.monitor', compact(
+            'elections',
+            'selectedElection',
+            'analytics',
+            'school',
+            'schoolName',
+            'canShowCandidateTally'
+        ));
+    }
+
+    /**
+     * Endpoint JSON Polling Real-Time untuk Monitor Publik (Auto-refresh per 4 detik).
+     */
+    public function monitorData(Election $election): JsonResponse
+    {
+        $analytics = $this->electionService->getAnalytics($election);
+        $canShowTally = $election->allow_public_quick_count || $election->status === Election::STATUS_CLOSED;
+
+        if (! $canShowTally) {
+            return response()->json([
+                'public_hidden' => true,
+                'effective_state' => $election->getEffectiveState(),
+                'status_label' => $election->status_label,
+                'include_ptk' => $analytics['include_ptk'],
+                'dpt_count' => $analytics['dpt_count'],
+                'student_dpt_count' => $analytics['student_dpt_count'],
+                'ptk_dpt_count' => $analytics['ptk_dpt_count'],
+                'participations_count' => $analytics['participations_count'],
+                'student_voted_count' => $analytics['student_voted_count'],
+                'ptk_voted_count' => $analytics['ptk_voted_count'],
+                'student_turnout_pct' => $analytics['student_turnout_pct'],
+                'ptk_turnout_pct' => $analytics['ptk_turnout_pct'],
+                'remaining_voters' => $analytics['remaining_voters'],
+                'turnout_pct' => $analytics['turnout_pct'],
+                'integrity_verified' => $analytics['integrity_verified'],
+                'level_breakdown' => $analytics['level_breakdown'],
+                'class_breakdown' => $analytics['class_breakdown'],
+                'voter_group_breakdown' => $analytics['voter_group_breakdown'],
+                'gender_breakdown' => $analytics['gender_breakdown'],
+                'method_breakdown' => $analytics['method_breakdown'],
+                'updated_at' => $analytics['updated_at'],
+            ]);
+        }
+
+        return response()->json(array_merge($analytics, [
+            'public_hidden' => false,
+            'effective_state' => $election->getEffectiveState(),
+            'status_label' => $election->status_label,
+        ]));
+    }
+
+    /**
+     * Bilik Suara Publik Bergaya Portal Orang Tua (Tanpa Login - Cukup Masukkan NISN Siswa atau NIP Kepala Sekolah/Guru/TU).
+     */
+    public function publicBooth(Request $request, ?Election $election = null): View
+    {
+        $identifier = trim((string) ($request->input('nisn') ?? $request->input('identifier') ?? ''));
+        $school = SchoolIdentity::current();
+        $schoolName = SchoolSetting::get('school_name', $school->name);
+
+        $voter = null;
+        $voterType = null;
+        $errorMessage = null;
+        $ballots = collect();
+
+        if ($identifier !== '') {
+            $resolved = $this->electionService->resolveAnyBoothVoter($identifier);
+
+            if (! $resolved) {
+                $errorMessage = "Data pemilih dengan NISN / NIP / RFID \"{$identifier}\" tidak ditemukan pada database aktif SMAN 1 Lengkong. Pastikan nomor yang dimasukkan sudah benar.";
+            } else {
+                $voterType = $resolved['type'];
+                $voter = $voterType === 'student' ? $resolved['student'] : $resolved['teacher'];
+
+                $electionsQuery = Election::with([
+                    'extracurricular',
+                    'candidates' => fn ($q) => $q->orderBy('candidate_number'),
+                ])
+                    ->where('enable_booth_mode', true)
+                    ->where('status', Election::STATUS_ACTIVE)
+                    ->orderByRaw("CASE WHEN category = 'osis' THEN 0 WHEN category = 'mpk' THEN 1 ELSE 2 END")
+                    ->orderBy('id');
+
+                if ($election) {
+                    $electionsQuery->where('id', $election->id);
+                }
+
+                $candidateElections = $electionsQuery->get();
+
+                $ballots = $candidateElections->map(function (Election $el) use ($voterType, $voter, $resolved) {
+                    if ($voterType === 'student') {
+                        $status = $this->electionService->evaluateVoterStatus($el, $voter);
+                        $inScope = $this->electionService->isStudentInScope($el, $voter);
+                    } else {
+                        $status = $this->electionService->evaluatePtkVoterStatus($el, $voter, $resolved['user'] ?? null);
+                        $inScope = (bool) $el->include_ptk;
+                    }
+
+                    return [
+                        'election' => $el,
+                        'status' => $status,
+                        'in_scope' => $inScope,
+                    ];
+                })->filter(fn ($item) => $item['in_scope'] || $item['status']['has_voted'] || $election !== null)->values();
+            }
+        }
+
+        $activeMonitorElection = $election ?? Election::where('status', Election::STATUS_ACTIVE)->first() ?? Election::first();
+
+        return view('elections.public_booth', compact(
+            'identifier',
+            'school',
+            'schoolName',
+            'election',
+            'voter',
+            'voterType',
+            'errorMessage',
+            'ballots',
+            'activeMonitorElection'
+        ));
+    }
+
+    /**
+     * Proses Simpan Suara dari Bilik Suara Publik (Tanpa Login - Menggunakan NISN / NIP / RFID).
+     */
+    public function publicBoothVote(Request $request, Election $election): RedirectResponse
+    {
+        if (! $election->enable_booth_mode) {
+            return redirect()
+                ->route('public.elections.booth')
+                ->with('error', 'Mode Bilik Suara tidak aktif pada pemilihan ini.');
+        }
+
+        $validated = $request->validate([
+            'identifier' => ['required', 'string', 'max:100'],
+            'voter_type' => ['required', Rule::in(['student', 'ptk'])],
+            'voter_id' => ['required', 'integer'],
+            'candidate_id' => ['required', 'integer', 'exists:election_candidates,id'],
+            'cast_method' => ['nullable', Rule::in(['booth_rfid', 'booth_nisn', 'booth_nip'])],
+        ]);
+
+        $candidate = ElectionCandidate::where('election_id', $election->id)->findOrFail($validated['candidate_id']);
+        $identifier = trim($validated['identifier']);
+
+        try {
+            if ($validated['voter_type'] === 'ptk') {
+                $teacher = Teacher::with('user')->where('is_active', true)->findOrFail($validated['voter_id']);
+                $participation = $this->electionService->castPtkVote(
+                    $election,
+                    $candidate,
+                    $teacher,
+                    $teacher->user,
+                    $validated['cast_method'] ?? 'booth_nip',
+                    $request->ip()
+                );
+                $voterName = $teacher->name;
+            } else {
+                $student = Student::with('schoolClass')->where('is_active', true)->findOrFail($validated['voter_id']);
+                $method = (! empty($student->rfid_uid) && $identifier === trim($student->rfid_uid)) ? 'booth_rfid' : 'booth_nisn';
+                $participation = $this->electionService->castVote(
+                    $election,
+                    $candidate,
+                    $student,
+                    $validated['cast_method'] ?? $method,
+                    null,
+                    $request->ip()
+                );
+                $voterName = $student->name;
+            }
+
+            return redirect()
+                ->route('public.elections.booth', ['nisn' => $identifier])
+                ->with('success', "Terima kasih {$voterName}! Suara Anda pada {$election->title} telah sah tercatat. Kode Bukti: {$participation->receipt_code}");
+        } catch (ValidationException $e) {
+            return redirect()
+                ->route('public.elections.booth', ['nisn' => $identifier])
+                ->with('error', collect($e->errors())->flatten()->first() ?: 'Gagal menyimpan suara.');
+        }
+    }
+}

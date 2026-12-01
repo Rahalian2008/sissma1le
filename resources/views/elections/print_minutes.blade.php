@@ -138,9 +138,19 @@
             </thead>
             <tbody>
                 <tr class="text-center">
-                    <td><strong>{{ number_format($analytics['dpt_count']) }}</strong> Siswa</td>
-                    <td><strong>{{ number_format($analytics['participations_count']) }}</strong> Suara</td>
-                    <td><strong>{{ number_format($analytics['remaining_voters']) }}</strong> Siswa</td>
+                    <td>
+                        <strong>{{ number_format($analytics['dpt_count']) }}</strong> Pemilih
+                        @if($election->include_ptk)
+                            <div style="font-size:8.5pt; color:#475569;">({{ number_format($analytics['student_dpt_count'] ?? 0) }} Siswa + {{ number_format($analytics['ptk_dpt_count'] ?? 0) }} Kepsek/Guru/TU)</div>
+                        @endif
+                    </td>
+                    <td>
+                        <strong>{{ number_format($analytics['participations_count']) }}</strong> Suara
+                        @if($election->include_ptk)
+                            <div style="font-size:8.5pt; color:#475569;">({{ number_format($analytics['student_voted_count'] ?? 0) }} Siswa + {{ number_format($analytics['ptk_voted_count'] ?? 0) }} GTK)</div>
+                        @endif
+                    </td>
+                    <td><strong>{{ number_format($analytics['remaining_voters']) }}</strong> Pemilih</td>
                     <td><strong>{{ $analytics['turnout_pct'] }}%</strong></td>
                     <td><strong>{{ $analytics['integrity_verified'] ? 'SAH & TERVERIFIKASI' : 'PERLU AUDIT' }}</strong></td>
                 </tr>

@@ -12,7 +12,9 @@ class ElectionParticipation extends Model
 
     protected $fillable = [
         'election_id',
+        'voter_type',
         'student_id',
+        'teacher_id',
         'user_id',
         'cast_method',
         'receipt_code',
@@ -37,6 +39,11 @@ class ElectionParticipation extends Model
         return $this->belongsTo(Student::class);
     }
 
+    public function teacher(): BelongsTo
+    {
+        return $this->belongsTo(Teacher::class);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -47,6 +54,7 @@ class ElectionParticipation extends Model
         return match ($this->cast_method) {
             'booth_rfid' => 'Bilik Suara (RFID)',
             'booth_nisn' => 'Bilik Suara (NISN/NIS)',
+            'booth_nip' => 'Bilik Suara (NIP GTK)',
             default => 'Online Mandiri (Akun)',
         };
     }

@@ -47,6 +47,7 @@ class Election extends Model
         'description',
         'status',
         'voter_scope',
+        'include_ptk',
         'allow_public_quick_count',
         'enable_booth_mode',
         'starts_at',
@@ -58,6 +59,7 @@ class Election extends Model
     protected function casts(): array
     {
         return [
+            'include_ptk' => 'boolean',
             'allow_public_quick_count' => 'boolean',
             'enable_booth_mode' => 'boolean',
             'starts_at' => 'datetime',
@@ -176,7 +178,7 @@ class Election extends Model
 
     public function getScopeLabelAttribute(): string
     {
-        return match ($this->voter_scope) {
+        $base = match ($this->voter_scope) {
             self::SCOPE_ALL_STUDENTS => 'Seluruh Siswa Aktif',
             self::SCOPE_EXTRACURRICULAR_MEMBERS => 'Anggota Ekstrakurikuler Terdaftar',
             self::SCOPE_GRADE_X => 'Khusus Kelas X',
@@ -184,6 +186,8 @@ class Election extends Model
             self::SCOPE_GRADE_XII => 'Khusus Kelas XII',
             default => 'Pemilih Terdaftar',
         };
+
+        return $this->include_ptk ? $base.' + Kepsek, Guru & TU' : $base;
     }
 
     public function getStatusLabelAttribute(): string

@@ -435,3 +435,222 @@ test('candidate CRUD, authorization boundaries, starter pack, and sidebar naviga
 
     expect(Election::find($osis->id))->toBeNull();
 });
+
+test('kepala sekolah, guru, and TU can vote online when include_ptk is enabled and are blocked when disabled', function () {
+    $admin = User::factory()->create(['role' => 'admin', 'roles' => ['admin']]);
+
+    $kepsekUser = User::factory()->create(['role' => 'kepala_sekolah', 'roles' => ['kepala_sekolah']]);
+    $kepsekTeacher = Teacher::create([
+        'user_id' => $kepsekUser->id,
+        'nip' => '198099992008011901',
+        'name' => 'Kepala Sekolah Uji',
+        'employment_type' => 'Guru',
+        'position' => 'Kepala Sekolah',
+        'is_active' => true,
+    ]);
+
+    $tuUser = User::factory()->create(['role' => 'tu', 'roles' => ['tu']]);
+    $tuTeacher = Teacher::create([
+        'user_id' => $tuUser->id,
+        'nip' => '199199992020012902',
+        'name' => 'Staf TU Uji',
+        'employment_type' => 'Tenaga Kependidikan',
+        'position' => 'Staf Tata Usaha',
+        'is_active' => true,
+    ]);
+
+    $satpamUser = User::factory()->create(['role' => 'satpam', 'roles' => ['satpam']]);
+    Teacher::create([
+        'user_id' => $satpamUser->id,
+        'nip' => '199299992021011903',
+        'name' => 'Satpam Uji',
+        'employment_type' => 'Tenaga Keamanan',
+        'position' => 'Satpam',
+        'is_active' => true,
+    ]);
+
+    $osis = Election::create([
+        'title' => 'Pemilihan OSIS GTK Test',
+        'category' => 'osis',
+        'period_label' => '2026/2027',
+        'voter_scope' => 'all_students',
+        'include_ptk' => true,
+        'status' => 'active',
+        'allow_public_quick_count' => true,
+        'enable_booth_mode' => true,
+        'created_by' => $admin->id,
+    ]);
+
+    $cand1 = ElectionCandidate::create([
+        'election_id' => $osis->id,
+        'candidate_number' => 1,
+        'primary_name' => 'Paslon OSIS GTK 1',
+    ]);
+
+    // Kepsek votes online
+    $this->actingAs($kepsekUser)
+        ->post(route('elections.vote', $osis), ['candidate_id' => $cand1->id])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    // Duplicate vote by Kepsek is rejected
+    $this->actingAs($kepsekUser)
+        ->post(route('elections.vote', $osis), ['candidate_id' => $cand1->id])
+        ->assertRedirect()
+        ->assertSessionHas('error');
+
+    // TU votes online
+    $this->actingAs($tuUser)
+        ->post(route('elections.vote', $osis), ['candidate_id' => $cand1->id])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    // Satpam is NOT in eligible PTK (only Kepsek, Guru, TU)
+    $this->actingAs($satpamUser)
+        ->post(route('elections.vote', $osis), ['candidate_id' => $cand1->id])
+        ->assertRedirect()
+        ->assertSessionHas('error');
+
+    expect(ElectionParticipation::where('election_id', $osis->id)->where('voter_type', 'ptk')->count())->toBe(2);
+    expect(ElectionVote::where('election_id', $osis->id)->where('voter_group', 'kepala_sekolah')->count())->toBe(1);
+    expect(ElectionVote::where('election_id', $osis->id)->where('voter_group', 'tu')->count())->toBe(1);
+
+    // When include_ptk is false, TU cannot vote
+    $studentOnlyElection = Election::create([
+        'title' => 'Pemilihan Khusus Siswa Test',
+        'category' => 'osis',
+        'period_label' => '2026/2027',
+        'voter_scope' => 'all_students',
+        'include_ptk' => false,
+        'status' => 'active',
+        'created_by' => $admin->id,
+    ]);
+    $candOnly = ElectionCandidate::create([
+        'election_id' => $studentOnlyElection->id,
+        'candidate_number' => 1,
+        'primary_name' => 'Paslon Siswa',
+    ]);
+
+    $this->actingAs($tuUser)
+        ->post(route('elections.vote', $studentOnlyElection), ['candidate_id' => $candOnly->id])
+        ->assertRedirect()
+        ->assertSessionHas('error');
+
+    expect(ElectionVote::where('election_id', $studentOnlyElection->id)->count())->toBe(0);
+});
+
+test('public live monitor and public bilik suara work without authentication for both students (NISN) and teachers (NIP)', function () {
+    $admin = User::factory()->create(['role' => 'admin', 'roles' => ['admin']]);
+    $class = SchoolClass::first();
+
+    $student = Student::create([
+        'nis' => '252610991',
+        'nisn' => '0099887766',
+        'name' => 'Siswa Tanpa HP',
+        'gender' => 'P',
+        'class_id' => $class->id,
+        'current_class_level' => $class->grade,
+        'current_rombel' => $class->name,
+        'is_active' => true,
+        'status' => 'aktif',
+    ]);
+
+    $guru = Teacher::create([
+        'nip' => '198599992010011909',
+        'name' => 'Guru Bilik Suara',
+        'employment_type' => 'Guru',
+        'position' => 'Guru Matematika',
+        'is_active' => true,
+    ]);
+
+    $election = Election::create([
+        'title' => 'Pemilihan OSIS Publik Test',
+        'category' => 'osis',
+        'period_label' => '2026/2027',
+        'voter_scope' => 'all_students',
+        'include_ptk' => true,
+        'status' => 'active',
+        'allow_public_quick_count' => true,
+        'enable_booth_mode' => true,
+        'created_by' => $admin->id,
+    ]);
+
+    $cand1 = ElectionCandidate::create([
+        'election_id' => $election->id,
+        'candidate_number' => 1,
+        'primary_name' => 'Paslon Publik 1',
+    ]);
+
+    // Portal gateway surfaces public booth & public monitor links
+    $this->get(route('portal.select'))
+        ->assertOk()
+        ->assertSee('Bilik Suara E-Voting')
+        ->assertSee('Monitor Real-Time Pemilihan');
+
+    // Public booth lookup without auth using Student NISN
+    $this->get(route('public.elections.booth', ['nisn' => $student->nisn]))
+        ->assertOk()
+        ->assertSee('Siswa Tanpa HP')
+        ->assertSee('Paslon Publik 1');
+
+    // Student votes through Public Bilik Suara without login
+    $this->post(route('public.elections.booth.vote', $election), [
+        'identifier' => $student->nisn,
+        'voter_type' => 'student',
+        'voter_id' => $student->id,
+        'candidate_id' => $cand1->id,
+    ])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    // Duplicate student vote via Public Bilik Suara fails
+    $this->post(route('public.elections.booth.vote', $election), [
+        'identifier' => $student->nisn,
+        'voter_type' => 'student',
+        'voter_id' => $student->id,
+        'candidate_id' => $cand1->id,
+    ])
+        ->assertRedirect()
+        ->assertSessionHas('error');
+
+    // Teacher votes through Public Bilik Suara using NIP without login
+    $this->get(route('public.elections.booth', ['nisn' => $guru->nip]))
+        ->assertOk()
+        ->assertSee('Guru Bilik Suara');
+
+    $this->post(route('public.elections.booth.vote', $election), [
+        'identifier' => $guru->nip,
+        'voter_type' => 'ptk',
+        'voter_id' => $guru->id,
+        'candidate_id' => $cand1->id,
+    ])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    // Public Monitor displays page & returns live JSON counts without auth
+    $this->get(route('public.elections.monitor', $election))
+        ->assertOk()
+        ->assertSee('Pemilihan OSIS Publik Test');
+
+    $this->getJson(route('public.elections.monitor.data', $election))
+        ->assertOk()
+        ->assertJson([
+            'public_hidden' => false,
+            'participations_count' => 2,
+            'student_voted_count' => 1,
+            'ptk_voted_count' => 1,
+            'votes_cast' => 2,
+        ]);
+
+    // Blind mode hides candidate vote tally on public monitor JSON
+    $election->update(['allow_public_quick_count' => false]);
+    $this->getJson(route('public.elections.monitor.data', $election))
+        ->assertOk()
+        ->assertJson([
+            'public_hidden' => true,
+            'participations_count' => 2,
+            'student_voted_count' => 1,
+            'ptk_voted_count' => 1,
+        ])
+        ->assertJsonMissingPath('ranked_candidates');
+});

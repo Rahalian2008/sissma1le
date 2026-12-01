@@ -46,6 +46,7 @@ class StoreElectionRequest extends FormRequest
                 Election::SCOPE_GRADE_XI,
                 Election::SCOPE_GRADE_XII,
             ])],
+            'include_ptk' => ['nullable', 'boolean'],
             'status' => ['nullable', Rule::in([
                 Election::STATUS_DRAFT,
                 Election::STATUS_ACTIVE,

@@ -91,55 +91,69 @@
                     </div>
                 @endif
 
-                @if($canManage)
                 <div class="flex flex-wrap items-center gap-2">
-                    @if($election->status !== 'active')
-                        <form action="{{ route('elections.status', $election) }}" method="POST" class="inline">
-                            @csrf
-                            @method('PATCH')
-                            <input type="hidden" name="status" value="active">
-                            <button type="submit"
-                                    class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-lg shadow-emerald-500/25 transition cursor-pointer">
-                                ▶ Buka Pemungutan Suara
-                            </button>
-                        </form>
-                    @else
-                        <form action="{{ route('elections.status', $election) }}" method="POST" class="inline">
-                            @csrf
-                            @method('PATCH')
-                            <input type="hidden" name="status" value="paused">
-                            <button type="submit"
-                                    class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition cursor-pointer">
-                                ⏸ Jeda
-                            </button>
-                        </form>
-                        <form action="{{ route('elections.status', $election) }}" method="POST" class="inline"
-                              onsubmit="return confirm('Tutup resmi pemungutan suara sekarang dan kunci hasil akhir?')">
-                            @csrf
-                            @method('PATCH')
-                            <input type="hidden" name="status" value="closed">
-                            <button type="submit"
-                                    class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs transition cursor-pointer">
-                                ⏹ Tutup &amp; Sahkan Hasil
-                            </button>
-                        </form>
-                    @endif
+                    <a href="{{ route('public.elections.monitor', $election) }}" target="_blank"
+                       class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/30 font-bold text-xs transition flex items-center gap-1.5">
+                        <span>📺</span>
+                        <span>Monitor Real-Time</span>
+                    </a>
 
                     @if($election->enable_booth_mode)
-                        <a href="{{ route('elections.booth', $election) }}"
-                           class="px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs transition flex items-center gap-1.5 shadow-sm">
-                            <span>🖥️</span>
-                            <span>Mode Bilik TPS</span>
+                        <a href="{{ route('public.elections.booth', $election) }}" target="_blank"
+                           class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/30 font-bold text-xs transition flex items-center gap-1.5">
+                            <span>🗳️</span>
+                            <span>Bilik Publik</span>
                         </a>
                     @endif
 
-                    <a href="{{ route('elections.print_minutes', $election) }}" target="_blank"
-                       class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/15 transition flex items-center gap-1.5">
-                        <span>🖨️</span>
-                        <span>Berita Acara</span>
-                    </a>
+                    @if($canManage)
+                        @if($election->status !== 'active')
+                            <form action="{{ route('elections.status', $election) }}" method="POST" class="inline">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="status" value="active">
+                                <button type="submit"
+                                        class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-lg shadow-emerald-500/25 transition cursor-pointer">
+                                    ▶ Buka Pemungutan Suara
+                                </button>
+                            </form>
+                        @else
+                            <form action="{{ route('elections.status', $election) }}" method="POST" class="inline">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="status" value="paused">
+                                <button type="submit"
+                                        class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition cursor-pointer">
+                                    ⏸ Jeda
+                                </button>
+                            </form>
+                            <form action="{{ route('elections.status', $election) }}" method="POST" class="inline"
+                                  onsubmit="return confirm('Tutup resmi pemungutan suara sekarang dan kunci hasil akhir?')">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="status" value="closed">
+                                <button type="submit"
+                                        class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs transition cursor-pointer">
+                                    ⏹ Tutup &amp; Sahkan Hasil
+                                </button>
+                            </form>
+                        @endif
+
+                        @if($election->enable_booth_mode)
+                            <a href="{{ route('elections.booth', $election) }}"
+                               class="px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs transition flex items-center gap-1.5 shadow-sm">
+                                <span>🖥️</span>
+                                <span>Mode Bilik TPS</span>
+                            </a>
+                        @endif
+
+                        <a href="{{ route('elections.print_minutes', $election) }}" target="_blank"
+                           class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/15 transition flex items-center gap-1.5">
+                            <span>🖨️</span>
+                            <span>Berita Acara</span>
+                        </a>
+                    @endif
                 </div>
-                @endif
             </div>
         </div>
 
@@ -148,7 +162,10 @@
             <div class="bg-white/5 rounded-2xl p-3.5 border border-white/10">
                 <div class="text-[10px] font-bold uppercase text-slate-400">Daftar Pemilih Tetap (DPT)</div>
                 <div class="text-2xl font-black text-white mt-0.5 tabular-nums" x-text="analytics.dpt_count"></div>
-                <div class="text-[11px] text-slate-300">Peserta Didik Berhak Memilih</div>
+                <div class="text-[11px] text-slate-300" x-show="!analytics.include_ptk">Peserta Didik Berhak Memilih</div>
+                <div class="text-[11px] text-slate-300" x-show="analytics.include_ptk" x-cloak>
+                    <span x-text="analytics.student_dpt_count"></span> Siswa + <span x-text="analytics.ptk_dpt_count"></span> Kepsek/Guru/TU
+                </div>
             </div>
 
             <div class="bg-white/5 rounded-2xl p-3.5 border border-white/10">
@@ -224,7 +241,7 @@
     <!-- TAB 1: SURAT SUARA (BILIK PENCOBLOSAN DIGITAL)               -->
     <!-- ============================================================ -->
     <div x-show="activeTab === 'ballot'" x-cloak class="space-y-5">
-        @if($student && $voterStatus['has_voted'])
+        @if($voterStatus['has_voted'])
             <!-- BUKTI PARTISIPASI DIGITAL (SUDAH MEMILIH) -->
             <div class="rounded-3xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 p-5 sm:p-7 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div class="flex items-start sm:items-center gap-4">
@@ -233,7 +250,7 @@
                     </div>
                     <div>
                         <div class="text-[11px] font-black uppercase tracking-widest text-emerald-100">Bukti Partisipasi Pemilih Sah</div>
-                        <h3 class="text-lg sm:text-xl font-black mt-0.5">Terima Kasih, {{ $student->name }}!</h3>
+                        <h3 class="text-lg sm:text-xl font-black mt-0.5">Terima Kasih, {{ $student ? $student->name : ($voterStatus['voter_name'] ?? auth()->user()?->name) }}!</h3>
                         <p class="text-xs sm:text-sm text-emerald-50/90 mt-1">
                             Hak pilih Anda telah tercatat secara anonim dan terenkripsi pada {{ $voterStatus['participation']?->voted_at?->timezone('Asia/Jakarta')->format('d M Y, H:i:s') }} WIB melalui <strong>{{ $voterStatus['participation']?->method_label }}</strong>.
                         </p>
@@ -579,9 +596,17 @@
                         <span class="font-black text-slate-900 dark:text-white tabular-nums" x-text="analytics.method_breakdown.booth_rfid"></span>
                     </div>
                     <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                        <span class="font-semibold text-slate-600 dark:text-slate-300">🖥️ Bilik TPS (NISN / NIS)</span>
-                        <span class="font-black text-slate-900 dark:text-white tabular-nums" x-text="analytics.method_breakdown.booth_nisn"></span>
+                        <span class="font-semibold text-slate-600 dark:text-slate-300">🖥️ Bilik Suara (NISN / NIP)</span>
+                        <span class="font-black text-slate-900 dark:text-white tabular-nums" x-text="(analytics.method_breakdown.booth_nisn || 0) + (analytics.method_breakdown.booth_nip || 0)"></span>
                     </div>
+                    <template x-if="analytics.include_ptk">
+                        <div class="flex items-center justify-between p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/50">
+                            <span class="font-semibold text-indigo-700 dark:text-indigo-300">👨‍🏫 Kepsek, Guru &amp; TU</span>
+                            <span class="font-black text-indigo-900 dark:text-indigo-200 tabular-nums">
+                                <span x-text="analytics.ptk_voted_count || 0"></span>/<span x-text="analytics.ptk_dpt_count || 0"></span>
+                            </span>
+                        </div>
+                    </template>
                 </div>
             </div>
         </div>
@@ -1000,7 +1025,15 @@
                     <textarea name="description" rows="2" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white">{{ $election->description }}</textarea>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                        <input type="checkbox" name="include_ptk" value="1" {{ $election->include_ptk ? 'checked' : '' }} class="mt-0.5 rounded text-indigo-600">
+                        <div>
+                            <div class="text-xs font-bold text-slate-800 dark:text-white">Libatkan Kepsek, Guru &amp; TU</div>
+                            <div class="text-[10.5px] text-slate-500">Kepala sekolah, guru, dan staf TU masuk DPT &amp; berhak memilih.</div>
+                        </div>
+                    </label>
+
                     <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
                         <input type="checkbox" name="allow_public_quick_count" value="1" {{ $election->allow_public_quick_count ? 'checked' : '' }} class="mt-0.5 rounded text-indigo-600">
                         <div>
@@ -1013,7 +1046,7 @@
                         <input type="checkbox" name="enable_booth_mode" value="1" {{ $election->enable_booth_mode ? 'checked' : '' }} class="mt-0.5 rounded text-indigo-600">
                         <div>
                             <div class="text-xs font-bold text-slate-800 dark:text-white">Aktifkan Mode TPS Bilik Suara</div>
-                            <div class="text-[10.5px] text-slate-500">Mendukung scan kartu RFID / input NISN di bilik TPS sekolah.</div>
+                            <div class="text-[10.5px] text-slate-500">Mendukung scan RFID / input NISN atau NIP di bilik suara sekolah.</div>
                         </div>
                     </label>
                 </div>

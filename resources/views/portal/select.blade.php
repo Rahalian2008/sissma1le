@@ -238,6 +238,41 @@
 
         </div>
 
+        <!-- E-Voting Publik Fast Access Banner (Tanpa Login) -->
+        <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <a href="{{ route('public.elections.booth') }}" class="group p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-950/90 to-slate-900/90 border border-emerald-500/40 hover:border-emerald-400/70 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <span class="w-11 h-11 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center justify-center text-xl shrink-0">
+                        🗳️
+                    </span>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h4 class="font-extrabold text-sm text-white group-hover:text-emerald-300 transition-colors truncate">Bilik Suara E-Voting (NISN / NIP)</h4>
+                            <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">Tanpa Login</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5 truncate">Siswa &amp; Kepsek/Guru/TU mencoblos langsung tanpa perlu membawa HP.</p>
+                    </div>
+                </div>
+                <span class="text-sm font-black text-emerald-400 shrink-0">→</span>
+            </a>
+
+            <a href="{{ route('public.elections.monitor') }}" target="_blank" class="group p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-indigo-950/90 to-slate-900/90 border border-indigo-500/40 hover:border-indigo-400/70 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <span class="w-11 h-11 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 flex items-center justify-center text-xl shrink-0">
+                        📊
+                    </span>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h4 class="font-extrabold text-sm text-white group-hover:text-indigo-300 transition-colors truncate">Monitor Real-Time Pemilihan</h4>
+                            <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 shrink-0">Live Broadcast</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5 truncate">Pantau progres pemungutan &amp; penghitungan suara real-time secara publik.</p>
+                    </div>
+                </div>
+                <span class="text-sm font-black text-indigo-400 shrink-0">↗</span>
+            </a>
+        </div>
+
         <!-- Information Footer -->
         <div class="mt-10 pt-6 border-t border-slate-800 text-center flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
             <div class="flex items-center gap-3">

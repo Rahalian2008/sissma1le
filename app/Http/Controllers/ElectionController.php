@@ -13,6 +13,7 @@ use App\Models\Extracurricular;
 use App\Models\SchoolClass;
 use App\Models\SchoolIdentity;
 use App\Models\Student;
+use App\Models\Teacher;
 use App\Services\ElectionService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -59,8 +60,11 @@ class ElectionController extends Controller
 
         $elections = $query->get();
 
-        // Hitung DPT & status pemilih (efisien, tidak membebani query berulang)
-        $student = $user?->student;
+        // Hitung DPT & status pemilih (Siswa maupun Kepala Sekolah / Guru / TU)
+        $student = $user ? $this->electionService->resolveAuthenticatedStudent($user) : null;
+        $isPtkVoter = $user && ! $student && $this->electionService->isUserEligibleAsPtk($user);
+        $teacher = $isPtkVoter ? $user->teacher : null;
+
         $studentExtraIds = $student
             ? $student->extracurriculars()->pluck('extracurriculars.id')->all()
             : [];
@@ -71,29 +75,51 @@ class ElectionController extends Controller
                 ->get()
                 ->keyBy('election_id')
                 ->all();
+        } elseif ($isPtkVoter) {
+            $votedMap = ElectionParticipation::where(function ($q) use ($teacher, $user) {
+                if ($teacher) {
+                    $q->orWhere('teacher_id', $teacher->id);
+                }
+                if ($user) {
+                    $q->orWhere('user_id', $user->id);
+                }
+            })
+                ->get()
+                ->keyBy('election_id')
+                ->all();
         }
 
         $pendingStudentBallots = 0;
+        $ptkDptBase = $this->electionService->eligiblePtkQuery()->count();
 
-        $elections->each(function (Election $election) use ($student, $studentExtraIds, $votedMap, &$pendingStudentBallots) {
-            $dptCount = $this->electionService->eligibleVotersQuery($election)->count();
+        $elections->each(function (Election $election) use ($student, $isPtkVoter, $studentExtraIds, $votedMap, $ptkDptBase, &$pendingStudentBallots) {
+            $studentDpt = $this->electionService->eligibleVotersQuery($election)->count();
+            $ptkDpt = $election->include_ptk ? $ptkDptBase : 0;
+            $dptCount = $studentDpt + $ptkDpt;
+
             $election->setAttribute('dpt_count', $dptCount);
+            $election->setAttribute('student_dpt_count', $studentDpt);
+            $election->setAttribute('ptk_dpt_count', $ptkDpt);
             $election->setAttribute(
                 'turnout_pct',
                 $dptCount > 0 ? round(($election->participations_count / $dptCount) * 100, 1) : 0.0
             );
 
-            if ($student) {
+            if ($student || $isPtkVoter) {
                 $hasVoted = isset($votedMap[$election->id]);
                 $participation = $votedMap[$election->id] ?? null;
 
-                $inScope = match ($election->voter_scope) {
-                    Election::SCOPE_EXTRACURRICULAR_MEMBERS => $election->extracurricular_id && in_array($election->extracurricular_id, $studentExtraIds, true),
-                    Election::SCOPE_GRADE_X => strtoupper((string) ($student->schoolClass?->grade ?? $student->current_class_level)) === 'X',
-                    Election::SCOPE_GRADE_XI => strtoupper((string) ($student->schoolClass?->grade ?? $student->current_class_level)) === 'XI',
-                    Election::SCOPE_GRADE_XII => strtoupper((string) ($student->schoolClass?->grade ?? $student->current_class_level)) === 'XII',
-                    default => true,
-                };
+                if ($student) {
+                    $inScope = match ($election->voter_scope) {
+                        Election::SCOPE_EXTRACURRICULAR_MEMBERS => $election->extracurricular_id && in_array($election->extracurricular_id, $studentExtraIds, true),
+                        Election::SCOPE_GRADE_X => strtoupper((string) ($student->schoolClass?->grade ?? $student->current_class_level)) === 'X',
+                        Election::SCOPE_GRADE_XI => strtoupper((string) ($student->schoolClass?->grade ?? $student->current_class_level)) === 'XI',
+                        Election::SCOPE_GRADE_XII => strtoupper((string) ($student->schoolClass?->grade ?? $student->current_class_level)) === 'XII',
+                        default => true,
+                    };
+                } else {
+                    $inScope = (bool) $election->include_ptk;
+                }
 
                 $canVoteNow = ! $hasVoted && $inScope && $election->isVotingOpen() && $election->candidates_count > 0;
                 if ($canVoteNow) {
@@ -131,7 +157,10 @@ class ElectionController extends Controller
             'ekstra_count' => Election::where('category', Election::CATEGORY_EXTRACURRICULAR)->count(),
             'total_votes_cast' => ElectionParticipation::count(),
             'total_dpt_school' => Student::where('is_active', true)->count(),
+            'total_ptk_dpt' => $ptkDptBase,
         ];
+
+        $activeMonitorElection = $elections->firstWhere('status', Election::STATUS_ACTIVE) ?? $elections->first();
 
         return view('elections.index', compact(
             'elections',
@@ -142,7 +171,10 @@ class ElectionController extends Controller
             'extracurriculars',
             'allStats',
             'student',
-            'pendingStudentBallots'
+            'isPtkVoter',
+            'teacher',
+            'pendingStudentBallots',
+            'activeMonitorElection'
         ));
     }
 
@@ -188,6 +220,7 @@ class ElectionController extends Controller
             'period_label' => $data['period_label'],
             'description' => $data['description'] ?? null,
             'voter_scope' => $data['voter_scope'],
+            'include_ptk' => $request->boolean('include_ptk', $data['category'] !== Election::CATEGORY_EXTRACURRICULAR),
             'status' => $data['status'] ?? Election::STATUS_DRAFT,
             'allow_public_quick_count' => $request->boolean('allow_public_quick_count', true),
             'enable_booth_mode' => $request->boolean('enable_booth_mode', true),
@@ -244,14 +277,16 @@ class ElectionController extends Controller
         $analytics = $this->electionService->getAnalytics($election);
         $canViewQuickCount = $canManage || $election->allow_public_quick_count || $election->status === Election::STATUS_CLOSED;
 
-        $student = $user?->student;
-        $voterStatus = $student
-            ? $this->electionService->evaluateVoterStatus($election, $student)
+        $student = $user ? $this->electionService->resolveAuthenticatedStudent($user) : null;
+        $isPtkVoter = $user && ! $student && $this->electionService->isUserEligibleAsPtk($user);
+        $voterStatus = $user
+            ? $this->electionService->evaluateUserVoterStatus($election, $user)
             : [
                 'eligible' => false,
                 'has_voted' => false,
-                'reason' => 'Akun Anda tidak tertaut ke data peserta didik aktif. Gunakan Mode TPS Bilik Suara untuk memfasilitasi siswa mencoblos di tempat.',
+                'reason' => 'Silakan masuk terlebih dahulu atau gunakan Mode Bilik Suara Publik.',
                 'participation' => null,
+                'voter_type' => null,
             ];
 
         $defaultTab = $canManage && $election->status === Election::STATUS_DRAFT && $election->candidates->isEmpty()
@@ -314,6 +349,7 @@ class ElectionController extends Controller
             'analytics',
             'canViewQuickCount',
             'student',
+            'isPtkVoter',
             'voterStatus',
             'activeTab',
             'studentsForPicker',
@@ -401,6 +437,7 @@ class ElectionController extends Controller
             ])],
             'allow_public_quick_count' => ['nullable', 'boolean'],
             'enable_booth_mode' => ['nullable', 'boolean'],
+            'include_ptk' => ['nullable', 'boolean'],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
         ]);
@@ -434,6 +471,7 @@ class ElectionController extends Controller
             'period_label' => $validated['period_label'],
             'description' => $validated['description'] ?? null,
             'voter_scope' => $validated['voter_scope'],
+            'include_ptk' => $request->boolean('include_ptk'),
             'status' => $newStatus,
             'allow_public_quick_count' => $request->boolean('allow_public_quick_count'),
             'enable_booth_mode' => $request->boolean('enable_booth_mode'),
@@ -687,17 +725,13 @@ class ElectionController extends Controller
     }
 
     /**
-     * Pencoblosan Online Mandiri oleh Siswa yang Sedang Login.
+     * Pencoblosan Online Mandiri oleh Pemilih yang Sedang Login (Siswa maupun Kepala Sekolah, Guru & Staf TU).
      */
     public function castVote(Request $request, Election $election): RedirectResponse
     {
         $user = Auth::user();
-        $student = $user?->student;
-
-        if (! $student) {
-            return redirect()
-                ->route('elections.show', ['election' => $election, 'tab' => 'ballot'])
-                ->with('error', 'Akun Anda tidak terhubung ke profil peserta didik. Pemilih siswa silakan login menggunakan akun siswa atau mencoblos via Mode Bilik TPS.');
+        if (! $user) {
+            return redirect()->route('login');
         }
 
         $validated = $request->validate([
@@ -707,19 +741,41 @@ class ElectionController extends Controller
         $candidate = ElectionCandidate::where('election_id', $election->id)
             ->findOrFail($validated['candidate_id']);
 
+        $student = $this->electionService->resolveAuthenticatedStudent($user);
+        $isPtk = ! $student && $this->electionService->isUserEligibleAsPtk($user);
+
+        if (! $student && ! $isPtk) {
+            return redirect()
+                ->route('elections.show', ['election' => $election, 'tab' => 'ballot'])
+                ->with('error', 'Akun Anda tidak termasuk dalam Daftar Pemilih Tetap. Silakan gunakan Mode Bilik Suara untuk pemilih dengan NISN/NIP.');
+        }
+
         try {
-            $participation = $this->electionService->castVote(
-                $election,
-                $candidate,
-                $student,
-                'online',
-                $user,
-                $request->ip()
-            );
+            if ($student) {
+                $participation = $this->electionService->castVote(
+                    $election,
+                    $candidate,
+                    $student,
+                    'online',
+                    $user,
+                    $request->ip()
+                );
+                $voterName = $student->name;
+            } else {
+                $participation = $this->electionService->castPtkVote(
+                    $election,
+                    $candidate,
+                    $user->teacher,
+                    $user,
+                    'online',
+                    $request->ip()
+                );
+                $voterName = $user->teacher?->name ?? $user->name;
+            }
 
             return redirect()
                 ->route('elections.show', ['election' => $election, 'tab' => 'ballot'])
-                ->with('success', "Terima kasih {$student->name}! Suara Anda telah masuk secara rahasia. Kode Bukti Pilih: {$participation->receipt_code}");
+                ->with('success', "Terima kasih {$voterName}! Suara Anda telah masuk secara rahasia. Kode Bukti Pilih: {$participation->receipt_code}");
         } catch (ValidationException $e) {
             return redirect()
                 ->route('elections.show', ['election' => $election, 'tab' => 'ballot'])
@@ -748,7 +804,7 @@ class ElectionController extends Controller
     }
 
     /**
-     * API Lookup Pemilih untuk Mode TPS Bilik Suara (via Kartu RFID / NISN / NIS).
+     * API Lookup Pemilih untuk Mode TPS Bilik Suara (via Kartu RFID / NISN / NIS / NIP GTK).
      */
     public function boothLookup(Request $request, Election $election): JsonResponse
     {
@@ -765,54 +821,95 @@ class ElectionController extends Controller
             'identifier' => ['required', 'string', 'max:100'],
         ]);
 
-        $student = $this->electionService->resolveStudentFromBoothIdentifier($validated['identifier']);
+        $resolved = $this->electionService->resolveAnyBoothVoter($validated['identifier']);
 
-        if (! $student) {
+        if (! $resolved) {
             return response()->json([
                 'ok' => false,
-                'message' => 'Data siswa tidak ditemukan. Periksa kembali kartu RFID, NISN, atau NIS yang dimasukkan.',
+                'message' => 'Data pemilih tidak ditemukan. Periksa kembali kartu RFID, NISN/NIS siswa, atau NIP Kepala Sekolah/Guru/TU.',
             ], 404);
         }
 
-        $status = $this->electionService->evaluateVoterStatus($election, $student);
+        if ($resolved['type'] === 'student') {
+            $student = $resolved['student'];
+            $status = $this->electionService->evaluateVoterStatus($election, $student);
+
+            if (! $status['eligible']) {
+                return response()->json([
+                    'ok' => false,
+                    'has_voted' => $status['has_voted'],
+                    'message' => $status['reason'] ?? 'Siswa tidak berhak memilih pada pemilihan ini.',
+                    'student' => [
+                        'voter_type' => 'student',
+                        'id' => $student->id,
+                        'name' => $student->name,
+                        'nisn' => $student->nisn,
+                        'class_name' => $student->schoolClass?->name ?? $student->current_rombel ?? '-',
+                        'receipt_code' => $status['participation']?->receipt_code,
+                        'voted_at' => $status['participation']?->voted_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i').' WIB',
+                    ],
+                ], 422);
+            }
+
+            $detectedMethod = (! empty($student->rfid_uid) && trim($validated['identifier']) === trim($student->rfid_uid))
+                ? 'booth_rfid'
+                : 'booth_nisn';
+
+            return response()->json([
+                'ok' => true,
+                'cast_method' => $detectedMethod,
+                'student' => [
+                    'voter_type' => 'student',
+                    'id' => $student->id,
+                    'name' => $student->name,
+                    'nis' => $student->nis,
+                    'nisn' => $student->nisn,
+                    'gender' => $student->gender,
+                    'class_name' => $student->schoolClass?->name ?? $student->current_rombel ?? '-',
+                    'initials' => collect(explode(' ', $student->name))->filter()->take(2)->map(fn ($w) => Str::upper(Str::substr($w, 0, 1)))->implode(''),
+                ],
+            ]);
+        }
+
+        $teacher = $resolved['teacher'];
+        $ptkUser = $resolved['user'] ?? null;
+        $status = $this->electionService->evaluatePtkVoterStatus($election, $teacher, $ptkUser);
 
         if (! $status['eligible']) {
             return response()->json([
                 'ok' => false,
                 'has_voted' => $status['has_voted'],
-                'message' => $status['reason'] ?? 'Siswa tidak berhak memilih pada pemilihan ini.',
+                'message' => $status['reason'] ?? 'Pemilih GTK tidak berhak memilih pada pemilihan ini.',
                 'student' => [
-                    'id' => $student->id,
-                    'name' => $student->name,
-                    'nisn' => $student->nisn,
-                    'class_name' => $student->schoolClass?->name ?? $student->current_rombel ?? '-',
+                    'voter_type' => 'ptk',
+                    'id' => $teacher->id,
+                    'name' => $teacher->name,
+                    'nisn' => $teacher->nip,
+                    'class_name' => $teacher->position ?: $teacher->employment_type,
                     'receipt_code' => $status['participation']?->receipt_code,
                     'voted_at' => $status['participation']?->voted_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i').' WIB',
                 ],
             ], 422);
         }
 
-        $detectedMethod = (! empty($student->rfid_uid) && trim($validated['identifier']) === trim($student->rfid_uid))
-            ? 'booth_rfid'
-            : 'booth_nisn';
-
         return response()->json([
             'ok' => true,
-            'cast_method' => $detectedMethod,
+            'cast_method' => 'booth_nip',
             'student' => [
-                'id' => $student->id,
-                'name' => $student->name,
-                'nis' => $student->nis,
-                'nisn' => $student->nisn,
-                'gender' => $student->gender,
-                'class_name' => $student->schoolClass?->name ?? $student->current_rombel ?? '-',
-                'initials' => collect(explode(' ', $student->name))->filter()->take(2)->map(fn ($w) => Str::upper(Str::substr($w, 0, 1)))->implode(''),
+                'voter_type' => 'ptk',
+                'id' => $teacher->id,
+                'name' => $teacher->name,
+                'nis' => $teacher->nip,
+                'nisn' => $teacher->nip,
+                'gender' => $teacher->gender,
+                'class_name' => $teacher->position ?: ($teacher->employment_type ?: 'GTK'),
+                'initials' => collect(explode(' ', $teacher->name))->filter()->take(2)->map(fn ($w) => Str::upper(Str::substr($w, 0, 1)))->implode(''),
             ],
         ]);
     }
 
     /**
-     * API Pencoblosan dari Mode TPS Bilik Suara.
+     * API Pencoblosan dari Mode TPS Bilik Suara (Siswa maupun GTK).
      */
     public function boothVote(Request $request, Election $election): JsonResponse
     {
@@ -822,23 +919,39 @@ class ElectionController extends Controller
         }
 
         $validated = $request->validate([
-            'student_id' => ['required', 'integer', 'exists:students,id'],
+            'voter_type' => ['nullable', Rule::in(['student', 'ptk'])],
+            'student_id' => ['required', 'integer'],
             'candidate_id' => ['required', 'integer', 'exists:election_candidates,id'],
-            'cast_method' => ['nullable', Rule::in(['booth_rfid', 'booth_nisn'])],
+            'cast_method' => ['nullable', Rule::in(['booth_rfid', 'booth_nisn', 'booth_nip'])],
         ]);
 
-        $student = Student::with('schoolClass')->findOrFail($validated['student_id']);
+        $voterType = $validated['voter_type'] ?? 'student';
         $candidate = ElectionCandidate::where('election_id', $election->id)->findOrFail($validated['candidate_id']);
 
         try {
-            $participation = $this->electionService->castVote(
-                $election,
-                $candidate,
-                $student,
-                $validated['cast_method'] ?? 'booth_nisn',
-                $user,
-                $request->ip()
-            );
+            if ($voterType === 'ptk') {
+                $teacher = Teacher::with('user')->findOrFail($validated['student_id']);
+                $participation = $this->electionService->castPtkVote(
+                    $election,
+                    $candidate,
+                    $teacher,
+                    $teacher->user,
+                    $validated['cast_method'] ?? 'booth_nip',
+                    $request->ip()
+                );
+                $voterName = $teacher->name;
+            } else {
+                $student = Student::with('schoolClass')->findOrFail($validated['student_id']);
+                $participation = $this->electionService->castVote(
+                    $election,
+                    $candidate,
+                    $student,
+                    $validated['cast_method'] ?? 'booth_nisn',
+                    $user,
+                    $request->ip()
+                );
+                $voterName = $student->name;
+            }
 
             $analytics = $this->electionService->getAnalytics($election);
 
@@ -847,7 +960,7 @@ class ElectionController extends Controller
                 'message' => 'Suara sah telah tercatat di kotak suara digital.',
                 'receipt_code' => $participation->receipt_code,
                 'voted_at' => $participation->voted_at->timezone('Asia/Jakarta')->format('d/m/Y H:i:s').' WIB',
-                'student_name' => $student->name,
+                'student_name' => $voterName,
                 'analytics' => [
                     'participations_count' => $analytics['participations_count'],
                     'dpt_count' => $analytics['dpt_count'],

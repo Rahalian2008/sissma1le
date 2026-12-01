@@ -15,6 +15,7 @@ class ElectionVote extends Model
     protected $fillable = [
         'election_id',
         'candidate_id',
+        'voter_group',
         'voter_class_id',
         'voter_class_level',
         'voter_gender',

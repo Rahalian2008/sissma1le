@@ -62,7 +62,7 @@
             <div class="max-w-md mx-auto space-y-1.5">
                 <h2 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">Verifikasi Pemilih Tetap (DPT)</h2>
                 <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                    Tap Kartu Pelajar RFID pada mesin reader atau ketikkan <strong>NISN / NIS</strong> lalu tekan Enter.
+                    Tap Kartu Pelajar RFID pada mesin reader atau ketikkan <strong>NISN / NIS / NIP</strong> lalu tekan Enter.
                 </p>
             </div>
 
@@ -73,7 +73,7 @@
                            x-model="identifier"
                            autofocus
                            autocomplete="off"
-                           placeholder="Scan RFID atau Ketik NISN / NIS Siswa..."
+                           placeholder="Scan RFID / Ketik NISN Siswa / NIP Guru & TU..."
                            class="flex-1 px-4 py-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border-2 border-indigo-200 dark:border-slate-700 focus:border-indigo-500 text-base font-mono font-bold text-slate-900 dark:text-white outline-none text-center sm:text-left">
                     <button type="submit"
                             :disabled="loading || !identifier.trim()"
@@ -109,7 +109,11 @@
                         <div class="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Pemilih Sah Terverifikasi</div>
                         <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white" x-text="verifiedStudent?.name"></h3>
                         <p class="text-xs text-slate-600 dark:text-slate-300">
-                            Kelas: <strong x-text="verifiedStudent?.class_name"></strong> &bull; NISN: <span class="font-mono" x-text="verifiedStudent?.nisn"></span>
+                            <span x-text="verifiedStudent?.voter_type === 'ptk' ? 'Unit / Jabatan:' : 'Kelas:'"></span>
+                            <strong x-text="verifiedStudent?.class_name"></strong>
+                            &bull;
+                            <span x-text="verifiedStudent?.voter_type === 'ptk' ? 'NIP:' : 'NISN:'"></span>
+                            <span class="font-mono" x-text="verifiedStudent?.nisn"></span>
                         </p>
                     </div>
                 </div>
@@ -295,6 +299,7 @@
                             'X-CSRF-TOKEN': config.csrfToken
                         },
                         body: JSON.stringify({
+                            voter_type: this.verifiedStudent.voter_type || 'student',
                             student_id: this.verifiedStudent.id,
                             candidate_id: this.pendingCandidate.id,
                             cast_method: this.castMethod
