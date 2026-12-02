@@ -34,6 +34,3 @@ Schedule::command('discipline:process-automations --time=14:30')->timezone('Asia
 
 // 8. Cutoff Presensi Ekstrakurikuler Jam 17:00 WIB: otomatis Alpa bagi anggota ekstra yang belum absen
 Schedule::command('attendance:process-extra-alpa')->timezone('Asia/Jakarta')->dailyAt('17:00');
-
-// 9. Generasi otomatis Raport Digital AI setiap hari Jum'at jam 23:30 WIB
-Schedule::command('raport:generate-ai')->timezone('Asia/Jakarta')->fridays()->at('23:30');

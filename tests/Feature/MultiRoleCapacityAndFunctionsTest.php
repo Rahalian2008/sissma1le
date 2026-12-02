@@ -73,7 +73,6 @@ test('pendidik multi-role capacities and dynamic views operate seamlessly withou
         route('extracurricular.index'),
         route('attendance.index'),
         route('bk.dashboard'),
-        route('raport.index'),
     ];
 
     foreach ($modules as $url) {

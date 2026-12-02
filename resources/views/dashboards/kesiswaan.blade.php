@@ -87,7 +87,7 @@
                             </td>
                             <td class="py-3.5 px-4 text-center">
                                 <a href="{{ route('reports.student.dossier', $student->id) }}" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs transition">
-                                    Raport AI & Dossier
+                                    Dossier Siswa
                                 </a>
                             </td>
                         </tr>

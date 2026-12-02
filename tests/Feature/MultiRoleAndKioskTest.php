@@ -153,41 +153,6 @@ test('koordinator_keagamaan can create, edit, update and delete tahfidz deposit 
     expect(QuranTahfidzRecord::find($record->id))->toBeNull();
 });
 
-test('digital raport synthesizes 6 pillars and supports a4 and f4 print outputs', function () {
-    $class = SchoolClass::firstOrCreate(['name' => 'XI-IPA-1'], ['grade' => '11', 'major' => 'IPA']);
-    $student = Student::create([
-        'class_id' => $class->id,
-        'name' => 'Siswa Raport Digital',
-        'gender' => 'L',
-        'nisn' => '8880005555',
-        'nis' => '8005',
-        'status' => 'aktif',
-    ]);
-
-    $admin = User::factory()->create(['role' => 'admin']);
-
-    // Raport index
-    $indexResponse = $this->actingAs($admin)->get(route('raport.index', ['student_id' => $student->id]));
-    $indexResponse->assertStatus(200);
-
-    // Raport detail show
-    $showResponse = $this->actingAs($admin)->get(route('raport.show', $student->id));
-    $showResponse->assertStatus(200)
-        ->assertSee('Ibadah Bersama')
-        ->assertSee('Tahfidz Juz 30');
-
-    // Raport Print A4
-    $printA4 = $this->actingAs($admin)->get(route('raport.print', ['student' => $student->id, 'paper' => 'a4']));
-    $printA4->assertStatus(200)
-        ->assertSee('210mm', false);
-
-    // Raport Print F4
-    $printF4 = $this->actingAs($admin)->get(route('raport.print', ['student' => $student->id, 'paper' => 'f4']));
-    $printF4->assertStatus(200)
-        ->assertSee('215mm 330mm', false)
-        ->assertSee('215mm', false);
-});
-
 test('kiosk display responds with 6 widgets and json polling endpoint', function () {
     // Kiosk view (Public / Lobby Display)
     $response = $this->get(route('kiosk.index'));

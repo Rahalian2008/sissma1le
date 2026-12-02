@@ -110,7 +110,7 @@
                         Layanan & Pantauan Terpadu Orang Tua
                     </h3>
                     <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                        Akses modul sekolah secara menyeluruh: Rapor Kurnas, Raport Digital, LMS Pembelajaran, dan Ketatausahaan.
+                        Akses modul sekolah secara menyeluruh: Rapor Kurnas, LMS Pembelajaran, dan Ketatausahaan.
                     </p>
                 </div>
             </div>
@@ -119,7 +119,7 @@
             </span>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-4">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
             <!-- 1. Rapor Kurnas -->
             <a href="{{ route('rapor_kurnas.my_report') }}" class="group p-3.5 rounded-2xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/60 hover:border-emerald-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
                 <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-base mb-2 group-hover:scale-110 transition">
@@ -128,17 +128,6 @@
                 <div>
                     <div class="font-extrabold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition truncate">Rapor Kurnas</div>
                     <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Nilai & e-Rapor 2025</div>
-                </div>
-            </a>
-
-            <!-- 2. Raport Digital -->
-            <a href="{{ route('raport.index') }}" class="group p-3.5 rounded-2xl bg-indigo-50/40 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-900/60 hover:border-indigo-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
-                <div class="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-base mb-2 group-hover:scale-110 transition">
-                    📑
-                </div>
-                <div>
-                    <div class="font-extrabold text-xs text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition truncate">Raport Digital</div>
-                    <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Capaian 8 pilar AI</div>
                 </div>
             </a>
 

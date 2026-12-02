@@ -939,9 +939,9 @@ test('role guru does not see worship, tahfidz, attendance, and character menus i
     $resGuru->assertDontSee('Ibadah & Tahfidz', false);
     $resGuru->assertDontSee('Shalat Dhuha Bersama');
     $resGuru->assertDontSee('Kontrol Tahfidz Juz 30');
-    // Namun tetap memiliki menu Tata Tertib Siswa dan Raport Digital
+    // Namun tetap memiliki menu Tata Tertib Siswa, dan tidak menampilkan Raport Digital (AI)
     $resGuru->assertSee('Tata Tertib Siswa');
-    $resGuru->assertSee('Raport Digital (AI)');
+    $resGuru->assertDontSee('Raport Digital (AI)');
 
     // Akun role wali kelas: menu Presensi Utama dan Presensi Shalat Dhuha TETAP TAMPIL
     $resWali = $this->actingAs($wali)->get(route('dashboard'));

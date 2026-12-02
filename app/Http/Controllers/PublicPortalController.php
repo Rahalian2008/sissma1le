@@ -444,14 +444,10 @@ class PublicPortalController extends Controller
                     $classRank = $classStudentsWithMorePoints + 1;
                 }
 
-                // Sintesis Analisis Raport Digital Siswa (Multi-Dimensi AI)
+                // Sintesis Analisis Perkembangan Siswa
                 $activeYear = AcademicYear::where('is_active', true)->first();
                 $defaultStart = $activeYear?->start_date ? $activeYear->start_date->toDateString() : Carbon::now('Asia/Jakarta')->startOfMonth()->toDateString();
-                $student->load('aiRaport');
-                $latestAiRaport = $student->aiRaport;
-                if (! $latestAiRaport) {
-                    $latestAiRaport = $this->aiService->generateAndSaveStudentReport($student, null, 'SYSTEM');
-                }
+                $latestAiRaport = null;
                 $aiAnalysis = $this->aiService->analyzeStudent($student, $defaultStart, $today);
 
                 // Rekapitulasi Progres 7 KAIH Komprehensif
@@ -638,130 +634,6 @@ class PublicPortalController extends Controller
             'bkCounselor',
             'schoolSetting',
             'schoolName'
-        ));
-    }
-
-    /**
-     * Cetak Berkas Resmi Raport Digital Siswa dari Portal Orang Tua (Format A4)
-     */
-    public function printRaport(Student $student, Request $request): View
-    {
-        $nisn = trim((string) $request->input('nisn', $request->query('nisn', '')));
-
-        if ($nisn === '' || $student->nisn !== $nisn) {
-            abort(403, 'Akses ditolak. Nomor NISN tidak valid atau tidak sesuai dengan data siswa.');
-        }
-
-        $activeYear = AcademicYear::where('is_active', true)->first();
-        $defaultStart = $activeYear?->start_date ? $activeYear->start_date->toDateString() : Carbon::now('Asia/Jakarta')->startOfMonth()->toDateString();
-        $startDate = $request->input('start_date', $defaultStart);
-        $endDate = $request->input('end_date', Carbon::now('Asia/Jakarta')->toDateString());
-        $paper = strtolower($request->input('paper', 'a4')) === 'f4' ? 'f4' : 'a4';
-
-        $student->load(['aiRaport', 'schoolClass']);
-        $latestAiRaport = $student->aiRaport;
-
-        // Analisis Perkembangan AI
-        $analysis = $this->aiService->analyzeStudent($student, $startDate, $endDate);
-
-        // Rekapitulasi Rincian Prestasi & Pelanggaran Periode
-        $periodAchievements = $student->achievements()
-            ->with(['category', 'item'])
-            ->where('status', 'DIVERIFIKASI')
-            ->whereBetween('date', [$startDate, $endDate])
-            ->orderByDesc('date')
-            ->get();
-
-        $periodViolations = $student->violations()
-            ->with(['category', 'item'])
-            ->where('status', 'DIVERIFIKASI')
-            ->whereBetween('date', [$startDate, $endDate])
-            ->orderByDesc('date')
-            ->get();
-
-        // Rekapitulasi Ibadah Bersama
-        $worshipRecords = $student->worshipAttendances()
-            ->whereBetween('date', [$startDate, $endDate])
-            ->orderByDesc('date')
-            ->orderByDesc('time')
-            ->get();
-
-        $worshipSummary = [
-            'total' => $worshipRecords->count(),
-            'hadir' => $worshipRecords->whereIn('status', ['HADIR', 'TERLAMBAT'])->count(),
-            'dhuha' => $worshipRecords->where('activity_type', WorshipAttendance::ACTIVITY_DHUHA)->whereIn('status', ['HADIR', 'TERLAMBAT'])->count(),
-            'dzuhur' => $worshipRecords->where('activity_type', WorshipAttendance::ACTIVITY_DZUHUR_JUMAT)->whereIn('status', ['HADIR', 'TERLAMBAT'])->count(),
-            'keputrian' => $worshipRecords->where('activity_type', WorshipAttendance::ACTIVITY_KEPUTRIAN)->whereIn('status', ['HADIR', 'TERLAMBAT'])->count(),
-            'rate' => $worshipRecords->count() > 0 ? round(($worshipRecords->whereIn('status', ['HADIR', 'TERLAMBAT'])->count() / $worshipRecords->count()) * 100, 1) : 0.0,
-        ];
-
-        // Rekapitulasi Setoran Tahfidz Al-Qur'an Juz 30
-        $tahfidzRecords = $student->tahfidzRecords()
-            ->whereBetween('deposit_date', [$startDate, $endDate])
-            ->orderByDesc('deposit_date')
-            ->orderByDesc('deposit_time')
-            ->get();
-
-        // Hitung progres berdasarkan surat target kelas (X=25, XI=7, XII=5 surat)
-        $studentGrade = $student->getNormalizedGrade() ?: 'X';
-        $targetGradeSurahs = QuranTahfidzRecord::getSurahsByGrade($studentGrade);
-        $targetSurahNumbers = array_keys($targetGradeSurahs);
-        $totalTargetSurahs = count($targetGradeSurahs);
-
-        $completedSurahs = $student->tahfidzRecords()
-            ->where('overall_grade', 'Lulus')
-            ->whereIn('surah_number', $targetSurahNumbers)
-            ->get()
-            ->unique('surah_number');
-
-        $tahfidzSummary = [
-            'completed_surahs_count' => $completedSurahs->count(),
-            'total_juz30' => $totalTargetSurahs,
-            'student_grade' => $studentGrade,
-            'progress_pct' => $totalTargetSurahs > 0 ? round(($completedSurahs->count() / $totalTargetSurahs) * 100, 1) : 0.0,
-            'period_count' => $tahfidzRecords->count(),
-            'period_lulus' => $tahfidzRecords->where('overall_grade', 'Lulus')->count(),
-            'period_mengulang' => $tahfidzRecords->where('overall_grade', 'Mengulang')->count(),
-            'completed_surahs' => $completedSurahs,
-        ];
-
-        // Data Sekolah & KOP
-        $schoolName = SchoolSetting::get('school_name', 'SMA Negeri 1 Lengkong');
-        $schoolAddress = SchoolSetting::get('school_address', 'Jalan Raya Tegalega, Kecamatan Lengkong, Kabupaten Sukabumi, Provinsi Jawa Barat');
-        $schoolCity = SchoolSetting::get('school_city', 'Sukabumi');
-        $schoolBranch = SchoolSetting::get('school_branch', 'CABANG DINAS PENDIDIKAN WILAYAH V');
-        $schoolEmail = SchoolSetting::get('school_email', 'sman1lengkong@gmail.com');
-        $schoolWebsite = SchoolSetting::get('school_website', 'https://sman1lengkong.sch.id');
-        $headmaster = Teacher::getHeadmaster();
-        $headmasterName = $headmaster['name'];
-        $headmasterNip = $headmaster['nip'];
-        $kopImage = SchoolSetting::get('school_kop') ?: (SchoolSetting::get('kop_surat_image') ?: SchoolSetting::get('kop_image'));
-        $kopImageUrl = $kopImage ? asset('storage/'.$kopImage) : null;
-        $fromPortal = true;
-
-        return view('raport.print', compact(
-            'student',
-            'latestAiRaport',
-            'analysis',
-            'startDate',
-            'endDate',
-            'paper',
-            'periodAchievements',
-            'periodViolations',
-            'worshipRecords',
-            'worshipSummary',
-            'tahfidzRecords',
-            'tahfidzSummary',
-            'schoolName',
-            'schoolAddress',
-            'schoolCity',
-            'schoolBranch',
-            'schoolEmail',
-            'schoolWebsite',
-            'headmasterName',
-            'headmasterNip',
-            'kopImageUrl',
-            'fromPortal'
         ));
     }
 }

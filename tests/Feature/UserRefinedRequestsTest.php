@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\AcademicYear;
 use App\Models\SchoolClass;
 use App\Models\SchoolSetting;
 use App\Models\Student;
@@ -140,87 +139,7 @@ test('print reports have exactly two signers with swapped positions: kepala seko
     expect(strpos($classRecapHtml, 'Kepala Sekolah'))->toBeLessThan(strpos($classRecapHtml, 'Wakasek Bid. Kesiswaan'));
 });
 
-test('digital raport displays 0.0% and Belum Terlaksana when student has 0 attendances', function () {
-    $academicYear = AcademicYear::first() ?? AcademicYear::create([
-        'name' => '2026/2027',
-        'semester' => 'GANJIL',
-        'is_active' => true,
-        'start_date' => '2026-07-01',
-        'end_date' => '2026-12-31',
-    ]);
-
-    $class = SchoolClass::create([
-        'name' => 'X-ZEROATT-1',
-        'grade' => 'X',
-        'major' => 'Umum',
-        'academic_year_id' => $academicYear->id,
-    ]);
-
-    $student = Student::create([
-        'name' => 'Siswa Nol Presensi',
-        'nis' => '770001',
-        'nisn' => '00770001',
-        'gender' => 'L',
-        'class_id' => $class->id,
-        'academic_year_id' => $academicYear->id,
-        'is_active' => true,
-    ]);
-
-    $admin = User::where('role', 'admin')->first();
-
-    $response = $this->actingAs($admin)->get(route('raport.index', ['student_id' => $student->id]));
-    $response->assertOk();
-    $response->assertSee('0.0%');
-    $response->assertSee('Belum Terlaksana');
-    $response->assertSee('Ringkasan Komprehensif');
-    $response->assertSee('Karakter Profil Pelajar Pancasila');
-    $response->assertSee('Penilaian Terpadu Siswa');
-    $response->assertSee('Tren Perkembangan & Potensi', false);
-    $response->assertDontSee('Analisis Masalah & Area Penguatan', false);
-    $response->assertDontSee('Pemecahan Masalah & Rekomendasi Solusi', false);
-
-    // Test parent portal for the same student
-    $portalResponse = $this->get(route('parent.portal', ['nisn' => $student->nisn]));
-    $portalResponse->assertOk();
-    $portalResponse->assertSee('Belum terlaksana');
-    $portalResponse->assertSee('Ringkasan Komprehensif');
-    $portalResponse->assertSee('Profil Pelajar Pancasila');
-    $portalResponse->assertSee('Penilaian Siswa Terpadu');
-    $portalResponse->assertSee('Tren Perkembangan');
-    $portalResponse->assertDontSee('Analisis Masalah & Tantangan', false);
-    $portalResponse->assertDontSee('Pemecahan Masalah & Solusi', false);
-});
-
-test('raport print signature has kepala sekolah centered below orang tua and wali kelas', function () {
-    $admin = User::where('role', 'admin')->first() ?? User::factory()->create(['role' => 'admin']);
-    $student = Student::first();
-
-    $response = $this->actingAs($admin)->get(route('raport.print', [
-        'student' => $student->id,
-        'paper' => 'a4',
-    ]));
-
-    $response->assertOk();
-    $html = $response->getContent();
-
-    // Verify presence of all three signatories
-    $response->assertSee('Orang Tua / Wali Siswa');
-    $response->assertSee('Wali Kelas');
-    $response->assertSee('Kepala Sekolah');
-
-    // Verify layout order within the signature section:
-    // Orang Tua and Wali Kelas in row 1, then Kepala Sekolah centered in row 2 (colspan="2")
-    $posSig = strpos($html, 'PENGESAHAN DOKUMEN TIGA PIHAK');
-    $posOrangTua = strpos($html, 'Orang Tua / Wali Siswa', $posSig);
-    $posWaliKelas = strpos($html, 'Wali Kelas', $posSig);
-    $posKepalaSekolah = strpos($html, 'Kepala Sekolah', $posSig);
-
-    expect($posOrangTua)->toBeLessThan($posKepalaSekolah);
-    expect($posWaliKelas)->toBeLessThan($posKepalaSekolah);
-    expect($html)->toContain('colspan="2" style="text-align: center; vertical-align: top; padding-top: 15px;"');
-});
-
-test('presensi shalat dzuhur applies to both male and female students and is recorded as a dedicated assessment category in raport digital', function () {
+test('presensi shalat dzuhur applies to both male and female students and is recorded in ai student analysis', function () {
     $admin = User::where('role', 'admin')->first() ?? User::factory()->create(['role' => 'admin']);
     $class = SchoolClass::first() ?? SchoolClass::create(['name' => 'X-TEST-DZUHUR', 'grade' => 'X', 'major' => 'Umum']);
 
@@ -272,17 +191,6 @@ test('presensi shalat dzuhur applies to both male and female students and is rec
     expect($dzuhurConclusion)->not->toBeNull();
     expect($dzuhurConclusion['score'])->toBe(100.0);
     expect($dzuhurConclusion['sentiment'])->toBe('positive');
-
-    // 4. Check web raport and print view display the category
-    $raportView = $this->actingAs($admin)->get(route('raport.index', ['student_id' => $femaleStudent->id]));
-    $raportView->assertOk();
-    $raportView->assertSee('5. Shalat Dzuhur (Putra & Putri)', false);
-    $raportView->assertSee('Putra & Putri (Semua Siswa)', false);
-
-    $printView = $this->actingAs($admin)->get(route('raport.print', ['student' => $femaleStudent->id, 'paper' => 'a4']));
-    $printView->assertOk();
-    $printView->assertSee('5. Shalat Dzuhur (Putra & Putri)', false);
-    $printView->assertSee('1/1 Sesi (Putra & Putri)', false);
 });
 
 test('female student account displays shalat dzuhur navigation, dashboard action button, and can perform independent self-attendance', function () {
@@ -350,52 +258,6 @@ test('female student account displays shalat dzuhur navigation, dashboard action
     $dashboardAfterScan->assertSee('HADIR', false);
 });
 
-test('digital raport generation covers all 8 pillars accurately with single and mass generation', function () {
-    $admin = User::where('role', 'admin')->first() ?? User::factory()->create(['role' => 'admin']);
-    $class = SchoolClass::first() ?? SchoolClass::create(['name' => 'X-EIGHT-PILLARS', 'grade' => 'X', 'major' => 'Umum']);
-
-    $student = Student::create([
-        'nis' => '88001',
-        'nisn' => '0088001',
-        'name' => 'Budi Pratama Delapan Pilar',
-        'class_id' => $class->id,
-        'gender' => 'L',
-        'is_active' => true,
-    ]);
-
-    // Test route raport.generate_single
-    $genResponse = $this->actingAs($admin)->post(route('raport.generate_single', $student->id));
-    $genResponse->assertRedirect();
-    $genResponse->assertSessionHas('success');
-
-    // Verify snapshot in database
-    $raport = StudentAiRaport::where('student_id', $student->id)->first();
-    expect($raport)->not->toBeNull();
-    expect($raport->worship_dhuha_total)->toBeGreaterThanOrEqual(0);
-    expect($raport->worship_dzuhur_total)->toBeGreaterThanOrEqual(0);
-    expect($raport->development_index)->toBeGreaterThanOrEqual(0.0);
-    expect($raport->rekomendasi)->toBeArray();
-
-    // Verify Raport Index displays all 8 pillars
-    $indexResponse = $this->actingAs($admin)->get(route('raport.index', ['student_id' => $student->id]));
-    $indexResponse->assertOk();
-    $indexResponse->assertSee('8 PILAR PERKEMBANGAN TERPADU SISWA', false);
-    $indexResponse->assertSee('1. Presensi Harian', false);
-    $indexResponse->assertSee('2. Poin Prestasi', false);
-    $indexResponse->assertSee('3. Pelanggaran', false);
-    $indexResponse->assertSee('4. 7 Anak Hebat', false);
-    $indexResponse->assertSee('5. Shalat Dzuhur (Putra & Putri)', false);
-    $indexResponse->assertSee('6. Shalat Dhuha', false);
-    $indexResponse->assertSee('7. Keputrian', false);
-    $indexResponse->assertSee('8. Tahfidz Juz 30', false);
-
-    // Verify Raport Print displays 8 pillars table
-    $printResponse = $this->actingAs($admin)->get(route('raport.print', ['student' => $student->id, 'paper' => 'a4']));
-    $printResponse->assertOk();
-    $printResponse->assertSee('I. REKAPITULASI 8 PILAR PERKEMBANGAN SISWA', false);
-    $printResponse->assertSee('6. Shalat Dhuha', false);
-});
-
 test('hostinger ready database dump files exist and contain full sql structure', function () {
     $fileRoot = base_path('database_hostinger_ready.sql');
     $fileDatabase = base_path('database/sissma1le_mysql.sql');
@@ -417,7 +279,6 @@ test('all critical application modules and navigation routes are reachable and c
 
     $routesToTest = [
         'dashboard',
-        'raport.index',
         'attendance.history',
         'attendance.report',
         'attendance.manual',

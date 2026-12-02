@@ -120,11 +120,6 @@ class RolePermissionMatrix
                 'wali_kelas', 'guru',
             ],
 
-            'raport_digital' => [
-                'super_admin', 'admin', 'kepala_sekolah',
-                'wakasek_kesiswaan', 'wali_kelas', 'siswa', 'orang_tua',
-            ],
-
             'kiosk' => [
                 'super_admin', 'admin', 'kepala_sekolah',
                 'wakasek_kesiswaan', 'guru_piket', 'tu_piket', 'petugas_piket',

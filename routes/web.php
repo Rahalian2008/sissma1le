@@ -26,7 +26,6 @@ use App\Http\Controllers\ComplaintController;
 use App\Http\Controllers\CurriculumDocumentController;
 use App\Http\Controllers\CurriculumPlanController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\DigitalRaportController;
 use App\Http\Controllers\DisciplineController;
 use App\Http\Controllers\EarlyLeaveController;
 use App\Http\Controllers\ElectionController;
@@ -86,7 +85,6 @@ Route::get('/portal', [PublicPortalController::class, 'portalSelection'])->name(
 
 // Portal Orang Tua Publik (Tanpa Perlu Login - Cukup Masukkan NISN Siswa)
 Route::match(['get', 'post'], '/portal-ortu', [PublicPortalController::class, 'index'])->name('parent.portal');
-Route::get('/portal-ortu/raport/{student}', [PublicPortalController::class, 'printRaport'])->name('parent.portal.raport');
 
 // Monitor Real-Time & Bilik Suara Publik E-Voting (Tanpa Login - Layar Banyak Orang & Bilik NISN/NIP/RFID)
 Route::get('/pemilihan-monitor/{election}/data', [PublicElectionController::class, 'monitorData'])->name('public.elections.monitor.data');
@@ -591,15 +589,6 @@ Route::middleware('auth')->group(function () {
 
     // AI Analisis Perkembangan Siswa
     Route::get('/ai/analysis', [AiAnalysisController::class, 'index'])->name('ai.analysis');
-
-    // Raport Digital Analisis Perkembangan AI (Dapat Diakses Seluruh Role)
-    Route::prefix('raport-digital')->name('raport.')->group(function () {
-        Route::get('/', [DigitalRaportController::class, 'index'])->name('index');
-        Route::post('/generate-ai', [DigitalRaportController::class, 'generateAll'])->name('generate_ai');
-        Route::post('/generate-single/{student}', [DigitalRaportController::class, 'generateSingle'])->name('generate_single');
-        Route::get('/student/{student}', [DigitalRaportController::class, 'index'])->name('show');
-        Route::get('/{student}/print', [DigitalRaportController::class, 'print'])->name('print');
-    });
 
     // Laporan & Cetak Berkas
     Route::prefix('reports')->name('reports.')->group(function () {

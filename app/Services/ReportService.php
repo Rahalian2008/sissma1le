@@ -108,13 +108,9 @@ class ReportService
     public function getStudentProgressDossier(Student $student): array
     {
         $aiService = app(AiStudentAnalysisService::class);
-        $student->load(['schoolClass.homeroomTeacher', 'parents', 'aiRaport', 'extracurriculars']);
+        $student->load(['schoolClass.homeroomTeacher', 'parents', 'extracurriculars']);
 
-        $latestAiRaport = $student->aiRaport;
-        if (! $latestAiRaport) {
-            $latestAiRaport = $aiService->generateAndSaveStudentReport($student, null, 'SYSTEM');
-        }
-
+        $latestAiRaport = null;
         $aiAnalysis = $aiService->analyzeStudent($student);
 
         $attendances = $student->attendances()->orderByDesc('date')->take(30)->get();

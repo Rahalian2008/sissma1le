@@ -17,12 +17,12 @@
         </div>
         <h1 class="text-xl sm:text-3xl font-black text-white mt-2">Wakasek Bid. Kurikulum</h1>
         <p class="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-            Supervisi kegiatan belajar mengajar (KBM), ketercapaian kehadiran siswa per jenjang, integrasi Raport Digital AI, dan monitoring hafalan Al-Qur'an Juz 30.
+            Supervisi kegiatan belajar mengajar (KBM), ketercapaian kehadiran siswa per jenjang, evaluasi kurikulum, dan monitoring hafalan Al-Qur'an Juz 30.
         </p>
     </div>
 
     <!-- Key Metrics Grid -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs">
             <div class="flex items-center justify-between">
                 <span class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">Tingkat Kehadiran KBM</span>
@@ -32,17 +32,6 @@
             </div>
             <div class="text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-2">{{ $attendanceRateToday }}%</div>
             <p class="text-xs text-slate-400 mt-1">{{ $presentToday }} Hadir • {{ $lateToday }} Terlambat hari ini</p>
-        </div>
-
-        <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">Cakupan Raport AI</span>
-                <div class="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold">
-                    🤖
-                </div>
-            </div>
-            <div class="text-3xl font-black text-sky-600 dark:text-sky-400 mt-2">{{ $totalAiRaport }} <span class="text-xs font-normal text-slate-400">/ {{ $totalStudents }} Siswa</span></div>
-            <p class="text-xs text-slate-400 mt-1">{{ $aiCompletionRate }}% telah dibuatkan analisis AI</p>
         </div>
 
         <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs">
@@ -140,7 +129,7 @@
         <!-- Fasilitas Supervisi Kurikulum -->
         <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
             <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Pusat Layanan Supervisi Akademik</h3>
-            <p class="text-xs text-slate-400">Tautan cepat evaluasi kurikulum, generate raport AI, dan dokumen resmi</p>
+            <p class="text-xs text-slate-400">Tautan cepat evaluasi kurikulum dan dokumen resmi</p>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 <a href="{{ route('rapor_kurnas.index') }}" class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 transition group">
@@ -157,14 +146,6 @@
                     </div>
                     <div class="font-bold text-xs text-slate-800 dark:text-slate-200">LMS Pembelajaran</div>
                     <div class="text-[10px] text-slate-400 mt-0.5">Modul, tugas daring & ujian CBT</div>
-                </a>
-
-                <a href="{{ route('raport.index') }}" class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:border-sky-500 transition group">
-                    <div class="w-8 h-8 rounded-xl bg-sky-100 dark:bg-sky-950 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
-                        🤖
-                    </div>
-                    <div class="font-bold text-xs text-slate-800 dark:text-slate-200">Raport Digital</div>
-                    <div class="text-[10px] text-slate-400 mt-0.5">Analisis holistik capaian 8 pilar siswa</div>
                 </a>
 
                 <a href="{{ route('reports.print.combined') }}" target="_blank" class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:border-sky-500 transition group">

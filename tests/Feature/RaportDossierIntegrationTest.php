@@ -4,7 +4,6 @@ use App\Models\AcademicYear;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
-use App\Services\AiStudentAnalysisService;
 use App\Services\ReportService;
 
 beforeEach(function () {
@@ -20,20 +19,16 @@ test('dossier is directed to latest student report with full 8 assessment pillar
     $student = Student::with('schoolClass')->where('is_active', true)->first();
     expect($student)->not->toBeNull();
 
-    // Pastikan raport AI ter-generate
-    $aiService = app(AiStudentAnalysisService::class);
-    $aiService->generateAndSaveStudentReport($student, $admin->id, 'MANUAL');
-
     // 1. Akses reports.student.dossier
     $response = $this->actingAs($admin)->get(route('reports.student.dossier', $student->id));
     $response->assertStatus(200);
 
-    // Harus menampilkan seluruh 8 pilar standar penilaian
+    // Harus menampilkan seluruh 8 pilar standar penilaian tanpa Raport Digital AI
     $response->assertSee('1. Presensi Harian', false);
     $response->assertSee('2. Poin Prestasi', false);
     $response->assertSee('3. Pelanggaran', false);
-    $response->assertSee('4. 7 Anak Hebat', false);
-    $response->assertSee('5. Shalat Dzuhur (Putra & Putri)', false);
+    $response->assertSee('4. 7 Karakter Hebat', false);
+    $response->assertSee('5. Shalat Dzuhur / Jum\'at', false);
     $response->assertSee('6. Shalat Dhuha', false);
     $response->assertSee('7. Keputrian', false);
     $response->assertSee('8. Tahfidz Juz 30', false);
@@ -41,15 +36,15 @@ test('dossier is directed to latest student report with full 8 assessment pillar
     $response->assertSee($student->name);
 });
 
-test('dossier print route renders official raport print format with kop and 8 pillars', function () {
+test('dossier print route renders official print format with kop and 8 pillars', function () {
     $admin = User::where('role', 'admin')->first() ?? User::factory()->create(['role' => 'admin']);
     $student = Student::with('schoolClass')->where('is_active', true)->first();
     expect($student)->not->toBeNull();
 
     $responseA4 = $this->actingAs($admin)->get(route('reports.student.print', ['student' => $student->id, 'paper' => 'a4']));
     $responseA4->assertStatus(200);
-    $responseA4->assertSee('RAPORT DIGITAL & BERKAS DOSSIER PERKEMBANGAN SISWA', false);
-    $responseA4->assertSee('REKAPITULASI 8 PILAR PERKEMBANGAN SISWA', false);
+    $responseA4->assertSee('LAPORAN PERKEMBANGAN SISWA TERPADU', false);
+    $responseA4->assertSee('REKAPITULASI 8 PILAR STANDAR PENILAIAN PERKEMBANGAN SISWA', false);
     $responseA4->assertSee($student->name);
 
     $responseF4 = $this->actingAs($admin)->get(route('reports.student.print', ['student' => $student->id, 'paper' => 'f4']));
@@ -57,7 +52,7 @@ test('dossier print route renders official raport print format with kop and 8 pi
     $responseF4->assertSee('F4 / Folio', false);
 });
 
-test('report service getStudentProgressDossier returns enriched latest ai raport, worship, and tahfidz data', function () {
+test('report service getStudentProgressDossier returns enriched analysis, worship, and tahfidz data', function () {
     $student = Student::with('schoolClass')->where('is_active', true)->first();
     expect($student)->not->toBeNull();
 
@@ -75,7 +70,7 @@ test('report service getStudentProgressDossier returns enriched latest ai raport
         'tahfidz_summary',
     ]);
 
-    expect($dossier['latest_ai_raport'])->not->toBeNull();
+    expect($dossier['ai_analysis'])->not->toBeNull();
     expect($dossier['worship_summary'])->toHaveKeys(['total', 'hadir', 'dhuha', 'dzuhur', 'keputrian', 'rate']);
     expect($dossier['tahfidz_summary'])->toHaveKeys(['completed_surahs_count', 'total_juz30', 'student_grade', 'progress_pct', 'status']);
 });

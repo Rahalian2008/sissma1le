@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Berkas Dossier & Raport Digital Siswa: ' . $student->name)
+@section('title', 'Berkas Dossier Perkembangan Siswa: ' . $student->name)
 
 @section('content')
 <div class="space-y-6 max-w-7xl 2xl:max-w-[1600px] mx-auto pb-12">
@@ -22,54 +22,24 @@
         <div class="relative z-10 max-w-3xl">
             <div class="inline-flex items-center gap-2 px-3 py-1 bg-indigo-500/20 text-indigo-300 rounded-full text-xs font-bold border border-indigo-500/30 mb-2.5">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                DOSSIER PERKEMBANGAN SISWA TERPADU • RAPORT DIGITAL AI
+                DOSSIER PERKEMBANGAN SISWA TERPADU
             </div>
             <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">{{ $student->name }}</h1>
             <p class="text-xs sm:text-sm text-slate-300 mt-1.5 leading-relaxed">
                 NIS: <strong class="text-white">{{ $student->nis }}</strong> • NISN: <strong class="text-white">{{ $student->nisn }}</strong> • Kelas: <strong class="text-indigo-300">{{ $student->schoolClass?->name }}</strong> • Wali Kelas: {{ $student->schoolClass?->homeroomTeacher?->name ?? '-' }} • {{ $schoolName ?? 'SMA Negeri 1 Lengkong' }}
             </p>
-            @php
-                $latestAi = $dossier['latest_ai_raport'] ?? $student->aiRaport;
-            @endphp
-            @if($latestAi)
-                <div class="mt-3 flex items-center gap-2 flex-wrap text-[11px] text-indigo-200">
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-900/60 border border-indigo-700/50 font-medium">
-                        <span>🕒 Data Raport AI:</span>
-                        <strong class="text-white">{{ $latestAi->generated_at?->timezone('Asia/Jakarta')->translatedFormat('d F Y H:i') }} WIB</strong>
-                    </span>
-                    <span class="text-slate-400 font-medium">• 8 Pilar Standar Penilaian Lengkap</span>
-                </div>
-            @endif
         </div>
 
         <div class="relative z-10 flex flex-wrap items-center gap-2.5 shrink-0">
-            <a href="{{ route('raport.show', $student->id) }}"
-                class="px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white font-bold rounded-xl shadow-md text-xs flex items-center gap-1.5 transition">
-                <span>📊 Tampilan Raport Digital Interaktif</span>
+            <a href="{{ route('reports.student.print', $student->id) }}" target="_blank"
+                class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-md text-xs flex items-center gap-1.5 transition">
+                <span>🖨️ Cetak Berkas Dossier</span>
             </a>
-            @if(!in_array(Auth::user()->role, ['siswa', 'orang_tua']) && !Auth::user()->hasRole('siswa') && !Auth::user()->hasRole('orang_tua'))
-                <form action="{{ route('raport.generate_single', $student->id) }}" method="POST" onsubmit="return confirm('Generate ulang data Raport AI & Dossier untuk siswa ini?');" class="inline">
-                    @csrf
-                    <button type="submit" class="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-bold rounded-xl border border-slate-700 text-xs flex items-center gap-1.5 transition cursor-pointer">
-                        <span>⚡ Generate AI</span>
-                    </button>
-                </form>
-            @endif
-            <div class="flex items-center gap-1 bg-slate-900/80 p-1 rounded-xl border border-emerald-500/30">
-                <a href="{{ route('raport.print', ['student' => $student->id, 'paper' => 'a4']) }}" target="_blank"
-                    class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs flex items-center gap-1 transition">
-                    📄 Cetak A4
-                </a>
-                <a href="{{ route('raport.print', ['student' => $student->id, 'paper' => 'f4']) }}" target="_blank"
-                    class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-lg text-xs flex items-center gap-1 transition">
-                    📜 Cetak F4
-                </a>
-            </div>
         </div>
     </div>
 
     @php
-        $latestAiRaport = $dossier['latest_ai_raport'] ?? $student->aiRaport;
+        $latestAiRaport = $dossier['latest_ai_raport'] ?? null;
         $analysis = $dossier['ai_analysis'];
         $worshipSummary = $dossier['worship_summary'] ?? [
             'total' => 0, 'hadir' => 0, 'dhuha' => 0, 'dzuhur' => 0, 'keputrian' => 0, 'rate' => 0.0
@@ -85,7 +55,7 @@
             <h3 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 8 PILAR STANDAR PENILAIAN PERKEMBANGAN TERPADU
             </h3>
-            <span class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">Indeks Perkembangan AI: <strong>{{ $latestAiRaport?->development_index ?? ($analysis['metrics']['development_index'] ?? 0) }}/100</strong></span>
+            <span class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">Indeks Perkembangan: <strong>{{ $latestAiRaport?->development_index ?? ($analysis['metrics']['development_index'] ?? 0) }}/100</strong></span>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -277,7 +247,7 @@
         <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 flex-wrap gap-2">
             <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <span class="w-3 h-3 rounded-full bg-indigo-500"></span>
-                Ringkasan Analisis Evaluasi Perkembangan Siswa (AI System)
+                Ringkasan Analisis Evaluasi Perkembangan Siswa
             </h3>
             <span class="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                 Sintesis Multidimensi Aktif

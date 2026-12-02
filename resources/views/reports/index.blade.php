@@ -48,11 +48,6 @@
 
             {{-- External Links / Navigation Group --}}
             <div class="inline-flex items-center p-1 rounded-xl bg-white/10 backdrop-blur-md border border-white/15 gap-1 flex-wrap">
-                <a href="{{ route('raport.index') }}"
-                    class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-indigo-600/80 hover:bg-indigo-600 transition inline-flex items-center gap-1.5">
-                    <svg class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                    <span>Raport Digital AI</span>
-                </a>
                 <a href="{{ route('attendance.cards.index', ['class_id' => $classId]) }}"
                     class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-200 hover:text-white hover:bg-white/10 transition inline-flex items-center gap-1.5">
                     <svg class="w-3.5 h-3.5 text-sky-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/></svg>
@@ -368,16 +363,13 @@
         </div>
     </div>
 
-    <!-- Dossier & Raport Digital Direct Access Table -->
+    <!-- Dossier Terpadu Direct Access Table -->
     <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs p-6">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
-                <h3 class="text-base font-bold text-slate-900 dark:text-white">Raport Digital & Berkas Dossier Terpadu Siswa</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Satu kesatuan berkas dossier perkembangan dan raport komprehensif 8 pilar standar penilaian (Presensi Harian, Prestasi, Tatib, 7 Karakter Hebat KAIH, Shalat Dzuhur, Shalat Dhuha, Keputrian, Tahfidz Juz 30) + Evaluasi AI Multidimensi.</p>
+                <h3 class="text-base font-bold text-slate-900 dark:text-white">Berkas Dossier Terpadu Siswa</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Satu kesatuan berkas dossier perkembangan 8 pilar siswa (Presensi Harian, Prestasi, Tatib, 7 Karakter Hebat KAIH, Shalat Dzuhur, Shalat Dhuha, Keputrian, Tahfidz Juz 30).</p>
             </div>
-            <a href="{{ route('raport.index') }}" class="px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 font-bold rounded-xl text-xs hover:bg-indigo-100 transition inline-flex items-center gap-1.5 self-start">
-                <span>📊 Buka Raport Digital AI & Dossier Siswa →</span>
-            </a>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -388,14 +380,11 @@
                         <div class="text-[11px] text-slate-500 dark:text-slate-400">Kelas {{ $st->schoolClass?->name }} • NIS: {{ $st->nis }}</div>
                     </div>
                     <div class="flex items-center gap-1.5 pt-2 border-t border-slate-200 dark:border-slate-700 flex-wrap">
-                        <a href="{{ route('raport.show', $st->id) }}" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg text-[11px] transition">
-                            Raport & Dossier AI
+                        <a href="{{ route('reports.student.dossier', $st->id) }}" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg text-[11px] transition">
+                            Buka Dossier
                         </a>
-                        <a href="{{ route('raport.print', ['student' => $st->id, 'paper' => 'a4']) }}" target="_blank" class="px-2 py-1.5 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 font-bold rounded-lg text-[11px] transition">
-                            🖨️ A4
-                        </a>
-                        <a href="{{ route('raport.print', ['student' => $st->id, 'paper' => 'f4']) }}" target="_blank" class="px-2 py-1.5 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 font-bold rounded-lg text-[11px] transition">
-                            📜 F4
+                        <a href="{{ route('reports.student.print', $st->id) }}" target="_blank" class="px-2 py-1.5 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 font-bold rounded-lg text-[11px] transition">
+                            🖨️ Cetak Dossier
                         </a>
                         <a href="{{ route('tahfidz.student.print', ['student' => $st->id, 'paper' => 'f4']) }}" target="_blank" class="px-2 py-1.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800 font-bold rounded-lg text-[11px] transition">
                             📖 Tahfidz

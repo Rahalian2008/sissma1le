@@ -88,7 +88,6 @@ test('parent portal displays student profile, overall rank, raport, presensi, pr
     $response->assertSee($student->name);
     $response->assertSee('Peringkat #');
     $response->assertSee('Se-Sekolah');
-    $response->assertSee('Raport Digital');
     $response->assertSee('Juara 1 Olimpiade Sains');
     $response->assertSee('Terlambat Masuk Sekolah');
     $response->assertSee('Presensi Hari Ini');
@@ -102,27 +101,6 @@ test('parent portal shows error message if NISN is invalid or not found', functi
     $response->assertSee('Data Siswa Tidak Ditemukan');
 });
 
-test('parent can access and print official digital report with valid NISN', function () {
-    $student = Student::where('is_active', true)->first();
-    if (! $student) {
-        $student = Student::factory()->create(['is_active' => true, 'nisn' => '0011223344']);
-    }
-
-    $response = $this->get(route('parent.portal.raport', [$student->id, 'nisn' => $student->nisn]));
-
-    $response->assertStatus(200);
-    $response->assertSee('RAPORT DIGITAL PERKEMBANGAN SISWA TERPADU');
-    $response->assertSee($student->name);
-    $response->assertSee('Kembali ke Portal Orang Tua');
-});
-
-test('parent portal print route forbids access if NISN does not match', function () {
-    $student = Student::where('is_active', true)->first();
-    if (! $student) {
-        $student = Student::factory()->create(['is_active' => true, 'nisn' => '0011223344']);
-    }
-
-    $response = $this->get(route('parent.portal.raport', [$student->id, 'nisn' => 'wrong_nisn']));
-
-    $response->assertStatus(403);
+test('parent portal digital raport print route is removed', function () {
+    expect(Route::has('parent.portal.raport'))->toBeFalse();
 });

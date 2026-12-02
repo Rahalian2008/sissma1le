@@ -344,20 +344,6 @@
                 </div>
             </a>
 
-            <!-- 8. Raport Karakter AI -->
-            <a href="{{ route('raport.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-indigo-400 hover:shadow-xs">
-                <div class="flex items-start justify-between gap-1 mb-2">
-                    <span class="text-xl">🤖</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
-                        8 PILAR
-                    </span>
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate">Raport AI</h4>
-                    <p class="text-[10px] text-slate-400 truncate">Analisis Karakter Siswa</p>
-                </div>
-            </a>
-
             <!-- 9. Hafalan Al-Qur'an (Tahfidz) -->
             <a href="{{ route('tahfidz.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-emerald-400 hover:shadow-xs">
                 <div class="flex items-start justify-between gap-1 mb-2">

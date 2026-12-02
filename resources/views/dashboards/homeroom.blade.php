@@ -242,8 +242,8 @@
                             <!-- 7. Aksi Cepat -->
                             <td class="py-3 px-3.5 text-center">
                                 <div class="inline-flex items-center gap-1">
-                                    <a href="{{ route('reports.student.dossier', $s->id) }}" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold text-[10.5px] transition whitespace-nowrap" title="Raport Digital & Dossier">
-                                        Raport
+                                    <a href="{{ route('reports.student.dossier', $s->id) }}" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold text-[10.5px] transition whitespace-nowrap" title="Berkas Dossier Siswa">
+                                        Dossier
                                     </a>
                                     <a href="{{ route('tahfidz.student', $s->id) }}" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-bold text-[10.5px] transition whitespace-nowrap" title="Mutaba'ah Tahfidz">
                                         Tahfidz

@@ -225,14 +225,12 @@
                         || request()->routeIs('tahfidz.*')
                         || request()->routeIs('habits.*')
                         || request()->routeIs('ai.*')
-                        || request()->routeIs('raport.*')
                         || request()->routeIs('spmb.*')
                         || request()->routeIs('elections.*')
                         || request()->routeIs('kiosk.*');
                     $isKurikulumActive = request()->routeIs('lms.*')
                         || request()->routeIs('cbt.*')
-                        || request()->routeIs('rapor_kurnas.*')
-                        || request()->routeIs('students.learning-agendas.*');
+                        || request()->routeIs('rapor_kurnas.*');
                     $isBkActive = request()->routeIs('bk.*');
                     $isTuActive = request()->routeIs('tu.*')
                         || request()->routeIs('adm_tu.*')
@@ -294,14 +292,6 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
                     </svg>
                     <span class="sidebar-label">Hafalan Qur'an</span>
-                </a>
-
-                <!-- Raport Digital (AI) -->
-                <a href="{{ route('raport.index') }}" data-tooltip="Raport Digital (AI)" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('raport.*') ? 'bg-indigo-600 text-white shadow-xs shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                    <svg class="w-4.5 h-4.5 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                    </svg>
-                    <span class="sidebar-label">Raport Digital (AI)</span>
                 </a>
 
                 <!-- LMS Pembelajaran Siswa -->
@@ -455,16 +445,6 @@
                         </a>
                         @endif
 
-                        <!-- Raport Digital -->
-                        @if($canNav('raport_digital'))
-                        <a href="{{ route('raport.index') }}" data-tooltip="Raport Digital (AI)" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('raport.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                            </svg>
-                            <span class="sidebar-label">Raport Digital (AI)</span>
-                        </a>
-                        @endif
-
                         <!-- E-VOTING (Pemilihan OSIS, MPK & Ketua Ekskul) -->
                         @if($canNav('elections'))
                         <a href="{{ route('elections.index') }}" data-tooltip="E-VOTING" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('elections.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
@@ -525,16 +505,6 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
                             </svg>
                             <span class="sidebar-label">Rapor Kurnas</span>
-                        </a>
-                        @endif
-
-                        <!-- Agenda KBM (Jurnal Pembelajaran) -->
-                        @if(Route::has('students.learning-agendas.index'))
-                        <a href="{{ route('students.learning-agendas.index') }}" data-tooltip="Agenda KBM (Jurnal)" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('students.learning-agendas.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <svg class="w-4 h-4 shrink-0 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
-                            </svg>
-                            <span class="sidebar-label">Agenda KBM (Jurnal)</span>
                         </a>
                         @endif
                     </div>
@@ -1179,14 +1149,6 @@
                     <span>Hafalan Qur'an</span>
                 </a>
 
-                <!-- Raport Digital (AI) -->
-                <a href="{{ route('raport.index') }}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('raport.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                    <svg class="w-4.5 h-4.5 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                    </svg>
-                    <span>Raport Digital (AI)</span>
-                </a>
-
                 <!-- LMS Pembelajaran Siswa -->
                 <a href="{{ route('lms.index') }}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('lms.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
                     <svg class="w-4.5 h-4.5 shrink-0 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1338,16 +1300,6 @@
                         </a>
                         @endif
 
-                        @if($canNav('raport_digital'))
-                        <!-- Raport Digital -->
-                        <a href="{{ route('raport.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('raport.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <svg class="w-4 h-4 shrink-0 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                            </svg>
-                            <span>Raport Digital (AI)</span>
-                        </a>
-                        @endif
-
                         @if($canNav('elections'))
                         <!-- E-VOTING (Pemilihan OSIS, MPK & Ketua Ekskul) -->
                         <a href="{{ route('elections.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('elections.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
@@ -1406,16 +1358,6 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
                             </svg>
                             <span>{{ ($navUser && $navUser->isStudent()) ? 'Rapor Siswa (Kurnas)' : 'Rapor Kurnas' }}</span>
-                        </a>
-                        @endif
-
-                        <!-- Agenda KBM (Jurnal Pembelajaran) -->
-                        @if(Route::has('students.learning-agendas.index'))
-                        <a href="{{ route('students.learning-agendas.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('students.learning-agendas.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <svg class="w-4 h-4 shrink-0 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
-                            </svg>
-                            <span>Agenda KBM (Jurnal)</span>
                         </a>
                         @endif
                     </div>

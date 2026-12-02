@@ -655,18 +655,19 @@ test('principal dashboard contains executive command center and full operational
         ->and($content)->toContain('Display KIOSK, Bel &amp; Keamanan');
 });
 
-test('agenda kbm is linked in sidebar under kurikulum and sync route works properly', function () {
+test('agenda kbm and raport digital ai are removed from sidebar and agenda sync route still works', function () {
     $admin = User::factory()->create([
         'role' => 'admin',
         'roles' => ['admin'],
     ]);
 
-    // Check sidebar contains Agenda KBM (Jurnal)
+    // Check sidebar does not display Agenda KBM (Jurnal) or Raport Digital (AI)
     $response = $this->actingAs($admin)->get(route('dashboard'));
     $response->assertStatus(200);
-    $response->assertSee('Agenda KBM (Jurnal)');
+    $response->assertDontSee('Agenda KBM (Jurnal)');
+    $response->assertDontSee('Raport Digital (AI)');
 
-    // Check sync route
+    // Check sync route still works for TU / LMS
     $syncResponse = $this->actingAs($admin)->post(route('students.learning-agendas.sync'), [
         'rombel' => 'X-1',
     ]);

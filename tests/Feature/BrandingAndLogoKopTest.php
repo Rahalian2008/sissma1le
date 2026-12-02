@@ -397,11 +397,5 @@ class BrandingAndLogoKopTest extends TestCase
         $resClassF4->assertOk();
         $resClassF4->assertSee($kopUrl);
         $resClassF4->assertSee('330mm 215mm');
-
-        // Cetak Raport Digital Siswa - Mode F4
-        $resRaport = $this->actingAs($this->adminUser)->get(route('raport.print', [$this->student, 'paper' => 'f4']));
-        $resRaport->assertOk();
-        $resRaport->assertSee($kopUrl);
-        $resRaport->assertSee('215mm 330mm');
     }
 }

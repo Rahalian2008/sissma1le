@@ -37,7 +37,6 @@ use App\Models\SchoolClass;
 use App\Models\SchoolExitPermit;
 use App\Models\SchoolHoliday;
 use App\Models\Student;
-use App\Models\StudentAiRaport;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Models\Violation;
@@ -1004,10 +1003,6 @@ class DashboardController extends Controller
             ];
         }
 
-        // Raport Digital AI
-        $totalAiRaport = StudentAiRaport::count();
-        $aiCompletionRate = $totalStudents > 0 ? round(($totalAiRaport / $totalStudents) * 100, 1) : 0;
-
         // Tahfidz & Keagamaan
         $totalTahfidzRecords = QuranTahfidzRecord::count();
         $recentTahfidz = QuranTahfidzRecord::with(['student.schoolClass', 'examiner'])
@@ -1029,8 +1024,6 @@ class DashboardController extends Controller
             'lateToday',
             'attendanceRateToday',
             'gradeStats',
-            'totalAiRaport',
-            'aiCompletionRate',
             'totalTahfidzRecords',
             'recentTahfidz',
             'classes',

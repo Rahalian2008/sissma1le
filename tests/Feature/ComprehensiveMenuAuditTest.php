@@ -121,11 +121,13 @@ test('audit: karakter 7 kebiasaan menus render successfully for authorized roles
     ['habits.report', 'kepala_sekolah'],
 ]);
 
-test('audit: raport digital and ai analysis menus render successfully', function (string $role) {
+test('audit: ai analysis menu renders and raport digital routes are removed', function (string $role) {
     $user = User::where('role', $role)->first();
     expect($user)->not->toBeNull();
 
-    $response = $this->actingAs($user)->get(route('raport.index'));
+    expect(Route::has('raport.index'))->toBeFalse();
+    expect(Route::has('raport.print'))->toBeFalse();
+    $response = $this->actingAs($user)->get(route('ai.analysis'));
     $response->assertStatus(200);
 })->with([
     'super_admin',
@@ -178,7 +180,6 @@ test('audit: reports and printable views render successfully without errors', fu
 
     $this->actingAs($admin)->get(route('reports.student.dossier', $student->id))->assertStatus(200);
     $this->actingAs($admin)->get(route('reports.student.print', $student->id))->assertStatus(200);
-    $this->actingAs($admin)->get(route('raport.print', $student->id))->assertStatus(200);
 });
 
 test('audit: all master data management pages render successfully for admin', function (string $routeName) {

@@ -375,8 +375,8 @@
                                     <a href="{{ route('guidance.create', ['student_id' => $student->id]) }}" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs transition shadow-xs">
                                         Proses Bimbingan
                                     </a>
-                                    <a href="{{ route('reports.student.dossier', $student->id) }}" class="p-1.5 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 rounded-lg text-xs font-semibold transition" title="Lihat Raport Digital AI & Dossier Siswa">
-                                        Raport & Dossier
+                                    <a href="{{ route('reports.student.dossier', $student->id) }}" class="p-1.5 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 rounded-lg text-xs font-semibold transition" title="Lihat Berkas Dossier Siswa">
+                                        Dossier Siswa
                                     </a>
                                 </div>
                             </td>
@@ -607,12 +607,6 @@
             <a href="{{ route('reports.print.combined') }}" target="_blank" class="p-3 bg-purple-950/80 hover:bg-purple-900 border border-purple-500/40 rounded-2xl text-purple-200 font-black transition flex flex-col items-center justify-center gap-1.5 hover:scale-[1.02] shadow-md shadow-purple-900/30">
                 <span class="text-lg">📑</span>
                 <span class="truncate w-full">Laporan Gabungan</span>
-            </a>
-
-            <!-- 10. Raport Digital AI -->
-            <a href="{{ route('raport.index') }}" class="p-3 bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-500/40 rounded-2xl text-indigo-200 font-black transition flex flex-col items-center justify-center gap-1.5 hover:scale-[1.02] shadow-md shadow-indigo-900/30">
-                <span class="text-lg">🤖</span>
-                <span class="truncate w-full">Raport Digital AI</span>
             </a>
         </div>
     </div>

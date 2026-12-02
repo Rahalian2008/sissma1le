@@ -109,7 +109,7 @@ test('kepala sekolah can view dashboard with 8 controlling pillars and no CSV ex
     // Check Official Document Quick Access
     $response->assertSee('Akses Cepat Dokumen & Rekap Laporan Resmi', false);
     $response->assertSee(route('reports.print.combined'));
-    $response->assertSee(route('raport.index'));
+    $response->assertDontSee('Raport Digital');
 
     // Check that CSV Export button is removed from Principal Dashboard
     $response->assertDontSee('Ekspor CSV (Semua)');

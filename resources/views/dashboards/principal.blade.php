@@ -767,12 +767,6 @@
                 <span class="truncate w-full">Laporan Gabungan</span>
             </a>
 
-            <!-- 10. Raport Digital -->
-            <a href="{{ route('raport.index') }}" class="p-3 bg-purple-950/80 hover:bg-purple-900 border border-purple-500/40 rounded-2xl text-purple-200 font-black transition flex flex-col items-center justify-center gap-1.5 hover:scale-[1.02] shadow-md shadow-purple-900/30">
-                <span class="text-lg">🤖</span>
-                <span class="truncate w-full">Raport Digital</span>
-            </a>
-
             <!-- 11. Rapor Kurnas SMA -->
             <a href="{{ route('rapor_kurnas.index') }}" class="p-3 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 rounded-2xl text-emerald-200 font-black transition flex flex-col items-center justify-center gap-1.5 hover:scale-[1.02] shadow-md shadow-emerald-900/30">
                 <span class="text-lg">📊</span>

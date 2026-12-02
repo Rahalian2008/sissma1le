@@ -64,10 +64,9 @@ test('super admin can quick switch to all 4 wakasek roles seamlessly', function 
     ['wakasek_sarpras', 'Wakasek Bid. Sarpras'],
 ]);
 
-test('wakasek kurikulum can access curriculum monitoring and ai raport', function () {
+test('wakasek kurikulum can access curriculum monitoring and reports', function () {
     $user = User::where('role', 'wakasek_kurikulum')->first();
 
-    $this->actingAs($user)->get(route('raport.index'))->assertStatus(200);
     $this->actingAs($user)->get(route('tahfidz.index'))->assertStatus(200);
     $this->actingAs($user)->get(route('reports.index'))->assertStatus(200);
 });

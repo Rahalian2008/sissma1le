@@ -502,18 +502,11 @@ test('raport digital and ai analysis are seamlessly connected and synthesize all
         'examiner_name' => 'Admin Penguji',
     ]);
 
-    // 1. Visit Raport Digital
-    $raportResponse = $this->actingAs($admin)->get(route('raport.show', $student->id));
-    $raportResponse->assertStatus(200);
-    $raportResponse->assertSee('Raport Digital Analisis Perkembangan');
-    $raportResponse->assertSee($student->name);
-    $raportResponse->assertSee('Generate Siswa');
-
-    // 2. Visit AI Analysis
+    // Visit AI Analysis directly (Raport Digital Terpadu link removed)
     $aiResponse = $this->actingAs($admin)->get(route('ai.analysis', ['student_id' => $student->id]));
     $aiResponse->assertStatus(200);
     $aiResponse->assertSee('AI Analisis Perkembangan Siswa');
-    $aiResponse->assertSee('Buka Raport Digital Terpadu');
+    $aiResponse->assertDontSee('Buka Raport Digital Terpadu');
 });
 
 test('quick leave menu is only present for student role and not on staff dashboards', function () {
@@ -691,10 +684,7 @@ test('parent portal without login displays child data, female-only keputrian, co
     $respFemale->assertSee('25 Surat');
     $respFemale->assertSee('Al-Balad');
     $respFemale->assertSee('An-Nas');
-
-    // 9. Raport Digital
-    $respFemale->assertSee('Raport Digital (AI)');
-    $respFemale->assertSee('Cetak A4');
+    $respFemale->assertDontSee('Raport Digital (AI)');
 
     // 2. Test Male Student without Extracurricular in Class XI (7 Surat)
     $classXI = SchoolClass::firstOrCreate(['name' => 'XI-B'], ['grade' => 'XI', 'major' => 'Umum']);

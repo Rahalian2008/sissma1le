@@ -307,34 +307,6 @@
             </div>
         </a>
 
-        <!-- ================= KESISWAAN: RAPORT DIGITAL ================= -->
-        <a href="{{ route('raport.index') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-indigo-50/40 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-900/60 hover:border-indigo-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
-            <div>
-                <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
-                    <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-base sm:text-lg group-hover:scale-110 transition shrink-0">
-                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                        </svg>
-                    </div>
-                    <span class="px-1.5 sm:px-2 py-0.5 rounded-full text-[8.5px] sm:text-[10px] font-extrabold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300 shrink-0 whitespace-nowrap">
-                        KESISWAAN
-                    </span>
-                </div>
-                <div>
-                    <h4 class="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition truncate">
-                        Raport Digital
-                    </h4>
-                    <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 line-clamp-1 sm:line-clamp-2">
-                        Rekap capaian 8 pilar siswa
-                    </p>
-                </div>
-            </div>
-            <div class="mt-2.5 sm:mt-3 pt-2 sm:pt-2.5 border-t border-indigo-200/60 dark:border-indigo-900/40 flex items-center justify-between text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">
-                <span class="font-semibold text-indigo-600 dark:text-indigo-400 truncate">8 Pilar AI</span>
-                <span class="font-bold text-indigo-600 dark:text-indigo-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Buka →</span>
-            </div>
-        </a>
-
         <!-- ================= KESISWAAN: SPMB BARU & TKA ================= -->
         <a href="{{ route('spmb.index') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-amber-50/40 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/60 hover:border-amber-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
             <div>
