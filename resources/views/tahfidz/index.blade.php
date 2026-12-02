@@ -3,7 +3,33 @@
 @section('title', !empty($isHomeroom) && !empty($homeroomClass) ? "Setor Hafalan Siswa Kelas {$homeroomClass->name} - Juz 30" : "Buku Kontrol Digital Setor Hafalan Al-Qur'an (Juz 30)")
 
 @section('content')
-<div class="space-y-5">
+<div class="space-y-5"
+     x-data="{
+        openRecapModal: false,
+        recapStartDate: '{{ now()->startOfMonth()->toDateString() }}',
+        recapEndDate: '{{ now()->toDateString() }}',
+        recapClassId: '{{ !empty($isHomeroom) && !empty($homeroomClass) ? $homeroomClass->id : ($selectedClassId ?? '') }}',
+        setPresetRange(type) {
+            const today = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const fmt = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+            if (type === 'today') {
+                this.recapStartDate = fmt(today);
+                this.recapEndDate = fmt(today);
+            } else if (type === 'week') {
+                const start = new Date(today);
+                start.setDate(start.getDate() - 6);
+                this.recapStartDate = fmt(start);
+                this.recapEndDate = fmt(today);
+            } else if (type === 'month') {
+                this.recapStartDate = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-01`;
+                this.recapEndDate = fmt(today);
+            } else if (type === 'year') {
+                this.recapStartDate = `${today.getFullYear()}-01-01`;
+                this.recapEndDate = fmt(today);
+            }
+        }
+     }">
     @if(!empty($isHomeroom) && !empty($homeroomClass))
         <!-- Header Khusus Akun Wali Kelas -->
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-emerald-500/30 dark:border-emerald-500/20 shadow-xs relative overflow-hidden">
@@ -49,10 +75,11 @@
                     <svg class="w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     <span>Laporan Kelas</span>
                 </a>
-                <a href="{{ route('tahfidz.print', ['class_id' => $homeroomClass->id]) }}" target="_blank" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-50 dark:hover:bg-slate-750 border border-slate-200/70 dark:border-slate-700/60 font-semibold text-xs transition inline-flex items-center gap-1.5 shadow-2xs active:scale-95">
+                <button type="button" @click="recapClassId = '{{ $homeroomClass->id }}'; openRecapModal = true"
+                        class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-50 dark:hover:bg-slate-750 border border-slate-200/70 dark:border-slate-700/60 font-semibold text-xs transition inline-flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer">
                     <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                     <span>Cetak Rekap</span>
-                </a>
+                </button>
                 <a href="{{ route('quran.index') }}" class="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200/80 dark:border-emerald-800/60 font-semibold text-xs transition inline-flex items-center gap-1.5 shadow-2xs active:scale-95" title="Buka Mushaf Al-Qur'an Digital 30 Juz & Terjemahan">
                     <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
                     <span>Al-Qur'an Digital</span>
@@ -278,10 +305,11 @@
                     <svg class="w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     <span>Dokumen Laporan</span>
                 </a>
-                <a href="{{ route('tahfidz.print') }}" target="_blank" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-50 dark:hover:bg-slate-750 border border-slate-200/70 dark:border-slate-700/60 font-semibold text-xs transition inline-flex items-center gap-1.5 shadow-2xs active:scale-95">
+                <button type="button" @click="openRecapModal = true"
+                        class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-50 dark:hover:bg-slate-750 border border-slate-200/70 dark:border-slate-700/60 font-semibold text-xs transition inline-flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer">
                     <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                     <span>Cetak Rekap</span>
-                </a>
+                </button>
                 @endif
                 <a href="{{ route('quran.index') }}" class="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200/80 dark:border-emerald-800/60 font-semibold text-xs transition inline-flex items-center gap-1.5 shadow-2xs active:scale-95" title="Buka Mushaf Al-Qur'an Digital 30 Juz & Terjemahan">
                     <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
@@ -507,5 +535,115 @@
             @endif
         </div>
     </div>
+
+    <!-- MODAL CETAK REKAP HAFALAN CUSTOM TANGGAL -->
+    @if(!Auth::user()->isStudent())
+    <div x-show="openRecapModal" x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs"
+         @keydown.escape.window="openRecapModal = false">
+        <div @click.away="openRecapModal = false"
+             class="w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-base sm:text-lg font-black">🖨️ Cetak Rekap Setor Hafalan Al-Qur'an</h3>
+                    <p class="text-[11px] text-emerald-100">Nama, surat sudah &amp; belum disetor, jumlah ayat sudah, belum &amp; total target</p>
+                </div>
+                <button type="button" @click="openRecapModal = false" class="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer">✕</button>
+            </div>
+
+            <form action="{{ route('tahfidz.print') }}" method="GET" target="_blank" @submit="openRecapModal = false" class="p-6 space-y-4 text-xs">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-[11px] font-bold text-slate-500 mr-1">Pilih Cepat:</span>
+                    <button type="button" @click="setPresetRange('today')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 dark:bg-slate-800 dark:hover:bg-emerald-950 text-slate-700 dark:text-slate-200 font-bold cursor-pointer">Hari Ini</button>
+                    <button type="button" @click="setPresetRange('week')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 dark:bg-slate-800 dark:hover:bg-emerald-950 text-slate-700 dark:text-slate-200 font-bold cursor-pointer">7 Hari</button>
+                    <button type="button" @click="setPresetRange('month')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 dark:bg-slate-800 dark:hover:bg-emerald-950 text-slate-700 dark:text-slate-200 font-bold cursor-pointer">Bulan Ini</button>
+                    <button type="button" @click="setPresetRange('year')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 dark:bg-slate-800 dark:hover:bg-emerald-950 text-slate-700 dark:text-slate-200 font-bold cursor-pointer">Tahun Ini</button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Dari Tanggal *</label>
+                        <input type="date" name="start_date" x-model="recapStartDate" required
+                               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white">
+                    </div>
+
+                    <div>
+                        <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Sampai Tanggal *</label>
+                        <input type="date" name="end_date" x-model="recapEndDate" required
+                               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Kelas</label>
+                        <select name="class_id" x-model="recapClassId"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white">
+                            @if(!($isHomeroom ?? false) || Auth::user()->hasAnyRole(['admin', 'super_admin']))
+                                <option value="">Semua Kelas</option>
+                            @endif
+                            @foreach($classes as $c)
+                                <option value="{{ $c->id }}">Kelas {{ $c->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Target Surat &amp; Total Ayat</label>
+                        <select name="target_grade"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white">
+                            <option value="auto">Otomatis Sesuai Tingkat Kelas Siswa</option>
+                            <option value="X">Target Kelas X (25 Surat / 219 Ayat)</option>
+                            <option value="XI">Target Kelas XI (7 Surat / 175 Ayat)</option>
+                            <option value="XII">Target Kelas XII (5 Surat / 176 Ayat)</option>
+                            <option value="all">Seluruh Juz 30 (37 Surat / 570 Ayat)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Dasar Hitung</label>
+                        <select name="recap_status"
+                                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white">
+                            <option value="lulus">Hanya Lulus (Mutqin)</option>
+                            <option value="all">Semua Setoran</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Format Isi</label>
+                        <select name="mode"
+                                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white">
+                            <option value="recap">Rekap Surat &amp; Ayat</option>
+                            <option value="log">Log Harian Setoran</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Kertas &amp; Posisi</label>
+                        <select name="paper"
+                                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white">
+                            <option value="a4">Kertas A4</option>
+                            <option value="f4">Kertas F4 / Folio</option>
+                        </select>
+                    </div>
+                </div>
+                <input type="hidden" name="orientation" value="landscape">
+
+                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" @click="openRecapModal = false"
+                            class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit"
+                            class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black shadow-md shadow-emerald-600/25 cursor-pointer">
+                        🖨️ Tampilkan &amp; Cetak Rekap →
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    @endif
 </div>
 @endsection

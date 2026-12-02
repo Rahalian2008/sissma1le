@@ -6,6 +6,7 @@ use App\Services\DisciplineAutomationService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 
 class QuranTahfidzRecord extends Model
 {
@@ -293,25 +294,46 @@ class QuranTahfidzRecord extends Model
 
     /**
      * Analisis komprehensif progres cicilan hafalan per siswa berdasarkan pengelompokan tingkat kelas
+     * dan rentang tanggal setoran opsional.
      * (Kelas X: 25 Surat / 219 Ayat, Kelas XI: 7 Surat / 175 Ayat, Kelas XII: 5 Surat / 176 Ayat)
+     *
+     * @param  Collection<int, self>|null  $preloadedRecords
      */
-    public static function getStudentJuz30Analysis(Student $student, ?string $targetGrade = null): array
-    {
+    public static function getStudentJuz30Analysis(
+        Student $student,
+        ?string $targetGrade = null,
+        ?string $startDate = null,
+        ?string $endDate = null,
+        mixed $preloadedRecords = null,
+        bool $includeMengulang = false
+    ): array {
         $studentGrade = static::normalizeGrade($targetGrade ?? $student->getNormalizedGrade()) ?: 'X';
         $isAllRequested = strtolower((string) $targetGrade) === 'all';
 
-        // Tampilkan surat-surat sesuai target tingkat kelas siswa (jangan menampilkan semua surat)
+        // Tampilkan surat-surat sesuai target tingkat kelas siswa (atau seluruh 37 surat Juz 30 jika diminta)
         $targetSurahs = $isAllRequested ? static::getJuz30Surahs() : static::getSurahsByGrade($studentGrade);
 
-        $records = static::with('examiner')
-            ->where('student_id', $student->id)
-            ->orderBy('deposit_date')
-            ->orderBy('deposit_time')
-            ->get();
+        if ($preloadedRecords !== null) {
+            $records = collect($preloadedRecords)
+                ->when($startDate, fn ($c) => $c->filter(fn ($r) => $r->deposit_date && $r->deposit_date->toDateString() >= $startDate))
+                ->when($endDate, fn ($c) => $c->filter(fn ($r) => $r->deposit_date && $r->deposit_date->toDateString() <= $endDate))
+                ->sortBy([['deposit_date', 'asc'], ['deposit_time', 'asc']])
+                ->values();
+        } else {
+            $records = static::with('examiner')
+                ->where('student_id', $student->id)
+                ->when($startDate, fn ($q) => $q->whereDate('deposit_date', '>=', $startDate))
+                ->when($endDate, fn ($q) => $q->whereDate('deposit_date', '<=', $endDate))
+                ->orderBy('deposit_date')
+                ->orderBy('deposit_time')
+                ->get();
+        }
 
         $surahDetails = [];
         $completedSurahsList = [];
         $pendingSurahsList = [];
+        $depositedSurahsList = [];
+        $unstartedSurahsList = [];
 
         $totalTargetAyat = 0;
         $totalCompletedAyat = 0;
@@ -321,7 +343,7 @@ class QuranTahfidzRecord extends Model
             $totalTargetAyat += $totalAyah;
 
             $surahRecords = $records->where('surah_number', $num);
-            $passedRecords = $surahRecords->where('overall_grade', 'Lulus');
+            $passedRecords = $includeMengulang ? $surahRecords : $surahRecords->where('overall_grade', 'Lulus');
 
             // Himpunan ayat yang telah lulus disetorkan
             $completedVersesSet = [];
@@ -379,6 +401,12 @@ class QuranTahfidzRecord extends Model
             } else {
                 $pendingSurahsList[] = $detail;
             }
+
+            if ($completedCount > 0) {
+                $depositedSurahsList[] = $detail;
+            } else {
+                $unstartedSurahsList[] = $detail;
+            }
         }
 
         $totalSurahs = count($targetSurahs);
@@ -388,6 +416,26 @@ class QuranTahfidzRecord extends Model
         $totalUnstartedSurahs = collect($pendingSurahsList)->where('status', 'BELUM_DISETOR')->count();
         $totalPendingAyat = max(0, $totalTargetAyat - $totalCompletedAyat);
         $overallPercentage = $totalTargetAyat > 0 ? round(($totalCompletedAyat / $totalTargetAyat) * 100, 1) : 0;
+
+        $depositedSurahsText = empty($depositedSurahsList)
+            ? '-'
+            : collect($depositedSurahsList)->map(function (array $d): string {
+                if ($d['status'] === 'SELESAI') {
+                    return $d['name'].' ('.$d['completed_count'].'/'.$d['total_ayah'].')';
+                }
+
+                return $d['name'].' ('.$d['completed_count'].'/'.$d['total_ayah'].' ay.)';
+            })->implode(', ');
+
+        $pendingSurahsText = empty($pendingSurahsList)
+            ? 'Tuntas Seluruh Target Surat'
+            : collect($pendingSurahsList)->map(function (array $d): string {
+                if ($d['status'] === 'SEDANG_DICICIL') {
+                    return $d['name'].' (Sisa '.$d['pending_count'].' ay.)';
+                }
+
+                return $d['name'];
+            })->implode(', ');
 
         return [
             'student' => $student,
@@ -410,6 +458,10 @@ class QuranTahfidzRecord extends Model
             'overall_percentage' => $overallPercentage,
             'completed_surahs_list' => $completedSurahsList,
             'pending_surahs_list' => $pendingSurahsList,
+            'deposited_surahs_list' => $depositedSurahsList,
+            'unstarted_surahs_list' => $unstartedSurahsList,
+            'deposited_surahs_text' => $depositedSurahsText,
+            'pending_surahs_text' => $pendingSurahsText,
         ];
     }
 }

@@ -1140,3 +1140,107 @@ test('bk coordinator name and nip are dynamically resolved from teacher data and
     $resDiscipline->assertSee('Kepala Sekolah');
     $resDiscipline->assertSee('Wakasek Bid. Kesiswaan');
 });
+
+test('tahfidz custom date-range recap print shows deposited surahs, pending surahs, deposited ayat, pending ayat, and target total ayat per student', function () {
+    $admin = User::factory()->create(['role' => 'admin', 'roles' => ['admin']]);
+    $classXII = SchoolClass::firstOrCreate(
+        ['name' => 'XII-REKAP-UJI'],
+        ['grade' => 'XII', 'major' => 'Umum']
+    );
+
+    // Kelas XII target: 5 Surat (An-Naba' 40, An-Nazi'at 46, 'Abasa 42, At-Takwir 29, Al-Infitar 19) = 176 Ayat
+    $student = Student::create([
+        'nis' => '252612991',
+        'nisn' => '0012998811',
+        'name' => 'Ahmad Rekap Tahfidz',
+        'gender' => 'L',
+        'class_id' => $classXII->id,
+        'current_class_level' => 'XII',
+        'current_rombel' => $classXII->name,
+        'is_active' => true,
+        'status' => 'aktif',
+    ]);
+
+    // Inside custom date range: An-Naba' (1-40 = 40 ayat) + 'Abasa (1-10 = 10 ayat) => 50 ayat sudah, 126 belum, 176 total
+    QuranTahfidzRecord::create([
+        'student_id' => $student->id,
+        'class_id' => $classXII->id,
+        'juz' => 30,
+        'surah_number' => 78,
+        'surah_name' => "An-Naba'",
+        'ayat_range' => '1-40',
+        'ayat_count' => 40,
+        'overall_grade' => 'Lulus',
+        'deposit_date' => '2026-11-10',
+    ]);
+
+    QuranTahfidzRecord::create([
+        'student_id' => $student->id,
+        'class_id' => $classXII->id,
+        'juz' => 30,
+        'surah_number' => 80,
+        'surah_name' => "'Abasa",
+        'ayat_range' => '1-10',
+        'ayat_count' => 10,
+        'overall_grade' => 'Lulus',
+        'deposit_date' => '2026-11-15',
+    ]);
+
+    // Outside custom date range: At-Takwir (29 ayat) on 2026-10-05
+    QuranTahfidzRecord::create([
+        'student_id' => $student->id,
+        'class_id' => $classXII->id,
+        'juz' => 30,
+        'surah_number' => 81,
+        'surah_name' => 'At-Takwir',
+        'ayat_range' => '1-29',
+        'ayat_count' => 29,
+        'overall_grade' => 'Lulus',
+        'deposit_date' => '2026-10-05',
+    ]);
+
+    // Verify narrowed custom range (2026-11-01 to 2026-11-30) -> only 50 completed, 126 pending, 176 target
+    $resNarrow = $this->actingAs($admin)->get(route('tahfidz.print', [
+        'class_id' => $classXII->id,
+        'start_date' => '2026-11-01',
+        'end_date' => '2026-11-30',
+        'mode' => 'recap',
+    ]));
+
+    $resNarrow->assertOk()
+        ->assertSee('Ahmad Rekap Tahfidz')
+        ->assertSee("An-Naba' (40/40)")
+        ->assertSee("'Abasa (10/42 ay.)")
+        ->assertSee("An-Nazi'at")
+        ->assertSee('Al-Infitar')
+        ->assertSee('50')
+        ->assertSee('126')
+        ->assertSee('176');
+
+    // Verify widened custom range (2026-10-01 to 2026-11-30) -> 79 completed, 97 pending, 176 target
+    $resWide = $this->actingAs($admin)->get(route('tahfidz.print', [
+        'class_id' => $classXII->id,
+        'start_date' => '2026-10-01',
+        'end_date' => '2026-11-30',
+        'mode' => 'recap',
+    ]));
+
+    $resWide->assertOk()
+        ->assertSee('At-Takwir (29/29)')
+        ->assertSee('79')
+        ->assertSee('97')
+        ->assertSee('176');
+
+    // Report index UI renders recap table cleanly too
+    $this->actingAs($admin)
+        ->get(route('tahfidz.report', [
+            'class_id' => $classXII->id,
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-30',
+            'mode' => 'recap',
+        ]))
+        ->assertOk()
+        ->assertSee('Ahmad Rekap Tahfidz')
+        ->assertSee('Surat Sudah Disebutkan')
+        ->assertSee('Surat Belum Disetor');
+});

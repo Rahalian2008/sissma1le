@@ -65,16 +65,24 @@
             </div>
 
             <div>
-                <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Hasil Kelulusan</label>
-                <select name="grade" class="w-full text-xs px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 outline-none">
-                    <option value="">Semua Hasil</option>
-                    <option value="Lulus" {{ $gradeFilter == 'Lulus' ? 'selected' : '' }}>Lulus (Mutqin)</option>
-                    <option value="Mengulang" {{ $gradeFilter == 'Mengulang' ? 'selected' : '' }}>Mengulang</option>
-                </select>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Target &amp; Mode Tampilan</label>
+                <div class="flex gap-1.5">
+                    <select name="target_grade" class="w-full text-xs px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 outline-none">
+                        <option value="auto" {{ ($targetGrade ?? 'auto') === 'auto' ? 'selected' : '' }}>Target per Kelas</option>
+                        <option value="X" {{ ($targetGrade ?? '') === 'X' ? 'selected' : '' }}>Kelas X (219 Ay.)</option>
+                        <option value="XI" {{ ($targetGrade ?? '') === 'XI' ? 'selected' : '' }}>Kelas XI (175 Ay.)</option>
+                        <option value="XII" {{ ($targetGrade ?? '') === 'XII' ? 'selected' : '' }}>Kelas XII (176 Ay.)</option>
+                        <option value="all" {{ ($targetGrade ?? '') === 'all' ? 'selected' : '' }}>Juz 30 (570 Ay.)</option>
+                    </select>
+                    <select name="mode" class="w-full text-xs px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 outline-none font-bold">
+                        <option value="recap" {{ ($viewMode ?? 'recap') === 'recap' ? 'selected' : '' }}>Rekap Surat &amp; Ayat</option>
+                        <option value="log" {{ ($viewMode ?? '') === 'log' ? 'selected' : '' }}>Log Harian</option>
+                    </select>
+                </div>
             </div>
 
             <div class="flex items-end gap-2">
-                <button type="submit" class="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition">
+                <button type="submit" class="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition cursor-pointer">
                     Terapkan Filter
                 </button>
                 <a href="{{ route('tahfidz.report') }}" class="py-2 px-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-xs rounded-xl transition">
@@ -85,25 +93,105 @@
     </div>
 
     <!-- Summary Stats -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    @php $recapSummary = $recapBundle['summary'] ?? []; $recapRows = $recapBundle['rows'] ?? []; @endphp
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 text-center">
-            <span class="text-[10px] font-bold text-slate-400 uppercase">Total Setoran</span>
-            <div class="text-xl font-black text-slate-800 dark:text-white mt-0.5">{{ number_format($stats['total']) }}</div>
+            <span class="text-[10px] font-bold text-slate-400 uppercase">Jumlah Siswa</span>
+            <div class="text-xl font-black text-slate-800 dark:text-white mt-0.5">{{ number_format($recapSummary['total_students'] ?? 0) }}</div>
         </div>
         <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-emerald-500/20 text-center">
-            <span class="text-[10px] font-bold text-emerald-500 uppercase">Lulus</span>
-            <div class="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">{{ number_format($stats['lulus']) }}</div>
+            <span class="text-[10px] font-bold text-emerald-500 uppercase">Siswa Sudah Setor</span>
+            <div class="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">{{ number_format($recapSummary['students_with_deposits'] ?? 0) }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-teal-500/20 text-center">
+            <span class="text-[10px] font-bold text-teal-500 uppercase">Ayat Sudah Setor</span>
+            <div class="text-xl font-black text-teal-600 dark:text-teal-400 mt-0.5">{{ number_format($recapSummary['sum_completed_ayat'] ?? 0) }}</div>
         </div>
         <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-amber-500/20 text-center">
-            <span class="text-[10px] font-bold text-amber-500 uppercase">Mengulang</span>
-            <div class="text-xl font-black text-amber-600 dark:text-amber-400 mt-0.5">{{ number_format($stats['mengulang']) }}</div>
+            <span class="text-[10px] font-bold text-amber-500 uppercase">Ayat Belum Setor</span>
+            <div class="text-xl font-black text-amber-600 dark:text-amber-400 mt-0.5">{{ number_format($recapSummary['sum_pending_ayat'] ?? 0) }}</div>
         </div>
         <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-indigo-500/20 text-center">
-            <span class="text-[10px] font-bold text-indigo-500 uppercase">Siswa Terdata</span>
-            <div class="text-xl font-black text-indigo-600 dark:text-indigo-400 mt-0.5">{{ number_format($stats['students_count']) }}</div>
+            <span class="text-[10px] font-bold text-indigo-500 uppercase">Seharusnya Total Ayat</span>
+            <div class="text-xl font-black text-indigo-600 dark:text-indigo-400 mt-0.5">{{ number_format($recapSummary['sum_target_ayat'] ?? 0) }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 text-center">
+            <span class="text-[10px] font-bold text-slate-400 uppercase">Total Log Setoran</span>
+            <div class="text-xl font-black text-slate-800 dark:text-white mt-0.5">{{ number_format($stats['total']) }}</div>
         </div>
     </div>
 
+    @if(($viewMode ?? 'recap') === 'recap')
+    <!-- Table Rekapitulasi Per Siswa (Surat Sudah, Surat Belum, Ayat Sudah, Ayat Belum, Total Seharusnya) -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+        <div class="p-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h2 class="text-sm font-black text-slate-900 dark:text-white">Rekapitulasi Surat &amp; Jumlah Ayat Per Siswa</h2>
+                <p class="text-[11px] text-slate-500">Periode: {{ \Carbon\Carbon::parse($startDate)->locale('id')->translatedFormat('d M Y') }} s.d. {{ \Carbon\Carbon::parse($endDate)->locale('id')->translatedFormat('d M Y') }}</p>
+            </div>
+            <a href="{{ route('tahfidz.print', array_merge(request()->query(), ['start_date' => $startDate, 'end_date' => $endDate, 'mode' => 'recap'])) }}" target="_blank"
+               class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs transition">
+                🖨️ Cetak Rekap Ini
+            </a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead>
+                    <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-slate-400 font-bold uppercase text-[10px]">
+                        <th class="py-3 px-4">No</th>
+                        <th class="py-3 px-4">Nama Siswa</th>
+                        <th class="py-3 px-4">Kelas</th>
+                        <th class="py-3 px-4">Surat Sudah Disebutkan</th>
+                        <th class="py-3 px-4">Surat Belum Disetor</th>
+                        <th class="py-3 px-4 text-center">Ayat Sudah</th>
+                        <th class="py-3 px-4 text-center">Ayat Belum</th>
+                        <th class="py-3 px-4 text-center">Total Seharusnya</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    @forelse($recapRows as $idx => $row)
+                        <tr class="hover:bg-slate-50/60 dark:hover:bg-slate-850/40 transition align-top">
+                            <td class="py-3 px-4 text-slate-400 font-mono">{{ $idx + 1 }}</td>
+                            <td class="py-3 px-4">
+                                <a href="{{ route('tahfidz.student', $row['student']->id) }}" class="font-bold text-slate-900 dark:text-white hover:underline">
+                                    {{ $row['student']->name }}
+                                </a>
+                                <div class="text-[10px] text-slate-400">NISN: {{ $row['student']->nisn }}</div>
+                            </td>
+                            <td class="py-3 px-4 text-slate-600 dark:text-slate-300 font-semibold whitespace-nowrap">{{ $row['class_name'] }}</td>
+                            <td class="py-3 px-4 max-w-xs">
+                                @if($row['deposited_surahs_count'] > 0)
+                                    <div class="text-[10px] font-black text-emerald-600 dark:text-emerald-400 mb-0.5">{{ $row['deposited_surahs_count'] }} Surat:</div>
+                                    <div class="text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed">{{ $row['deposited_surahs_text'] }}</div>
+                                @else
+                                    <span class="text-[11px] italic text-slate-400">- Belum setor</span>
+                                @endif
+                            </td>
+                            <td class="py-3 px-4 max-w-xs">
+                                @if($row['pending_surahs_count'] > 0)
+                                    <div class="text-[10px] font-black text-amber-600 dark:text-amber-400 mb-0.5">{{ $row['pending_surahs_count'] }} Surat:</div>
+                                    <div class="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">{{ $row['pending_surahs_text'] }}</div>
+                                @else
+                                    <span class="text-[11px] font-bold text-emerald-600">✓ Tuntas</span>
+                                @endif
+                            </td>
+                            <td class="py-3 px-4 text-center font-black text-emerald-600 dark:text-emerald-400 tabular-nums">{{ number_format($row['completed_ayat']) }}</td>
+                            <td class="py-3 px-4 text-center font-black text-amber-600 dark:text-amber-400 tabular-nums">{{ number_format($row['pending_ayat']) }}</td>
+                            <td class="py-3 px-4 text-center font-black text-slate-800 dark:text-white tabular-nums">
+                                {{ number_format($row['target_ayat']) }}
+                                <div class="text-[10px] text-slate-400 font-semibold">{{ $row['percentage'] }}%</div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="8" class="py-12 text-center text-slate-400 text-xs">Tidak ada data siswa pada kelas ini.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @else
     <!-- Table of Records -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
         <div class="overflow-x-auto">
@@ -176,5 +264,6 @@
             </div>
         @endif
     </div>
+    @endif
 </div>
 @endsection

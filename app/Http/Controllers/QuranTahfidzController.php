@@ -644,9 +644,16 @@ class QuranTahfidzController extends Controller
             $selectedClassId = $request->query('class_id');
         }
 
-        $startDate = $request->query('start_date', Carbon::today()->startOfMonth()->toDateString());
-        $endDate = $request->query('end_date', Carbon::today()->toDateString());
+        $startDate = $this->normalizeDateParam($request->query('start_date'), Carbon::today()->startOfMonth()->toDateString());
+        $endDate = $this->normalizeDateParam($request->query('end_date'), Carbon::today()->toDateString());
+        if ($startDate > $endDate) {
+            [$startDate, $endDate] = [$endDate, $startDate];
+        }
+
         $gradeFilter = $request->query('grade');
+        $targetGrade = $request->query('target_grade', 'auto');
+        $recapStatus = $request->query('recap_status', 'lulus');
+        $viewMode = $request->query('mode', 'recap');
 
         $query = QuranTahfidzRecord::with(['student.schoolClass', 'examiner'])
             ->whereBetween('deposit_date', [$startDate, $endDate])
@@ -664,6 +671,8 @@ class QuranTahfidzController extends Controller
             'students_count' => QuranTahfidzRecord::whereBetween('deposit_date', [$startDate, $endDate])->when($selectedClassId, fn ($q) => $q->where('class_id', $selectedClassId))->distinct('student_id')->count('student_id'),
         ];
 
+        $recapBundle = $this->buildStudentRecapRows($selectedClassId ? (int) $selectedClassId : null, $startDate, $endDate, $targetGrade, $recapStatus === 'all');
+
         return view('tahfidz.report', compact(
             'classes',
             'selectedClass',
@@ -671,13 +680,17 @@ class QuranTahfidzController extends Controller
             'startDate',
             'endDate',
             'gradeFilter',
+            'targetGrade',
+            'recapStatus',
+            'viewMode',
             'records',
-            'stats'
+            'stats',
+            'recapBundle'
         ));
     }
 
     /**
-     * Cetak Berkas Dokumen Laporan Rekapitulasi Tahfidz (Format A4 KOP Resmi)
+     * Cetak Berkas Dokumen Laporan Rekapitulasi Tahfidz (Format A4 / F4 KOP Resmi)
      */
     public function printReport(Request $request): View|RedirectResponse
     {
@@ -696,16 +709,30 @@ class QuranTahfidzController extends Controller
         $selectedClassId = $request->query('class_id');
         if ($isWaliKelas) {
             $homeroomClasses = $user->getHomeroomClasses();
+            $classes = $homeroomClasses;
             if ($selectedClassId && $homeroomClasses->contains('id', (int) $selectedClassId)) {
                 $selectedClassId = (int) $selectedClassId;
             } else {
                 $selectedClassId = $homeroomClasses->first()?->id;
             }
+        } else {
+            $classes = SchoolClass::orderBy('name')->get();
         }
 
-        $startDate = $request->query('start_date', Carbon::today()->startOfMonth()->toDateString());
-        $endDate = $request->query('end_date', Carbon::today()->toDateString());
+        $startDate = $this->normalizeDateParam($request->query('start_date'), Carbon::today()->startOfMonth()->toDateString());
+        $endDate = $this->normalizeDateParam($request->query('end_date'), Carbon::today()->toDateString());
+        if ($startDate > $endDate) {
+            [$startDate, $endDate] = [$endDate, $startDate];
+        }
+
         $gradeFilter = $request->query('grade');
+        $targetGrade = $request->query('target_grade', 'auto');
+        $recapStatus = $request->query('recap_status', 'lulus');
+        $printMode = $request->query('mode', 'recap');
+        $orientation = strtolower((string) $request->query('orientation', $printMode === 'recap' ? 'landscape' : 'portrait'));
+        if (! in_array($orientation, ['portrait', 'landscape'], true)) {
+            $orientation = 'landscape';
+        }
 
         $query = QuranTahfidzRecord::with(['student.schoolClass', 'examiner'])
             ->whereBetween('deposit_date', [$startDate, $endDate])
@@ -726,16 +753,132 @@ class QuranTahfidzController extends Controller
             'students_count' => $records->pluck('student_id')->unique()->count(),
         ];
 
+        $recapBundle = $this->buildStudentRecapRows($selectedClassId ? (int) $selectedClassId : null, $startDate, $endDate, $targetGrade, $recapStatus === 'all');
+
         return view('tahfidz.print_report', compact(
+            'classes',
             'selectedClass',
+            'selectedClassId',
             'startDate',
             'endDate',
+            'targetGrade',
+            'recapStatus',
+            'printMode',
+            'orientation',
+            'isWaliKelas',
             'records',
             'school',
             'headmasterName',
             'headmasterNip',
-            'stats'
+            'stats',
+            'recapBundle'
         ));
+    }
+
+    protected function normalizeDateParam(?string $value, string $fallback): string
+    {
+        if (empty($value)) {
+            return $fallback;
+        }
+
+        try {
+            return Carbon::parse($value)->toDateString();
+        } catch (\Throwable) {
+            return $fallback;
+        }
+    }
+
+    /**
+     * Susun rekapitulasi capaian surat & jumlah ayat per siswa pada rentang tanggal kustom.
+     *
+     * @return array{rows: array<int, array<string, mixed>>, summary: array<string, int|float>}
+     */
+    protected function buildStudentRecapRows(
+        ?int $selectedClassId,
+        string $startDate,
+        string $endDate,
+        string $targetGrade = 'auto',
+        bool $includeMengulang = false
+    ): array {
+        $students = Student::with('schoolClass:id,name,grade')
+            ->where('is_active', true)
+            ->when($selectedClassId, fn ($q) => $q->where('class_id', $selectedClassId))
+            ->orderBy('class_id')
+            ->orderBy('name')
+            ->get();
+
+        $studentIds = $students->pluck('id')->all();
+
+        $recordsByStudent = empty($studentIds)
+            ? collect()
+            : QuranTahfidzRecord::whereIn('student_id', $studentIds)
+                ->whereBetween('deposit_date', [$startDate, $endDate])
+                ->orderBy('deposit_date')
+                ->orderBy('deposit_time')
+                ->get()
+                ->groupBy('student_id');
+
+        $rows = [];
+        $sumCompletedAyat = 0;
+        $sumPendingAyat = 0;
+        $sumTargetAyat = 0;
+        $studentsWithDeposits = 0;
+        $studentsCompleted = 0;
+
+        $normalizedTarget = ($targetGrade === 'all' || strtolower($targetGrade) === 'all')
+            ? 'all'
+            : QuranTahfidzRecord::normalizeGrade($targetGrade);
+
+        foreach ($students as $student) {
+            $gradeForStudent = $normalizedTarget ?: (QuranTahfidzRecord::normalizeGrade($student->getNormalizedGrade()) ?: 'X');
+            $stRecords = $recordsByStudent->get($student->id, collect());
+            $analysis = QuranTahfidzRecord::getStudentJuz30Analysis(
+                $student,
+                $gradeForStudent,
+                $startDate,
+                $endDate,
+                $stRecords,
+                $includeMengulang
+            );
+
+            $sumCompletedAyat += $analysis['total_completed_ayat'];
+            $sumPendingAyat += $analysis['total_pending_ayat'];
+            $sumTargetAyat += $analysis['total_target_ayat'];
+
+            if ($analysis['total_completed_ayat'] > 0) {
+                $studentsWithDeposits++;
+            }
+            if ($analysis['total_pending_ayat'] === 0 && $analysis['total_target_ayat'] > 0) {
+                $studentsCompleted++;
+            }
+
+            $rows[] = [
+                'student' => $student,
+                'class_name' => $student->schoolClass?->name ?? $student->current_rombel ?? '-',
+                'target_grade_label' => $analysis['target_grade_label'],
+                'deposited_surahs_count' => count($analysis['deposited_surahs_list']),
+                'pending_surahs_count' => count($analysis['pending_surahs_list']),
+                'total_surahs' => $analysis['total_surahs'],
+                'deposited_surahs_text' => $analysis['deposited_surahs_text'],
+                'pending_surahs_text' => $analysis['pending_surahs_text'],
+                'completed_ayat' => $analysis['total_completed_ayat'],
+                'pending_ayat' => $analysis['total_pending_ayat'],
+                'target_ayat' => $analysis['total_target_ayat'],
+                'percentage' => $analysis['overall_percentage'],
+            ];
+        }
+
+        return [
+            'rows' => $rows,
+            'summary' => [
+                'total_students' => count($rows),
+                'students_with_deposits' => $studentsWithDeposits,
+                'students_completed' => $studentsCompleted,
+                'sum_completed_ayat' => $sumCompletedAyat,
+                'sum_pending_ayat' => $sumPendingAyat,
+                'sum_target_ayat' => $sumTargetAyat,
+            ],
+        ];
     }
 
     /**
