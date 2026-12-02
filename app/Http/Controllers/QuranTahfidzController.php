@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicYear;
 use App\Models\AuditLog;
 use App\Models\QuranTahfidzRecord;
 use App\Models\SchoolClass;
@@ -152,34 +153,39 @@ class QuranTahfidzController extends Controller
             $distinctStudents = $globalDistinctStudents;
         }
 
-        // Rangkuman progres setor hafalan per siswa kelas (khusus untuk Akun Wali Kelas)
+        // Rangkuman progres setor hafalan per siswa kelas (memakai rumus analisis ayat tunggal agar konsisten dengan Laporan Rekap)
         $studentProgressList = [];
         if ($isHomeroom && $homeroomClass) {
-            $targetSurahNumbers = array_keys($surahs);
-            $classRecords = QuranTahfidzRecord::where('class_id', $homeroomClass->id)->get();
+            $classRecords = QuranTahfidzRecord::whereIn('student_id', $classStudents->pluck('id'))->get();
             $groupedRecords = $classRecords->groupBy('student_id');
 
             foreach ($classStudents as $st) {
                 $stRecords = $groupedRecords->get($st->id, collect());
-                $passedSurahs = $stRecords->where('overall_grade', 'Lulus')
-                    ->whereIn('surah_number', $targetSurahNumbers)
-                    ->pluck('surah_number')
-                    ->unique()
-                    ->count();
+                $stAnalysis = QuranTahfidzRecord::getStudentJuz30Analysis(
+                    $st,
+                    $homeroomGrade,
+                    null,
+                    null,
+                    $stRecords
+                );
 
                 $latestRecord = $stRecords->sortByDesc('deposit_date')->sortByDesc('deposit_time')->first();
-                $percentage = count($targetSurahNumbers) > 0 ? round(($passedSurahs / count($targetSurahNumbers)) * 100, 1) : 0;
 
                 $studentProgressList[] = [
                     'student' => $st,
-                    'passed_count' => $passedSurahs,
-                    'total_target' => count($targetSurahNumbers),
-                    'percentage' => $percentage,
+                    'passed_count' => $stAnalysis['total_completed_surahs'],
+                    'in_installment_count' => $stAnalysis['total_in_installment_surahs'],
+                    'total_target' => $stAnalysis['total_surahs'],
+                    'completed_ayat' => $stAnalysis['total_completed_ayat'],
+                    'target_ayat' => $stAnalysis['total_target_ayat'],
+                    'percentage' => $stAnalysis['overall_percentage'],
                     'latest_record' => $latestRecord,
-                    'is_complete' => $passedSurahs >= count($targetSurahNumbers),
+                    'is_complete' => $stAnalysis['total_pending_ayat'] === 0 && $stAnalysis['total_target_ayat'] > 0,
                 ];
             }
         }
+
+        $defaultRecapStartDate = $this->resolveDefaultReportStartDate();
 
         return view('tahfidz.index', compact(
             'records',
@@ -201,7 +207,8 @@ class QuranTahfidzController extends Controller
             'isHomeroom',
             'homeroomClass',
             'homeroomGrade',
-            'studentProgressList'
+            'studentProgressList',
+            'defaultRecapStartDate'
         ));
     }
 
@@ -410,91 +417,13 @@ class QuranTahfidzController extends Controller
         }
 
         $student->loadMissing(['schoolClass.homeroomTeacher', 'user']);
-
-        $surahs = QuranTahfidzRecord::getJuz30Surahs();
-        $records = $student->tahfidzRecords()->with('examiner')->orderByDesc('deposit_date')->orderByDesc('deposit_time')->get();
-
-        // Peta status kelulusan tiap surat
-        $surahStatus = [];
-        foreach ($surahs as $num => $s) {
-            $surahRecords = $records->where('surah_number', $num);
-            $latestForSurah = $surahRecords->first();
-            $passedRecord = $surahRecords->firstWhere('overall_grade', 'Lulus');
-            $isLulus = $passedRecord !== null;
-            $hasDeposited = $surahRecords->isNotEmpty();
-
-            $surahStatus[$num] = [
-                'has_deposited' => $hasDeposited,
-                'is_lulus' => $isLulus,
-                'latest' => $latestForSurah,
-                'passed' => $passedRecord,
-                'deposit_count' => $surahRecords->count(),
-                'records' => $surahRecords,
-            ];
-        }
-
-        $totalSurahs = count($surahs);
-        $completedSurahs = collect($surahStatus)->where('is_lulus', true)->count();
-        $mengulangSurahs = collect($surahStatus)->where('has_deposited', true)->where('is_lulus', false)->count();
-        $belumSetorSurahs = $totalSurahs - collect($surahStatus)->where('has_deposited', true)->count();
-        $completionPercentage = round(($completedSurahs / $totalSurahs) * 100, 1);
+        $viewData = $this->buildStudentControlViewData($student, true);
         $isOwnReport = $this->isRestrictedToSingleStudent($user);
 
-        $studentGrade = $student->getNormalizedGrade() ?: 'X';
-        $groupedSurahs = QuranTahfidzRecord::getSurahsGroupedByGrade();
-        $targetGradeSurahs = QuranTahfidzRecord::getSurahsByGrade($studentGrade);
-        $targetGradeTotal = count($targetGradeSurahs);
-        $targetGradeCompleted = 0;
-        $targetGradeMengulang = 0;
-        $targetGradeBelumSetor = 0;
-
-        $targetGradeTotalAyat = 0;
-        $targetGradeCompletedAyat = 0;
-
-        foreach ($targetGradeSurahs as $num => $s) {
-            $ayahCount = (int) ($s['total_ayah'] ?? 0);
-            $targetGradeTotalAyat += $ayahCount;
-
-            if (! empty($surahStatus[$num]['is_lulus'])) {
-                $targetGradeCompleted++;
-                $targetGradeCompletedAyat += $ayahCount;
-            } elseif (! empty($surahStatus[$num]['has_deposited'])) {
-                $targetGradeMengulang++;
-                $depositedAyat = (int) ($surahStatus[$num]['latest']?->ayat_count ?? 0);
-                if ($depositedAyat > 0) {
-                    $targetGradeCompletedAyat += min($depositedAyat, $ayahCount);
-                }
-            } else {
-                $targetGradeBelumSetor++;
-            }
-        }
-
-        $targetGradePercentage = $targetGradeTotal > 0 ? round(($targetGradeCompleted / $targetGradeTotal) * 100, 1) : 0;
-        $targetGradeAyatPercentage = $targetGradeTotalAyat > 0 ? round(($targetGradeCompletedAyat / $targetGradeTotalAyat) * 100, 1) : 0;
-
-        return view('tahfidz.student', compact(
-            'student',
-            'surahs',
-            'records',
-            'surahStatus',
-            'completedSurahs',
-            'mengulangSurahs',
-            'belumSetorSurahs',
-            'totalSurahs',
-            'completionPercentage',
-            'studentGrade',
-            'groupedSurahs',
-            'targetGradeSurahs',
-            'targetGradeTotal',
-            'targetGradeCompleted',
-            'targetGradeMengulang',
-            'targetGradeBelumSetor',
-            'targetGradePercentage',
-            'targetGradeTotalAyat',
-            'targetGradeCompletedAyat',
-            'targetGradeAyatPercentage',
-            'isOwnReport'
-        ));
+        return view('tahfidz.student', array_merge($viewData, [
+            'student' => $student,
+            'isOwnReport' => $isOwnReport,
+        ]));
     }
 
     /**
@@ -530,91 +459,118 @@ class QuranTahfidzController extends Controller
         }
 
         $student->loadMissing(['schoolClass.homeroomTeacher', 'user']);
-
-        $surahs = QuranTahfidzRecord::getJuz30Surahs();
-        $records = $student->tahfidzRecords()->with('examiner')->orderBy('deposit_date')->orderBy('deposit_time')->get();
-
-        $surahStatus = [];
-        foreach ($surahs as $num => $s) {
-            $surahRecords = $records->where('surah_number', $num);
-            $latestForSurah = $surahRecords->last();
-            $passedRecord = $surahRecords->firstWhere('overall_grade', 'Lulus');
-            $isLulus = $passedRecord !== null;
-            $hasDeposited = $surahRecords->isNotEmpty();
-
-            $surahStatus[$num] = [
-                'has_deposited' => $hasDeposited,
-                'is_lulus' => $isLulus,
-                'latest' => $latestForSurah,
-                'passed' => $passedRecord,
-                'deposit_count' => $surahRecords->count(),
-            ];
-        }
-
-        $totalSurahs = count($surahs);
-        $completedSurahs = collect($surahStatus)->where('is_lulus', true)->count();
-        $completionPercentage = round(($completedSurahs / $totalSurahs) * 100, 1);
-        $school = SchoolSetting::allAsAssoc();
-
-        $studentGrade = $student->getNormalizedGrade() ?: 'X';
-        $groupedSurahs = QuranTahfidzRecord::getSurahsGroupedByGrade();
-        $targetGradeSurahs = QuranTahfidzRecord::getSurahsByGrade($studentGrade);
-        $targetGradeTotal = count($targetGradeSurahs);
-        $targetGradeCompleted = 0;
-        $targetGradeMengulang = 0;
-        $targetGradeBelumSetor = 0;
-
-        $targetGradeTotalAyat = 0;
-        $targetGradeCompletedAyat = 0;
-
-        foreach ($targetGradeSurahs as $num => $s) {
-            $ayahCount = (int) ($s['total_ayah'] ?? 0);
-            $targetGradeTotalAyat += $ayahCount;
-
-            if (! empty($surahStatus[$num]['is_lulus'])) {
-                $targetGradeCompleted++;
-                $targetGradeCompletedAyat += $ayahCount;
-            } elseif (! empty($surahStatus[$num]['has_deposited'])) {
-                $targetGradeMengulang++;
-                $depositedAyat = (int) ($surahStatus[$num]['latest']?->ayat_count ?? 0);
-                if ($depositedAyat > 0) {
-                    $targetGradeCompletedAyat += min($depositedAyat, $ayahCount);
-                }
-            } else {
-                $targetGradeBelumSetor++;
-            }
-        }
-
-        $targetGradePercentage = $targetGradeTotal > 0 ? round(($targetGradeCompleted / $targetGradeTotal) * 100, 1) : 0;
-        $targetGradeAyatPercentage = $targetGradeTotalAyat > 0 ? round(($targetGradeCompletedAyat / $targetGradeTotalAyat) * 100, 1) : 0;
+        $viewData = $this->buildStudentControlViewData($student, false);
 
         $school = SchoolSetting::allAsAssoc();
         $headmasterName = SchoolSetting::get('headmaster_name') ?: ($school['headmaster_name'] ?? 'Drs. H. Ahmad Sudrajat, M.Pd.');
         $headmasterNip = SchoolSetting::get('headmaster_nip') ?: ($school['headmaster_nip'] ?? '-');
 
-        return view('tahfidz.print_student', compact(
-            'student',
+        return view('tahfidz.print_student', array_merge($viewData, [
+            'student' => $student,
+            'school' => $school,
+            'headmasterName' => $headmasterName,
+            'headmasterNip' => $headmasterNip,
+        ]));
+    }
+
+    /**
+     * Susun data progres kartu kendali siswa menggunakan QuranTahfidzRecord::getStudentJuz30Analysis
+     * agar hitungan surat tuntas dan ayat setor 100% konsisten dengan Laporan Rekap & Cicilan.
+     *
+     * @return array<string, mixed>
+     */
+    protected function buildStudentControlViewData(Student $student, bool $sortLatestFirst = true): array
+    {
+        $surahs = QuranTahfidzRecord::getJuz30Surahs();
+        $recordsQuery = $student->tahfidzRecords()->with('examiner');
+        if ($sortLatestFirst) {
+            $recordsQuery->orderByDesc('deposit_date')->orderByDesc('deposit_time');
+        } else {
+            $recordsQuery->orderBy('deposit_date')->orderBy('deposit_time');
+        }
+        $records = $recordsQuery->get();
+
+        $studentGrade = $student->getNormalizedGrade() ?: 'X';
+        $allJuzAnalysis = QuranTahfidzRecord::getStudentJuz30Analysis($student, 'all', null, null, $records);
+        $gradeAnalysis = QuranTahfidzRecord::getStudentJuz30Analysis($student, $studentGrade, null, null, $records);
+
+        $surahStatus = [];
+        foreach ($surahs as $num => $s) {
+            $surahRecords = $records->where('surah_number', $num);
+            $latestForSurah = $sortLatestFirst ? $surahRecords->first() : $surahRecords->last();
+            $passedRecord = $surahRecords->firstWhere('overall_grade', 'Lulus');
+            $detail = $allJuzAnalysis['surah_details'][$num] ?? null;
+
+            $isTuntas = ($detail['status'] ?? '') === 'SELESAI';
+            $isInstallment = ($detail['status'] ?? '') === 'SEDANG_DICICIL';
+            $hasDeposited = $surahRecords->isNotEmpty();
+
+            $surahStatus[$num] = [
+                'has_deposited' => $hasDeposited,
+                'is_lulus' => $isTuntas,
+                'is_installment' => $isInstallment,
+                'completed_ayat' => (int) ($detail['completed_count'] ?? 0),
+                'pending_ayat' => (int) ($detail['pending_count'] ?? (int) ($s['total_ayah'] ?? 0)),
+                'completed_verses_text' => $detail['completed_verses_text'] ?? '-',
+                'latest' => $latestForSurah,
+                'passed' => $passedRecord,
+                'deposit_count' => $surahRecords->count(),
+                'records' => $surahRecords,
+            ];
+        }
+
+        $totalSurahs = count($surahs);
+        $completedSurahs = $allJuzAnalysis['total_completed_surahs'];
+        $mengulangSurahs = collect($surahStatus)->where('has_deposited', true)->where('is_lulus', false)->count();
+        $belumSetorSurahs = $totalSurahs - collect($surahStatus)->where('has_deposited', true)->count();
+        $completionPercentage = $totalSurahs > 0 ? round(($completedSurahs / $totalSurahs) * 100, 1) : 0;
+
+        $groupedSurahs = QuranTahfidzRecord::getSurahsGroupedByGrade();
+        $targetGradeSurahs = QuranTahfidzRecord::getSurahsByGrade($studentGrade);
+        $targetGradeTotal = $gradeAnalysis['total_surahs'];
+        $targetGradeCompleted = $gradeAnalysis['total_completed_surahs'];
+        $targetGradeInstallment = $gradeAnalysis['total_in_installment_surahs'];
+        $targetGradeMengulang = 0;
+        $targetGradeBelumSetor = 0;
+
+        foreach ($targetGradeSurahs as $num => $s) {
+            if (! empty($surahStatus[$num]['is_lulus'])) {
+                continue;
+            }
+            if (! empty($surahStatus[$num]['has_deposited'])) {
+                $targetGradeMengulang++;
+            } else {
+                $targetGradeBelumSetor++;
+            }
+        }
+
+        $targetGradeTotalAyat = $gradeAnalysis['total_target_ayat'];
+        $targetGradeCompletedAyat = $gradeAnalysis['total_completed_ayat'];
+        $targetGradePercentage = $targetGradeTotal > 0 ? round(($targetGradeCompleted / $targetGradeTotal) * 100, 1) : 0;
+        $targetGradeAyatPercentage = $gradeAnalysis['overall_percentage'];
+
+        return compact(
             'surahs',
             'records',
             'surahStatus',
             'completedSurahs',
+            'mengulangSurahs',
+            'belumSetorSurahs',
             'totalSurahs',
             'completionPercentage',
-            'school',
-            'headmasterName',
-            'headmasterNip',
             'studentGrade',
             'groupedSurahs',
             'targetGradeSurahs',
             'targetGradeTotal',
             'targetGradeCompleted',
+            'targetGradeInstallment',
             'targetGradeMengulang',
             'targetGradeBelumSetor',
             'targetGradePercentage',
             'targetGradeTotalAyat',
             'targetGradeCompletedAyat',
             'targetGradeAyatPercentage'
-        ));
+        );
     }
 
     /**
@@ -644,7 +600,8 @@ class QuranTahfidzController extends Controller
             $selectedClassId = $request->query('class_id');
         }
 
-        $startDate = $this->normalizeDateParam($request->query('start_date'), Carbon::today()->startOfMonth()->toDateString());
+        $defaultStartDate = $this->resolveDefaultReportStartDate();
+        $startDate = $this->normalizeDateParam($request->query('start_date'), $defaultStartDate);
         $endDate = $this->normalizeDateParam($request->query('end_date'), Carbon::today()->toDateString());
         if ($startDate > $endDate) {
             [$startDate, $endDate] = [$endDate, $startDate];
@@ -656,19 +613,30 @@ class QuranTahfidzController extends Controller
         $viewMode = $request->query('mode', 'recap');
 
         $query = QuranTahfidzRecord::with(['student.schoolClass', 'examiner'])
-            ->whereBetween('deposit_date', [$startDate, $endDate])
-            ->when($selectedClassId, fn ($q) => $q->where('class_id', $selectedClassId))
+            ->whereDate('deposit_date', '>=', $startDate)
+            ->whereDate('deposit_date', '<=', $endDate)
+            ->whereHas('student', function ($s) use ($selectedClassId) {
+                $s->where('is_active', true)
+                    ->when($selectedClassId, fn ($q) => $q->where('class_id', $selectedClassId));
+            })
             ->when($gradeFilter, fn ($q) => $q->where('overall_grade', $gradeFilter));
 
         $records = $query->orderByDesc('deposit_date')->orderByDesc('deposit_time')->paginate(25)->withQueryString();
 
         $selectedClass = $selectedClassId ? SchoolClass::find($selectedClassId) : null;
 
+        $baseStatsQuery = QuranTahfidzRecord::whereDate('deposit_date', '>=', $startDate)
+            ->whereDate('deposit_date', '<=', $endDate)
+            ->whereHas('student', function ($s) use ($selectedClassId) {
+                $s->where('is_active', true)
+                    ->when($selectedClassId, fn ($q) => $q->where('class_id', $selectedClassId));
+            });
+
         $stats = [
-            'total' => QuranTahfidzRecord::whereBetween('deposit_date', [$startDate, $endDate])->when($selectedClassId, fn ($q) => $q->where('class_id', $selectedClassId))->count(),
-            'lulus' => QuranTahfidzRecord::whereBetween('deposit_date', [$startDate, $endDate])->when($selectedClassId, fn ($q) => $q->where('class_id', $selectedClassId))->where('overall_grade', 'Lulus')->count(),
-            'mengulang' => QuranTahfidzRecord::whereBetween('deposit_date', [$startDate, $endDate])->when($selectedClassId, fn ($q) => $q->where('class_id', $selectedClassId))->where('overall_grade', 'Mengulang')->count(),
-            'students_count' => QuranTahfidzRecord::whereBetween('deposit_date', [$startDate, $endDate])->when($selectedClassId, fn ($q) => $q->where('class_id', $selectedClassId))->distinct('student_id')->count('student_id'),
+            'total' => (clone $baseStatsQuery)->count(),
+            'lulus' => (clone $baseStatsQuery)->where('overall_grade', 'Lulus')->count(),
+            'mengulang' => (clone $baseStatsQuery)->where('overall_grade', 'Mengulang')->count(),
+            'students_count' => (clone $baseStatsQuery)->distinct('student_id')->count('student_id'),
         ];
 
         $recapBundle = $this->buildStudentRecapRows($selectedClassId ? (int) $selectedClassId : null, $startDate, $endDate, $targetGrade, $recapStatus === 'all');
@@ -719,7 +687,8 @@ class QuranTahfidzController extends Controller
             $classes = SchoolClass::orderBy('name')->get();
         }
 
-        $startDate = $this->normalizeDateParam($request->query('start_date'), Carbon::today()->startOfMonth()->toDateString());
+        $defaultStartDate = $this->resolveDefaultReportStartDate();
+        $startDate = $this->normalizeDateParam($request->query('start_date'), $defaultStartDate);
         $endDate = $this->normalizeDateParam($request->query('end_date'), Carbon::today()->toDateString());
         if ($startDate > $endDate) {
             [$startDate, $endDate] = [$endDate, $startDate];
@@ -735,8 +704,12 @@ class QuranTahfidzController extends Controller
         }
 
         $query = QuranTahfidzRecord::with(['student.schoolClass', 'examiner'])
-            ->whereBetween('deposit_date', [$startDate, $endDate])
-            ->when($selectedClassId, fn ($q) => $q->where('class_id', $selectedClassId))
+            ->whereDate('deposit_date', '>=', $startDate)
+            ->whereDate('deposit_date', '<=', $endDate)
+            ->whereHas('student', function ($s) use ($selectedClassId) {
+                $s->where('is_active', true)
+                    ->when($selectedClassId, fn ($q) => $q->where('class_id', $selectedClassId));
+            })
             ->when($gradeFilter, fn ($q) => $q->where('overall_grade', $gradeFilter));
 
         $records = $query->orderBy('deposit_date')->orderBy('deposit_time')->get();
@@ -773,6 +746,27 @@ class QuranTahfidzController extends Controller
             'stats',
             'recapBundle'
         ));
+    }
+
+    /**
+     * Tentukan tanggal awal default laporan rekap (awal Tahun Ajaran aktif / setoran terawal)
+     * agar saat laporan pertama kali dibuka, angkanya sinkron dengan Progres Setoran Hafalan.
+     */
+    protected function resolveDefaultReportStartDate(): string
+    {
+        $activeYearStart = AcademicYear::where('is_active', true)->value('start_date');
+        $earliestDeposit = QuranTahfidzRecord::min('deposit_date');
+
+        $candidates = array_filter([
+            $activeYearStart ? Carbon::parse($activeYearStart)->toDateString() : null,
+            $earliestDeposit ? Carbon::parse($earliestDeposit)->toDateString() : null,
+        ]);
+
+        if (! empty($candidates)) {
+            return min($candidates);
+        }
+
+        return Carbon::today()->startOfYear()->toDateString();
     }
 
     protected function normalizeDateParam(?string $value, string $fallback): string
@@ -812,7 +806,8 @@ class QuranTahfidzController extends Controller
         $recordsByStudent = empty($studentIds)
             ? collect()
             : QuranTahfidzRecord::whereIn('student_id', $studentIds)
-                ->whereBetween('deposit_date', [$startDate, $endDate])
+                ->whereDate('deposit_date', '>=', $startDate)
+                ->whereDate('deposit_date', '<=', $endDate)
                 ->orderBy('deposit_date')
                 ->orderBy('deposit_time')
                 ->get()

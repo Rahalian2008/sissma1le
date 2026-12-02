@@ -287,6 +287,10 @@
                                     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-black bg-emerald-600 text-white shadow-2xs">
                                         <span>✓</span> <span>LULUS / MUTQIN</span>
                                     </span>
+                                @elseif(!empty($status['is_installment']))
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-black bg-teal-600 text-white shadow-2xs">
+                                        <span>◐</span> <span>CICILAN ({{ $status['completed_ayat'] ?? 0 }}/{{ $s['total_ayah'] }})</span>
+                                    </span>
                                 @elseif($status['has_deposited'])
                                     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-black bg-amber-500 text-white shadow-2xs">
                                         <span>↻</span> <span>MENGULANG</span>
@@ -300,11 +304,11 @@
                             <td class="py-3.5 px-3">
                                 @if($latestRecord)
                                     <div class="font-bold text-slate-800 dark:text-slate-200">
-                                        {{ $latestRecord->ayat_range }}
+                                        {{ !empty($status['completed_verses_text']) && $status['completed_verses_text'] !== '-' ? $status['completed_verses_text'] : $latestRecord->ayat_range }}
                                     </div>
                                     <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
                                         <span class="font-extrabold text-emerald-600 dark:text-emerald-400">
-                                            {{ $latestRecord->ayat_count ?? $s['total_ayah'] }} / {{ $s['total_ayah'] }} Ayat
+                                            {{ $status['completed_ayat'] ?? ($latestRecord->ayat_count ?? 0) }} / {{ $s['total_ayah'] }} Ayat Lulus
                                         </span>
                                         @if($status['deposit_count'] > 1)
                                             <span class="px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 text-[9px] font-bold">
@@ -409,6 +413,10 @@
                                 <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white flex items-center gap-1 shadow-2xs">
                                     <span>✓</span> <span>LULUS</span>
                                 </span>
+                            @elseif(!empty($status['is_installment']))
+                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-teal-600 text-white flex items-center gap-1 shadow-2xs">
+                                    <span>◐</span> <span>CICILAN</span>
+                                </span>
                             @elseif($status['has_deposited'])
                                 <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-white flex items-center gap-1 shadow-2xs">
                                     <span>↻</span> <span>MENGULANG</span>
@@ -437,7 +445,7 @@
                             <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 text-[10.5px]">
                                 <span>📅 {{ \Carbon\Carbon::parse($latestRecord->deposit_date)->format('d M Y') }}</span>
                                 <span class="font-extrabold text-emerald-600 dark:text-emerald-400">
-                                    {{ $latestRecord->ayat_count ?? $s['total_ayah'] }} / {{ $s['total_ayah'] }} Ayat
+                                    {{ $status['completed_ayat'] ?? ($latestRecord->ayat_count ?? 0) }} / {{ $s['total_ayah'] }} Ayat
                                 </span>
                             </div>
 

@@ -65,17 +65,21 @@
             </div>
 
             <div>
-                <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Target &amp; Mode Tampilan</label>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Target, Hitungan &amp; Mode</label>
                 <div class="flex gap-1.5">
-                    <select name="target_grade" class="w-full text-xs px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 outline-none">
+                    <select name="target_grade" class="w-full text-xs px-2 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 outline-none">
                         <option value="auto" {{ ($targetGrade ?? 'auto') === 'auto' ? 'selected' : '' }}>Target per Kelas</option>
-                        <option value="X" {{ ($targetGrade ?? '') === 'X' ? 'selected' : '' }}>Kelas X (219 Ay.)</option>
+                        <option value="X" {{ ($targetGrade ?? '') === 'X' ? 'selected' : '' }}>Kelas X (213 Ay.)</option>
                         <option value="XI" {{ ($targetGrade ?? '') === 'XI' ? 'selected' : '' }}>Kelas XI (175 Ay.)</option>
                         <option value="XII" {{ ($targetGrade ?? '') === 'XII' ? 'selected' : '' }}>Kelas XII (176 Ay.)</option>
-                        <option value="all" {{ ($targetGrade ?? '') === 'all' ? 'selected' : '' }}>Juz 30 (570 Ay.)</option>
+                        <option value="all" {{ ($targetGrade ?? '') === 'all' ? 'selected' : '' }}>Juz 30 (564 Ay.)</option>
                     </select>
-                    <select name="mode" class="w-full text-xs px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 outline-none font-bold">
-                        <option value="recap" {{ ($viewMode ?? 'recap') === 'recap' ? 'selected' : '' }}>Rekap Surat &amp; Ayat</option>
+                    <select name="recap_status" class="w-full text-xs px-2 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 outline-none">
+                        <option value="lulus" {{ ($recapStatus ?? 'lulus') === 'lulus' ? 'selected' : '' }}>Hanya Lulus</option>
+                        <option value="all" {{ ($recapStatus ?? '') === 'all' ? 'selected' : '' }}>Semua Setoran</option>
+                    </select>
+                    <select name="mode" class="w-full text-xs px-2 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 outline-none font-bold">
+                        <option value="recap" {{ ($viewMode ?? 'recap') === 'recap' ? 'selected' : '' }}>Rekap</option>
                         <option value="log" {{ ($viewMode ?? '') === 'log' ? 'selected' : '' }}>Log Harian</option>
                     </select>
                 </div>
@@ -129,7 +133,7 @@
                 <h2 class="text-sm font-black text-slate-900 dark:text-white">Rekapitulasi Surat &amp; Jumlah Ayat Per Siswa</h2>
                 <p class="text-[11px] text-slate-500">Periode: {{ \Carbon\Carbon::parse($startDate)->locale('id')->translatedFormat('d M Y') }} s.d. {{ \Carbon\Carbon::parse($endDate)->locale('id')->translatedFormat('d M Y') }}</p>
             </div>
-            <a href="{{ route('tahfidz.print', array_merge(request()->query(), ['start_date' => $startDate, 'end_date' => $endDate, 'mode' => 'recap'])) }}" target="_blank"
+            <a href="{{ route('tahfidz.print', array_merge(request()->query(), ['start_date' => $startDate, 'end_date' => $endDate, 'target_grade' => $targetGrade ?? 'auto', 'recap_status' => $recapStatus ?? 'lulus', 'mode' => 'recap'])) }}" target="_blank"
                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs transition">
                 🖨️ Cetak Rekap Ini
             </a>

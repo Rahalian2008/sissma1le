@@ -6,14 +6,17 @@
 <div class="space-y-5"
      x-data="{
         openRecapModal: false,
-        recapStartDate: '{{ now()->startOfMonth()->toDateString() }}',
+        recapStartDate: '{{ $defaultRecapStartDate ?? now()->startOfYear()->toDateString() }}',
         recapEndDate: '{{ now()->toDateString() }}',
         recapClassId: '{{ !empty($isHomeroom) && !empty($homeroomClass) ? $homeroomClass->id : ($selectedClassId ?? '') }}',
         setPresetRange(type) {
             const today = new Date();
             const pad = n => String(n).padStart(2, '0');
             const fmt = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-            if (type === 'today') {
+            if (type === 'all') {
+                this.recapStartDate = '{{ $defaultRecapStartDate ?? now()->startOfYear()->toDateString() }}';
+                this.recapEndDate = fmt(today);
+            } else if (type === 'today') {
                 this.recapStartDate = fmt(today);
                 this.recapEndDate = fmt(today);
             } else if (type === 'week') {
@@ -205,16 +208,16 @@
                                         <div class="text-[10px] text-slate-400">NIS: {{ $item['student']->nis ?? '-' }}</div>
                                     </td>
                                     <td class="py-3 px-4">
-                                        <div class="flex items-center justify-between text-[11px] mb-1">
+                                        <div class="flex items-center justify-between text-[11px] mb-1 gap-2">
                                             <span class="font-bold text-slate-700 dark:text-slate-300">
-                                                {{ $item['passed_count'] }} / {{ $item['total_target'] }} Surat Tuntas
+                                                {{ $item['passed_count'] }}/{{ $item['total_target'] }} Surat • {{ $item['completed_ayat'] ?? 0 }}/{{ $item['target_ayat'] ?? 0 }} Ayat
                                             </span>
                                             <span class="font-mono font-extrabold {{ $item['percentage'] >= 100 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500' }}">
                                                 {{ $item['percentage'] }}%
                                             </span>
                                         </div>
                                         <div class="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-                                            <div class="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all" style="width: {{ $item['percentage'] }}%"></div>
+                                            <div class="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all" style="width: {{ min(100, $item['percentage']) }}%"></div>
                                         </div>
                                     </td>
                                     <td class="py-3 px-4">
@@ -554,6 +557,7 @@
             <form action="{{ route('tahfidz.print') }}" method="GET" target="_blank" @submit="openRecapModal = false" class="p-6 space-y-4 text-xs">
                 <div class="flex flex-wrap items-center gap-1.5">
                     <span class="text-[11px] font-bold text-slate-500 mr-1">Pilih Cepat:</span>
+                    <button type="button" @click="setPresetRange('all')" class="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-200 font-bold cursor-pointer">Semua (TA Ini)</button>
                     <button type="button" @click="setPresetRange('today')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 dark:bg-slate-800 dark:hover:bg-emerald-950 text-slate-700 dark:text-slate-200 font-bold cursor-pointer">Hari Ini</button>
                     <button type="button" @click="setPresetRange('week')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 dark:bg-slate-800 dark:hover:bg-emerald-950 text-slate-700 dark:text-slate-200 font-bold cursor-pointer">7 Hari</button>
                     <button type="button" @click="setPresetRange('month')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 dark:bg-slate-800 dark:hover:bg-emerald-950 text-slate-700 dark:text-slate-200 font-bold cursor-pointer">Bulan Ini</button>
@@ -593,10 +597,10 @@
                         <select name="target_grade"
                                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white">
                             <option value="auto">Otomatis Sesuai Tingkat Kelas Siswa</option>
-                            <option value="X">Target Kelas X (25 Surat / 219 Ayat)</option>
+                            <option value="X">Target Kelas X (25 Surat / 213 Ayat)</option>
                             <option value="XI">Target Kelas XI (7 Surat / 175 Ayat)</option>
                             <option value="XII">Target Kelas XII (5 Surat / 176 Ayat)</option>
-                            <option value="all">Seluruh Juz 30 (37 Surat / 570 Ayat)</option>
+                            <option value="all">Seluruh Juz 30 (37 Surat / 564 Ayat)</option>
                         </select>
                     </div>
                 </div>

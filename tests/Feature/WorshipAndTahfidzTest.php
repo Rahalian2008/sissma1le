@@ -1244,3 +1244,98 @@ test('tahfidz custom date-range recap print shows deposited surahs, pending sura
         ->assertSee('Surat Sudah Disebutkan')
         ->assertSee('Surat Belum Disetor');
 });
+
+test('tahfidz report recap matches student progress and wali kelas progress identically across months and partial installments', function () {
+    $admin = User::where('role', 'admin')->first() ?? User::factory()->create(['role' => 'admin']);
+    $waliUser = User::factory()->create(['role' => 'wali_kelas', 'roles' => ['wali_kelas']]);
+    $teacher = Teacher::create([
+        'user_id' => $waliUser->id,
+        'name' => 'Wali Kelas Konsistensi Tahfidz',
+        'nip' => '198811112020011009',
+    ]);
+    $classX = SchoolClass::create([
+        'name' => 'X-KONSISTEN-1',
+        'grade' => 'X',
+        'homeroom_teacher_id' => $teacher->id,
+    ]);
+    $student = Student::create([
+        'name' => 'Zaki Konsisten Tahfidz',
+        'nisn' => '0099887766',
+        'nis' => '9876',
+        'gender' => 'L',
+        'class_id' => $classX->id,
+        'is_active' => true,
+    ]);
+
+    // Cicilan 1 bulan lalu: Al-Balad Ayat 1-5 Lulus (5 ayat)
+    QuranTahfidzRecord::create([
+        'student_id' => $student->id,
+        'class_id' => $classX->id,
+        'juz' => 30,
+        'surah_number' => 90,
+        'surah_name' => 'Al-Balad',
+        'ayat_range' => 'Ayat 1 s.d. 5',
+        'ayat_count' => 5,
+        'overall_grade' => 'Lulus',
+        'deposit_date' => Carbon::today()->subMonth()->toDateString(),
+    ]);
+
+    // Cicilan 2 hari ini: Al-Balad Ayat 6-10 Lulus (5 ayat) -> total Al-Balad = 10/20 ayat (belum tuntas!)
+    QuranTahfidzRecord::create([
+        'student_id' => $student->id,
+        'class_id' => $classX->id,
+        'juz' => 30,
+        'surah_number' => 90,
+        'surah_name' => 'Al-Balad',
+        'ayat_range' => 'Ayat 6 s.d. 10',
+        'ayat_count' => 5,
+        'overall_grade' => 'Lulus',
+        'deposit_date' => Carbon::today()->toDateString(),
+    ]);
+
+    // Tuntas penuh 1 surat: Al-Ikhlas Ayat 1-4 Lulus (4 ayat) -> total = 14/219 ayat, 1/25 surat tuntas
+    QuranTahfidzRecord::create([
+        'student_id' => $student->id,
+        'class_id' => $classX->id,
+        'juz' => 30,
+        'surah_number' => 112,
+        'surah_name' => 'Al-Ikhlas',
+        'ayat_range' => 'Ayat 1 s.d. 4',
+        'ayat_count' => 4,
+        'overall_grade' => 'Lulus',
+        'deposit_date' => Carbon::today()->toDateString(),
+    ]);
+
+    // Multi-range parser handles comma-separated ranges cleanly
+    expect(QuranTahfidzRecord::parseAyatRange('Ayat 1-3, 5-6', 20))->toBe([1, 2, 3, 5, 6]);
+
+    // 1. Halaman Buku Kontrol Siswa (Progres Setoran): 14/213 Ayat, 1/25 Surat Tuntas, Al-Balad CICILAN (10/20)
+    $this->actingAs($admin)->get(route('tahfidz.student', $student->id))
+        ->assertOk()
+        ->assertSee('1 / 25 Surat')
+        ->assertSee('14 / 213 Ayat')
+        ->assertSee('CICILAN (10/20)')
+        ->assertSee('10 / 20 Ayat Lulus');
+
+    // 2. Halaman Wali Kelas index: 1/25 Surat • 14/213 Ayat
+    $this->actingAs($waliUser)->get(route('tahfidz.index'))
+        ->assertOk()
+        ->assertSee('1/25 Surat • 14/213 Ayat');
+
+    // 3. Laporan Rekap (tanpa filter tanggal manual): tetap mencakup cicilan bulan lalu -> 14 Ayat Sudah, 199 Belum, 213 Target
+    $this->actingAs($admin)->get(route('tahfidz.report', ['class_id' => $classX->id]))
+        ->assertOk()
+        ->assertSee('Al-Balad (10/20 ay.)')
+        ->assertSee('Al-Ikhlas (4/4)')
+        ->assertSee('14')
+        ->assertSee('199')
+        ->assertSee('213');
+
+    $this->actingAs($admin)->get(route('tahfidz.print', ['class_id' => $classX->id, 'mode' => 'recap']))
+        ->assertOk()
+        ->assertSee('Al-Balad (10/20 ay.)')
+        ->assertSee('Al-Ikhlas (4/4)')
+        ->assertSee('14')
+        ->assertSee('199')
+        ->assertSee('213');
+});

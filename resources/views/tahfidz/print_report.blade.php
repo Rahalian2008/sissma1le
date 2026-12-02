@@ -245,10 +245,10 @@
                 Target Surat/Ayat
                 <select name="target_grade">
                     <option value="auto" {{ ($targetGrade ?? 'auto') === 'auto' ? 'selected' : '' }}>Sesuai Kelas Siswa</option>
-                    <option value="X" {{ ($targetGrade ?? '') === 'X' ? 'selected' : '' }}>Kelas X (25 Surat / 219 Ay.)</option>
+                    <option value="X" {{ ($targetGrade ?? '') === 'X' ? 'selected' : '' }}>Kelas X (25 Surat / 213 Ay.)</option>
                     <option value="XI" {{ ($targetGrade ?? '') === 'XI' ? 'selected' : '' }}>Kelas XI (7 Surat / 175 Ay.)</option>
                     <option value="XII" {{ ($targetGrade ?? '') === 'XII' ? 'selected' : '' }}>Kelas XII (5 Surat / 176 Ay.)</option>
-                    <option value="all" {{ ($targetGrade ?? '') === 'all' ? 'selected' : '' }}>Semua Juz 30 (37 Surat / 570 Ay.)</option>
+                    <option value="all" {{ ($targetGrade ?? '') === 'all' ? 'selected' : '' }}>Semua Juz 30 (37 Surat / 564 Ay.)</option>
                 </select>
             </label>
             <label>
@@ -283,7 +283,7 @@
         </form>
 
         <div style="display: flex; align-items: center; gap: 8px;">
-            <a href="{{ route('tahfidz.report', ['start_date' => $startDate, 'end_date' => $endDate, 'class_id' => $selectedClassId]) }}" class="btn-back">← Kembali</a>
+            <a href="{{ route('tahfidz.report', ['start_date' => $startDate, 'end_date' => $endDate, 'class_id' => $selectedClassId, 'target_grade' => $targetGrade, 'recap_status' => $recapStatus, 'mode' => $printMode]) }}" class="btn-back">← Kembali</a>
             <button onclick="window.print()" class="btn-print">🖨️ Cetak / Simpan PDF</button>
         </div>
     </div>

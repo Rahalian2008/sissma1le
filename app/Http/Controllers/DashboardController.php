@@ -1336,14 +1336,10 @@ class DashboardController extends Controller
                 ->get();
 
             $targetGrade = $student->getNormalizedGrade() ?: 'X';
-            $gradeSurahs = QuranTahfidzRecord::getSurahsByGrade($targetGrade);
-            $targetSurahsCount = count($gradeSurahs) ?: 37;
-            $completedSurahsCount = QuranTahfidzRecord::where('student_id', $student->id)
-                ->where('overall_grade', 'Lulus')
-                ->whereIn('surah_number', array_keys($gradeSurahs))
-                ->distinct('surah_number')
-                ->count('surah_number');
-            $tahfidzProgressPct = $targetSurahsCount > 0 ? round(($completedSurahsCount / $targetSurahsCount) * 100, 1) : 0.0;
+            $tahfidzAnalysis = QuranTahfidzRecord::getStudentJuz30Analysis($student, $targetGrade);
+            $targetSurahsCount = $tahfidzAnalysis['total_surahs'] ?: 37;
+            $completedSurahsCount = $tahfidzAnalysis['total_completed_surahs'];
+            $tahfidzProgressPct = $tahfidzAnalysis['overall_percentage'];
         }
 
         $worshipStats = [
@@ -1831,13 +1827,12 @@ class DashboardController extends Controller
         if ($studentId) {
             $studentModel = Student::with('schoolClass')->find($studentId);
             $targetGrade = $studentModel?->getNormalizedGrade() ?: 'X';
-            $gradeSurahs = QuranTahfidzRecord::getSurahsByGrade($targetGrade);
-            $targetSurahsCount = count($gradeSurahs) ?: 37;
-            $completedSurahsCount = (clone $tahfidzQuery)->where('overall_grade', 'Lulus')
-                ->whereIn('surah_number', array_keys($gradeSurahs))
-                ->distinct('surah_number')
-                ->count('surah_number');
-            $tahfidzProgressPct = $targetSurahsCount > 0 ? round(($completedSurahsCount / $targetSurahsCount) * 100, 1) : 0.0;
+            $tahfidzAnalysis = $studentModel
+                ? QuranTahfidzRecord::getStudentJuz30Analysis($studentModel, $targetGrade)
+                : null;
+            $targetSurahsCount = $tahfidzAnalysis['total_surahs'] ?? (count(QuranTahfidzRecord::getSurahsByGrade($targetGrade)) ?: 37);
+            $completedSurahsCount = $tahfidzAnalysis['total_completed_surahs'] ?? 0;
+            $tahfidzProgressPct = $tahfidzAnalysis['overall_percentage'] ?? 0.0;
             $latestDeposit = (clone $tahfidzQuery)->orderByDesc('deposit_date')->first();
             $studentsWithDepositCount = 1;
             $studentsWithoutDepositCount = 0;

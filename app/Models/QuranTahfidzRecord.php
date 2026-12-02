@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\DisciplineAutomationService;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -226,7 +227,8 @@ class QuranTahfidzRecord extends Model
     }
 
     /**
-     * Parsing rentang teks ayat menjadi array nomor ayat
+     * Parsing rentang teks ayat menjadi array nomor ayat unik terurut.
+     * Mendukung rentang majemuk seperti "Ayat 1-5, 8-10" atau "1 s.d. 3 & 5".
      */
     public static function parseAyatRange(?string $range, int $totalAyah = 40): array
     {
@@ -236,29 +238,44 @@ class QuranTahfidzRecord extends Model
 
         $range = trim($range);
 
-        // Pola rentang: "10-12", "10 s.d. 12", "10 sampai 12", "10 s/d 12", "Ayat 10 - 12"
-        if (preg_match('/(\d+)\s*(?:-|s\.d\.|s\/d|sampai|\.\.)\s*(\d+)/i', $range, $m)) {
-            $start = min((int) $m[1], (int) $m[2]);
-            $end = max((int) $m[1], (int) $m[2]);
-            $start = max(1, $start);
-            $end = min($totalAyah, $end);
-
-            return range($start, $end);
-        }
-
-        // Pola kata kunci: Semua / Penuh / Selesai / Khatam
-        if (preg_match('/(?:semua|penuh|selesai|khatam|akhir)/i', $range)) {
+        // Pola kata kunci penuh: Semua / Penuh / Selesai / Khatam / Lengkap
+        if (preg_match('/(?:semua|penuh|selesai|khatam|akhir|lengkap)/i', $range)) {
             return range(1, $totalAyah);
         }
 
-        // Pola angka tunggal: "Ayat 5" atau "5"
-        if (preg_match('/^\s*(?:ayat\s*)?(\d+)\s*$/i', $range, $m)) {
-            $single = max(1, min($totalAyah, (int) $m[1]));
+        $verses = [];
+        $segments = preg_split('/[,;&]+/', $range) ?: [$range];
 
-            return [$single];
+        foreach ($segments as $segment) {
+            $segment = trim($segment);
+            if ($segment === '') {
+                continue;
+            }
+
+            if (preg_match_all('/(\d+)\s*(?:-|–|—|s\.?\s*d\.?|s\/d|sampai|\.\.)\s*(\d+)/i', $segment, $matches, PREG_SET_ORDER)) {
+                foreach ($matches as $m) {
+                    $start = max(1, min((int) $m[1], (int) $m[2]));
+                    $end = min($totalAyah, max((int) $m[1], (int) $m[2]));
+                    if ($start <= $end) {
+                        foreach (range($start, $end) as $v) {
+                            $verses[$v] = true;
+                        }
+                    }
+                }
+
+                continue;
+            }
+
+            if (preg_match('/^\s*(?:ayat\s*)?(\d+)\s*$/i', $segment, $m)) {
+                $single = max(1, min($totalAyah, (int) $m[1]));
+                $verses[$single] = true;
+            }
         }
 
-        return [];
+        $result = array_keys($verses);
+        sort($result);
+
+        return $result;
     }
 
     /**
@@ -295,7 +312,7 @@ class QuranTahfidzRecord extends Model
     /**
      * Analisis komprehensif progres cicilan hafalan per siswa berdasarkan pengelompokan tingkat kelas
      * dan rentang tanggal setoran opsional.
-     * (Kelas X: 25 Surat / 219 Ayat, Kelas XI: 7 Surat / 175 Ayat, Kelas XII: 5 Surat / 176 Ayat)
+     * (Kelas X: 25 Surat / 213 Ayat, Kelas XI: 7 Surat / 175 Ayat, Kelas XII: 5 Surat / 176 Ayat)
      *
      * @param  Collection<int, self>|null  $preloadedRecords
      */
@@ -315,8 +332,26 @@ class QuranTahfidzRecord extends Model
 
         if ($preloadedRecords !== null) {
             $records = collect($preloadedRecords)
-                ->when($startDate, fn ($c) => $c->filter(fn ($r) => $r->deposit_date && $r->deposit_date->toDateString() >= $startDate))
-                ->when($endDate, fn ($c) => $c->filter(fn ($r) => $r->deposit_date && $r->deposit_date->toDateString() <= $endDate))
+                ->when($startDate, fn ($c) => $c->filter(function ($r) use ($startDate) {
+                    if (! $r->deposit_date) {
+                        return false;
+                    }
+                    $dateStr = $r->deposit_date instanceof CarbonInterface
+                        ? $r->deposit_date->toDateString()
+                        : substr((string) $r->deposit_date, 0, 10);
+
+                    return $dateStr >= $startDate;
+                }))
+                ->when($endDate, fn ($c) => $c->filter(function ($r) use ($endDate) {
+                    if (! $r->deposit_date) {
+                        return false;
+                    }
+                    $dateStr = $r->deposit_date instanceof CarbonInterface
+                        ? $r->deposit_date->toDateString()
+                        : substr((string) $r->deposit_date, 0, 10);
+
+                    return $dateStr <= $endDate;
+                }))
                 ->sortBy([['deposit_date', 'asc'], ['deposit_time', 'asc']])
                 ->values();
         } else {
