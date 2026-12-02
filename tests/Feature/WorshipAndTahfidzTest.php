@@ -1339,3 +1339,90 @@ test('tahfidz report recap matches student progress and wali kelas progress iden
         ->assertSee('199')
         ->assertSee('213');
 });
+
+test('tahfidz report and index display all classes for multi-role teachers without homeroom assignment and ignore stale class_id', function () {
+    $admin = User::where('role', 'super_admin')->first();
+    $classA = SchoolClass::firstOrCreate(['name' => 'X Merdeka 1'], ['grade' => 'X']);
+    $classB = SchoolClass::firstOrCreate(['name' => 'XII Merdeka 6'], ['grade' => 'XII']);
+
+    $studentA = Student::firstOrCreate(
+        ['nisn' => '88880001'],
+        [
+            'nis' => '88001',
+            'name' => 'Siswa Tahfidz Kelas A',
+            'class_id' => $classA->id,
+            'gender' => 'L',
+            'is_active' => true,
+        ]
+    );
+    $studentB = Student::firstOrCreate(
+        ['nisn' => '88880002'],
+        [
+            'nis' => '88002',
+            'name' => 'Siswa Tahfidz Kelas B',
+            'class_id' => $classB->id,
+            'gender' => 'L',
+            'is_active' => true,
+        ]
+    );
+
+    // Multi-role guru + wali_kelas + pembina_ekstra without homeroom_teacher_id assigned on any SchoolClass
+    $multiRoleTeacher = User::factory()->create([
+        'role' => 'guru',
+        'roles' => ['guru', 'wali_kelas', 'pembina_ekstra'],
+        'name' => 'Rahmat Hidayat Test',
+    ]);
+    Teacher::firstOrCreate(['user_id' => $multiRoleTeacher->id], [
+        'name' => 'Rahmat Hidayat Test',
+        'nip' => '199105052020011009',
+    ]);
+
+    // 1. Report view displays all classes (not "Belum ada kelas binaan") in all_roles and default guru mode
+    $this->actingAs($multiRoleTeacher)
+        ->withSession(['active_role' => 'all_roles'])
+        ->get(route('tahfidz.report'))
+        ->assertOk()
+        ->assertSee('Kelas X Merdeka 1')
+        ->assertSee('Kelas XII Merdeka 6')
+        ->assertDontSee('Belum ada kelas binaan')
+        ->assertSee('Siswa Tahfidz Kelas A')
+        ->assertSee('Siswa Tahfidz Kelas B');
+
+    // 2. Index view modal & filter class dropdown display all classes
+    $this->actingAs($multiRoleTeacher)
+        ->withSession(['active_role' => 'all_roles'])
+        ->get(route('tahfidz.index'))
+        ->assertOk()
+        ->assertSee('X Merdeka 1')
+        ->assertSee('XII Merdeka 6');
+
+    // 3. Stale/non-existent class_id in URL falls back cleanly to Semua Kelas instead of returning 0 students
+    $this->actingAs($admin)
+        ->get(route('tahfidz.report', ['class_id' => 999999]))
+        ->assertOk()
+        ->assertSee('Siswa Tahfidz Kelas A')
+        ->assertSee('Siswa Tahfidz Kelas B');
+
+    // 4. Strictly scoped wali_kelas (with assigned homeroom class and active_role=wali_kelas) remains scoped
+    $teacherObj = Teacher::where('user_id', $multiRoleTeacher->id)->first();
+    $classB->update(['homeroom_teacher_id' => $teacherObj->id]);
+
+    $this->actingAs($multiRoleTeacher)
+        ->withSession(['active_role' => 'wali_kelas'])
+        ->get(route('tahfidz.report'))
+        ->assertOk()
+        ->assertSee('Kelas XII Merdeka 6')
+        ->assertDontSee('Kelas X Merdeka 1')
+        ->assertSee('Siswa Tahfidz Kelas B')
+        ->assertDontSee('Siswa Tahfidz Kelas A');
+
+    // 5. When no SchoolClass rows exist, Admin sees "Belum ada data rombel kelas" instead of "Belum ada kelas binaan"
+    Student::query()->delete();
+    SchoolClass::query()->delete();
+
+    $this->actingAs($admin)
+        ->get(route('tahfidz.report'))
+        ->assertOk()
+        ->assertSee('Belum ada data rombel kelas')
+        ->assertDontSee('Belum ada kelas binaan');
+});

@@ -13,6 +13,7 @@ use App\Services\DisciplineAutomationService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -100,6 +101,9 @@ class QuranTahfidzController extends Controller
 
         // Akun Wali Kelas bisa melihat semua kelas seperti admin, tetapi kita biarkan $classes berisi semua kelas
         $classes = SchoolClass::orderBy('name')->get();
+        if ($selectedClassId && ! $classes->contains('id', (int) $selectedClassId)) {
+            $selectedClassId = null;
+        }
         $allSurahs = QuranTahfidzRecord::getJuz30Surahs();
         $surahs = ($isHomeroom && $homeroomGrade)
             ? QuranTahfidzRecord::getSurahsByGrade($homeroomGrade)
@@ -585,20 +589,13 @@ class QuranTahfidzController extends Controller
             return redirect()->route('tahfidz.index');
         }
 
-        $isWaliKelas = ($user->hasRole('wali_kelas') || $user->role === 'wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin']);
-
-        if ($isWaliKelas) {
-            $classes = $user->getHomeroomClasses();
-            $requestedClassId = $request->query('class_id');
-            if ($requestedClassId && $classes->contains('id', (int) $requestedClassId)) {
-                $selectedClassId = (int) $requestedClassId;
-            } else {
-                $selectedClassId = $classes->first()?->id;
-            }
-        } else {
-            $classes = SchoolClass::orderBy('name')->get();
-            $selectedClassId = $request->query('class_id');
-        }
+        $scope = $this->resolveClassScopeForUser(
+            $user,
+            $request->filled('class_id') ? (int) $request->query('class_id') : null
+        );
+        $isWaliKelas = $scope['isWaliKelas'];
+        $classes = $scope['classes'];
+        $selectedClassId = $scope['selectedClassId'];
 
         $defaultStartDate = $this->resolveDefaultReportStartDate();
         $startDate = $this->normalizeDateParam($request->query('start_date'), $defaultStartDate);
@@ -643,6 +640,7 @@ class QuranTahfidzController extends Controller
 
         return view('tahfidz.report', compact(
             'classes',
+            'isWaliKelas',
             'selectedClass',
             'selectedClassId',
             'startDate',
@@ -673,19 +671,13 @@ class QuranTahfidzController extends Controller
             return redirect()->route('tahfidz.index');
         }
 
-        $isWaliKelas = ($user->hasRole('wali_kelas') || $user->role === 'wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin']);
-        $selectedClassId = $request->query('class_id');
-        if ($isWaliKelas) {
-            $homeroomClasses = $user->getHomeroomClasses();
-            $classes = $homeroomClasses;
-            if ($selectedClassId && $homeroomClasses->contains('id', (int) $selectedClassId)) {
-                $selectedClassId = (int) $selectedClassId;
-            } else {
-                $selectedClassId = $homeroomClasses->first()?->id;
-            }
-        } else {
-            $classes = SchoolClass::orderBy('name')->get();
-        }
+        $scope = $this->resolveClassScopeForUser(
+            $user,
+            $request->filled('class_id') ? (int) $request->query('class_id') : null
+        );
+        $isWaliKelas = $scope['isWaliKelas'];
+        $classes = $scope['classes'];
+        $selectedClassId = $scope['selectedClassId'];
 
         $defaultStartDate = $this->resolveDefaultReportStartDate();
         $startDate = $this->normalizeDateParam($request->query('start_date'), $defaultStartDate);
@@ -746,6 +738,45 @@ class QuranTahfidzController extends Controller
             'stats',
             'recapBundle'
         ));
+    }
+
+    /**
+     * Resolusi daftar rombel kelas dan class_id terpilih berdasarkan hak akses peran user.
+     *
+     * @return array{classes: Collection<int, SchoolClass>, selectedClassId: ?int, isWaliKelas: bool}
+     */
+    protected function resolveClassScopeForUser(User $user, ?int $requestedClassId): array
+    {
+        if (! $user->hasAnyRole(['admin', 'super_admin', 'kepala_sekolah', 'koordinator_keagamaan'])) {
+            $hasWaliRole = $user->hasRole('wali_kelas') || $user->role === 'wali_kelas';
+            $isPureOrActiveWali = $user->active_role === 'wali_kelas' || count($user->all_roles) <= 1;
+
+            if ($hasWaliRole && $isPureOrActiveWali) {
+                $homeroomClasses = $user->getHomeroomClasses();
+                if ($homeroomClasses->isNotEmpty()) {
+                    $selectedClassId = ($requestedClassId && $homeroomClasses->contains('id', $requestedClassId))
+                        ? $requestedClassId
+                        : $homeroomClasses->first()?->id;
+
+                    return [
+                        'classes' => $homeroomClasses,
+                        'selectedClassId' => $selectedClassId,
+                        'isWaliKelas' => true,
+                    ];
+                }
+            }
+        }
+
+        $classes = SchoolClass::orderBy('name')->get();
+        $selectedClassId = ($requestedClassId && $classes->contains('id', $requestedClassId))
+            ? $requestedClassId
+            : null;
+
+        return [
+            'classes' => $classes,
+            'selectedClassId' => $selectedClassId,
+            'isWaliKelas' => false,
+        ];
     }
 
     /**
@@ -1063,18 +1094,12 @@ class QuranTahfidzController extends Controller
             }
         }
 
-        $isWaliKelas = ($user->hasRole('wali_kelas') || $user->role === 'wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_keagamaan']);
-
-        if ($isWaliKelas) {
-            $classes = $user->getHomeroomClasses();
-            if ($selectedClassId && $classes->contains('id', (int) $selectedClassId)) {
-                $selectedClassId = (int) $selectedClassId;
-            } else {
-                $selectedClassId = $classes->first()?->id;
-            }
-        } else {
-            $classes = SchoolClass::orderBy('name')->get();
-        }
+        $scope = $this->resolveClassScopeForUser(
+            $user,
+            $selectedClassId ? (int) $selectedClassId : null
+        );
+        $classes = $scope['classes'];
+        $selectedClassId = $scope['selectedClassId'];
 
         $studentsQuery = Student::with(['schoolClass', 'tahfidzRecords'])
             ->where('is_active', true)

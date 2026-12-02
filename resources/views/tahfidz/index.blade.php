@@ -583,7 +583,7 @@
                         <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Kelas</label>
                         <select name="class_id" x-model="recapClassId"
                                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white">
-                            @if(!($isHomeroom ?? false) || Auth::user()->hasAnyRole(['admin', 'super_admin']))
+                            @if(empty($isHomeroom) || empty($homeroomClass) || Auth::user()->hasAnyRole(['admin', 'super_admin', 'kepala_sekolah', 'koordinator_keagamaan']))
                                 <option value="">Semua Kelas</option>
                             @endif
                             @foreach($classes as $c)

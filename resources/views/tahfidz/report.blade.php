@@ -38,7 +38,7 @@
     <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
         <form method="GET" action="{{ route('tahfidz.report') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             @php
-                $isWaliKelasUser = (Auth::user()->hasRole('wali_kelas') || Auth::user()->role === 'wali_kelas') && !Auth::user()->hasAnyRole(['admin', 'super_admin']);
+                $isWaliKelasUser = (bool) ($isWaliKelas ?? false);
             @endphp
             <div>
                 <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Pilihan Rombel Kelas</label>
@@ -49,7 +49,7 @@
                     @forelse($classes as $c)
                         <option value="{{ $c->id }}" {{ (string)$selectedClassId === (string)$c->id ? 'selected' : '' }}>Kelas {{ $c->name }}</option>
                     @empty
-                        <option value="">Belum ada kelas binaan</option>
+                        <option value="">{{ $isWaliKelasUser ? 'Belum ada kelas binaan' : 'Belum ada data rombel kelas' }}</option>
                     @endforelse
                 </select>
             </div>

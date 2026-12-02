@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AcademicYear;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
@@ -119,16 +120,152 @@ class StudentMasterService
     }
 
     /**
+     * Pastikan Tahun Ajaran aktif dan seluruh 22 rombel resmi Dapodik tersedia.
+     *
+     * @return array{academic_year: ?AcademicYear, classes: Collection<string, SchoolClass>, created_classes: int}
+     */
+    public static function ensureAcademicYearAndOfficialClasses(): array
+    {
+        $academicYear = AcademicYear::where('is_active', true)->first()
+            ?? AcademicYear::firstOrCreate(
+                ['name' => '2026/2027'],
+                [
+                    'semester' => 'Ganjil',
+                    'start_date' => '2026-07-24',
+                    'end_date' => '2027-06-20',
+                    'is_active' => true,
+                ]
+            );
+
+        $rombels = [];
+        foreach (self::loadAuthoritativeStudents() as $row) {
+            $rombel = trim((string) ($row['rombel'] ?? ''));
+            if ($rombel !== '') {
+                $rombels[$rombel] = true;
+            }
+        }
+
+        $rombelNames = array_keys($rombels);
+        natsort($rombelNames);
+
+        $createdClasses = 0;
+        foreach ($rombelNames as $rombel) {
+            if (SchoolClass::where('name', $rombel)->exists()) {
+                continue;
+            }
+
+            if (str_starts_with($rombel, 'XII ')) {
+                $grade = 'XII';
+                $major = 'KURMER';
+            } elseif (str_starts_with($rombel, 'XI ')) {
+                $grade = 'XI';
+                $major = 'KURMER';
+            } else {
+                $grade = 'X';
+                $major = 'UMUM';
+            }
+
+            SchoolClass::create([
+                'name' => $rombel,
+                'grade' => $grade,
+                'major' => $major,
+                'academic_year_id' => $academicYear->id,
+            ]);
+            $createdClasses++;
+        }
+
+        return [
+            'academic_year' => $academicYear,
+            'classes' => SchoolClass::all()->keyBy('name'),
+            'created_classes' => $createdClasses,
+        ];
+    }
+
+    /**
+     * Terapkan atribut resmi Dapodik ke record siswa.
+     *
+     * @param  array<string, mixed>  $row
+     * @param  Collection<string, SchoolClass>  $classes
+     */
+    protected static function populateStudentFromDapodikRow(
+        Student $student,
+        array $row,
+        Collection $classes,
+        ?int $academicYearId = null
+    ): void {
+        $nisn = trim((string) ($row['nisn'] ?? ''));
+        $nik = trim((string) ($row['nik'] ?? ''));
+        $rombel = trim((string) ($row['rombel'] ?? ''));
+
+        if ($rombel !== '' && isset($classes[$rombel])) {
+            $schoolClass = $classes[$rombel];
+            $student->class_id = $schoolClass->id;
+            $student->current_rombel = $rombel;
+
+            if (str_starts_with($rombel, 'XII ')) {
+                $student->current_class_level = 'XII';
+            } elseif (str_starts_with($rombel, 'XI ')) {
+                $student->current_class_level = 'XI';
+            } elseif (str_starts_with($rombel, 'X ')) {
+                $student->current_class_level = 'X';
+            }
+        }
+
+        if ($academicYearId && empty($student->academic_year_id)) {
+            $student->academic_year_id = $academicYearId;
+        }
+
+        if (! empty($row['nipd'])) {
+            $nipd = trim((string) $row['nipd']);
+            if ($student->nis !== $nipd && ! Student::where('nis', $nipd)->where('id', '!=', $student->id ?? 0)->exists()) {
+                $student->nis = $nipd;
+            }
+        }
+        if ($nisn !== '' && $student->nisn !== $nisn && ! Student::where('nisn', $nisn)->where('id', '!=', $student->id ?? 0)->exists()) {
+            $student->nisn = $nisn;
+        }
+        if ($nik !== '') {
+            $student->nik = $nik;
+        }
+        if (! empty($row['gender'])) {
+            $student->gender = strtoupper(trim((string) $row['gender']));
+        }
+        if (! empty($row['birth_place'])) {
+            $student->birth_place = trim((string) $row['birth_place']);
+        }
+        if (! empty($row['birth_date'])) {
+            $student->birth_date = trim((string) $row['birth_date']);
+        }
+        if (! empty($row['religion'])) {
+            $student->religion = trim((string) $row['religion']);
+        }
+        if (! empty($row['address'])) {
+            $student->address = trim((string) $row['address']);
+        }
+
+        $rt = trim((string) ($row['rt'] ?? ''));
+        $rw = trim((string) ($row['rw'] ?? ''));
+        if ($rt !== '' || $rw !== '') {
+            $student->rt_rw = sprintf('%s/%s', $rt ?: '00', $rw ?: '00');
+        }
+
+        $student->status = 'aktif';
+        $student->is_active = true;
+    }
+
+    /**
      * Synchronize 798 students with authoritative Dapodik data.
      *
      * @return array<string, int>
      */
-    public static function syncDapodikStudents(): array
+    public static function syncDapodikStudents(bool $createMissing = false): array
     {
         $authoritativeList = self::loadAuthoritativeStudents();
         if (empty($authoritativeList)) {
-            return ['synced' => 0, 'failed' => 0];
+            return ['synced' => 0, 'created' => 0, 'failed' => 0];
         }
+
+        $academicYearId = AcademicYear::where('is_active', true)->value('id');
 
         /** @var Collection<string, SchoolClass> $classes */
         $classes = SchoolClass::all()->keyBy('name');
@@ -137,13 +274,20 @@ class StudentMasterService
         $dbByNisn = [];
         $dbByNik = [];
         $dbByName = [];
+        $usedNis = [];
+        $usedNisn = [];
 
         foreach ($allStudents as $dbStudent) {
-            $nisn = trim($dbStudent->nisn ?? '');
-            $nik = trim($dbStudent->nik ?? '');
-            $name = strtoupper(trim($dbStudent->name ?? ''));
+            $nis = trim((string) ($dbStudent->nis ?? ''));
+            $nisn = trim((string) ($dbStudent->nisn ?? ''));
+            $nik = trim((string) ($dbStudent->nik ?? ''));
+            $name = strtoupper(trim((string) ($dbStudent->name ?? '')));
 
+            if ($nis !== '') {
+                $usedNis[$nis] = true;
+            }
             if ($nisn !== '') {
+                $usedNisn[$nisn] = true;
                 $dbByNisn[$nisn] = $dbStudent;
             }
             if ($nik !== '') {
@@ -155,13 +299,14 @@ class StudentMasterService
         }
 
         $syncedCount = 0;
+        $createdCount = 0;
         $failedCount = 0;
 
-        foreach ($authoritativeList as $row) {
-            $nisn = trim($row['nisn'] ?? '');
-            $nik = trim($row['nik'] ?? '');
-            $name = strtoupper(trim($row['name'] ?? ''));
-            $rombel = trim($row['rombel'] ?? '');
+        foreach ($authoritativeList as $index => $row) {
+            $nisn = trim((string) ($row['nisn'] ?? ''));
+            $nik = trim((string) ($row['nik'] ?? ''));
+            $rawName = trim((string) ($row['name'] ?? ''));
+            $name = strtoupper($rawName);
 
             /** @var Student|null $student */
             $student = null;
@@ -174,59 +319,35 @@ class StudentMasterService
             }
 
             if (! $student) {
-                $failedCount++;
+                if (! $createMissing || $rawName === '') {
+                    $failedCount++;
 
-                continue;
-            }
-
-            // Resolve SchoolClass and level
-            if ($rombel !== '' && isset($classes[$rombel])) {
-                $schoolClass = $classes[$rombel];
-                $student->class_id = $schoolClass->id;
-                $student->current_rombel = $rombel;
-
-                if (str_starts_with($rombel, 'XII ')) {
-                    $student->current_class_level = 'XII';
-                } elseif (str_starts_with($rombel, 'XI ')) {
-                    $student->current_class_level = 'XI';
-                } elseif (str_starts_with($rombel, 'X ')) {
-                    $student->current_class_level = 'X';
+                    continue;
                 }
+
+                $candidateNis = trim((string) ($row['nipd'] ?? '')) ?: ($nisn ?: ('2026'.str_pad((string) ($index + 1), 5, '0', STR_PAD_LEFT)));
+                if (isset($usedNis[$candidateNis])) {
+                    $candidateNis = $candidateNis.'_'.($index + 1);
+                }
+
+                $candidateNisn = $nisn !== '' ? $nisn : ('0000'.str_pad((string) ($index + 1), 6, '0', STR_PAD_LEFT));
+                if (isset($usedNisn[$candidateNisn])) {
+                    $candidateNisn = $candidateNisn.'_'.($index + 1);
+                }
+
+                $student = new Student([
+                    'nis' => $candidateNis,
+                    'nisn' => $candidateNisn,
+                    'name' => $rawName,
+                    'gender' => strtoupper(trim((string) ($row['gender'] ?? 'L'))) ?: 'L',
+                    'academic_year_id' => $academicYearId,
+                ]);
+                $usedNis[$candidateNis] = true;
+                $usedNisn[$candidateNisn] = true;
+                $createdCount++;
             }
 
-            if (! empty($row['nipd'])) {
-                $student->nis = trim((string) $row['nipd']);
-            }
-            if ($nisn !== '') {
-                $student->nisn = $nisn;
-            }
-            if ($nik !== '') {
-                $student->nik = $nik;
-            }
-            if (! empty($row['gender'])) {
-                $student->gender = strtoupper(trim((string) $row['gender']));
-            }
-            if (! empty($row['birth_place'])) {
-                $student->birth_place = trim((string) $row['birth_place']);
-            }
-            if (! empty($row['birth_date'])) {
-                $student->birth_date = trim((string) $row['birth_date']);
-            }
-            if (! empty($row['religion'])) {
-                $student->religion = trim((string) $row['religion']);
-            }
-            if (! empty($row['address'])) {
-                $student->address = trim((string) $row['address']);
-            }
-
-            $rt = trim((string) ($row['rt'] ?? ''));
-            $rw = trim((string) ($row['rw'] ?? ''));
-            if ($rt !== '' || $rw !== '') {
-                $student->rt_rw = sprintf('%s/%s', $rt ?: '00', $rw ?: '00');
-            }
-
-            $student->status = 'aktif';
-            $student->is_active = true;
+            self::populateStudentFromDapodikRow($student, $row, $classes, $academicYearId);
             $student->save();
 
             $syncedCount++;
@@ -234,7 +355,36 @@ class StudentMasterService
 
         return [
             'synced' => $syncedCount,
+            'created' => $createdCount,
             'failed' => $failedCount,
+        ];
+    }
+
+    /**
+     * Pulihkan 22 rombel resmi dan 798 siswa Dapodik apabila tabel masih kosong
+     * (misalnya pasca reset database / migrate:fresh).
+     *
+     * @return array<string, mixed>
+     */
+    public static function bootstrapClassesAndStudentsIfEmpty(): array
+    {
+        $classBoot = self::ensureAcademicYearAndOfficialClasses();
+        $syncResult = self::syncDapodikStudents(createMissing: true);
+
+        if (class_exists(ExtracurricularSyncService::class)) {
+            try {
+                ExtracurricularSyncService::syncAll();
+            } catch (\Throwable) {
+                // Ignore if extracurricular tables are not ready
+            }
+        }
+
+        return [
+            'created_classes' => $classBoot['created_classes'],
+            'total_classes' => SchoolClass::count(),
+            'created_students' => $syncResult['created'],
+            'synced_students' => $syncResult['synced'],
+            'total_students' => Student::count(),
         ];
     }
 
@@ -252,6 +402,7 @@ class StudentMasterService
             'purged' => $purged,
             'purged_count' => count($purged),
             'synced' => $syncResult['synced'],
+            'created' => $syncResult['created'],
             'failed' => $syncResult['failed'],
             'total_students_in_db' => Student::count(),
         ];

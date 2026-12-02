@@ -14,11 +14,11 @@
         $recapRows = $recapBundle['rows'] ?? [];
         $recapSummary = $recapBundle['summary'] ?? [];
         $targetGradeLabel = match ($targetGrade ?? 'auto') {
-            'all' => 'Seluruh Juz 30 (37 Surat / 570 Ayat)',
-            'X' => 'Target Kelas X (25 Surat / 219 Ayat)',
+            'all' => 'Seluruh Juz 30 (37 Surat / 564 Ayat)',
+            'X' => 'Target Kelas X (25 Surat / 213 Ayat)',
             'XI' => 'Target Kelas XI (7 Surat / 175 Ayat)',
             'XII' => 'Target Kelas XII (5 Surat / 176 Ayat)',
-            default => 'Sesuai Tingkat Kelas Siswa (X: 219, XI: 175, XII: 176 Ayat)',
+            default => 'Sesuai Tingkat Kelas Siswa (X: 213, XI: 175, XII: 176 Ayat)',
         };
     @endphp
     <style>

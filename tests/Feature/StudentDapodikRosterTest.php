@@ -65,3 +65,22 @@ test('StudentMasterService correctly updates student class_id and current_rombel
     expect($student->status)->toBe('aktif');
     expect($student->is_active)->toBeTrue();
 });
+
+test('StudentMasterService bootstrapClassesAndStudentsIfEmpty restores all 22 official classes and 798 students idempotently', function () {
+    Student::query()->delete();
+    SchoolClass::query()->delete();
+
+    $firstRun = StudentMasterService::bootstrapClassesAndStudentsIfEmpty();
+
+    expect($firstRun['total_classes'])->toBe(22)
+        ->and($firstRun['total_students'])->toBe(798)
+        ->and(Student::whereNotNull('class_id')->where('is_active', true)->count())->toBe(798);
+
+    // Second run must stay idempotent without creating duplicate classes or students
+    $secondRun = StudentMasterService::bootstrapClassesAndStudentsIfEmpty();
+
+    expect($secondRun['created_classes'])->toBe(0)
+        ->and($secondRun['created_students'])->toBe(0)
+        ->and(SchoolClass::count())->toBe(22)
+        ->and(Student::count())->toBe(798);
+});
