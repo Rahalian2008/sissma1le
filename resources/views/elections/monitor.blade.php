@@ -97,7 +97,7 @@
         }
     </style>
 </head>
-<body class="min-h-screen lg:h-screen lg:max-h-screen lg:overflow-hidden flex flex-col justify-between antialiased selection:bg-teal-500 selection:text-white"
+<body class="min-h-screen lg:h-screen lg:max-h-screen lg:overflow-hidden w-full flex flex-col justify-between antialiased selection:bg-teal-500 selection:text-white"
       x-data="publicMonitor({
           hasElection: {{ $selectedElection ? 'true' : 'false' }},
           liveUrl: '{{ $selectedElection ? route('public.elections.monitor.data', $selectedElection) : '' }}',
@@ -115,8 +115,8 @@
     <div class="fixed top-0 left-1/4 w-96 h-96 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none z-0"></div>
     <div class="fixed bottom-0 right-1/4 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl pointer-events-none z-0"></div>
 
-    <!-- 1. COMPACT KIOSK HEADER BAR (Identik Kiosk TV) -->
-    <header class="relative z-30 h-14 sm:h-16 shrink-0 glass-panel border-b px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-3 shadow-xl overflow-hidden">
+    <!-- 1. COMPACT KIOSK HEADER BAR (Full-Width Identik Kiosk TV) -->
+    <header class="relative z-30 h-14 sm:h-16 w-full shrink-0 glass-panel border-b px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-3 shadow-xl overflow-hidden">
         <!-- Brand Identity -->
         <div class="flex items-center gap-2.5 shrink-0">
             <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-teal-500 via-indigo-500 to-sky-400 p-0.5 shadow-md shrink-0">
@@ -220,17 +220,17 @@
              :style="'width:' + slideProgressPct + '%'"></div>
     </div>
 
-    <!-- 3. MAIN VIEWPORT (Flexibly Fits 1 Full Screen Like Kiosk TV) -->
+    <!-- 3. MAIN VIEWPORT (Full-Width & Full-Height Edge-to-Edge Like Kiosk TV) -->
     <main class="relative z-10 flex-1 min-h-0 w-full overflow-y-auto lg:overflow-hidden p-3 sm:p-4 lg:p-5 flex flex-col">
         @if(! $selectedElection)
-            <div class="h-full w-full flex flex-col justify-between gap-4 monitor-slide-active">
+            <div class="flex-1 min-h-0 w-full flex flex-col justify-between gap-3.5 monitor-slide-active">
                 <!-- Standby Hero Banner -->
-                <div class="glass-card monitor-panel rounded-3xl p-5 sm:p-7 border border-indigo-500/30 bg-gradient-to-r from-slate-900/95 via-indigo-950/90 to-slate-900/95 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-                    <div class="space-y-2 max-w-3xl">
+                <div class="glass-card monitor-panel rounded-3xl p-5 sm:p-6 border border-indigo-500/30 bg-gradient-to-r from-slate-900/95 via-indigo-950/90 to-slate-900/95 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-5 shrink-0">
+                    <div class="space-y-2 flex-1">
                         <div class="inline-flex flex-wrap items-center gap-2">
                             <span class="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1.5">
                                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                                MODE STANDBY &bull; SIAP TAYANG REAL-TIME
+                                MODE STANDBY &bull; MENUNGGU AGENDA PEMILIHAN
                             </span>
                             <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">
                                 LUBER &bull; JURDIL &bull; TERENKRIPSI SHA-256
@@ -239,8 +239,8 @@
                         <h1 class="text-xl sm:text-3xl font-black tracking-tight text-white">
                             Layar Monitor Real-Time E-Voting {{ $schoolName }}
                         </h1>
-                        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                            Sistem siaran pemungutan &amp; penghitungan suara elektronik siap digunakan. Begitu Panitia Kesiswaan atau Pembina Ekstrakurikuler membuka agenda pemilihan, monitor ini otomatis menampilkan perolehan suara per 4 detik tanpa perlu muat ulang halaman.
+                        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-4xl">
+                            Belum ada agenda pemilihan yang dibuat/diaktifkan pada database saat ini. Begitu Panitia Kesiswaan atau Pembina Ekstrakurikuler menambahkan agenda di menu <strong>E-VOTING</strong>, monitor ini otomatis menayangkan perolehan suara secara real-time tiap 4 detik.
                         </p>
                     </div>
 
@@ -439,23 +439,23 @@
                         </div>
                     </div>
 
-                    <!-- Candidates Main Stage -->
-                    <div class="flex-1 min-h-0 flex items-center">
+                    <!-- Candidates Main Stage (Full Height Stretch) -->
+                    <div class="flex-1 min-h-0 flex items-stretch">
                         <template x-if="publicHidden">
-                            <div class="glass-card monitor-panel rounded-3xl border border-indigo-500/30 p-8 sm:p-10 text-center space-y-3 max-w-2xl mx-auto">
+                            <div class="glass-card monitor-panel rounded-3xl border border-indigo-500/30 p-8 sm:p-10 text-center space-y-3 w-full flex flex-col items-center justify-center">
                                 <div class="text-5xl">🔒</div>
                                 <h3 class="text-xl sm:text-2xl font-black text-white">Mode Blind Voting Aktif</h3>
-                                <p class="text-xs sm:text-sm text-slate-400">
+                                <p class="text-xs sm:text-sm text-slate-400 max-w-2xl">
                                     Perolehan suara masing-masing kandidat disegel sementara oleh panitia hingga pemungutan suara resmi ditutup. Statistik partisipasi DPT dan Peta Rombel tayang pada slide berikutnya.
                                 </p>
                             </div>
                         </template>
 
                         <template x-if="!publicHidden && candChunk.length > 0">
-                            <div class="grid gap-4 w-full"
-                                 :class="candChunk.length === 1 ? 'grid-cols-1 max-w-2xl mx-auto' : (candChunk.length === 3 ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2')">
+                            <div class="grid gap-4 w-full h-full items-stretch"
+                                 :class="candChunk.length === 1 ? 'grid-cols-1 max-w-3xl mx-auto' : (candChunk.length === 3 ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2')">
                                 <template x-for="cand in candChunk" :key="cand.id">
-                                    <div class="glass-card monitor-panel rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 border transition-all duration-500"
+                                    <div class="glass-card monitor-panel rounded-3xl p-4 sm:p-6 flex flex-col justify-between gap-3 border transition-all duration-500 h-full"
                                          :class="cand.is_sole_leader ? 'bg-gradient-to-br from-amber-500/15 via-emerald-500/10 to-slate-900 border-amber-400/60 shadow-xl' : 'border-white/10'">
                                         <div class="flex items-center gap-3.5 min-w-0">
                                             <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl font-black text-lg sm:text-xl flex items-center justify-center shrink-0 shadow-md"
@@ -673,9 +673,9 @@
                         </div>
                     </div>
 
-                    <!-- Spacious 4x3 Class Cards Grid (Max 12 Rombel = Dijamin Muat 1 Layar Penuh) -->
-                    <div class="flex-1 min-h-0 flex items-center">
-                        <div class="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                    <!-- Spacious 4x3 Class Cards Grid (Full Height Stretch) -->
+                    <div class="flex-1 min-h-0 flex items-stretch">
+                        <div class="w-full h-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 content-stretch">
                             <template x-for="cls in chunk" :key="cls.class_id">
                                 <div class="glass-card monitor-panel p-4 sm:p-5 rounded-2xl border flex flex-col justify-between gap-2.5 transition"
                                      :class="cls.turnout_pct >= 100 ? 'border-emerald-500/60 bg-emerald-950/35' : 'border-white/10'">
@@ -880,21 +880,16 @@
 
                 applyZoom() {
                     const preset = this.zoomLevels[this.zoomIdx]?.value || 'auto';
-                    let scale = 1;
+                    document.body.style.zoom = '1';
+                    document.body.style.height = '';
+                    document.body.style.maxHeight = '';
                     if (preset === 'auto') {
-                        if (window.innerWidth >= 1024 && window.innerHeight < 760) {
-                            scale = Math.max(0.84, Math.min(1, window.innerHeight / 780));
-                        }
+                        document.documentElement.style.fontSize = (window.innerWidth >= 1024 && window.innerHeight < 740)
+                            ? '14.5px'
+                            : '16px';
                     } else {
-                        scale = parseFloat(preset) || 1;
-                    }
-                    document.body.style.zoom = scale === 1 ? '1' : scale.toFixed(2);
-                    if (window.innerWidth >= 1024 && scale !== 1) {
-                        document.body.style.height = (100 / scale) + 'vh';
-                        document.body.style.maxHeight = (100 / scale) + 'vh';
-                    } else {
-                        document.body.style.height = '';
-                        document.body.style.maxHeight = '';
+                        const scale = parseFloat(preset) || 1;
+                        document.documentElement.style.fontSize = Math.round(16 * scale) + 'px';
                     }
                 },
 
