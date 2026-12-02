@@ -135,6 +135,16 @@ class Election extends Model
         return $this->hasMany(ElectionParticipation::class);
     }
 
+    public function additionalVoters(): HasMany
+    {
+        return $this->hasMany(ElectionAdditionalVoter::class);
+    }
+
+    public function isClosed(): bool
+    {
+        return $this->status === self::STATUS_CLOSED;
+    }
+
     public function votes(): HasMany
     {
         return $this->hasMany(ElectionVote::class);

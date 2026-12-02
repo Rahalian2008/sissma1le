@@ -25,6 +25,8 @@
           modalCandidateNumber: '',
           modalCandidateName: '',
           modalCastMethod: 'booth_nisn',
+          modalVoterType: '{{ $voterType ?? 'student' }}',
+          modalVoterId: '{{ $voter?->id ?? '' }}',
           openVoteConfirm(data) {
               this.submitting = false;
               this.modalTitle = data.electionTitle;
@@ -33,6 +35,8 @@
               this.modalCandidateNumber = data.candidateNumber;
               this.modalCandidateName = data.candidateName;
               this.modalCastMethod = data.castMethod;
+              this.modalVoterType = data.voterType || '{{ $voterType ?? 'student' }}';
+              this.modalVoterId = data.voterId || '{{ $voter?->id ?? '' }}';
               this.confirmOpen = true;
           }
       }">
@@ -133,7 +137,7 @@
                 </span>
                 <h2 class="text-xl sm:text-2xl font-black text-white">Gunakan Hak Pilih di Bilik Suara</h2>
                 <p class="text-xs sm:text-sm text-slate-400 mt-1">
-                    Masukkan nomor <strong>NISN</strong> (Peserta Didik) atau <strong>NIP</strong> (Kepala Sekolah, Guru &amp; Staf TU) atau tap Kartu RFID untuk langsung membuka surat suara Anda.
+                    Masukkan nomor <strong>NISN</strong> (Peserta Didik), <strong>NIP</strong> (Kepala Sekolah, Guru &amp; TU), <strong>Kode Tiket / No. Identitas DPTb</strong> (Pemilih Tambahan / Pihak Luar), atau tap Kartu RFID.
                 </p>
             </div>
 
@@ -146,7 +150,7 @@
                             </svg>
                         </div>
                         <input type="text" name="nisn" value="{{ $identifier }}" required autofocus autocomplete="off"
-                            placeholder="Ketik NISN Siswa / NIP Guru-TU / Tap Kartu RFID"
+                            placeholder="Ketik NISN / NIP / Kode DPTb (DPTB-...) / NIK / RFID"
                             class="w-full pl-11 pr-4 py-3.5 bg-slate-950/80 border border-slate-700 rounded-2xl text-sm sm:text-base font-bold text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 transition tracking-wide">
                     </div>
                     <button type="submit"
@@ -155,7 +159,7 @@
                     </button>
                 </div>
                 <div class="flex items-center justify-center gap-4 mt-2.5 text-[11px] text-slate-400">
-                    <span>💡 Siswa cukup masukkan NISN &bull; Kepsek, Guru &amp; TU masukkan NIP</span>
+                    <span>💡 Siswa: NISN &bull; Kepsek/Guru/TU: NIP &bull; Pemilih Tambahan (DPTb): Kode Tiket / NIK</span>
                 </div>
             </form>
         </div>
@@ -173,9 +177,13 @@
         @if($voter)
             @php
                 $isStudentVoter = $voterType === 'student';
-                $detectedMethod = $isStudentVoter
-                    ? ((! empty($voter->rfid_uid) && trim($identifier) === trim($voter->rfid_uid)) ? 'booth_rfid' : 'booth_nisn')
-                    : 'booth_nip';
+                $isAdditionalVoter = $voterType === 'additional';
+                $voterDisplayName = $isAdditionalVoter ? $voter->full_name : $voter->name;
+                $detectedMethod = $isAdditionalVoter
+                    ? 'booth_dptb'
+                    : ($isStudentVoter
+                        ? ((! empty($voter->rfid_uid) && trim($identifier) === trim($voter->rfid_uid)) ? 'booth_rfid' : 'booth_nisn')
+                        : 'booth_nip');
             @endphp
 
             <!-- Voter Header Profile Card (Identik Gaya Portal Orang Tua) -->
@@ -183,12 +191,19 @@
                 <div class="flex items-start sm:items-center gap-4 min-w-0">
                     <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-emerald-500 to-indigo-500 p-1 shrink-0 shadow-lg shadow-emerald-500/20">
                         <div class="w-full h-full bg-slate-900 rounded-[12px] flex items-center justify-center font-black text-xl sm:text-2xl text-white">
-                            {{ strtoupper(substr($voter->name, 0, 2)) }}
+                            {{ strtoupper(substr($voterDisplayName, 0, 2)) }}
                         </div>
                     </div>
                     <div class="min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
-                            @if($isStudentVoter)
+                            @if($isAdditionalVoter)
+                                <span class="px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-300 text-[11px] font-bold border border-teal-500/30">
+                                    {{ $voter->unit_or_origin }}
+                                </span>
+                                <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[11px] font-semibold border border-amber-500/30">
+                                    ● {{ $voter->category_label }}
+                                </span>
+                            @elseif($isStudentVoter)
                                 <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 text-[11px] font-bold border border-indigo-500/30">
                                     Kelas {{ $voter->schoolClass?->name ?? $voter->current_rombel ?? 'Umum' }}
                                 </span>
@@ -204,9 +219,15 @@
                                 </span>
                             @endif
                         </div>
-                        <h2 class="text-xl sm:text-2xl font-black text-white mt-1 truncate">{{ $voter->name }}</h2>
+                        <h2 class="text-xl sm:text-2xl font-black text-white mt-1 truncate">{{ $voterDisplayName }}</h2>
                         <div class="flex items-center gap-3 text-xs text-slate-300 mt-1 flex-wrap">
-                            @if($isStudentVoter)
+                            @if($isAdditionalVoter)
+                                <span>No. Identitas: <strong class="font-mono">{{ $voter->identity_number }}</strong></span>
+                                <span>•</span>
+                                <span>Tiket DPTb: <strong class="font-mono text-teal-300">{{ $voter->voter_code }}</strong></span>
+                                <span>•</span>
+                                <span>Dasar: <strong>{{ \Illuminate\Support\Str::limit($voter->reason, 60) }}</strong></span>
+                            @elseif($isStudentVoter)
                                 <span>NISN: <strong class="font-mono">{{ $voter->nisn }}</strong></span>
                                 <span>•</span>
                                 <span>NIS: <strong class="font-mono">{{ $voter->nis }}</strong></span>
@@ -329,7 +350,9 @@
                                                         candidateId: '{{ $cand->id }}',
                                                         candidateNumber: '{{ $cand->formatted_number }}',
                                                         candidateName: @js($cand->display_name),
-                                                        castMethod: '{{ $detectedMethod }}'
+                                                        castMethod: '{{ $item['cast_method'] ?? $detectedMethod }}',
+                                                        voterType: '{{ $item['voter_type'] ?? $voterType }}',
+                                                        voterId: '{{ $item['voter_id'] ?? $voter?->id }}'
                                                     })"
                                                     class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/20 cursor-pointer transition active:scale-95">
                                                 🗳️ COBLOS NO. {{ $cand->formatted_number }}
@@ -363,8 +386,8 @@
             <form :action="modalAction" method="POST" @submit="submitting = true" class="flex gap-2.5 pt-2">
                 @csrf
                 <input type="hidden" name="identifier" value="{{ $identifier }}">
-                <input type="hidden" name="voter_type" value="{{ $voterType }}">
-                <input type="hidden" name="voter_id" value="{{ $voter?->id }}">
+                <input type="hidden" name="voter_type" :value="modalVoterType">
+                <input type="hidden" name="voter_id" :value="modalVoterId">
                 <input type="hidden" name="candidate_id" :value="modalCandidateId">
                 <input type="hidden" name="cast_method" :value="modalCastMethod">
                 <input type="hidden" name="single_election" value="{{ $election ? '1' : '0' }}">

@@ -892,7 +892,7 @@
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div>
                     <h3 class="text-base font-black text-slate-900 dark:text-white">Daftar Pemilih Tetap (DPT) &amp; Status Partisipasi</h3>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Hanya menampilkan daftar hadir (sudah/belum memilih), pilihan kandidat setiap siswa dijamin 100% rahasia.</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Hanya menampilkan daftar hadir (sudah/belum memilih), pilihan kandidat setiap pemilih dijamin 100% rahasia. Total DPT aktif: <strong class="text-indigo-600 dark:text-indigo-400">{{ number_format($analytics['dpt_count']) }} Pemilih</strong>@if(($analytics['additional_dpt_count'] ?? 0) > 0) (termasuk {{ number_format($analytics['additional_dpt_count']) }} DPTb)@endif.</p>
                 </div>
 
                 <a href="{{ route('elections.print_dpt', ['election' => $election, 'class_id' => $dptClassId]) }}" target="_blank"
@@ -982,6 +982,267 @@
             @if($dptStudents && $dptStudents->hasPages())
                 <div class="pt-3">{{ $dptStudents->links() }}</div>
             @endif
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- FORMULIR & DAFTAR PEMILIH TAMBAHAN (DPTb) SESUAI ATURAN      -->
+        <!-- ============================================================ -->
+        <div id="dptb-section"
+             class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-5"
+             x-data="{
+                 category: '{{ old('voter_category', \App\Models\ElectionAdditionalVoter::CATEGORY_SISWA) }}',
+                 reasonText: @js(old('reason', '')),
+                 unitHint() {
+                     return {
+                         'siswa': 'Contoh: X-1 / XI MIPA 2 / XII IPS 1',
+                         'guru': 'Contoh: Guru Tamu Matematika / Guru Honorer',
+                         'tu': 'Contoh: Staf Tata Usaha / Tenaga Kebersihan',
+                         'pihak_luar': 'Contoh: Komite Sekolah / Pengawas / Orang Tua / Alumni'
+                     }[this.category] || 'Kelas / Jabatan / Instansi Asal';
+                 },
+                 identityHint() {
+                     return {
+                         'siswa': 'Masukkan NISN / NIS / No. Surat Pindah resmi',
+                         'guru': 'Masukkan NIP / NUPTK / NIK KTP resmi',
+                         'tu': 'Masukkan NIP / NIK KTP / No. Pegawai',
+                         'pihak_luar': 'Masukkan NIK KTP / No. Kartu Identitas / No. Surat Tugas'
+                     }[this.category] || 'NISN / NIP / NIK KTP';
+                 },
+                 setPresetReason(text) {
+                     this.reasonText = text;
+                 }
+             }">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-teal-100 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                            DPTb &bull; PEMILIH TAMBAHAN RESMI
+                        </span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                            {{ number_format($additionalVoters->count()) }} Terdaftar &bull; {{ number_format($analytics['additional_voted_count'] ?? 0) }} Sudah Memilih
+                        </span>
+                    </div>
+                    <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-1.5">
+                        Formulir Pendaftaran Pemilih Tambahan (Siswa, Guru/TU &amp; Pihak Luar)
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">
+                        Digunakan apabila terdapat siswa pindahan/baru, guru/staf TU non-induk, atau pihak luar (Komite Sekolah, Pengawas, Undangan resmi) yang diberikan kesempatan memilih oleh Panitia.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Kotak Aturan Tata Tertib DPTb -->
+            <div class="rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-900/60 p-4 text-xs text-indigo-950 dark:text-indigo-200 space-y-1.5">
+                <div class="font-black uppercase tracking-wider text-[10.5px] text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+                    <span>📜</span> Aturan Penambahan Pemilih Tambahan (DPTb) SMAN 1 Lengkong
+                </div>
+                <ul class="list-disc pl-5 space-y-1 text-[11.5px] leading-relaxed">
+                    <li><strong>Wajib Identitas Resmi &amp; Dasar Keputusan:</strong> Setiap pemilih tambahan harus dicatat nomor identitas resminya (NISN/NIP/NIK) serta alasan penetapan dari Panitia agar dapat dipertanggungjawabkan pada Berita Acara.</li>
+                    <li><strong>Anti-Duplikasi Otomatis:</strong> Sistem otomatis menolak nomor identitas yang sudah masuk di DPT utama (siswa aktif/GTK dalam cakupan) maupun yang sudah didaftarkan di DPTb sebelumnya (<strong>1 pemilih = 1 suara</strong>).</li>
+                    <li><strong>Tiket Bilik Suara Rahasia:</strong> Setelah disimpan, pemilih memperoleh <strong>Kode Tiket Unik (<span class="font-mono">DPTB-...</span>)</strong> untuk mencoblos melalui <em>Bilik Suara TPS</em> atau <em>Bilik Suara Publik</em> (atau langsung memasukkan nomor identitasnya).</li>
+                </ul>
+            </div>
+
+            @if($errors->hasAny(['voter_category', 'full_name', 'identity_number', 'unit_or_origin', 'gender', 'reason', 'phone', 'notes', 'dptb']))
+                <div class="rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 p-4 text-xs text-rose-800 dark:text-rose-200 space-y-1">
+                    <div class="font-black uppercase tracking-wider text-[10.5px]">⚠️ Pendaftaran DPTb Ditolak Aturan Validasi</div>
+                    <ul class="list-disc pl-5 space-y-0.5 font-semibold">
+                        @foreach($errors->only(['voter_category', 'full_name', 'identity_number', 'unit_or_origin', 'gender', 'reason', 'phone', 'notes', 'dptb']) as $err)
+                            <li>{{ $err }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            @if($election->isClosed())
+                <div class="rounded-2xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-4 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    🔒 Agenda pemilihan sudah ditutup resmi; formulir penambahan/penghapusan DPTb dikunci.
+                </div>
+            @else
+                <form method="POST" action="{{ route('elections.additional_voters.store', $election) }}"
+                      class="rounded-2xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    @csrf
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                        <div>
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                                Kategori Pemilih <span class="text-rose-500">*</span>
+                            </label>
+                            <select name="voter_category" x-model="category" required
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                                @foreach(\App\Models\ElectionAdditionalVoter::categoryOptions() as $catKey => $catLabel)
+                                    <option value="{{ $catKey }}">{{ $catLabel }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                                Nama Lengkap Sesuai Identitas <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" name="full_name" value="{{ old('full_name') }}" required minlength="3" maxlength="150"
+                                   placeholder="Nama lengkap pemilih..."
+                                   class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                                No. Identitas Resmi (NISN / NIP / NIK) <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" name="identity_number" value="{{ old('identity_number') }}" required minlength="4" maxlength="60"
+                                   :placeholder="identityHint()"
+                                   class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                                Kelas / Jabatan / Instansi Asal <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" name="unit_or_origin" value="{{ old('unit_or_origin') }}" required minlength="2" maxlength="150"
+                                   :placeholder="unitHint()"
+                                   class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                                Jenis Kelamin <span class="text-rose-500">*</span>
+                            </label>
+                            <select name="gender" required
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="L" {{ old('gender', 'L') === 'L' ? 'selected' : '' }}>Laki-laki (L)</option>
+                                <option value="P" {{ old('gender') === 'P' ? 'selected' : '' }}>Perempuan (P)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                                No. HP / WhatsApp (Opsional)
+                            </label>
+                            <input type="text" name="phone" value="{{ old('phone') }}" maxlength="30"
+                                   placeholder="08xxxxxxxxxx (opsional)"
+                                   class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                                Dasar / Alasan Pemberian Hak Pilih (Sesuai Aturan Panitia) <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" name="reason" x-model="reasonText" required minlength="5" maxlength="255"
+                                   placeholder="Tuliskan dasar keputusan panitia (misal: Siswa pindahan belum masuk Dapodik / Komite Sekolah / Guru Tamu)"
+                                   class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                            <div class="flex flex-wrap gap-1.5 mt-1.5">
+                                <button type="button" @click="setPresetReason('Siswa pindahan/baru belum terdata di DPT Dapodik')"
+                                        class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 hover:border-indigo-400 cursor-pointer">
+                                    + Siswa Pindahan/Baru
+                                </button>
+                                <button type="button" @click="setPresetReason('Guru / Staf TU non-induk yang diberi hak pilih oleh Panitia')"
+                                        class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 hover:border-indigo-400 cursor-pointer">
+                                    + Guru / TU Baru
+                                </button>
+                                <button type="button" @click="setPresetReason('Pihak luar / Tamu Undangan resmi (Komite / Pengawas / Orang Tua) sesuai persetujuan Panitia')"
+                                        class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 hover:border-indigo-400 cursor-pointer">
+                                    + Pihak Luar (Komite/Tamu)
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                                Catatan / No. Surat Tugas (Opsional)
+                            </label>
+                            <input type="text" name="notes" value="{{ old('notes') }}" maxlength="500"
+                                   placeholder="Keterangan tambahan panitia..."
+                                   class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-700">
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                            Setiap pendaftar DPTb tercatat di <em>Audit Log</em> dan langsung mendapatkan <strong>Kode Tiket Bilik Suara</strong>.
+                        </p>
+                        <button type="submit"
+                                class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-black text-xs shadow-sm cursor-pointer transition shrink-0">
+                            + Daftarkan ke Pemilih Tambahan (DPTb)
+                        </button>
+                    </div>
+                </form>
+            @endif
+
+            <!-- Tabel DPTb Terdaftar -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase font-bold">
+                        <tr>
+                            <th class="py-3 px-3">No</th>
+                            <th class="py-3 px-3">Nama &amp; Kategori</th>
+                            <th class="py-3 px-3">No. Identitas &amp; Kode Bilik</th>
+                            <th class="py-3 px-3">Asal / Unit &amp; Dasar Hak Pilih</th>
+                            <th class="py-3 px-3">Status Hak Pilih</th>
+                            <th class="py-3 px-3 text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @forelse($additionalVoters as $idx => $addVoter)
+                            @php
+                                $addPart = $addVoter->participation;
+                                $catBadge = match ($addVoter->voter_category) {
+                                    \App\Models\ElectionAdditionalVoter::CATEGORY_SISWA => 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300',
+                                    \App\Models\ElectionAdditionalVoter::CATEGORY_GURU => 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300',
+                                    \App\Models\ElectionAdditionalVoter::CATEGORY_TU => 'bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300',
+                                    default => 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300',
+                                };
+                            @endphp
+                            <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                                <td class="py-2.5 px-3 font-mono text-slate-400">{{ $idx + 1 }}</td>
+                                <td class="py-2.5 px-3">
+                                    <div class="font-bold text-slate-900 dark:text-white">{{ $addVoter->full_name }} ({{ $addVoter->gender }})</div>
+                                    <span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold {{ $catBadge }}">
+                                        {{ $addVoter->category_label }}
+                                    </span>
+                                </td>
+                                <td class="py-2.5 px-3 font-mono">
+                                    <div class="font-bold text-slate-800 dark:text-slate-200">{{ $addVoter->identity_number }}</div>
+                                    <div class="text-[11px] font-black text-teal-600 dark:text-teal-400">Tiket: {{ $addVoter->voter_code }}</div>
+                                </td>
+                                <td class="py-2.5 px-3">
+                                    <div class="font-bold text-slate-700 dark:text-slate-200">{{ $addVoter->unit_or_origin }}</div>
+                                    <div class="text-[11px] text-slate-500 dark:text-slate-400">{{ $addVoter->reason }}</div>
+                                </td>
+                                <td class="py-2.5 px-3">
+                                    @if($addPart)
+                                        <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold text-[10.5px]">
+                                            ✓ Sudah Memilih
+                                        </span>
+                                        <div class="font-mono text-[10px] text-slate-500 mt-0.5">{{ $addPart->receipt_code }}</div>
+                                    @else
+                                        <span class="px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-bold text-[10.5px]">
+                                            ⏳ Belum Memilih
+                                        </span>
+                                    @endif
+                                </td>
+                                <td class="py-2.5 px-3 text-right">
+                                    @if($addPart || $election->isClosed())
+                                        <span class="text-[11px] font-bold text-slate-400">🔒 Terkunci</span>
+                                    @else
+                                        <form method="POST" action="{{ route('elections.additional_voters.destroy', [$election, $addVoter]) }}"
+                                              onsubmit="return confirm('Hapus pemilih tambahan {{ addslashes($addVoter->full_name) }} dari DPTb?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 hover:bg-rose-100 font-bold text-[11px] cursor-pointer">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="6" class="py-6 text-center text-slate-400">Belum ada pemilih tambahan (DPTb) yang didaftarkan pada agenda pemilihan ini.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 

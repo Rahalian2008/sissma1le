@@ -16,6 +16,7 @@ class ElectionParticipation extends Model
         'student_id',
         'teacher_id',
         'user_id',
+        'additional_voter_id',
         'cast_method',
         'receipt_code',
         'ip_address',
@@ -49,12 +50,18 @@ class ElectionParticipation extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function additionalVoter(): BelongsTo
+    {
+        return $this->belongsTo(ElectionAdditionalVoter::class, 'additional_voter_id');
+    }
+
     public function getMethodLabelAttribute(): string
     {
         return match ($this->cast_method) {
             'booth_rfid' => 'Bilik Suara (RFID)',
             'booth_nisn' => 'Bilik Suara (NISN/NIS)',
             'booth_nip' => 'Bilik Suara (NIP GTK)',
+            'booth_dptb' => 'Bilik Suara (DPTb Tambahan)',
             default => 'Online Mandiri (Akun)',
         };
     }

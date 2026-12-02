@@ -18,18 +18,27 @@
             document.documentElement.classList.remove('light');
         }
     </script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = { darkMode: 'class' };
-    </script>
     <script defer src="{{ asset('js/alpine.min.js') }}"></script>
     <style>
         html, body {
             margin: 0;
             padding: 0;
+            max-width: 100%;
+            overflow-x: hidden;
+            box-sizing: border-box;
             font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
             background-color: #040711;
             color: #f1f5f9;
+        }
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+        .btn-monitor-booth {
+            background: linear-gradient(135deg, #10b981 0%, #14b8a6 100%);
+            color: #020617 !important;
+        }
+        .btn-monitor-booth:hover {
+            background: linear-gradient(135deg, #34d399 0%, #2dd4bf 100%);
         }
         .font-mono { font-family: 'JetBrains Mono', monospace; }
         [x-cloak] { display: none !important; }
@@ -97,7 +106,7 @@
         }
     </style>
 </head>
-<body class="min-h-screen lg:h-screen lg:max-h-screen lg:overflow-hidden w-full flex flex-col justify-between antialiased selection:bg-teal-500 selection:text-white"
+<body class="min-h-screen lg:h-screen lg:max-h-screen lg:overflow-hidden w-full max-w-full overflow-x-hidden flex flex-col justify-between antialiased selection:bg-teal-500 selection:text-white"
       x-data="publicMonitor({
           hasElection: {{ $selectedElection ? 'true' : 'false' }},
           liveUrl: '{{ $selectedElection ? route('public.elections.monitor.data', $selectedElection) : '' }}',
@@ -116,9 +125,9 @@
     <div class="fixed bottom-0 right-1/4 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl pointer-events-none z-0"></div>
 
     <!-- 1. COMPACT KIOSK HEADER BAR (Full-Width Identik Kiosk TV) -->
-    <header class="relative z-30 h-14 sm:h-16 w-full shrink-0 glass-panel border-b px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-3 shadow-xl overflow-hidden">
+    <header class="relative z-30 h-14 sm:h-16 w-full max-w-full shrink-0 glass-panel border-b px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-3 shadow-xl overflow-hidden">
         <!-- Brand Identity -->
-        <div class="flex items-center gap-2.5 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0 shrink">
             <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-teal-500 via-indigo-500 to-sky-400 p-0.5 shadow-md shrink-0">
                 <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center overflow-hidden p-0.5">
                     @if($school->has_logo)
@@ -128,14 +137,14 @@
                     @endif
                 </div>
             </div>
-            <div>
-                <div class="flex items-center gap-2">
-                    <span class="text-xs sm:text-sm font-black tracking-tight text-white uppercase whitespace-nowrap">{{ $schoolName }}</span>
+            <div class="min-w-0">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-xs sm:text-sm font-black tracking-tight text-white uppercase truncate">{{ $schoolName }}</span>
                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-extrabold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> LIVE E-VOTING
                     </span>
                 </div>
-                <p class="text-[10px] text-slate-400 hidden xl:block leading-tight">Monitor Real-Time Terbuka (Sync 4 Detik)</p>
+                <p class="text-[10px] text-slate-400 hidden xl:block leading-tight truncate">Monitor Real-Time Terbuka (Sync 4 Detik)</p>
             </div>
         </div>
 
@@ -221,12 +230,12 @@
     </div>
 
     <!-- 3. MAIN VIEWPORT (Full-Width & Full-Height Edge-to-Edge Like Kiosk TV) -->
-    <main class="relative z-10 flex-1 min-h-0 w-full overflow-y-auto lg:overflow-hidden p-3 sm:p-4 lg:p-5 flex flex-col">
+    <main class="relative z-10 flex-1 min-h-0 min-w-0 w-full max-w-full overflow-x-hidden overflow-y-auto lg:overflow-hidden p-3 sm:p-4 lg:p-5 flex flex-col">
         @if(! $selectedElection)
-            <div class="flex-1 min-h-0 w-full flex flex-col justify-between gap-3.5 monitor-slide-active">
+            <div class="flex-1 min-h-0 min-w-0 w-full max-w-full flex flex-col justify-between gap-3.5 monitor-slide-active">
                 <!-- Standby Hero Banner -->
-                <div class="glass-card monitor-panel rounded-3xl p-5 sm:p-6 border border-indigo-500/30 bg-gradient-to-r from-slate-900/95 via-indigo-950/90 to-slate-900/95 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-5 shrink-0">
-                    <div class="space-y-2 flex-1">
+                <div class="glass-card monitor-panel rounded-3xl p-5 sm:p-6 border border-indigo-500/30 bg-gradient-to-r from-slate-900/95 via-indigo-950/90 to-slate-900/95 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-5 shrink-0 min-w-0">
+                    <div class="space-y-2 flex-1 min-w-0">
                         <div class="inline-flex flex-wrap items-center gap-2">
                             <span class="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1.5">
                                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -246,9 +255,9 @@
 
                     <div class="flex flex-wrap items-center gap-2.5 shrink-0">
                         <a href="{{ route('public.elections.booth') }}"
-                           class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition flex items-center gap-2">
+                           class="btn-monitor-booth px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition flex items-center gap-2">
                             <span>🗳️</span>
-                            <span>Buka Bilik Suara (NISN/NIP)</span>
+                            <span>Buka Bilik Suara (NISN/NIP/DPTb)</span>
                         </a>
                         <a href="{{ route('elections.index') }}"
                            class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 font-bold text-xs sm:text-sm transition flex items-center gap-2">
@@ -325,7 +334,7 @@
                         <div>
                             <h3 class="text-base sm:text-lg font-black text-white">Pemilihan Ketua Umum MPK</h3>
                             <p class="text-xs text-slate-400 mt-1 leading-relaxed">
-                                Dilengkapi peta partisipasi 22 rombongan belajar, rincian tingkat kelas X/XI/XII, dan mode segel suara (*Blind Voting*) bila hasil akhir ingin diumumkan serentak setelah penutupan.
+                                Dilengkapi peta partisipasi 22 rombongan belajar, rincian tingkat kelas X/XI/XII, dan mode segel suara (<em>Blind Voting</em>) bila hasil akhir ingin diumumkan serentak setelah penutupan.
                             </p>
                         </div>
                         <div class="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] font-bold text-teal-300">
@@ -583,6 +592,18 @@
                                     </div>
                                 </div>
                             </template>
+
+                            <template x-if="(analytics.additional_dpt_count ?? 0) > 0">
+                                <div class="monitor-subcard p-3.5 rounded-2xl bg-slate-950/70 border border-teal-500/25 flex items-center justify-between gap-2 text-xs">
+                                    <div>
+                                        <span class="font-bold text-teal-300">🎟️ Pemilih Tambahan (DPTb)</span>
+                                        <div class="text-[10px] text-slate-400">Siswa/GTK Tambahan &amp; Pihak Luar (<span x-text="analytics.voter_group_breakdown?.pihak_luar ?? 0"></span> suara luar)</div>
+                                    </div>
+                                    <div class="text-base font-black text-white tabular-nums">
+                                        <span x-text="analytics.additional_voted_count ?? 0"></span>/<span x-text="analytics.additional_dpt_count ?? 0"></span>
+                                    </div>
+                                </div>
+                            </template>
                         </div>
                     </div>
 
@@ -625,9 +646,9 @@
                                 <span class="text-2xl font-black text-white tabular-nums" x-text="analytics.method_breakdown?.online ?? 0"></span>
                             </div>
                             <div class="monitor-subcard p-4 rounded-2xl bg-slate-950/70 border border-white/10 flex items-center justify-between">
-                                <span class="text-xs sm:text-sm font-bold text-slate-300">🖥️ Bilik Suara (NISN/RFID/NIP)</span>
+                                <span class="text-xs sm:text-sm font-bold text-slate-300">🖥️ Bilik Suara (NISN/NIP/DPTb)</span>
                                 <span class="text-2xl font-black text-emerald-400 tabular-nums"
-                                      x-text="(analytics.method_breakdown?.booth_nisn ?? 0) + (analytics.method_breakdown?.booth_rfid ?? 0) + (analytics.method_breakdown?.booth_nip ?? 0)"></span>
+                                      x-text="(analytics.method_breakdown?.booth_nisn ?? 0) + (analytics.method_breakdown?.booth_rfid ?? 0) + (analytics.method_breakdown?.booth_nip ?? 0) + (analytics.method_breakdown?.booth_dptb ?? 0)"></span>
                             </div>
                             <div class="grid grid-cols-2 gap-3">
                                 <div class="monitor-subcard p-3.5 rounded-2xl bg-sky-500/15 border border-sky-400/25 text-center">
@@ -708,14 +729,14 @@
     </main>
 
     <!-- 4. BOTTOM RUNNING TICKER FOOTER (Identik Kiosk TV) -->
-    <footer class="relative z-30 h-9 shrink-0 glass-panel border-t px-4 flex items-center gap-3 overflow-hidden text-xs">
+    <footer class="relative z-30 h-9 w-full max-w-full shrink-0 glass-panel border-t px-4 flex items-center gap-3 overflow-hidden text-xs">
         <span class="px-2.5 py-0.5 rounded-md bg-teal-500 text-slate-950 font-black text-[10px] uppercase tracking-wider shrink-0">
             INFO PEMILIHAN
         </span>
-        <div class="flex-1 overflow-hidden">
+        <div class="flex-1 min-w-0 overflow-hidden">
             <div class="animate-ticker-marquee font-semibold text-slate-300" x-text="tickerText"></div>
         </div>
-        <span class="text-[10px] text-slate-400 font-mono hidden md:inline shrink-0">
+        <span class="text-[10px] text-slate-400 font-mono hidden md:inline shrink-0 whitespace-nowrap">
             [Spasi] Jeda &bull; [←/→] Ganti Slide
         </span>
     </footer>
@@ -884,7 +905,7 @@
                     document.body.style.height = '';
                     document.body.style.maxHeight = '';
                     if (preset === 'auto') {
-                        document.documentElement.style.fontSize = (window.innerWidth >= 1024 && window.innerHeight < 740)
+                        document.documentElement.style.fontSize = (window.innerWidth >= 1024 && (window.innerHeight < 760 || window.innerWidth < 1380))
                             ? '14.5px'
                             : '16px';
                     } else {

@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreAdditionalVoterRequest;
 use App\Http\Requests\StoreElectionCandidateRequest;
 use App\Http\Requests\StoreElectionRequest;
 use App\Models\AcademicYear;
 use App\Models\AuditLog;
 use App\Models\Election;
+use App\Models\ElectionAdditionalVoter;
 use App\Models\ElectionCandidate;
 use App\Models\ElectionParticipation;
 use App\Models\Extracurricular;
@@ -323,6 +325,7 @@ class ElectionController extends Controller
         $extracurricularsForSettings = collect();
         $dptStudents = null;
         $dptParticipations = [];
+        $additionalVoters = collect();
         $classes = collect();
         $dptSearch = trim((string) $request->query('dpt_search', ''));
         $dptClassId = $request->query('dpt_class_id');
@@ -376,6 +379,11 @@ class ElectionController extends Controller
                 ->whereIn('student_id', $dptStudents->pluck('id'))
                 ->get()
                 ->keyBy('student_id');
+
+            $additionalVoters = $election->additionalVoters()
+                ->with(['participation', 'registrar:id,name'])
+                ->latest('id')
+                ->get();
         }
 
         $nextCandidateNumber = ((int) $election->candidates->max('candidate_number')) + 1;
@@ -394,6 +402,7 @@ class ElectionController extends Controller
             'extracurricularsForSettings',
             'dptStudents',
             'dptParticipations',
+            'additionalVoters',
             'classes',
             'dptSearch',
             'dptClassId',
@@ -608,6 +617,53 @@ class ElectionController extends Controller
         $election->delete();
 
         return redirect()->route('elections.index')->with('success', "Pemilihan '{$title}' berhasil dihapus.");
+    }
+
+    /**
+     * Daftarkan pemilih tambahan (DPTb) untuk Siswa, Guru/TU, atau Pihak Luar sesuai aturan.
+     */
+    public function storeAdditionalVoter(StoreAdditionalVoterRequest $request, Election $election): RedirectResponse
+    {
+        try {
+            $voter = $this->electionService->registerAdditionalVoter(
+                $election,
+                $request->validated(),
+                Auth::user()
+            );
+
+            return redirect()
+                ->route('elections.show', ['election' => $election, 'tab' => 'dpt'])
+                ->with('success', "Pemilih Tambahan (DPTb) a.n. {$voter->full_name} berhasil didaftarkan. Kode Tiket Bilik: {$voter->voter_code}.");
+        } catch (ValidationException $e) {
+            return redirect()
+                ->route('elections.show', ['election' => $election, 'tab' => 'dpt'])
+                ->withErrors($e->errors())
+                ->withInput();
+        }
+    }
+
+    /**
+     * Hapus pemilih tambahan (DPTb) selama belum memberikan suara.
+     */
+    public function destroyAdditionalVoter(Election $election, ElectionAdditionalVoter $additionalVoter): RedirectResponse
+    {
+        $user = Auth::user();
+        if (! $this->electionService->canUserManageElection($user, $election)) {
+            abort(403, 'Anda tidak berwenang mengelola DPTb pemilihan ini.');
+        }
+
+        try {
+            $name = $additionalVoter->full_name;
+            $this->electionService->removeAdditionalVoter($election, $additionalVoter);
+
+            return redirect()
+                ->route('elections.show', ['election' => $election, 'tab' => 'dpt'])
+                ->with('success', "Data pemilih tambahan (DPTb) a.n. {$name} berhasil dihapus.");
+        } catch (ValidationException $e) {
+            return redirect()
+                ->route('elections.show', ['election' => $election, 'tab' => 'dpt'])
+                ->with('error', collect($e->errors())->flatten()->first() ?: 'Gagal menghapus pemilih tambahan.');
+        }
     }
 
     /**
@@ -859,13 +915,51 @@ class ElectionController extends Controller
             'identifier' => ['required', 'string', 'max:100'],
         ]);
 
-        $resolved = $this->electionService->resolveAnyBoothVoter($validated['identifier']);
+        $resolved = $this->electionService->resolveAnyBoothVoter($validated['identifier'], $election);
 
         if (! $resolved) {
             return response()->json([
                 'ok' => false,
-                'message' => 'Data pemilih tidak ditemukan. Periksa kembali kartu RFID, NISN/NIS siswa, atau NIP Kepala Sekolah/Guru/TU.',
+                'message' => 'Data pemilih tidak ditemukan. Periksa kembali kartu RFID, NISN/NIS siswa, NIP GTK, atau Kode Tiket / Nomor Identitas DPTb.',
             ], 404);
+        }
+
+        if ($resolved['type'] === 'additional') {
+            /** @var ElectionAdditionalVoter $additional */
+            $additional = $resolved['additional'];
+            $status = $this->electionService->evaluateAdditionalVoterStatus($election, $additional);
+
+            if (! $status['eligible']) {
+                return response()->json([
+                    'ok' => false,
+                    'has_voted' => $status['has_voted'],
+                    'message' => $status['reason'] ?? 'Pemilih DPTb tidak berhak memilih pada pemilihan ini.',
+                    'student' => [
+                        'voter_type' => 'additional',
+                        'id' => $additional->id,
+                        'name' => $additional->full_name,
+                        'nisn' => $additional->identity_number.' ('.$additional->voter_code.')',
+                        'class_name' => $additional->unit_or_origin.' • '.$additional->category_label,
+                        'receipt_code' => $status['participation']?->receipt_code,
+                        'voted_at' => $status['participation']?->voted_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i').' WIB',
+                    ],
+                ], 422);
+            }
+
+            return response()->json([
+                'ok' => true,
+                'cast_method' => 'booth_dptb',
+                'student' => [
+                    'voter_type' => 'additional',
+                    'id' => $additional->id,
+                    'name' => $additional->full_name,
+                    'nis' => $additional->voter_code,
+                    'nisn' => $additional->identity_number.' • Kode '.$additional->voter_code,
+                    'gender' => $additional->gender,
+                    'class_name' => $additional->unit_or_origin.' ('.$additional->category_label.')',
+                    'initials' => collect(explode(' ', $additional->full_name))->filter()->take(2)->map(fn ($w) => Str::upper(Str::substr($w, 0, 1)))->implode(''),
+                ],
+            ]);
         }
 
         if ($resolved['type'] === 'student') {
@@ -957,17 +1051,27 @@ class ElectionController extends Controller
         }
 
         $validated = $request->validate([
-            'voter_type' => ['nullable', Rule::in(['student', 'ptk'])],
+            'voter_type' => ['nullable', Rule::in(['student', 'ptk', 'additional'])],
             'student_id' => ['required', 'integer'],
             'candidate_id' => ['required', 'integer', 'exists:election_candidates,id'],
-            'cast_method' => ['nullable', Rule::in(['booth_rfid', 'booth_nisn', 'booth_nip'])],
+            'cast_method' => ['nullable', Rule::in(['booth_rfid', 'booth_nisn', 'booth_nip', 'booth_dptb'])],
         ]);
 
         $voterType = $validated['voter_type'] ?? 'student';
         $candidate = ElectionCandidate::where('election_id', $election->id)->findOrFail($validated['candidate_id']);
 
         try {
-            if ($voterType === 'ptk') {
+            if ($voterType === 'additional') {
+                $additionalVoter = ElectionAdditionalVoter::where('election_id', $election->id)->findOrFail($validated['student_id']);
+                $participation = $this->electionService->castAdditionalVoterVote(
+                    $election,
+                    $candidate,
+                    $additionalVoter,
+                    $validated['cast_method'] ?? 'booth_dptb',
+                    $request->ip()
+                );
+                $voterName = $additionalVoter->full_name;
+            } elseif ($voterType === 'ptk') {
                 $teacher = Teacher::with('user')->findOrFail($validated['student_id']);
                 $participation = $this->electionService->castPtkVote(
                     $election,
@@ -1080,9 +1184,15 @@ class ElectionController extends Controller
         $participations = ElectionParticipation::where('election_id', $election->id)
             ->get()
             ->keyBy('student_id');
+        $additionalVoters = $election->additionalVoters()
+            ->with('participation')
+            ->where('is_active', true)
+            ->orderBy('voter_category')
+            ->orderBy('full_name')
+            ->get();
         $school = SchoolIdentity::current();
 
-        return view('elections.print_dpt', compact('election', 'students', 'participations', 'selectedClass', 'school'));
+        return view('elections.print_dpt', compact('election', 'students', 'participations', 'additionalVoters', 'selectedClass', 'school'));
     }
 
     /**

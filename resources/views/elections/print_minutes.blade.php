@@ -140,14 +140,22 @@
                 <tr class="text-center">
                     <td>
                         <strong>{{ number_format($analytics['dpt_count']) }}</strong> Pemilih
-                        @if($election->includesPtk())
-                            <div style="font-size:8.5pt; color:#475569;">({{ number_format($analytics['student_dpt_count'] ?? 0) }} Siswa + {{ number_format($analytics['ptk_dpt_count'] ?? 0) }} Kepsek/Guru/TU)</div>
+                        @if($election->includesPtk() || ($analytics['additional_dpt_count'] ?? 0) > 0)
+                            <div style="font-size:8.5pt; color:#475569;">
+                                ({{ number_format($analytics['student_dpt_count'] ?? 0) }} Siswa
+                                @if($election->includesPtk()) + {{ number_format($analytics['ptk_dpt_count'] ?? 0) }} GTK @endif
+                                @if(($analytics['additional_dpt_count'] ?? 0) > 0) + {{ number_format($analytics['additional_dpt_count']) }} DPTb @endif)
+                            </div>
                         @endif
                     </td>
                     <td>
                         <strong>{{ number_format($analytics['participations_count']) }}</strong> Suara
-                        @if($election->includesPtk())
-                            <div style="font-size:8.5pt; color:#475569;">({{ number_format($analytics['student_voted_count'] ?? 0) }} Siswa + {{ number_format($analytics['ptk_voted_count'] ?? 0) }} GTK)</div>
+                        @if($election->includesPtk() || ($analytics['additional_voted_count'] ?? 0) > 0)
+                            <div style="font-size:8.5pt; color:#475569;">
+                                ({{ number_format($analytics['student_voted_count'] ?? 0) }} Siswa
+                                @if($election->includesPtk()) + {{ number_format($analytics['ptk_voted_count'] ?? 0) }} GTK @endif
+                                @if(($analytics['additional_voted_count'] ?? 0) > 0) + {{ number_format($analytics['additional_voted_count']) }} DPTb @endif)
+                            </div>
                         @endif
                     </td>
                     <td><strong>{{ number_format($analytics['remaining_voters']) }}</strong> Pemilih</td>

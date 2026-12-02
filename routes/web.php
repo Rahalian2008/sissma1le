@@ -553,6 +553,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/{election}/bilik-suara/vote', [ElectionController::class, 'boothVote'])->name('booth.vote');
         Route::get('/{election}/berita-acara', [ElectionController::class, 'printMinutes'])->name('print_minutes');
         Route::get('/{election}/dpt/print', [ElectionController::class, 'printDpt'])->name('print_dpt');
+        Route::post('/{election}/pemilih-tambahan', [ElectionController::class, 'storeAdditionalVoter'])->name('additional_voters.store');
+        Route::delete('/{election}/pemilih-tambahan/{additionalVoter}', [ElectionController::class, 'destroyAdditionalVoter'])->name('additional_voters.destroy');
         Route::post('/{election}/candidates', [ElectionController::class, 'storeCandidate'])->name('candidates.store');
         Route::put('/{election}/candidates/{candidate}', [ElectionController::class, 'updateCandidate'])->name('candidates.update');
         Route::delete('/{election}/candidates/{candidate}', [ElectionController::class, 'destroyCandidate'])->name('candidates.destroy');

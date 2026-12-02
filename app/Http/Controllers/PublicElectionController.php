@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Election;
+use App\Models\ElectionAdditionalVoter;
 use App\Models\ElectionCandidate;
 use App\Models\Extracurricular;
 use App\Models\SchoolClass;
@@ -14,6 +15,7 @@ use App\Services\ElectionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -138,13 +140,18 @@ class PublicElectionController extends Controller
         $ballots = collect();
 
         if ($identifier !== '') {
-            $resolved = $this->electionService->resolveAnyBoothVoter($identifier);
+            $resolved = $this->electionService->resolveAnyBoothVoter($identifier, $election);
 
             if (! $resolved) {
-                $errorMessage = "Data pemilih dengan NISN / NIP / RFID \"{$identifier}\" tidak ditemukan pada database aktif SMAN 1 Lengkong. Pastikan nomor yang dimasukkan sudah benar.";
+                $errorMessage = "Data pemilih dengan NISN / NIP / Kode DPTb / NIK \"{$identifier}\" tidak ditemukan pada daftar pemilih aktif SMAN 1 Lengkong. Pastikan nomor yang dimasukkan sudah benar atau hubungi Panitia DPTb.";
             } else {
                 $voterType = $resolved['type'];
-                $voter = $voterType === 'student' ? $resolved['student'] : $resolved['teacher'];
+                $voter = match ($voterType) {
+                    'student' => $resolved['student'],
+                    'ptk' => $resolved['teacher'],
+                    'additional' => $resolved['additional'],
+                    default => null,
+                };
 
                 $electionsQuery = Election::with([
                     'extracurricular',
@@ -160,22 +167,110 @@ class PublicElectionController extends Controller
                 }
 
                 $candidateElections = $electionsQuery->get();
+                $normalizedIdentifier = Str::lower($identifier);
 
-                $ballots = $candidateElections->map(function (Election $el) use ($voterType, $voter, $resolved) {
+                $ballots = $candidateElections->map(function (Election $el) use ($voterType, $voter, $resolved, $identifier, $normalizedIdentifier, $election) {
+                    if ($voterType === 'additional') {
+                        /** @var ElectionAdditionalVoter $addBase */
+                        $addBase = $voter;
+                        $searchedByTicketCode = Str::lower($addBase->voter_code) === $normalizedIdentifier;
+
+                        $matchingAdd = ($addBase->election_id === $el->id)
+                            ? $addBase
+                            : ($searchedByTicketCode
+                                ? null
+                                : ElectionAdditionalVoter::where('election_id', $el->id)
+                                    ->where('is_active', true)
+                                    ->whereRaw('LOWER(identity_number) = ?', [$normalizedIdentifier])
+                                    ->first());
+
+                        if (! $matchingAdd) {
+                            if ($election === null) {
+                                return null;
+                            }
+
+                            return [
+                                'election' => $el,
+                                'status' => $this->electionService->evaluateAdditionalVoterStatus($el, $addBase),
+                                'in_scope' => false,
+                                'voter_type' => 'additional',
+                                'voter_id' => $addBase->id,
+                                'cast_method' => 'booth_dptb',
+                            ];
+                        }
+
+                        return [
+                            'election' => $el,
+                            'status' => $this->electionService->evaluateAdditionalVoterStatus($el, $matchingAdd),
+                            'in_scope' => true,
+                            'voter_type' => 'additional',
+                            'voter_id' => $matchingAdd->id,
+                            'cast_method' => 'booth_dptb',
+                        ];
+                    }
+
                     if ($voterType === 'student') {
                         $status = $this->electionService->evaluateVoterStatus($el, $voter);
                         $inScope = $this->electionService->isStudentInScope($el, $voter);
-                    } else {
-                        $status = $this->electionService->evaluatePtkVoterStatus($el, $voter, $resolved['user'] ?? null);
-                        $inScope = $el->includesPtk();
+
+                        if (! $inScope && ! $status['has_voted']) {
+                            $addFallback = ElectionAdditionalVoter::where('election_id', $el->id)
+                                ->where('is_active', true)
+                                ->whereIn('identity_number', array_filter([$identifier, $voter->nisn, $voter->nis]))
+                                ->first();
+
+                            if ($addFallback) {
+                                return [
+                                    'election' => $el,
+                                    'status' => $this->electionService->evaluateAdditionalVoterStatus($el, $addFallback),
+                                    'in_scope' => true,
+                                    'voter_type' => 'additional',
+                                    'voter_id' => $addFallback->id,
+                                    'cast_method' => 'booth_dptb',
+                                ];
+                            }
+                        }
+
+                        return [
+                            'election' => $el,
+                            'status' => $status,
+                            'in_scope' => $inScope,
+                            'voter_type' => 'student',
+                            'voter_id' => $voter->id,
+                            'cast_method' => (! empty($voter->rfid_uid) && trim($identifier) === trim($voter->rfid_uid)) ? 'booth_rfid' : 'booth_nisn',
+                        ];
+                    }
+
+                    $status = $this->electionService->evaluatePtkVoterStatus($el, $voter, $resolved['user'] ?? null);
+                    $inScope = $el->includesPtk();
+
+                    if (! $inScope && ! $status['has_voted']) {
+                        $addFallback = ElectionAdditionalVoter::where('election_id', $el->id)
+                            ->where('is_active', true)
+                            ->whereIn('identity_number', array_filter([$identifier, $voter->nip, $voter->nik, $voter->nuptk]))
+                            ->first();
+
+                        if ($addFallback) {
+                            return [
+                                'election' => $el,
+                                'status' => $this->electionService->evaluateAdditionalVoterStatus($el, $addFallback),
+                                'in_scope' => true,
+                                'voter_type' => 'additional',
+                                'voter_id' => $addFallback->id,
+                                'cast_method' => 'booth_dptb',
+                            ];
+                        }
                     }
 
                     return [
                         'election' => $el,
                         'status' => $status,
                         'in_scope' => $inScope,
+                        'voter_type' => 'ptk',
+                        'voter_id' => $voter->id,
+                        'cast_method' => 'booth_nip',
                     ];
-                })->filter(fn ($item) => $item['in_scope'] || $item['status']['has_voted'] || $election !== null)->values();
+                })->filter(fn ($item) => $item !== null && ($item['in_scope'] || $item['status']['has_voted'] || $election !== null))->values();
             }
         }
 
@@ -207,10 +302,10 @@ class PublicElectionController extends Controller
 
         $validated = $request->validate([
             'identifier' => ['required', 'string', 'max:100'],
-            'voter_type' => ['required', Rule::in(['student', 'ptk'])],
+            'voter_type' => ['required', Rule::in(['student', 'ptk', 'additional'])],
             'voter_id' => ['required', 'integer'],
             'candidate_id' => ['required', 'integer', 'exists:election_candidates,id'],
-            'cast_method' => ['nullable', Rule::in(['booth_rfid', 'booth_nisn', 'booth_nip'])],
+            'cast_method' => ['nullable', Rule::in(['booth_rfid', 'booth_nisn', 'booth_nip', 'booth_dptb'])],
             'single_election' => ['nullable', 'boolean'],
         ]);
 
@@ -219,7 +314,29 @@ class PublicElectionController extends Controller
         $isSingleElection = $request->boolean('single_election');
 
         try {
-            if ($validated['voter_type'] === 'ptk') {
+            if ($validated['voter_type'] === 'additional') {
+                $additionalVoter = ElectionAdditionalVoter::where('election_id', $election->id)
+                    ->where('is_active', true)
+                    ->findOrFail($validated['voter_id']);
+                $participation = $this->electionService->castAdditionalVoterVote(
+                    $election,
+                    $candidate,
+                    $additionalVoter,
+                    $validated['cast_method'] ?? 'booth_dptb',
+                    $request->ip()
+                );
+                $voterName = $additionalVoter->full_name;
+
+                $searchedByCode = Str::lower($identifier) === Str::lower($additionalVoter->voter_code);
+                $remainingEligibleCount = ($isSingleElection || $searchedByCode) ? 0 : ElectionAdditionalVoter::with('election')
+                    ->where('election_id', '!=', $election->id)
+                    ->where('is_active', true)
+                    ->whereRaw('LOWER(identity_number) = ?', [Str::lower($additionalVoter->identity_number)])
+                    ->whereHas('election', fn ($q) => $q->where('enable_booth_mode', true)->where('status', Election::STATUS_ACTIVE))
+                    ->get()
+                    ->filter(fn (ElectionAdditionalVoter $row) => $row->election && $this->electionService->evaluateAdditionalVoterStatus($row->election, $row)['eligible'])
+                    ->count();
+            } elseif ($validated['voter_type'] === 'ptk') {
                 $teacher = Teacher::with('user')->where('is_active', true)->findOrFail($validated['voter_id']);
                 $participation = $this->electionService->castPtkVote(
                     $election,

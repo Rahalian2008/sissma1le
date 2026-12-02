@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Election;
+use App\Models\ElectionAdditionalVoter;
 use App\Models\ElectionCandidate;
 use App\Models\ElectionParticipation;
 use App\Models\ElectionVote;
@@ -9,6 +10,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Services\ElectionService;
 use Illuminate\Support\Facades\DB;
 
 test('admin and wakasek kesiswaan can view elections hub and create OSIS, MPK, and extracurricular elections', function () {
@@ -771,7 +773,7 @@ test('public monitor displays rich standby broadcast dashboard when no election 
         ->assertSee('MODE STANDBY')
         ->assertSee('Total DPT Sekolah Siap')
         ->assertSee('Pemilihan Ketua &amp; Wakil OSIS', false)
-        ->assertSee('Buka Bilik Suara (NISN/NIP)');
+        ->assertSee('Buka Bilik Suara (NISN/NIP/DPTb)');
 });
 
 test('all_school voter_scope includes all active students, kepala sekolah, guru, and TU in DPT and allows voting', function () {
@@ -886,4 +888,226 @@ test('all_school voter_scope includes all active students, kepala sekolah, guru,
     expect($election->voter_scope)->toBe('all_students')
         ->and((bool) $election->include_ptk)->toBeFalse()
         ->and($election->includesPtk())->toBeFalse();
+});
+
+test('public monitor standby mode prevents horizontal clipping and removes conflicting tailwind cdn', function () {
+    $response = $this->get(route('public.elections.monitor'));
+
+    $response->assertOk()
+        ->assertDontSee('cdn.tailwindcss.com')
+        ->assertDontSee('*Blind Voting*')
+        ->assertSee('btn-monitor-booth')
+        ->assertSee('flex-1 min-w-0 overflow-hidden')
+        ->assertSee('<em>Blind Voting</em>', false);
+});
+
+test('panitia can manage additional voters (DPTb) with rule guards and voters can cast secret ballot once', function () {
+    $admin = User::factory()->create([
+        'role' => 'wakasek_kesiswaan',
+        'roles' => ['wakasek_kesiswaan'],
+    ]);
+
+    $class = SchoolClass::create(['name' => 'XII-1', 'grade' => 'XII', 'major' => 'Umum']);
+
+    $existingStudent = Student::create([
+        'nis' => '2526001',
+        'nisn' => '0099887766',
+        'name' => 'Siswa Terdaftar DPT',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'current_rombel' => 'XII-1',
+        'current_class_level' => 'XII',
+        'is_active' => true,
+    ]);
+
+    $existingTeacher = Teacher::create([
+        'nip' => '198801012015011001',
+        'name' => 'Guru Terdaftar DPT',
+        'employment_type' => 'Guru',
+        'position' => 'Guru Matematika',
+        'gender' => 'P',
+        'is_active' => true,
+    ]);
+
+    $election = Election::create([
+        'title' => 'Pemilihan Raya OSIS & Sekolah 2026',
+        'slug' => 'pemilihan-raya-osis-2026',
+        'category' => Election::CATEGORY_OSIS,
+        'period_label' => '2026/2027',
+        'status' => Election::STATUS_ACTIVE,
+        'voter_scope' => Election::SCOPE_ALL_SCHOOL,
+        'include_ptk' => true,
+        'allow_public_quick_count' => true,
+        'enable_booth_mode' => true,
+        'created_by' => $admin->id,
+    ]);
+
+    $candidate = ElectionCandidate::create([
+        'election_id' => $election->id,
+        'candidate_number' => 1,
+        'primary_name' => 'Paslon Nomor Satu',
+    ]);
+
+    // 1. DPT tab displays DPTb registration form and rules
+    $this->actingAs($admin)
+        ->get(route('elections.show', ['election' => $election, 'tab' => 'dpt']))
+        ->assertOk()
+        ->assertSee('Formulir Pendaftaran Pemilih Tambahan')
+        ->assertSee('Pihak Luar / Tamu Khusus');
+
+    // 2. Register Siswa, Guru, and Pihak Luar into DPTb
+    $this->actingAs($admin)
+        ->post(route('elections.additional_voters.store', $election), [
+            'voter_category' => ElectionAdditionalVoter::CATEGORY_SISWA,
+            'full_name' => 'Siswa Pindahan Baru',
+            'identity_number' => '0099001122',
+            'unit_or_origin' => 'X-1',
+            'gender' => 'P',
+            'reason' => 'Siswa mutasi masuk belum tercatat di Dapodik',
+        ])
+        ->assertRedirect();
+
+    $this->actingAs($admin)
+        ->post(route('elections.additional_voters.store', $election), [
+            'voter_category' => ElectionAdditionalVoter::CATEGORY_GURU,
+            'full_name' => 'Guru Tamu Fisika',
+            'identity_number' => '3204000011110002',
+            'unit_or_origin' => 'Guru Honorer / Tamu',
+            'gender' => 'L',
+            'reason' => 'Guru baru belum terdata pada tabel GTK induk',
+        ])
+        ->assertRedirect();
+
+    $this->actingAs($admin)
+        ->post(route('elections.additional_voters.store', $election), [
+            'voter_category' => ElectionAdditionalVoter::CATEGORY_PIHAK_LUAR,
+            'full_name' => 'H. Ketua Komite Sekolah',
+            'identity_number' => '3204998877660001',
+            'unit_or_origin' => 'Komite Sekolah SMAN 1 Lengkong',
+            'gender' => 'L',
+            'reason' => 'Undangan resmi Komite Sekolah sesuai SK Panitia',
+        ])
+        ->assertRedirect();
+
+    $pihakLuar = ElectionAdditionalVoter::where('identity_number', '3204998877660001')->first();
+    $siswaTambahan = ElectionAdditionalVoter::where('identity_number', '0099001122')->first();
+    $guruTambahan = ElectionAdditionalVoter::where('identity_number', '3204000011110002')->first();
+
+    expect($pihakLuar)->not->toBeNull()
+        ->and($pihakLuar->voter_code)->toStartWith('DPTB-')
+        ->and($siswaTambahan)->not->toBeNull()
+        ->and($guruTambahan)->not->toBeNull();
+
+    // 3. Reject duplicate DPTb identity & automatic DPT duplication
+    $this->actingAs($admin)
+        ->post(route('elections.additional_voters.store', $election), [
+            'voter_category' => ElectionAdditionalVoter::CATEGORY_PIHAK_LUAR,
+            'full_name' => 'Duplikat Komite',
+            'identity_number' => '3204998877660001',
+            'unit_or_origin' => 'Komite Sekolah',
+            'gender' => 'L',
+            'reason' => 'Percobaan pendaftaran ganda',
+        ])
+        ->assertSessionHasErrors('identity_number');
+
+    $this->actingAs($admin)
+        ->post(route('elections.additional_voters.store', $election), [
+            'voter_category' => ElectionAdditionalVoter::CATEGORY_SISWA,
+            'full_name' => $existingStudent->name,
+            'identity_number' => $existingStudent->nisn,
+            'unit_or_origin' => 'XII-1',
+            'gender' => 'L',
+            'reason' => 'Percobaan duplikasi DPT siswa',
+        ])
+        ->assertSessionHasErrors('identity_number');
+
+    $this->actingAs($admin)
+        ->post(route('elections.additional_voters.store', $election), [
+            'voter_category' => ElectionAdditionalVoter::CATEGORY_GURU,
+            'full_name' => $existingTeacher->name,
+            'identity_number' => $existingTeacher->nip,
+            'unit_or_origin' => 'Guru Matematika',
+            'gender' => 'P',
+            'reason' => 'Percobaan duplikasi DPT guru',
+        ])
+        ->assertSessionHasErrors('identity_number');
+
+    // 4. Pihak Luar votes once via TPS Bilik lookup + vote using NIK
+    $this->actingAs($admin)
+        ->postJson(route('elections.booth.lookup', $election), ['identifier' => '3204998877660001'])
+        ->assertOk()
+        ->assertJsonPath('cast_method', 'booth_dptb')
+        ->assertJsonPath('student.voter_type', 'additional')
+        ->assertJsonPath('student.id', $pihakLuar->id);
+
+    $this->actingAs($admin)
+        ->postJson(route('elections.booth.vote', $election), [
+            'voter_type' => 'additional',
+            'student_id' => $pihakLuar->id,
+            'candidate_id' => $candidate->id,
+            'cast_method' => 'booth_dptb',
+        ])
+        ->assertOk()
+        ->assertJsonPath('ok', true);
+
+    // Second TPS lookup with ticket code must block double voting
+    $this->actingAs($admin)
+        ->postJson(route('elections.booth.lookup', $election), ['identifier' => $pihakLuar->voter_code])
+        ->assertStatus(422)
+        ->assertJsonPath('has_voted', true);
+
+    // Attempting to delete DPTb voter after voting is blocked
+    $this->actingAs($admin)
+        ->delete(route('elections.additional_voters.destroy', [$election, $pihakLuar]))
+        ->assertRedirect()
+        ->assertSessionHas('error');
+
+    expect($pihakLuar->fresh())->not->toBeNull();
+
+    // 5. Siswa Tambahan votes once via Public Bilik Suara using generated DPTB ticket
+    $this->get(route('public.elections.booth', ['nisn' => $siswaTambahan->voter_code]))
+        ->assertOk()
+        ->assertSee('Siswa Pindahan Baru')
+        ->assertSee($siswaTambahan->voter_code);
+
+    $this->post(route('public.elections.booth.vote', $election), [
+        'identifier' => $siswaTambahan->voter_code,
+        'voter_type' => 'additional',
+        'voter_id' => $siswaTambahan->id,
+        'candidate_id' => $candidate->id,
+        'cast_method' => 'booth_dptb',
+        'single_election' => '0',
+    ])->assertRedirect()->assertSessionHas('vote_completed');
+
+    // Deleting an unvoted DPTb voter succeeds
+    $this->actingAs($admin)
+        ->delete(route('elections.additional_voters.destroy', [$election, $guruTambahan]))
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    expect($guruTambahan->fresh())->toBeNull();
+
+    // 6. Verify anonymous votes, analytics, printable DPT, and Berita Acara
+    expect(ElectionVote::where('election_id', $election->id)->where('voter_group', 'pihak_luar')->count())->toBe(1)
+        ->and(ElectionVote::where('election_id', $election->id)->where('voter_group', 'siswa')->count())->toBe(1)
+        ->and(ElectionParticipation::where('election_id', $election->id)->where('voter_type', 'additional')->count())->toBe(2);
+
+    $analytics = app(ElectionService::class)->getAnalytics($election);
+    expect($analytics['additional_dpt_count'])->toBe(2)
+        ->and($analytics['additional_voted_count'])->toBe(2)
+        ->and($analytics['dpt_count'])->toBe($analytics['student_dpt_count'] + $analytics['ptk_dpt_count'] + $analytics['additional_dpt_count'])
+        ->and($analytics['method_breakdown']['booth_dptb'])->toBe(2)
+        ->and($analytics['voter_group_breakdown']['pihak_luar'])->toBe(1);
+
+    $this->actingAs($admin)
+        ->get(route('elections.print_dpt', $election))
+        ->assertOk()
+        ->assertSee('DAFTAR PEMILIH TAMBAHAN (DPTb)')
+        ->assertSee('H. Ketua Komite Sekolah')
+        ->assertSee('Siswa Pindahan Baru');
+
+    $this->actingAs($admin)
+        ->get(route('elections.print_minutes', $election))
+        ->assertOk()
+        ->assertSee('DPTb');
 });

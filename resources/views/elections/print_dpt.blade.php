@@ -70,7 +70,7 @@
             <div style="font-weight:bold;margin-top:2px;">{{ strtoupper($election->title) }}</div>
             <div style="font-size:9pt;">
                 Filter Kelas: <strong>{{ $selectedClass ? $selectedClass->name : 'Semua Kelas' }}</strong> &bull;
-                Total DPT: <strong>{{ $students->count() }} Siswa</strong> &bull;
+                DPT Siswa: <strong>{{ $students->count() }} Siswa</strong>@if(isset($additionalVoters) && $additionalVoters->isNotEmpty()) &bull; DPTb Tambahan: <strong>{{ $additionalVoters->count() }} Pemilih</strong>@endif &bull;
                 Dicetak: {{ $nowJakarta->translatedFormat('d F Y H:i') }} WIB
             </div>
         </div>
@@ -110,6 +110,48 @@
                 @endforelse
             </tbody>
         </table>
+
+        @if(isset($additionalVoters) && $additionalVoters->isNotEmpty())
+            <div class="title-block" style="margin-top:20px;">
+                <h2 style="font-size:11.5pt;">DAFTAR PEMILIH TAMBAHAN (DPTb) — SISWA / GURU / TU / PIHAK LUAR</h2>
+                <div style="font-size:8.5pt;">Total DPTb Terdaftar: <strong>{{ $additionalVoters->count() }} Pemilih</strong></div>
+            </div>
+
+            <table class="dpt-table">
+                <thead>
+                    <tr>
+                        <th style="width:28px;">No</th>
+                        <th>Nama Lengkap</th>
+                        <th style="width:105px;">Kategori DPTb</th>
+                        <th style="width:95px;">No. Identitas</th>
+                        <th style="width:32px;">L/P</th>
+                        <th>Unit / Asal &amp; Dasar Hak Pilih</th>
+                        <th style="width:100px;">Status Partisipasi</th>
+                        <th style="width:105px;">Kode Bukti / Tiket</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($additionalVoters as $addIdx => $add)
+                        @php $addPart = $add->participation; @endphp
+                        <tr>
+                            <td class="text-center">{{ $addIdx + 1 }}</td>
+                            <td><strong>{{ $add->full_name }}</strong></td>
+                            <td class="text-center">{{ $add->category_label }}</td>
+                            <td class="text-center" style="font-family:monospace;">{{ $add->identity_number }}</td>
+                            <td class="text-center">{{ $add->gender }}</td>
+                            <td>
+                                <strong>{{ $add->unit_or_origin }}</strong><br>
+                                <span style="font-size:8pt;color:#475569;">{{ $add->reason }}</span>
+                            </td>
+                            <td class="text-center">{{ $addPart ? 'Sudah Memilih' : 'Belum Memilih' }}</td>
+                            <td class="text-center" style="font-family:monospace;font-size:8pt;">
+                                {{ $addPart ? $addPart->receipt_code : $add->voter_code }}
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
     </div>
 </body>
 </html>
