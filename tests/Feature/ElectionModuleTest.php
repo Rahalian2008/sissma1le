@@ -762,3 +762,14 @@ test('extracurricular election modal exposes extracurricular type filter, member
         ->assertSee('Khusus Anggota Computer Club Test')
         ->assertSee('Teknologi & Multimedia');
 });
+
+test('public monitor displays rich standby broadcast dashboard when no election exists yet', function () {
+    Election::query()->delete();
+
+    $this->get(route('public.elections.monitor'))
+        ->assertOk()
+        ->assertSee('MODE STANDBY')
+        ->assertSee('Total DPT Sekolah Siap')
+        ->assertSee('Pemilihan Ketua &amp; Wakil OSIS', false)
+        ->assertSee('Buka Bilik Suara (NISN/NIP)');
+});

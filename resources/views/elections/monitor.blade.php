@@ -223,11 +223,133 @@
     <!-- 3. MAIN VIEWPORT (Flexibly Fits 1 Full Screen Like Kiosk TV) -->
     <main class="relative z-10 flex-1 min-h-0 w-full overflow-y-auto lg:overflow-hidden p-3 sm:p-4 lg:p-5 flex flex-col">
         @if(! $selectedElection)
-            <div class="flex-1 flex items-center justify-center">
-                <div class="glass-card rounded-3xl p-12 text-center space-y-3 max-w-lg">
-                    <div class="text-5xl">📺</div>
-                    <h2 class="text-xl font-black text-white">Belum Ada Agenda Pemilihan</h2>
-                    <p class="text-sm text-slate-400">Panitia Kesiswaan belum menyiapkan agenda pemilihan OSIS, MPK, atau Ekstrakurikuler.</p>
+            <div class="h-full w-full flex flex-col justify-between gap-4 monitor-slide-active">
+                <!-- Standby Hero Banner -->
+                <div class="glass-card monitor-panel rounded-3xl p-5 sm:p-7 border border-indigo-500/30 bg-gradient-to-r from-slate-900/95 via-indigo-950/90 to-slate-900/95 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                    <div class="space-y-2 max-w-3xl">
+                        <div class="inline-flex flex-wrap items-center gap-2">
+                            <span class="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                                MODE STANDBY &bull; SIAP TAYANG REAL-TIME
+                            </span>
+                            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">
+                                LUBER &bull; JURDIL &bull; TERENKRIPSI SHA-256
+                            </span>
+                        </div>
+                        <h1 class="text-xl sm:text-3xl font-black tracking-tight text-white">
+                            Layar Monitor Real-Time E-Voting {{ $schoolName }}
+                        </h1>
+                        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                            Sistem siaran pemungutan &amp; penghitungan suara elektronik siap digunakan. Begitu Panitia Kesiswaan atau Pembina Ekstrakurikuler membuka agenda pemilihan, monitor ini otomatis menampilkan perolehan suara per 4 detik tanpa perlu muat ulang halaman.
+                        </p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                        <a href="{{ route('public.elections.booth') }}"
+                           class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition flex items-center gap-2">
+                            <span>🗳️</span>
+                            <span>Buka Bilik Suara (NISN/NIP)</span>
+                        </a>
+                        <a href="{{ route('elections.index') }}"
+                           class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 font-bold text-xs sm:text-sm transition flex items-center gap-2">
+                            <span>⚙️</span>
+                            <span>Kelola / Buat Pemilihan</span>
+                        </a>
+                        <a href="{{ route('portal.select') }}"
+                           class="px-3.5 py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-white/10 font-bold text-xs transition flex items-center gap-1.5">
+                            <span>🏠</span>
+                            <span>Portal</span>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- 4 Live School Readiness KPI Cards -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 shrink-0">
+                    <div class="glass-card monitor-panel rounded-2xl p-4 sm:p-5 border border-sky-500/30 flex items-center justify-between gap-3">
+                        <div>
+                            <div class="text-[10.5px] font-bold uppercase tracking-wider text-sky-300">Total DPT Sekolah Siap</div>
+                            <div class="text-xs text-slate-400 mt-1">Siswa + Kepsek, Guru &amp; TU</div>
+                        </div>
+                        <div class="text-3xl sm:text-4xl font-black text-white tabular-nums">{{ number_format($standbyStats['total_dpt'] ?? 0) }}</div>
+                    </div>
+
+                    <div class="glass-card monitor-panel rounded-2xl p-4 sm:p-5 border border-indigo-500/30 flex items-center justify-between gap-3">
+                        <div>
+                            <div class="text-[10.5px] font-bold uppercase tracking-wider text-indigo-300">Peserta Didik Aktif</div>
+                            <div class="text-xs text-slate-400 mt-1">Tersebar di {{ $standbyStats['class_count'] ?? 0 }} Rombel</div>
+                        </div>
+                        <div class="text-3xl sm:text-4xl font-black text-indigo-300 tabular-nums">{{ number_format($standbyStats['student_dpt'] ?? 0) }}</div>
+                    </div>
+
+                    <div class="glass-card monitor-panel rounded-2xl p-4 sm:p-5 border border-emerald-500/30 flex items-center justify-between gap-3">
+                        <div>
+                            <div class="text-[10.5px] font-bold uppercase tracking-wider text-emerald-300">Kepsek, Guru &amp; TU</div>
+                            <div class="text-xs text-slate-400 mt-1">DPT GTK Terverifikasi</div>
+                        </div>
+                        <div class="text-3xl sm:text-4xl font-black text-emerald-400 tabular-nums">{{ number_format($standbyStats['ptk_dpt'] ?? 0) }}</div>
+                    </div>
+
+                    <div class="glass-card monitor-panel rounded-2xl p-4 sm:p-5 border border-amber-500/30 flex items-center justify-between gap-3">
+                        <div>
+                            <div class="text-[10.5px] font-bold uppercase tracking-wider text-amber-300">Ekstrakurikuler Resmi</div>
+                            <div class="text-xs text-slate-400 mt-1">Siap Pemilihan Ketua Ekskul</div>
+                        </div>
+                        <div class="text-3xl sm:text-4xl font-black text-amber-300 tabular-nums">{{ number_format($standbyStats['extra_count'] ?? 0) }}</div>
+                    </div>
+                </div>
+
+                <!-- 3 Broadcast Mode Showcase Cards -->
+                <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+                    <div class="glass-card monitor-panel rounded-3xl p-5 sm:p-6 border border-indigo-500/25 flex flex-col justify-between gap-3">
+                        <div class="flex items-center justify-between">
+                            <span class="w-11 h-11 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-2xl">🏛️</span>
+                            <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-indigo-500/20 text-indigo-300">Siswa + GTK</span>
+                        </div>
+                        <div>
+                            <h3 class="text-base sm:text-lg font-black text-white">Pemilihan Ketua &amp; Wakil OSIS</h3>
+                            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                                Melibatkan seluruh peserta didik aktif ({{ number_format($standbyStats['student_dpt'] ?? 0) }} siswa) serta Kepala Sekolah, Dewan Guru, dan Staf TU secara langsung maupun lewat Bilik Suara NISN/NIP.
+                            </p>
+                        </div>
+                        <div class="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] font-bold text-indigo-300">
+                            <span>Anti-Duplikasi Lintas Saluran</span>
+                            <span>✓ Siap Tayang</span>
+                        </div>
+                    </div>
+
+                    <div class="glass-card monitor-panel rounded-3xl p-5 sm:p-6 border border-teal-500/25 flex flex-col justify-between gap-3">
+                        <div class="flex items-center justify-between">
+                            <span class="w-11 h-11 rounded-2xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center text-2xl">⚖️</span>
+                            <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-teal-500/20 text-teal-300">Multi-Slide Live</span>
+                        </div>
+                        <div>
+                            <h3 class="text-base sm:text-lg font-black text-white">Pemilihan Ketua Umum MPK</h3>
+                            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                                Dilengkapi peta partisipasi 22 rombongan belajar, rincian tingkat kelas X/XI/XII, dan mode segel suara (*Blind Voting*) bila hasil akhir ingin diumumkan serentak setelah penutupan.
+                            </p>
+                        </div>
+                        <div class="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] font-bold text-teal-300">
+                            <span>Auto-Refresh Live 4 Detik</span>
+                            <span>✓ Siap Tayang</span>
+                        </div>
+                    </div>
+
+                    <div class="glass-card monitor-panel rounded-3xl p-5 sm:p-6 border border-amber-500/25 flex flex-col justify-between gap-3">
+                        <div class="flex items-center justify-between">
+                            <span class="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-2xl">🏆</span>
+                            <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-amber-500/20 text-amber-300">Khusus Anggota</span>
+                        </div>
+                        <div>
+                            <h3 class="text-base sm:text-lg font-black text-white">Pemilihan Ketua Ekstrakurikuler</h3>
+                            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                                Hak pilih dibatasi otomatis hanya untuk anggota terdaftar pada {{ number_format($standbyStats['extra_count'] ?? 0) }} ekstrakurikuler resmi, dan pemenang otomatis disinkronkan sebagai Ketua Ekskul.
+                            </p>
+                        </div>
+                        <div class="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] font-bold text-amber-300">
+                            <span>Sinkronisasi Ketua Otomatis</span>
+                            <span>✓ Siap Tayang</span>
+                        </div>
+                    </div>
                 </div>
             </div>
         @else
@@ -705,6 +827,9 @@
                 },
 
                 get tickerText() {
+                    if (!config.hasElection) {
+                        return 'MONITOR REAL-TIME E-VOTING {{ strtoupper($schoolName) }}  •  STATUS STANDBY SIAP TAYANG  •  Total DPT Terdaftar: {{ number_format($standbyStats['total_dpt'] ?? 0) }} Pemilih ({{ number_format($standbyStats['student_dpt'] ?? 0) }} Siswa + {{ number_format($standbyStats['ptk_dpt'] ?? 0) }} Kepsek, Guru & TU)  •  {{ number_format($standbyStats['extra_count'] ?? 0) }} Ekstrakurikuler Resmi  •  Menunggu Panitia Kesiswaan Mengaktifkan Agenda Pemilihan.';
+                    }
                     const dpt = this.analytics.dpt_count || 0;
                     const voted = this.analytics.participations_count || 0;
                     const pct = this.analytics.turnout_pct || 0;
@@ -755,15 +880,21 @@
 
                 applyZoom() {
                     const preset = this.zoomLevels[this.zoomIdx]?.value || 'auto';
+                    let scale = 1;
                     if (preset === 'auto') {
                         if (window.innerWidth >= 1024 && window.innerHeight < 760) {
-                            const scale = Math.max(0.84, Math.min(1, window.innerHeight / 780));
-                            document.documentElement.style.zoom = scale.toFixed(2);
-                        } else {
-                            document.documentElement.style.zoom = '1';
+                            scale = Math.max(0.84, Math.min(1, window.innerHeight / 780));
                         }
                     } else {
-                        document.documentElement.style.zoom = preset;
+                        scale = parseFloat(preset) || 1;
+                    }
+                    document.body.style.zoom = scale === 1 ? '1' : scale.toFixed(2);
+                    if (window.innerWidth >= 1024 && scale !== 1) {
+                        document.body.style.height = (100 / scale) + 'vh';
+                        document.body.style.maxHeight = (100 / scale) + 'vh';
+                    } else {
+                        document.body.style.height = '';
+                        document.body.style.maxHeight = '';
                     }
                 },
 

@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Election;
 use App\Models\ElectionCandidate;
+use App\Models\Extracurricular;
+use App\Models\SchoolClass;
 use App\Models\SchoolIdentity;
 use App\Models\SchoolSetting;
 use App\Models\Student;
@@ -59,13 +61,24 @@ class PublicElectionController extends Controller
             ? ($selectedElection->allow_public_quick_count || $selectedElection->status === Election::STATUS_CLOSED)
             : false;
 
+        $studentDpt = Student::where('is_active', true)->count();
+        $ptkDpt = $this->electionService->eligiblePtkQuery()->count();
+        $standbyStats = [
+            'student_dpt' => $studentDpt,
+            'ptk_dpt' => $ptkDpt,
+            'total_dpt' => $studentDpt + $ptkDpt,
+            'class_count' => SchoolClass::count(),
+            'extra_count' => Extracurricular::where('is_active', true)->count(),
+        ];
+
         return view('elections.monitor', compact(
             'elections',
             'selectedElection',
             'analytics',
             'school',
             'schoolName',
-            'canShowCandidateTally'
+            'canShowCandidateTally',
+            'standbyStats'
         ));
     }
 
