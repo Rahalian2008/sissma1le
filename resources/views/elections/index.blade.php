@@ -7,7 +7,7 @@
     $defaultCreateCategory = old('category', in_array($categoryFilter, ['osis', 'mpk', 'ekstrakurikuler'], true)
         ? $categoryFilter
         : ($isFullManager ? 'osis' : 'ekstrakurikuler'));
-    $defaultVoterScope = old('voter_scope', $defaultCreateCategory === 'ekstrakurikuler' ? 'extracurricular_members' : 'all_students');
+    $defaultVoterScope = old('voter_scope', $defaultCreateCategory === 'ekstrakurikuler' ? 'extracurricular_members' : 'all_school');
 @endphp
 
 <div class="max-w-7xl 2xl:max-w-[1600px] mx-auto space-y-5 sm:space-y-6"
@@ -395,7 +395,7 @@
                                             'description' => $election->description ?? '',
                                             'allow_public_quick_count' => (bool) $election->allow_public_quick_count,
                                             'enable_booth_mode' => (bool) $election->enable_booth_mode,
-                                            'include_ptk' => (bool) $election->include_ptk,
+                                            'include_ptk' => $election->includesPtk(),
                                         ]))"
                                         title="Edit Pengaturan & Jadwal Pemilihan"
                                         class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/70 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-bold text-[11px] flex items-center justify-center gap-1 transition cursor-pointer">
@@ -536,8 +536,9 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Cakupan Pemilih Tetap (DPT) *</label>
-                        <select name="voter_scope" x-model="voterScope"
+                        <select name="voter_scope" x-model="voterScope" @change="onVoterScopeChange($event.target.value)"
                                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="all_school">Seluruh Warga SMAN 1 Lengkong — Siswa, Kepsek, Guru &amp; TU ({{ $allStats['total_dpt_school'] + $allStats['total_ptk_dpt'] }} Pemilih)</option>
                             <option value="all_students">Seluruh Siswa Aktif ({{ $allStats['total_dpt_school'] }} Siswa)</option>
                             <option value="extracurricular_members">Khusus Anggota Ekstrakurikuler Terdaftar</option>
                             <option value="grade_x">Khusus Siswa Kelas X</option>
@@ -578,7 +579,8 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                     <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 cursor-pointer">
-                        <input type="checkbox" name="include_ptk" value="1" x-model="includePtk" class="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500">
+                        <input type="hidden" name="include_ptk" value="0">
+                        <input type="checkbox" name="include_ptk" value="1" x-model="includePtk" @change="onIncludePtkChange($event.target.checked)" class="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500">
                         <div>
                             <div class="text-xs font-bold text-slate-800 dark:text-white">Libatkan Kepsek, Guru &amp; TU</div>
                             <div class="text-[10.5px] text-slate-500 dark:text-slate-400">Menambahkan {{ $allStats['total_ptk_dpt'] }} PTK ke Daftar Pemilih Tetap.</div>
@@ -708,8 +710,9 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Cakupan Pemilih Tetap (DPT) *</label>
-                        <select name="voter_scope" x-model="editForm.voter_scope"
+                        <select name="voter_scope" x-model="editForm.voter_scope" @change="onEditVoterScopeChange($event.target.value)"
                                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                            <option value="all_school">Seluruh Warga SMAN 1 Lengkong — Siswa, Kepsek, Guru &amp; TU ({{ $allStats['total_dpt_school'] + $allStats['total_ptk_dpt'] }} Pemilih)</option>
                             <option value="all_students">Seluruh Siswa Aktif ({{ $allStats['total_dpt_school'] }} Siswa)</option>
                             <option value="extracurricular_members">Khusus Anggota Ekstrakurikuler Terdaftar</option>
                             <option value="grade_x">Khusus Siswa Kelas X</option>
@@ -752,7 +755,8 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                     <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 cursor-pointer">
-                        <input type="checkbox" name="include_ptk" value="1" x-model="editForm.include_ptk" class="mt-0.5 rounded text-amber-500 focus:ring-amber-500">
+                        <input type="hidden" name="include_ptk" value="0">
+                        <input type="checkbox" name="include_ptk" value="1" x-model="editForm.include_ptk" @change="onEditIncludePtkChange($event.target.checked)" class="mt-0.5 rounded text-amber-500 focus:ring-amber-500">
                         <div>
                             <div class="text-xs font-bold text-slate-800 dark:text-white">Libatkan Kepsek, Guru &amp; TU</div>
                             <div class="text-[10.5px] text-slate-500 dark:text-slate-400">Menambahkan {{ $allStats['total_ptk_dpt'] }} PTK ke DPT pemilihan ini.</div>
@@ -798,7 +802,7 @@
             openCreateModal: Boolean(config.openCreateModal),
             openEditModal: false,
             category: config.category || 'osis',
-            voterScope: config.voterScope || 'all_students',
+            voterScope: config.voterScope || 'all_school',
             selectedExtraId: String(config.selectedExtraId || ''),
             extraTypeFilter: '',
             titleText: config.titleText || '',
@@ -812,7 +816,7 @@
                 category: 'osis',
                 extracurricular_id: '',
                 period_label: '',
-                voter_scope: 'all_students',
+                voter_scope: 'all_school',
                 status: 'draft',
                 starts_at: '',
                 ends_at: '',
@@ -824,7 +828,6 @@
 
             init() {
                 this.$watch('category', (val) => this.applyCategoryDefaults(val));
-                this.$watch('editForm.category', (val) => this.applyEditCategoryDefaults(val));
 
                 if (this.selectedExtraId && this.category === 'ekstrakurikuler' && !this.titleText) {
                     this.onExtraSelected(this.selectedExtraId);
@@ -861,10 +864,22 @@
                     this.voterScope = 'extracurricular_members';
                     this.includePtk = false;
                 } else {
-                    this.voterScope = 'all_students';
+                    this.voterScope = 'all_school';
                     this.selectedExtraId = '';
                     this.extraTypeFilter = '';
                     this.includePtk = true;
+                }
+            },
+
+            onVoterScopeChange(val) {
+                this.voterScope = val;
+                this.includePtk = val === 'all_school';
+            },
+
+            onIncludePtkChange(checked) {
+                this.includePtk = Boolean(checked);
+                if (!this.includePtk && this.voterScope === 'all_school') {
+                    this.voterScope = 'all_students';
                 }
             },
 
@@ -890,10 +905,22 @@
                     this.editForm.voter_scope = 'extracurricular_members';
                     this.editForm.include_ptk = false;
                 } else {
-                    this.editForm.voter_scope = 'all_students';
+                    this.editForm.voter_scope = 'all_school';
                     this.editForm.extracurricular_id = '';
                     this.editExtraTypeFilter = '';
                     this.editForm.include_ptk = true;
+                }
+            },
+
+            onEditVoterScopeChange(val) {
+                this.editForm.voter_scope = val;
+                this.editForm.include_ptk = val === 'all_school';
+            },
+
+            onEditIncludePtkChange(checked) {
+                this.editForm.include_ptk = Boolean(checked);
+                if (!this.editForm.include_ptk && this.editForm.voter_scope === 'all_school') {
+                    this.editForm.voter_scope = 'all_students';
                 }
             },
 

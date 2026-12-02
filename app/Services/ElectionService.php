@@ -231,7 +231,7 @@ class ElectionService
             ];
         }
 
-        if (! $election->include_ptk) {
+        if (! $election->includesPtk()) {
             return [
                 'eligible' => false,
                 'has_voted' => false,
@@ -557,8 +557,9 @@ class ElectionService
             ->where('voter_type', 'ptk')
             ->count();
 
-        $ptkDptBase = $election->include_ptk ? $this->eligiblePtkQuery()->count() : 0;
-        $ptkDptCount = $election->include_ptk ? max($ptkDptBase, $ptkParticipationsCount) : 0;
+        $includesPtk = $election->includesPtk();
+        $ptkDptBase = $includesPtk ? $this->eligiblePtkQuery()->count() : 0;
+        $ptkDptCount = $includesPtk ? max($ptkDptBase, $ptkParticipationsCount) : 0;
 
         $dptCount = $studentDptCount + $ptkDptCount;
 
@@ -674,7 +675,7 @@ class ElectionService
             ->pluck('total', 'cast_method');
 
         return [
-            'include_ptk' => (bool) $election->include_ptk,
+            'include_ptk' => $includesPtk,
             'dpt_count' => $dptCount,
             'student_dpt_count' => $studentDptCount,
             'ptk_dpt_count' => $ptkDptCount,
@@ -876,7 +877,7 @@ class ElectionService
                 'title' => "Pemilihan Ketua & Wakil Ketua OSIS Periode {$period}",
                 'category' => Election::CATEGORY_OSIS,
                 'extracurricular_id' => null,
-                'voter_scope' => Election::SCOPE_ALL_STUDENTS,
+                'voter_scope' => Election::SCOPE_ALL_SCHOOL,
                 'include_ptk' => true,
                 'description' => 'Pemilihan Raya Ketua dan Wakil Ketua OSIS SMA Negeri 1 Lengkong oleh seluruh peserta didik aktif, Kepala Sekolah, Dewan Guru, dan Staf TU.',
             ],
@@ -885,7 +886,7 @@ class ElectionService
                 'title' => "Pemilihan Ketua Umum MPK Periode {$period}",
                 'category' => Election::CATEGORY_MPK,
                 'extracurricular_id' => null,
-                'voter_scope' => Election::SCOPE_ALL_STUDENTS,
+                'voter_scope' => Election::SCOPE_ALL_SCHOOL,
                 'include_ptk' => true,
                 'description' => 'Pemilihan Ketua Umum Majelis Perwakilan Kelas (MPK) SMA Negeri 1 Lengkong periode '.$period.' dengan partisipasi siswa, Kepala Sekolah, Guru & TU.',
             ],

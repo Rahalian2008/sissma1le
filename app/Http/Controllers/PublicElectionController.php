@@ -167,7 +167,7 @@ class PublicElectionController extends Controller
                         $inScope = $this->electionService->isStudentInScope($el, $voter);
                     } else {
                         $status = $this->electionService->evaluatePtkVoterStatus($el, $voter, $resolved['user'] ?? null);
-                        $inScope = (bool) $el->include_ptk;
+                        $inScope = $el->includesPtk();
                     }
 
                     return [

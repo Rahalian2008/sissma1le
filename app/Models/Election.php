@@ -27,6 +27,8 @@ class Election extends Model
 
     public const STATUS_CLOSED = 'closed';
 
+    public const SCOPE_ALL_SCHOOL = 'all_school';
+
     public const SCOPE_ALL_STUDENTS = 'all_students';
 
     public const SCOPE_EXTRACURRICULAR_MEMBERS = 'extracurricular_members';
@@ -36,6 +38,31 @@ class Election extends Model
     public const SCOPE_GRADE_XI = 'grade_xi';
 
     public const SCOPE_GRADE_XII = 'grade_xii';
+
+    /**
+     * Daftar kode cakupan pemilih tetap (DPT) yang valid.
+     *
+     * @return list<string>
+     */
+    public static function validVoterScopes(): array
+    {
+        return [
+            self::SCOPE_ALL_SCHOOL,
+            self::SCOPE_ALL_STUDENTS,
+            self::SCOPE_EXTRACURRICULAR_MEMBERS,
+            self::SCOPE_GRADE_X,
+            self::SCOPE_GRADE_XI,
+            self::SCOPE_GRADE_XII,
+        ];
+    }
+
+    /**
+     * Apakah pemilihan ini mengikutsertakan GTK (Kepala Sekolah, Guru & Staf TU).
+     */
+    public function includesPtk(): bool
+    {
+        return (bool) $this->include_ptk || $this->voter_scope === self::SCOPE_ALL_SCHOOL;
+    }
 
     protected $fillable = [
         'title',
@@ -178,6 +205,10 @@ class Election extends Model
 
     public function getScopeLabelAttribute(): string
     {
+        if ($this->voter_scope === self::SCOPE_ALL_SCHOOL) {
+            return 'Seluruh Warga SMAN 1 Lengkong (Siswa, Kepsek, Guru & TU)';
+        }
+
         $base = match ($this->voter_scope) {
             self::SCOPE_ALL_STUDENTS => 'Seluruh Siswa Aktif',
             self::SCOPE_EXTRACURRICULAR_MEMBERS => 'Anggota Ekstrakurikuler Terdaftar',

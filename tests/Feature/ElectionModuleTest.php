@@ -773,3 +773,117 @@ test('public monitor displays rich standby broadcast dashboard when no election 
         ->assertSee('Pemilihan Ketua &amp; Wakil OSIS', false)
         ->assertSee('Buka Bilik Suara (NISN/NIP)');
 });
+
+test('all_school voter_scope includes all active students, kepala sekolah, guru, and TU in DPT and allows voting', function () {
+    $admin = User::factory()->create(['role' => 'admin', 'roles' => ['admin']]);
+    $class = SchoolClass::first();
+
+    $studentUser = User::factory()->create(['role' => 'siswa', 'roles' => ['siswa']]);
+    $student = Student::create([
+        'user_id' => $studentUser->id,
+        'nis' => '252610777',
+        'nisn' => '0088776655',
+        'name' => 'Siswa Warga Sekolah',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'current_class_level' => $class->grade,
+        'current_rombel' => $class->name,
+        'is_active' => true,
+        'status' => 'aktif',
+    ]);
+
+    $kepsekUser = User::factory()->create([
+        'role' => 'kepala_sekolah',
+        'roles' => ['kepala_sekolah', 'guru'],
+        'nip' => '198009132008011777',
+    ]);
+    Teacher::create([
+        'user_id' => $kepsekUser->id,
+        'nip' => '198009132008011777',
+        'name' => 'Kepsek Warga Sekolah',
+        'employment_type' => 'Guru',
+        'position' => 'Kepala Sekolah',
+        'is_active' => true,
+    ]);
+
+    $tuUser = User::factory()->create([
+        'role' => 'tu',
+        'roles' => ['tu', 'staff'],
+        'nip' => '198604122014021777',
+    ]);
+    Teacher::create([
+        'user_id' => $tuUser->id,
+        'nip' => '198604122014021777',
+        'name' => 'Staf TU Warga Sekolah',
+        'employment_type' => 'Tenaga Kependidikan',
+        'position' => 'Staf Tata Usaha',
+        'is_active' => true,
+    ]);
+
+    // 1. Index create modal shows all DPT scope options including all_school
+    $this->actingAs($admin)
+        ->get(route('elections.index'))
+        ->assertOk()
+        ->assertSee('Seluruh Warga SMAN 1 Lengkong')
+        ->assertSee('Seluruh Siswa Aktif')
+        ->assertSee('Khusus Anggota Ekstrakurikuler Terdaftar')
+        ->assertSee('Khusus Siswa Kelas X')
+        ->assertSee('Khusus Siswa Kelas XI')
+        ->assertSee('Khusus Siswa Kelas XII');
+
+    // 2. Store election with voter_scope=all_school automatically forces include_ptk=true
+    $this->actingAs($admin)
+        ->post(route('elections.store'), [
+            'title' => 'Pemilihan Warga SMAN 1 Lengkong 2026/2027',
+            'category' => 'osis',
+            'period_label' => '2026/2027',
+            'voter_scope' => Election::SCOPE_ALL_SCHOOL,
+            'include_ptk' => '0',
+            'status' => 'draft',
+        ])
+        ->assertRedirect();
+
+    $election = Election::where('title', 'Pemilihan Warga SMAN 1 Lengkong 2026/2027')->first();
+    expect($election)->not->toBeNull()
+        ->and($election->voter_scope)->toBe('all_school')
+        ->and((bool) $election->include_ptk)->toBeTrue()
+        ->and($election->includesPtk())->toBeTrue()
+        ->and($election->scope_label)->toBe('Seluruh Warga SMAN 1 Lengkong (Siswa, Kepsek, Guru & TU)');
+
+    $candidate = ElectionCandidate::create([
+        'election_id' => $election->id,
+        'candidate_number' => 1,
+        'primary_name' => 'Kandidat Warga 1',
+    ]);
+    $election->update(['status' => Election::STATUS_ACTIVE]);
+
+    // 3. Siswa, Kepsek, and TU can all vote cleanly and once only
+    $this->actingAs($studentUser)
+        ->post(route('elections.vote', $election), ['candidate_id' => $candidate->id])
+        ->assertRedirect();
+    $this->actingAs($kepsekUser)
+        ->post(route('elections.vote', $election), ['candidate_id' => $candidate->id])
+        ->assertRedirect();
+    $this->actingAs($tuUser)
+        ->post(route('elections.vote', $election), ['candidate_id' => $candidate->id])
+        ->assertRedirect();
+
+    expect(ElectionVote::where('election_id', $election->id)->count())->toBe(3);
+
+    // 4. Updating to all_students with include_ptk=0 blocks TU voter while keeping students
+    $this->actingAs($admin)
+        ->put(route('elections.update', $election), [
+            'title' => $election->title,
+            'category' => 'osis',
+            'period_label' => '2026/2027',
+            'voter_scope' => Election::SCOPE_ALL_STUDENTS,
+            'include_ptk' => '0',
+            'status' => 'active',
+        ])
+        ->assertRedirect();
+
+    $election->refresh();
+    expect($election->voter_scope)->toBe('all_students')
+        ->and((bool) $election->include_ptk)->toBeFalse()
+        ->and($election->includesPtk())->toBeFalse();
+});

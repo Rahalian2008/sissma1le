@@ -39,13 +39,7 @@ class StoreElectionRequest extends FormRequest
             ],
             'period_label' => ['required', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:2000'],
-            'voter_scope' => ['required', Rule::in([
-                Election::SCOPE_ALL_STUDENTS,
-                Election::SCOPE_EXTRACURRICULAR_MEMBERS,
-                Election::SCOPE_GRADE_X,
-                Election::SCOPE_GRADE_XI,
-                Election::SCOPE_GRADE_XII,
-            ])],
+            'voter_scope' => ['required', Rule::in(Election::validVoterScopes())],
             'include_ptk' => ['nullable', 'boolean'],
             'status' => ['nullable', Rule::in([
                 Election::STATUS_DRAFT,

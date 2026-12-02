@@ -95,7 +95,7 @@ class ElectionController extends Controller
 
         $elections->each(function (Election $election) use ($student, $isPtkVoter, $studentExtraIds, $votedMap, $ptkDptBase, &$pendingStudentBallots) {
             $studentDpt = $this->electionService->eligibleVotersQuery($election)->count();
-            $ptkDpt = $election->include_ptk ? $ptkDptBase : 0;
+            $ptkDpt = $election->includesPtk() ? $ptkDptBase : 0;
             $dptCount = $studentDpt + $ptkDpt;
 
             $election->setAttribute('dpt_count', $dptCount);
@@ -119,7 +119,7 @@ class ElectionController extends Controller
                         default => true,
                     };
                 } else {
-                    $inScope = (bool) $election->include_ptk;
+                    $inScope = $election->includesPtk();
                 }
 
                 $canVoteNow = ! $hasVoted && $inScope && $election->isVotingOpen() && $election->candidates_count > 0;
@@ -230,6 +230,10 @@ class ElectionController extends Controller
 
         $activeYear = AcademicYear::active();
 
+        $includePtk = $data['voter_scope'] === Election::SCOPE_ALL_SCHOOL
+            ? true
+            : $request->boolean('include_ptk', $data['category'] !== Election::CATEGORY_EXTRACURRICULAR);
+
         $election = Election::create([
             'title' => $data['title'],
             'category' => $data['category'],
@@ -238,7 +242,7 @@ class ElectionController extends Controller
             'period_label' => $data['period_label'],
             'description' => $data['description'] ?? null,
             'voter_scope' => $data['voter_scope'],
-            'include_ptk' => $request->boolean('include_ptk', $data['category'] !== Election::CATEGORY_EXTRACURRICULAR),
+            'include_ptk' => $includePtk,
             'status' => $data['status'] ?? Election::STATUS_DRAFT,
             'allow_public_quick_count' => $request->boolean('allow_public_quick_count', true),
             'enable_booth_mode' => $request->boolean('enable_booth_mode', true),
@@ -457,13 +461,7 @@ class ElectionController extends Controller
             ],
             'period_label' => ['required', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:2000'],
-            'voter_scope' => ['required', Rule::in([
-                Election::SCOPE_ALL_STUDENTS,
-                Election::SCOPE_EXTRACURRICULAR_MEMBERS,
-                Election::SCOPE_GRADE_X,
-                Election::SCOPE_GRADE_XI,
-                Election::SCOPE_GRADE_XII,
-            ])],
+            'voter_scope' => ['required', Rule::in(Election::validVoterScopes())],
             'status' => ['nullable', Rule::in([
                 Election::STATUS_DRAFT,
                 Election::STATUS_ACTIVE,
@@ -499,6 +497,10 @@ class ElectionController extends Controller
             ? ($validated['extracurricular_id'] ?? $election->extracurricular_id)
             : null;
 
+        $includePtk = $validated['voter_scope'] === Election::SCOPE_ALL_SCHOOL
+            ? true
+            : $request->boolean('include_ptk');
+
         $election->update([
             'title' => $validated['title'],
             'category' => $newCategory,
@@ -506,7 +508,7 @@ class ElectionController extends Controller
             'period_label' => $validated['period_label'],
             'description' => $validated['description'] ?? null,
             'voter_scope' => $validated['voter_scope'],
-            'include_ptk' => $request->boolean('include_ptk'),
+            'include_ptk' => $includePtk,
             'status' => $newStatus,
             'allow_public_quick_count' => $request->boolean('allow_public_quick_count'),
             'enable_booth_mode' => $request->boolean('enable_booth_mode'),

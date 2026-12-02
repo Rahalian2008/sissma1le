@@ -992,7 +992,21 @@
         <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-5">
             <h3 class="text-base font-black text-slate-900 dark:text-white">Pengaturan Pemilihan &amp; Jadwal Waktu</h3>
 
-            <form action="{{ route('elections.update', $election) }}" method="POST" class="space-y-4">
+            <form action="{{ route('elections.update', $election) }}" method="POST" class="space-y-4"
+                  x-data="{
+                      scope: @js($election->voter_scope),
+                      includePtk: {{ $election->includesPtk() ? 'true' : 'false' }},
+                      onScopeChange(val) {
+                          this.scope = val;
+                          this.includePtk = val === 'all_school';
+                      },
+                      onIncludePtkChange(checked) {
+                          this.includePtk = Boolean(checked);
+                          if (!this.includePtk && this.scope === 'all_school') {
+                              this.scope = 'all_students';
+                          }
+                      }
+                  }">
                 @csrf
                 @method('PUT')
 
@@ -1028,7 +1042,8 @@
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Cakupan Pemilih Tetap (DPT)</label>
-                        <select name="voter_scope" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white">
+                        <select name="voter_scope" x-model="scope" @change="onScopeChange($event.target.value)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white">
+                            <option value="all_school" {{ $election->voter_scope === 'all_school' ? 'selected' : '' }}>Seluruh Warga SMAN 1 Lengkong (Siswa, Kepsek, Guru &amp; TU)</option>
                             <option value="all_students" {{ $election->voter_scope === 'all_students' ? 'selected' : '' }}>Seluruh Siswa Aktif</option>
                             <option value="extracurricular_members" {{ $election->voter_scope === 'extracurricular_members' ? 'selected' : '' }}>Khusus Anggota Ekstrakurikuler</option>
                             <option value="grade_x" {{ $election->voter_scope === 'grade_x' ? 'selected' : '' }}>Khusus Kelas X</option>
@@ -1059,7 +1074,8 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
-                        <input type="checkbox" name="include_ptk" value="1" {{ $election->include_ptk ? 'checked' : '' }} class="mt-0.5 rounded text-indigo-600">
+                        <input type="hidden" name="include_ptk" value="0">
+                        <input type="checkbox" name="include_ptk" value="1" x-model="includePtk" @change="onIncludePtkChange($event.target.checked)" {{ $election->includesPtk() ? 'checked' : '' }} class="mt-0.5 rounded text-indigo-600">
                         <div>
                             <div class="text-xs font-bold text-slate-800 dark:text-white">Libatkan Kepsek, Guru &amp; TU</div>
                             <div class="text-[10.5px] text-slate-500">Kepala sekolah, guru, dan staf TU masuk DPT &amp; berhak memilih.</div>
