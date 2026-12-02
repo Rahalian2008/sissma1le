@@ -1102,12 +1102,155 @@ test('panitia can manage additional voters (DPTb) with rule guards and voters ca
     $this->actingAs($admin)
         ->get(route('elections.print_dpt', $election))
         ->assertOk()
-        ->assertSee('DAFTAR PEMILIH TAMBAHAN (DPTb)')
+        ->assertSee('DAFTAR HADIR PEMILIH TAMBAHAN (DPTb')
         ->assertSee('H. Ketua Komite Sekolah')
-        ->assertSee('Siswa Pindahan Baru');
+        ->assertSee('Siswa Pindahan Baru')
+        ->assertSee('Hadir / Terverifikasi');
 
     $this->actingAs($admin)
         ->get(route('elections.print_minutes', $election))
         ->assertOk()
         ->assertSee('DPTb');
+});
+
+test('berita acara puts wakasek kesiswaan from master data in center with candidate and witness signatures', function () {
+    $admin = User::factory()->create(['role' => 'admin', 'roles' => ['admin']]);
+
+    $wakasekUser = User::factory()->create([
+        'name' => 'Dra. Wakasek Master Data',
+        'nip' => '197503102006042001',
+        'role' => 'wakasek_kesiswaan',
+        'roles' => ['wakasek_kesiswaan', 'guru'],
+    ]);
+
+    Teacher::create([
+        'user_id' => $wakasekUser->id,
+        'nip' => '197503102006042001',
+        'name' => 'Wakasek Master Data',
+        'title_prefix' => 'Dra.',
+        'title_suffix' => 'M.Pd.',
+        'employment_type' => 'Guru',
+        'position' => 'Wakil Kepala Sekolah Bidang Kesiswaan',
+        'title' => 'Wakasek Bid. Kesiswaan',
+        'gender' => 'P',
+        'is_active' => true,
+    ]);
+
+    $election = Election::create([
+        'title' => 'Pemilihan Ketua OSIS 2026/2027',
+        'slug' => 'pemilihan-ketua-osis-2627',
+        'category' => Election::CATEGORY_OSIS,
+        'period_label' => '2026/2027',
+        'status' => Election::STATUS_ACTIVE,
+        'voter_scope' => Election::SCOPE_ALL_SCHOOL,
+        'include_ptk' => true,
+        'allow_public_quick_count' => true,
+        'enable_booth_mode' => true,
+        'created_by' => $admin->id,
+    ]);
+
+    ElectionCandidate::create([
+        'election_id' => $election->id,
+        'candidate_number' => 1,
+        'primary_name' => 'Calon Ketua Satu',
+        'primary_class' => 'X Merdeka 7',
+        'secondary_name' => 'Calon Wakil Satu',
+        'secondary_class' => 'X Merdeka 1',
+    ]);
+
+    $res = $this->actingAs($admin)
+        ->get(route('elections.print_minutes', $election))
+        ->assertOk()
+        ->assertSee('Dra. Wakasek Master Data, M.Pd.')
+        ->assertSee('197503102006042001')
+        ->assertSee('Pernyataan Persetujuan &amp; Tanda Tangan Kandidat / Pasangan Calon', false)
+        ->assertSee('Pengesahan Saksi-Saksi Pemungutan &amp; Penghitungan Suara', false)
+        ->assertSee('Saksi Paslon No. Urut 01')
+        ->assertSee('Calon Ketua Satu');
+
+    // Verify Wakasek Bidang Kesiswaan sits between Kepala Sekolah (left) and Ketua Panitia (right)
+    $html = $res->getContent();
+    $posSignTable = strpos($html, '<table class="sign-table">');
+    $posKepsek = strpos($html, 'Mengesahkan,', $posSignTable);
+    $posWakasek = strpos($html, '<strong>Wakasek Bidang Kesiswaan</strong>', $posSignTable);
+    $posPanitia = strpos($html, '<strong>Ketua Panitia Pemilihan / MPK</strong>', $posSignTable);
+    expect($posSignTable)->not->toBeFalse()
+        ->and($posKepsek)->not->toBeFalse()
+        ->and($posWakasek)->toBeGreaterThan($posKepsek)
+        ->and($posPanitia)->toBeGreaterThan($posWakasek);
+});
+
+test('attendance register automatically marks logged-in voters as hadir terverifikasi and monitor renders photo slots', function () {
+    $admin = User::factory()->create(['role' => 'admin', 'roles' => ['admin']]);
+    $class = SchoolClass::create(['name' => 'X-7', 'grade' => 'X', 'major' => 'Umum']);
+
+    $studentUser = User::factory()->create(['role' => 'siswa', 'roles' => ['siswa']]);
+    $student = Student::create([
+        'user_id' => $studentUser->id,
+        'nis' => '2526991',
+        'nisn' => '0099112233',
+        'name' => 'Siswa Login Hadir',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'current_rombel' => 'X-7',
+        'current_class_level' => 'X',
+        'is_active' => true,
+    ]);
+
+    $ptkUser = User::factory()->create(['role' => 'guru', 'roles' => ['guru'], 'nip' => '198905052019031009']);
+    Teacher::create([
+        'user_id' => $ptkUser->id,
+        'nip' => '198905052019031009',
+        'name' => 'Guru Login Hadir',
+        'employment_type' => 'Guru',
+        'position' => 'Guru Kimia',
+        'gender' => 'L',
+        'is_active' => true,
+    ]);
+
+    $election = Election::create([
+        'title' => 'Pemilihan OSIS Foto Monitor',
+        'slug' => 'pemilihan-osis-foto-monitor',
+        'category' => Election::CATEGORY_OSIS,
+        'period_label' => '2026/2027',
+        'status' => Election::STATUS_ACTIVE,
+        'voter_scope' => Election::SCOPE_ALL_SCHOOL,
+        'include_ptk' => true,
+        'allow_public_quick_count' => true,
+        'enable_booth_mode' => true,
+        'created_by' => $admin->id,
+    ]);
+
+    $candidate = ElectionCandidate::create([
+        'election_id' => $election->id,
+        'candidate_number' => 1,
+        'primary_student_id' => $student->id,
+        'primary_name' => 'Kandidat Berfoto',
+        'primary_class' => 'X-7',
+        'secondary_name' => 'Wakil Berfoto',
+        'secondary_class' => 'X-1',
+    ]);
+
+    $this->actingAs($studentUser)->post(route('elections.vote', $election), ['candidate_id' => $candidate->id])->assertRedirect();
+    $this->actingAs($ptkUser)->post(route('elections.vote', $election), ['candidate_id' => $candidate->id])->assertRedirect();
+
+    $this->actingAs($admin)
+        ->get(route('elections.show', ['election' => $election, 'tab' => 'dpt']))
+        ->assertOk()
+        ->assertSee('Hadir / Terverifikasi')
+        ->assertSee('Daftar Hadir Kepala Sekolah, Guru &amp; Staf TU', false);
+
+    $this->actingAs($admin)
+        ->get(route('elections.print_dpt', $election))
+        ->assertOk()
+        ->assertSee('Hadir / Terverifikasi')
+        ->assertSee('DAFTAR HADIR PEMILIH TAMBAHAN (DPTb')
+        ->assertSee('Siswa Login Hadir')
+        ->assertSee('Guru Login Hadir');
+
+    $this->get(route('public.elections.monitor', $election))
+        ->assertOk()
+        ->assertSee('monitor-photo-frame')
+        ->assertSee('Foto Paslon')
+        ->assertSee('Kandidat Berfoto');
 });

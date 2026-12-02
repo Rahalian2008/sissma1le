@@ -66,14 +66,21 @@
         @endif
 
         <div class="title-block">
-            <h2>DAFTAR PEMILIH TETAP (DPT) &amp; DAFTAR HADIR</h2>
+            <h2>DAFTAR HADIR &amp; DAFTAR PEMILIH TETAP (DPT / DPTb)</h2>
             <div style="font-weight:bold;margin-top:2px;">{{ strtoupper($election->title) }}</div>
             <div style="font-size:9pt;">
                 Filter Kelas: <strong>{{ $selectedClass ? $selectedClass->name : 'Semua Kelas' }}</strong> &bull;
-                DPT Siswa: <strong>{{ $students->count() }} Siswa</strong>@if(isset($additionalVoters) && $additionalVoters->isNotEmpty()) &bull; DPTb Tambahan: <strong>{{ $additionalVoters->count() }} Pemilih</strong>@endif &bull;
+                DPT Siswa: <strong>{{ $students->count() }} Siswa</strong>@if(isset($ptkTeachers) && $ptkTeachers->isNotEmpty()) &bull; DPT GTK: <strong>{{ $ptkTeachers->count() }} Orang</strong>@endif &bull; DPTb Tambahan: <strong>{{ $additionalVoters->count() }} Pemilih</strong> &bull;
                 Dicetak: {{ $nowJakarta->translatedFormat('d F Y H:i') }} WIB
             </div>
+            <div style="font-size:8.5pt;color:#334155;margin-top:2px;">
+                <em>Status Kehadiran otomatis tercatat sebagai <strong>Hadir / Terverifikasi</strong> apabila pemilih telah login / masuk bilik suara dan memberikan pilihan secara sah.</em>
+            </div>
         </div>
+
+        @if(! $selectedClass)
+            <div style="font-weight:bold; margin:8px 0 4px;">A. DAFTAR HADIR PESERTA DIDIK (DPT SISWA):</div>
+        @endif
 
         <table class="dpt-table">
             <thead>
@@ -83,13 +90,16 @@
                     <th style="width:90px;">NIS / NISN</th>
                     <th style="width:32px;">L/P</th>
                     <th style="width:95px;">Kelas</th>
-                    <th style="width:120px;">Status Partisipasi</th>
-                    <th style="width:110px;">Kode Bukti / Paraf</th>
+                    <th style="width:135px;">Status Kehadiran</th>
+                    <th style="width:130px;">Waktu &amp; Bukti / Paraf</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($students as $idx => $s)
-                    @php $part = $participations->get($s->id); @endphp
+                    @php
+                        $part = $participations->get($s->id)
+                            ?? (isset($participationsByUser) && $s->user_id ? $participationsByUser->get($s->user_id) : null);
+                    @endphp
                     <tr>
                         <td class="text-center">{{ $idx + 1 }}</td>
                         <td><strong>{{ $s->name }}</strong></td>
@@ -97,61 +107,128 @@
                         <td class="text-center">{{ $s->gender }}</td>
                         <td class="text-center">{{ $s->schoolClass?->name ?? $s->current_rombel ?? '-' }}</td>
                         <td class="text-center">
-                            {{ $part ? 'Sudah Memilih' : 'Belum Memilih' }}
+                            @if($part)
+                                <strong>✓ Hadir / Terverifikasi</strong><br>
+                                <span style="font-size:7.5pt;color:#475569;">{{ $part->method_label }}</span>
+                            @else
+                                Belum Hadir
+                            @endif
                         </td>
                         <td class="text-center" style="font-family:monospace;font-size:8pt;">
-                            {{ $part ? $part->receipt_code : ($idx + 1).'. ................' }}
+                            @if($part)
+                                {{ $part->voted_at->timezone('Asia/Jakarta')->format('d/m H:i') }}<br>{{ $part->receipt_code }}
+                            @else
+                                {{ ($idx + 1).'. ................' }}
+                            @endif
                         </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="text-center">Tidak ada data pemilih.</td>
+                        <td colspan="7" class="text-center">Tidak ada data pemilih siswa.</td>
                     </tr>
                 @endforelse
             </tbody>
         </table>
 
-        @if(isset($additionalVoters) && $additionalVoters->isNotEmpty())
-            <div class="title-block" style="margin-top:20px;">
-                <h2 style="font-size:11.5pt;">DAFTAR PEMILIH TAMBAHAN (DPTb) — SISWA / GURU / TU / PIHAK LUAR</h2>
-                <div style="font-size:8.5pt;">Total DPTb Terdaftar: <strong>{{ $additionalVoters->count() }} Pemilih</strong></div>
-            </div>
-
+        @php $nextSecLetter = 'B'; @endphp
+        @if(isset($ptkTeachers) && $ptkTeachers->isNotEmpty())
+            <div style="font-weight:bold; margin:18px 0 4px;">{{ $nextSecLetter }}. DAFTAR HADIR KEPALA SEKOLAH, GURU &amp; STAF TU (DPT GTK):</div>
+            @php $nextSecLetter = 'C'; @endphp
             <table class="dpt-table">
                 <thead>
                     <tr>
-                        <th style="width:28px;">No</th>
+                        <th style="width:32px;">No</th>
                         <th>Nama Lengkap</th>
-                        <th style="width:105px;">Kategori DPTb</th>
-                        <th style="width:95px;">No. Identitas</th>
-                        <th style="width:32px;">L/P</th>
-                        <th>Unit / Asal &amp; Dasar Hak Pilih</th>
-                        <th style="width:100px;">Status Partisipasi</th>
-                        <th style="width:105px;">Kode Bukti / Tiket</th>
+                        <th style="width:110px;">NIP</th>
+                        <th style="width:140px;">Jabatan / Unsur</th>
+                        <th style="width:135px;">Status Kehadiran</th>
+                        <th style="width:130px;">Waktu &amp; Bukti / Paraf</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach($additionalVoters as $addIdx => $add)
-                        @php $addPart = $add->participation; @endphp
+                    @foreach($ptkTeachers as $tIdx => $t)
+                        @php
+                            $tPart = $ptkParticipationsByTeacher->get($t->id)
+                                ?? ($t->user_id ? $ptkParticipationsByUser->get($t->user_id) : null);
+                        @endphp
                         <tr>
-                            <td class="text-center">{{ $addIdx + 1 }}</td>
-                            <td><strong>{{ $add->full_name }}</strong></td>
-                            <td class="text-center">{{ $add->category_label }}</td>
-                            <td class="text-center" style="font-family:monospace;">{{ $add->identity_number }}</td>
-                            <td class="text-center">{{ $add->gender }}</td>
-                            <td>
-                                <strong>{{ $add->unit_or_origin }}</strong><br>
-                                <span style="font-size:8pt;color:#475569;">{{ $add->reason }}</span>
+                            <td class="text-center">{{ $tIdx + 1 }}</td>
+                            <td><strong>{{ $t->formatted_name ?: $t->name }}</strong></td>
+                            <td class="text-center" style="font-family:monospace;">{{ $t->nip ?: '-' }}</td>
+                            <td>{{ $t->position ?: ($t->employment_type ?: 'GTK') }}</td>
+                            <td class="text-center">
+                                @if($tPart)
+                                    <strong>✓ Hadir / Terverifikasi</strong><br>
+                                    <span style="font-size:7.5pt;color:#475569;">{{ $tPart->method_label }}</span>
+                                @else
+                                    Belum Hadir
+                                @endif
                             </td>
-                            <td class="text-center">{{ $addPart ? 'Sudah Memilih' : 'Belum Memilih' }}</td>
                             <td class="text-center" style="font-family:monospace;font-size:8pt;">
-                                {{ $addPart ? $addPart->receipt_code : $add->voter_code }}
+                                @if($tPart)
+                                    {{ $tPart->voted_at->timezone('Asia/Jakarta')->format('d/m H:i') }}<br>{{ $tPart->receipt_code }}
+                                @else
+                                    {{ ($tIdx + 1).'. ................' }}
+                                @endif
                             </td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
         @endif
+
+        <div style="font-weight:bold; margin:18px 0 4px;">{{ $nextSecLetter }}. DAFTAR HADIR PEMILIH TAMBAHAN (DPTb — SISWA / GURU / TU / PIHAK LUAR):</div>
+        <div style="font-size:8.5pt; margin-bottom:4px;">Total Pemilih Tambahan (DPTb) Terdaftar: <strong>{{ $additionalVoters->count() }} Pemilih</strong></div>
+
+        <table class="dpt-table">
+            <thead>
+                <tr>
+                    <th style="width:28px;">No</th>
+                    <th>Nama Lengkap</th>
+                    <th style="width:105px;">Kategori DPTb</th>
+                    <th style="width:95px;">No. Identitas</th>
+                    <th style="width:32px;">L/P</th>
+                    <th>Unit / Asal &amp; Dasar Hak Pilih</th>
+                    <th style="width:130px;">Status Kehadiran</th>
+                    <th style="width:125px;">Waktu &amp; Bukti / Paraf</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($additionalVoters as $addIdx => $add)
+                    @php $addPart = $add->participation; @endphp
+                    <tr>
+                        <td class="text-center">{{ $addIdx + 1 }}</td>
+                        <td><strong>{{ $add->full_name }}</strong></td>
+                        <td class="text-center">{{ $add->category_label }}</td>
+                        <td class="text-center" style="font-family:monospace;">{{ $add->identity_number }}</td>
+                        <td class="text-center">{{ $add->gender }}</td>
+                        <td>
+                            <strong>{{ $add->unit_or_origin }}</strong><br>
+                            <span style="font-size:8pt;color:#475569;">{{ $add->reason }}</span>
+                        </td>
+                        <td class="text-center">
+                            @if($addPart)
+                                <strong>✓ Hadir / Terverifikasi</strong><br>
+                                <span style="font-size:7.5pt;color:#475569;">{{ $addPart->method_label }}</span>
+                            @else
+                                Belum Hadir
+                            @endif
+                        </td>
+                        <td class="text-center" style="font-family:monospace;font-size:8pt;">
+                            @if($addPart)
+                                {{ $addPart->voted_at->timezone('Asia/Jakarta')->format('d/m H:i') }}<br>{{ $addPart->receipt_code }}
+                            @else
+                                Tiket: {{ $add->voter_code }}<br>.... ..............
+                            @endif
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="8" class="text-center">Belum ada pemilih tambahan (DPTb) yang didaftarkan pada agenda pemilihan ini.</td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
     </div>
 </body>
 </html>

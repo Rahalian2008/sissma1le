@@ -146,20 +146,56 @@ class Teacher extends Model
     }
 
     /**
-     * @return array{name: string, nip: string, user: ?User}
+     * Ambil data Wakasek Bidang Kesiswaan langsung dari Master Data Guru & TU (beserta relasi akun bila ada).
+     *
+     * @return array{name: string, nip: string, position: string, user: ?User, teacher: ?self}
      */
     public static function getWakasekKesiswaan(): array
     {
-        $user = User::where('role', 'wakasek_kesiswaan')
-            ->orWhereJsonContains('roles', 'wakasek_kesiswaan')
-            ->orWhere('role', 'kesiswaan')
-            ->orWhereJsonContains('roles', 'kesiswaan')
+        $teacher = self::with('user')
+            ->where('is_active', true)
+            ->where(function ($q) {
+                $q->where(function ($sub) {
+                    $sub->where('position', 'like', '%Wakasek%Kesiswaan%')
+                        ->orWhere('position', 'like', '%Wakil Kepala%Kesiswaan%');
+                })
+                    ->orWhere(function ($sub) {
+                        $sub->where('title', 'like', '%Wakasek%Kesiswaan%')
+                            ->orWhere('title', 'like', '%Wakil Kepala%Kesiswaan%');
+                    })
+                    ->orWhere(function ($sub) {
+                        $sub->where('additional_tasks', 'like', '%Wakasek%Kesiswaan%')
+                            ->orWhere('additional_tasks', 'like', '%Wakil Kepala%Kesiswaan%');
+                    });
+            })
+            ->orderByRaw("CASE WHEN position LIKE '%Wakil Kepala%Kesiswaan%' OR position LIKE '%Wakasek%Kesiswaan%' THEN 0 ELSE 1 END")
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
             ->first();
 
+        $user = $teacher?->user;
+        if (! $user) {
+            $user = User::where('role', 'wakasek_kesiswaan')
+                ->orWhereJsonContains('roles', 'wakasek_kesiswaan')
+                ->orWhere('role', 'kesiswaan')
+                ->orWhereJsonContains('roles', 'kesiswaan')
+                ->first();
+
+            if (! $teacher && $user) {
+                $teacher = $user->teacher ?: ($user->nip ? self::where('nip', trim((string) $user->nip))->first() : null);
+            }
+        }
+
+        $name = $teacher?->formatted_name ?: ($teacher?->name ?: ($user?->name ?? 'Winda Dwi Atyani, S.Pd., M.Pd.'));
+        $nip = $teacher?->nip ?: ($user?->nip ?: ($user?->username ?? '197911162008012007'));
+        $position = $teacher?->position ?: ($teacher?->title ?: 'Wakasek Bidang Kesiswaan');
+
         return [
-            'name' => $user?->name ?? 'Winda Dwi Atyani, S.Pd., M.Pd.',
-            'nip' => $user?->nip ?? ($user?->username ?? ($user?->teacher?->nip ?? '197911162008012007')),
+            'name' => $name,
+            'nip' => $nip,
+            'position' => $position,
             'user' => $user,
+            'teacher' => $teacher,
         ];
     }
 

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class ElectionCandidate extends Model
 {
@@ -58,23 +59,60 @@ class ElectionCandidate extends Model
 
     public function getPhotoUrlAttribute(): ?string
     {
-        if (empty($this->photo_path)) {
-            return null;
+        if (! empty($this->photo_path)) {
+            $cleanPath = ltrim((string) $this->photo_path, '/');
+            if (str_starts_with($cleanPath, 'http://') || str_starts_with($cleanPath, 'https://')) {
+                return $cleanPath;
+            }
+
+            if (str_starts_with($cleanPath, 'elections/candidates/')) {
+                $basename = basename($cleanPath);
+                if (Storage::disk('public')->exists($cleanPath)
+                    || file_exists(storage_path('app/public/'.$cleanPath))
+                    || file_exists(public_path('storage/'.$cleanPath))) {
+                    return route('elections.candidate_photo', $basename);
+                }
+            }
+
+            if (Storage::disk('public')->exists($cleanPath) || file_exists(public_path('storage/'.$cleanPath))) {
+                return asset('storage/'.$cleanPath);
+            }
+
+            if (file_exists(public_path($cleanPath))) {
+                return asset($cleanPath);
+            }
         }
 
-        if (str_starts_with($this->photo_path, 'http://') || str_starts_with($this->photo_path, 'https://')) {
-            return $this->photo_path;
-        }
-
-        if (Storage::disk('public')->exists($this->photo_path) || file_exists(public_path('storage/'.ltrim($this->photo_path, '/')))) {
-            return asset('storage/'.ltrim($this->photo_path, '/'));
-        }
-
-        if (file_exists(public_path(ltrim($this->photo_path, '/')))) {
-            return asset(ltrim($this->photo_path, '/'));
+        // Fallback otomatis ke foto siswa bila kandidat ditautkan dari master data siswa & memiliki foto
+        $student = $this->primaryStudent;
+        if ($student) {
+            foreach ([$student->face_photo_path ?? null, $student->photo ?? null] as $studentPath) {
+                if (empty($studentPath)) {
+                    continue;
+                }
+                $cleanStudentPath = ltrim((string) $studentPath, '/');
+                if (str_starts_with($cleanStudentPath, 'http://') || str_starts_with($cleanStudentPath, 'https://')) {
+                    return $cleanStudentPath;
+                }
+                if (Storage::disk('public')->exists($cleanStudentPath) || file_exists(public_path('storage/'.$cleanStudentPath))) {
+                    return asset('storage/'.$cleanStudentPath);
+                }
+                if (file_exists(public_path($cleanStudentPath))) {
+                    return asset($cleanStudentPath);
+                }
+            }
         }
 
         return null;
+    }
+
+    public function getInitialsAttribute(): string
+    {
+        $words = collect(explode(' ', trim((string) $this->primary_name)))->filter();
+
+        return $words->take(2)
+            ->map(fn (string $word) => Str::upper(Str::substr($word, 0, 1)))
+            ->implode('') ?: $this->formatted_number;
     }
 
     public function getDisplayNameAttribute(): string

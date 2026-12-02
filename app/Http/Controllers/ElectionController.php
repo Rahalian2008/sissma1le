@@ -324,7 +324,11 @@ class ElectionController extends Controller
         $extraMemberIds = [];
         $extracurricularsForSettings = collect();
         $dptStudents = null;
-        $dptParticipations = [];
+        $dptParticipations = collect();
+        $dptParticipationsByUser = collect();
+        $dptTeachers = collect();
+        $ptkParticipationsByTeacher = collect();
+        $ptkParticipationsByUser = collect();
         $additionalVoters = collect();
         $classes = collect();
         $dptSearch = trim((string) $request->query('dpt_search', ''));
@@ -368,17 +372,42 @@ class ElectionController extends Controller
             }
 
             if ($dptStatusFilter === 'voted') {
-                $dptQuery->whereIn('id', ElectionParticipation::where('election_id', $election->id)->select('student_id'));
+                $dptQuery->whereIn('id', ElectionParticipation::where('election_id', $election->id)->whereNotNull('student_id')->select('student_id'));
             } elseif ($dptStatusFilter === 'not_voted') {
-                $dptQuery->whereNotIn('id', ElectionParticipation::where('election_id', $election->id)->select('student_id'));
+                $dptQuery->whereNotIn('id', ElectionParticipation::where('election_id', $election->id)->whereNotNull('student_id')->select('student_id'));
             }
 
             $dptStudents = $dptQuery->orderBy('class_id')->orderBy('name')->paginate(25)->withQueryString();
 
-            $dptParticipations = ElectionParticipation::where('election_id', $election->id)
-                ->whereIn('student_id', $dptStudents->pluck('id'))
-                ->get()
-                ->keyBy('student_id');
+            $studentParticipations = ElectionParticipation::where('election_id', $election->id)
+                ->where('voter_type', 'student')
+                ->get();
+            $dptParticipations = $studentParticipations->whereNotNull('student_id')->keyBy('student_id');
+            $dptParticipationsByUser = $studentParticipations->whereNotNull('user_id')->keyBy('user_id');
+
+            if ($election->includesPtk()) {
+                $ptkParts = ElectionParticipation::where('election_id', $election->id)
+                    ->where('voter_type', 'ptk')
+                    ->get();
+                $ptkParticipationsByTeacher = $ptkParts->whereNotNull('teacher_id')->keyBy('teacher_id');
+                $ptkParticipationsByUser = $ptkParts->whereNotNull('user_id')->keyBy('user_id');
+
+                $ptkQuery = $this->electionService->eligiblePtkQuery()->with('user:id,name,nip');
+                if ($dptSearch !== '') {
+                    $ptkQuery->where(function ($q) use ($dptSearch) {
+                        $q->where('name', 'like', "%{$dptSearch}%")
+                            ->orWhere('nip', 'like', "%{$dptSearch}%")
+                            ->orWhere('position', 'like', "%{$dptSearch}%");
+                    });
+                }
+
+                $dptTeachers = $ptkQuery->orderBy('employment_type')->orderBy('name')->get();
+                if ($dptStatusFilter === 'voted') {
+                    $dptTeachers = $dptTeachers->filter(fn (Teacher $t) => $ptkParticipationsByTeacher->has($t->id) || ($t->user_id && $ptkParticipationsByUser->has($t->user_id)))->values();
+                } elseif ($dptStatusFilter === 'not_voted') {
+                    $dptTeachers = $dptTeachers->filter(fn (Teacher $t) => ! $ptkParticipationsByTeacher->has($t->id) && ! ($t->user_id && $ptkParticipationsByUser->has($t->user_id)))->values();
+                }
+            }
 
             $additionalVoters = $election->additionalVoters()
                 ->with(['participation', 'registrar:id,name'])
@@ -402,6 +431,10 @@ class ElectionController extends Controller
             'extracurricularsForSettings',
             'dptStudents',
             'dptParticipations',
+            'dptParticipationsByUser',
+            'dptTeachers',
+            'ptkParticipationsByTeacher',
+            'ptkParticipationsByUser',
             'additionalVoters',
             'classes',
             'dptSearch',
@@ -1157,8 +1190,10 @@ class ElectionController extends Controller
         $election->load(['extracurricular.teacher', 'winnerCandidate', 'candidates' => fn ($q) => $q->orderBy('candidate_number')]);
         $analytics = $this->electionService->getAnalytics($election);
         $school = SchoolIdentity::current();
+        $headmaster = Teacher::getHeadmaster();
+        $wakasekKesiswaan = Teacher::getWakasekKesiswaan();
 
-        return view('elections.print_minutes', compact('election', 'analytics', 'school'));
+        return view('elections.print_minutes', compact('election', 'analytics', 'school', 'headmaster', 'wakasekKesiswaan'));
     }
 
     /**
@@ -1181,9 +1216,28 @@ class ElectionController extends Controller
         }
 
         $students = $dptQuery->orderBy('class_id')->orderBy('name')->get();
-        $participations = ElectionParticipation::where('election_id', $election->id)
-            ->get()
-            ->keyBy('student_id');
+        $studentParts = ElectionParticipation::where('election_id', $election->id)
+            ->where('voter_type', 'student')
+            ->get();
+        $participations = $studentParts->whereNotNull('student_id')->keyBy('student_id');
+        $participationsByUser = $studentParts->whereNotNull('user_id')->keyBy('user_id');
+
+        $ptkTeachers = collect();
+        $ptkParticipationsByTeacher = collect();
+        $ptkParticipationsByUser = collect();
+        if ($election->includesPtk() && ! $selectedClass) {
+            $ptkTeachers = $this->electionService->eligiblePtkQuery()
+                ->with('user:id,name,nip')
+                ->orderBy('employment_type')
+                ->orderBy('name')
+                ->get();
+            $ptkParts = ElectionParticipation::where('election_id', $election->id)
+                ->where('voter_type', 'ptk')
+                ->get();
+            $ptkParticipationsByTeacher = $ptkParts->whereNotNull('teacher_id')->keyBy('teacher_id');
+            $ptkParticipationsByUser = $ptkParts->whereNotNull('user_id')->keyBy('user_id');
+        }
+
         $additionalVoters = $election->additionalVoters()
             ->with('participation')
             ->where('is_active', true)
@@ -1192,7 +1246,18 @@ class ElectionController extends Controller
             ->get();
         $school = SchoolIdentity::current();
 
-        return view('elections.print_dpt', compact('election', 'students', 'participations', 'additionalVoters', 'selectedClass', 'school'));
+        return view('elections.print_dpt', compact(
+            'election',
+            'students',
+            'participations',
+            'participationsByUser',
+            'ptkTeachers',
+            'ptkParticipationsByTeacher',
+            'ptkParticipationsByUser',
+            'additionalVoters',
+            'selectedClass',
+            'school'
+        ));
     }
 
     /**

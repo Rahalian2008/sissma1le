@@ -882,7 +882,7 @@ class ElectionService
             ->groupBy('candidate_id')
             ->pluck('total', 'candidate_id');
 
-        $candidates = $election->candidates()->orderBy('candidate_number')->get();
+        $candidates = $election->candidates()->with(['primaryStudent', 'secondaryStudent'])->orderBy('candidate_number')->get();
         $maxVotes = $candidates->max(fn (ElectionCandidate $c) => (int) ($voteCountsByCandidate[$c->id] ?? 0)) ?? 0;
         $topLeadersCount = $maxVotes > 0
             ? $candidates->filter(fn (ElectionCandidate $c) => (int) ($voteCountsByCandidate[$c->id] ?? 0) === $maxVotes)->count()
@@ -902,6 +902,7 @@ class ElectionService
                 'secondary_name' => $candidate->secondary_name,
                 'secondary_class' => $candidate->secondary_class,
                 'display_name' => $candidate->display_name,
+                'initials' => $candidate->initials,
                 'photo_url' => $candidate->photo_url,
                 'tagline' => $candidate->tagline,
                 'votes' => $count,

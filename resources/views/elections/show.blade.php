@@ -509,6 +509,10 @@
                                              :class="cand.is_sole_leader ? 'bg-amber-400 text-slate-950 shadow-sm' : 'bg-indigo-600 text-white'">
                                             <span x-text="cand.formatted_number"></span>
                                         </div>
+                                        <template x-if="cand.photo_url">
+                                            <img :src="cand.photo_url" :alt="cand.display_name"
+                                                 class="w-10 h-10 rounded-xl object-cover object-top border border-slate-200 dark:border-slate-700 shrink-0 shadow-xs">
+                                        </template>
                                         <div class="min-w-0">
                                             <div class="flex items-center gap-2 flex-wrap">
                                                 <span class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white truncate" x-text="cand.display_name"></span>
@@ -891,21 +895,54 @@
         <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs space-y-4">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div>
-                    <h3 class="text-base font-black text-slate-900 dark:text-white">Daftar Pemilih Tetap (DPT) &amp; Status Partisipasi</h3>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Hanya menampilkan daftar hadir (sudah/belum memilih), pilihan kandidat setiap pemilih dijamin 100% rahasia. Total DPT aktif: <strong class="text-indigo-600 dark:text-indigo-400">{{ number_format($analytics['dpt_count']) }} Pemilih</strong>@if(($analytics['additional_dpt_count'] ?? 0) > 0) (termasuk {{ number_format($analytics['additional_dpt_count']) }} DPTb)@endif.</p>
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">Daftar Hadir Otomatis &amp; DPT Pemilih</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Status kehadiran otomatis tercatat sebagai <strong>Hadir / Terverifikasi</strong> begitu pemilih login dan memberikan pilihan (maupun lewat Bilik Suara). Total DPT aktif: <strong class="text-indigo-600 dark:text-indigo-400">{{ number_format($analytics['dpt_count']) }} Pemilih</strong>@if(($analytics['additional_dpt_count'] ?? 0) > 0) (termasuk {{ number_format($analytics['additional_dpt_count']) }} DPTb)@endif.</p>
                 </div>
 
                 <a href="{{ route('elections.print_dpt', ['election' => $election, 'class_id' => $dptClassId]) }}" target="_blank"
                    class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs self-start lg:self-center flex items-center gap-1.5">
                     <span>🖨️</span>
-                    <span>Cetak DPT / Daftar Hadir</span>
+                    <span>Cetak Daftar Hadir (DPT &amp; DPTb)</span>
                 </a>
+            </div>
+
+            <!-- Ringkasan Kehadiran Otomatis -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div class="rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-900/60 p-3 flex items-center justify-between">
+                    <div>
+                        <div class="text-[10.5px] font-bold uppercase text-indigo-700 dark:text-indigo-300">Kehadiran Siswa</div>
+                        <div class="text-slate-500 dark:text-slate-400">Otomatis dari log suara masuk</div>
+                    </div>
+                    <div class="text-base font-black text-indigo-700 dark:text-indigo-300 tabular-nums">
+                        {{ number_format($analytics['student_voted_count'] ?? 0) }} / {{ number_format($analytics['student_dpt_count'] ?? 0) }}
+                    </div>
+                </div>
+                @if($election->includesPtk())
+                    <div class="rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/60 p-3 flex items-center justify-between">
+                        <div>
+                            <div class="text-[10.5px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Kehadiran Kepsek, Guru &amp; TU</div>
+                            <div class="text-slate-500 dark:text-slate-400">Terverifikasi akun / NIP</div>
+                        </div>
+                        <div class="text-base font-black text-emerald-700 dark:text-emerald-300 tabular-nums">
+                            {{ number_format($analytics['ptk_voted_count'] ?? 0) }} / {{ number_format($analytics['ptk_dpt_count'] ?? 0) }}
+                        </div>
+                    </div>
+                @endif
+                <div class="rounded-2xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200/80 dark:border-teal-900/60 p-3 flex items-center justify-between">
+                    <div>
+                        <div class="text-[10.5px] font-bold uppercase text-teal-700 dark:text-teal-300">Kehadiran Pemilih Tambahan (DPTb)</div>
+                        <div class="text-slate-500 dark:text-slate-400">Siswa, GTK &amp; Pihak Luar</div>
+                    </div>
+                    <div class="text-base font-black text-teal-700 dark:text-teal-300 tabular-nums">
+                        {{ number_format($analytics['additional_voted_count'] ?? 0) }} / {{ number_format($analytics['additional_dpt_count'] ?? 0) }}
+                    </div>
+                </div>
             </div>
 
             <!-- Filter Form -->
             <form method="GET" action="{{ route('elections.show', $election) }}" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <input type="hidden" name="tab" value="dpt">
-                <input type="text" name="dpt_search" value="{{ $dptSearch }}" placeholder="Cari nama / NISN siswa..."
+                <input type="text" name="dpt_search" value="{{ $dptSearch }}" placeholder="Cari nama / NISN siswa / GTK..."
                        class="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
 
                 <select name="dpt_class_id" class="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-white">
@@ -916,9 +953,9 @@
                 </select>
 
                 <select name="dpt_status" class="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-white">
-                    <option value="all" {{ $dptStatusFilter === 'all' ? 'selected' : '' }}>Semua Status</option>
-                    <option value="voted" {{ $dptStatusFilter === 'voted' ? 'selected' : '' }}>✓ Sudah Memilih</option>
-                    <option value="not_voted" {{ $dptStatusFilter === 'not_voted' ? 'selected' : '' }}>⏳ Belum Memilih</option>
+                    <option value="all" {{ $dptStatusFilter === 'all' ? 'selected' : '' }}>Semua Status Kehadiran</option>
+                    <option value="voted" {{ $dptStatusFilter === 'voted' ? 'selected' : '' }}>✓ Hadir / Terverifikasi</option>
+                    <option value="not_voted" {{ $dptStatusFilter === 'not_voted' ? 'selected' : '' }}>⏳ Belum Hadir</option>
                 </select>
 
                 <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs cursor-pointer">
@@ -935,13 +972,16 @@
                             <th class="py-3 px-3">Nama Siswa</th>
                             <th class="py-3 px-3">NIS / NISN</th>
                             <th class="py-3 px-3">Kelas</th>
-                            <th class="py-3 px-3">Status Hak Pilih</th>
-                            <th class="py-3 px-3">Waktu &amp; Bukti</th>
+                            <th class="py-3 px-3">Status Kehadiran (Otomatis)</th>
+                            <th class="py-3 px-3">Waktu &amp; Bukti Verifikasi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                         @forelse($dptStudents as $idx => $voter)
-                            @php $part = $dptParticipations->get($voter->id); @endphp
+                            @php
+                                $part = $dptParticipations->get($voter->id)
+                                    ?? ($voter->user_id ? $dptParticipationsByUser->get($voter->user_id) : null);
+                            @endphp
                             <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                                 <td class="py-2.5 px-3 font-mono text-slate-400">{{ $dptStudents->firstItem() + $idx }}</td>
                                 <td class="py-2.5 px-3 font-bold text-slate-900 dark:text-white">{{ $voter->name }}</td>
@@ -954,17 +994,17 @@
                                 <td class="py-2.5 px-3">
                                     @if($part)
                                         <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold text-[10.5px]">
-                                            ✓ Sudah Memilih ({{ $part->method_label }})
+                                            ✓ Hadir / Terverifikasi ({{ $part->method_label }})
                                         </span>
                                     @else
                                         <span class="px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-bold text-[10.5px]">
-                                            ⏳ Belum Memilih
+                                            ⏳ Belum Hadir
                                         </span>
                                     @endif
                                 </td>
                                 <td class="py-2.5 px-3 font-mono text-[11px] text-slate-500 dark:text-slate-400">
                                     @if($part)
-                                        {{ $part->voted_at->timezone('Asia/Jakarta')->format('d/m H:i') }} &bull; {{ $part->receipt_code }}
+                                        {{ $part->voted_at->timezone('Asia/Jakarta')->format('d/m H:i') }} WIB &bull; {{ $part->receipt_code }}
                                     @else
                                         -
                                     @endif
@@ -983,6 +1023,70 @@
                 <div class="pt-3">{{ $dptStudents->links() }}</div>
             @endif
         </div>
+
+        @if($election->includesPtk() && $dptTeachers->isNotEmpty())
+            <!-- ============================================================ -->
+            <!-- DAFTAR HADIR KEPALA SEKOLAH, GURU & STAF TU (DPT GTK)        -->
+            <!-- ============================================================ -->
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-base font-black text-slate-900 dark:text-white">Daftar Hadir Kepala Sekolah, Guru &amp; Staf TU (DPT GTK)</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Otomatis berstatus <strong>Hadir / Terverifikasi</strong> setelah login dan menyalurkan hak suara.</p>
+                    </div>
+                    <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 self-start sm:self-center">
+                        {{ $analytics['ptk_voted_count'] ?? 0 }} / {{ $analytics['ptk_dpt_count'] ?? 0 }} Hadir
+                    </span>
+                </div>
+
+                <div class="overflow-x-auto max-h-80 overflow-y-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase font-bold sticky top-0">
+                            <tr>
+                                <th class="py-2.5 px-3">No</th>
+                                <th class="py-2.5 px-3">Nama GTK</th>
+                                <th class="py-2.5 px-3">NIP</th>
+                                <th class="py-2.5 px-3">Unsur / Jabatan</th>
+                                <th class="py-2.5 px-3">Status Kehadiran</th>
+                                <th class="py-2.5 px-3">Waktu &amp; Bukti Verifikasi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                            @foreach($dptTeachers as $tIdx => $t)
+                                @php
+                                    $tPart = $ptkParticipationsByTeacher->get($t->id)
+                                        ?? ($t->user_id ? $ptkParticipationsByUser->get($t->user_id) : null);
+                                @endphp
+                                <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                                    <td class="py-2 px-3 font-mono text-slate-400">{{ $tIdx + 1 }}</td>
+                                    <td class="py-2 px-3 font-bold text-slate-900 dark:text-white">{{ $t->formatted_name ?: $t->name }}</td>
+                                    <td class="py-2 px-3 font-mono text-slate-600 dark:text-slate-300">{{ $t->nip ?: '-' }}</td>
+                                    <td class="py-2 px-3 text-slate-600 dark:text-slate-300">{{ $t->position ?: ($t->employment_type ?: 'GTK') }}</td>
+                                    <td class="py-2 px-3">
+                                        @if($tPart)
+                                            <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold text-[10.5px]">
+                                                ✓ Hadir / Terverifikasi ({{ $tPart->method_label }})
+                                            </span>
+                                        @else
+                                            <span class="px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-bold text-[10.5px]">
+                                                ⏳ Belum Hadir
+                                            </span>
+                                        @endif
+                                    </td>
+                                    <td class="py-2 px-3 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                        @if($tPart)
+                                            {{ $tPart->voted_at->timezone('Asia/Jakarta')->format('d/m H:i') }} WIB &bull; {{ $tPart->receipt_code }}
+                                        @else
+                                            -
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
 
         <!-- ============================================================ -->
         <!-- FORMULIR & DAFTAR PEMILIH TAMBAHAN (DPTb) SESUAI ATURAN      -->
@@ -1177,7 +1281,7 @@
                             <th class="py-3 px-3">Nama &amp; Kategori</th>
                             <th class="py-3 px-3">No. Identitas &amp; Kode Bilik</th>
                             <th class="py-3 px-3">Asal / Unit &amp; Dasar Hak Pilih</th>
-                            <th class="py-3 px-3">Status Hak Pilih</th>
+                            <th class="py-3 px-3">Status Kehadiran (Otomatis)</th>
                             <th class="py-3 px-3 text-right">Aksi</th>
                         </tr>
                     </thead>
@@ -1211,12 +1315,12 @@
                                 <td class="py-2.5 px-3">
                                     @if($addPart)
                                         <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold text-[10.5px]">
-                                            ✓ Sudah Memilih
+                                            ✓ Hadir / Terverifikasi ({{ $addPart->method_label }})
                                         </span>
-                                        <div class="font-mono text-[10px] text-slate-500 mt-0.5">{{ $addPart->receipt_code }}</div>
+                                        <div class="font-mono text-[10px] text-slate-500 mt-0.5">{{ $addPart->voted_at->timezone('Asia/Jakarta')->format('d/m H:i') }} WIB &bull; {{ $addPart->receipt_code }}</div>
                                     @else
                                         <span class="px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-bold text-[10.5px]">
-                                            ⏳ Belum Memilih
+                                            ⏳ Belum Hadir
                                         </span>
                                     @endif
                                 </td>

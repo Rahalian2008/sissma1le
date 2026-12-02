@@ -1218,6 +1218,42 @@ Route::get('/public/storage/library/covers/{filename}', function (string $filena
     return redirect()->to(asset('storage/library/covers/'.$filename));
 });
 
+// Direct high-reliability route for E-Voting Candidate Photos (works cleanly across LiteSpeed & Apache)
+Route::get('/storage/elections/candidates/{filename}', function (string $filename) {
+    $cleanFilename = basename($filename);
+    $candidates = [
+        storage_path('app/public/elections/candidates/'.$cleanFilename),
+        public_path('storage/elections/candidates/'.$cleanFilename),
+        base_path('storage/app/public/elections/candidates/'.$cleanFilename),
+        base_path('storage/elections/candidates/'.$cleanFilename),
+        base_path('public/storage/elections/candidates/'.$cleanFilename),
+        base_path('public_html/storage/app/public/elections/candidates/'.$cleanFilename),
+        base_path('public_html/storage/elections/candidates/'.$cleanFilename),
+        base_path('public_html/public/storage/elections/candidates/'.$cleanFilename),
+    ];
+
+    foreach ($candidates as $cand) {
+        if (file_exists($cand) && is_file($cand)) {
+            $ext = strtolower(pathinfo($cand, PATHINFO_EXTENSION));
+            $mime = match ($ext) {
+                'png' => 'image/png',
+                'webp' => 'image/webp',
+                'gif' => 'image/gif',
+                default => 'image/jpeg',
+            };
+
+            return response(file_get_contents($cand), 200, [
+                'Content-Type' => $mime,
+                'Content-Length' => (string) filesize($cand),
+                'Cache-Control' => 'public, max-age=86400',
+                'Content-Disposition' => 'inline',
+            ]);
+        }
+    }
+
+    abort(404);
+})->name('elections.candidate_photo');
+
 // Storage fallback route (ensures photos & files are served reliably in all server environments)
 // Modul Panduan Penggunaan Resmi Aplikasi SIS-SMA1LE
 Route::get('/panduan', function () {
