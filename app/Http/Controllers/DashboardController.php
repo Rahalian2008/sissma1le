@@ -862,7 +862,7 @@ class DashboardController extends Controller
         }
 
         $monthlyLibraryVisitors = Schema::hasTable('library_visitors')
-            ? LibraryVisitor::whereDate('visit_date', '>=', $monthStart)->whereDate('visit_date', '<=', $todayDate)->count()
+            ? LibraryVisitor::whereBetween('visited_at', [$today->copy()->startOfMonth()->startOfDay(), $today->copy()->endOfDay()])->count()
             : 0;
 
         $extracurricularCount = Schema::hasTable('extracurriculars')

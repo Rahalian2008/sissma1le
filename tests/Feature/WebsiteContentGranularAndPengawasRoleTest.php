@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Election;
+use App\Models\LibraryVisitor;
 use App\Models\QuranTadarusLog;
 use App\Models\Role;
 use App\Models\SchoolClass;
@@ -143,6 +144,14 @@ test('pengawas_pembina role exists, is not categorized as guru or tu, and has st
     $electionService = app(ElectionService::class);
     expect($electionService->isUserEligibleAsPtk($pengawas))->toBeFalse();
     expect(QuranTadarusLog::resolveParticipantGroup($pengawas, true))->toBe(QuranTadarusLog::GROUP_PENGAWAS);
+
+    // Create a sample LibraryVisitor using visited_at column to verify Pengawas dashboard query matches MySQL schema
+    LibraryVisitor::create([
+        'visitor_type' => 'siswa',
+        'name' => 'Pengunjung Pustaka Uji',
+        'purpose' => LibraryVisitor::PURPOSE_READING,
+        'visited_at' => now(),
+    ]);
 
     // Dashboard displays dedicated supervision UI without operational edit links
     $dashResponse = $this->actingAs($pengawas)->get(route('dashboard'));
