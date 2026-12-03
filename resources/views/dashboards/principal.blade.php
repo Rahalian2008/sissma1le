@@ -790,6 +790,12 @@
                 <span class="text-lg">🗂️</span>
                 <span class="truncate w-full">Adm. Ketatausahaan</span>
             </a>
+
+            <!-- 15. Tadarus Terverifikasi Sekolah -->
+            <a href="{{ route('quran.tadarus.report') }}" class="p-3 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 rounded-2xl text-emerald-200 font-black transition flex flex-col items-center justify-center gap-1.5 hover:scale-[1.02] shadow-md shadow-emerald-900/30">
+                <span class="text-lg">🕌</span>
+                <span class="truncate w-full">Tadarus Sekolah</span>
+            </a>
         </div>
     </div>
 </div>

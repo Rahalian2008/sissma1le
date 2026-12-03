@@ -73,10 +73,21 @@ test('semua unsur warga sekolah (siswa, guru, kepala sekolah, staf tu) dapat mem
     expect(QuranTadarusLog::resolveParticipantGroup($tu))->toBe('tu');
 
     foreach ([$siswa, $guru, $kepsek, $tu] as $user) {
-        $this->actingAs($user)->get(route('quran.index'))->assertOk()->assertSee('Dashboard Tadarus Saya', false);
+        $this->actingAs($user)
+            ->get(route('quran.index'))
+            ->assertOk()
+            ->assertSee('Dashboard Tadarus Saya', false)
+            ->assertSee("Tadarus Al-Qur'an", false)
+            ->assertSee('Tadarus Saya', false)
+            ->assertSee('Mushaf (Mulai Baca)', false);
         $this->actingAs($user)->get(route('quran.show', 1))->assertOk()->assertSee('Sesi Tadarus Terverifikasi', false);
         $this->actingAs($user)->get(route('quran.tadarus.index'))->assertOk()->assertSee("Dashboard Tadarus Al-Qur'an", false);
     }
+
+    // Pastikan Kepala Sekolah & Guru melihat tombol dashboard dan Kepsek melihat menu Laporan Pimpinan
+    $this->actingAs($kepsek)->get(route('dashboard'))->assertOk()->assertSee('Tadarus Sekolah', false)->assertSee('Laporan Pimpinan', false);
+    $this->actingAs($siswa)->get(route('dashboard'))->assertOk()->assertSee("Tadarus Al-Qur'an", false);
+    $this->actingAs($tu)->get(route('quran.tadarus.index'))->assertOk()->assertSee("Tadarus Al-Qur'an", false)->assertDontSee('Laporan Pimpinan', false);
 });
 
 test('sesi tadarus dengan durasi baca wajar, scroll layar penuh, dan uji ayat benar menghasilkan status Terverifikasi Sistem', function () {

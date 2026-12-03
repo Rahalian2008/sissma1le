@@ -537,6 +537,32 @@
         </a>
         @endif
 
+        <!-- ================= MENU KHUSUS TADARUS AL-QUR'AN ================= -->
+        <a href="{{ route('quran.tadarus.index') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/60 hover:border-emerald-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
+            <div>
+                <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
+                    <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-base sm:text-lg group-hover:scale-110 transition shrink-0">
+                        🕌
+                    </div>
+                    <span class="px-1.5 sm:px-2 py-0.5 rounded-full text-[8.5px] sm:text-[10px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300 shrink-0 whitespace-nowrap">
+                        KEAGAMAAN
+                    </span>
+                </div>
+                <div>
+                    <h4 class="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition truncate">
+                        Tadarus Al-Qur'an
+                    </h4>
+                    <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 line-clamp-1 sm:line-clamp-2">
+                        Bacaan terverifikasi & catatan harian GTK/Siswa
+                    </p>
+                </div>
+            </div>
+            <div class="mt-2.5 sm:mt-3 pt-2 sm:pt-2.5 border-t border-emerald-200/60 dark:border-emerald-900/40 flex items-center justify-between text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">
+                <span class="font-semibold text-emerald-600 dark:text-emerald-400 truncate">Tadarus Saya</span>
+                <span class="font-bold text-emerald-600 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Buka →</span>
+            </div>
+        </a>
+
         <!-- ================= PEMBINA EKSTRAKURIKULER ================= -->
         @if($isPembinaEkstra)
         <a href="{{ route('extracurricular.index') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-cyan-50/40 dark:bg-cyan-950/20 border border-cyan-200/80 dark:border-cyan-900/60 hover:border-cyan-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
