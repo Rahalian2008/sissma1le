@@ -84,8 +84,9 @@ test('semua unsur warga sekolah (siswa, guru, kepala sekolah, staf tu) dapat mem
         $this->actingAs($user)->get(route('quran.tadarus.index'))->assertOk()->assertSee("Dashboard Tadarus Al-Qur'an", false);
     }
 
-    // Pastikan Kepala Sekolah & Guru melihat tombol dashboard dan Kepsek melihat menu Laporan Pimpinan
-    $this->actingAs($kepsek)->get(route('dashboard'))->assertOk()->assertSee('Tadarus Sekolah', false)->assertSee('Laporan Pimpinan', false);
+    // Pastikan Kepala Sekolah melihat kartu dashboard & menu Lap. Tadarus, sedangkan TU tidak melihat Laporan Pimpinan
+    $this->actingAs($kepsek)->get(route('dashboard'))->assertOk()->assertSee('Tadarus Sekolah', false)->assertSee('Lap. Tadarus', false);
+    $this->actingAs($kepsek)->get(route('quran.tadarus.index'))->assertOk()->assertSee('Laporan Pimpinan', false);
     $this->actingAs($siswa)->get(route('dashboard'))->assertOk()->assertSee("Tadarus Al-Qur'an", false);
     $this->actingAs($tu)->get(route('quran.tadarus.index'))->assertOk()->assertSee("Tadarus Al-Qur'an", false)->assertDontSee('Laporan Pimpinan', false);
 });

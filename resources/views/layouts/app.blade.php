@@ -334,16 +334,11 @@
                     <span class="sidebar-label">Perpustakaan</span>
                 </a>
 
-                <!-- Menu Khusus Tadarus Al-Qur'an (Tepat di bawah Perpustakaan, Submenu ke Samping) -->
-                <div class="relative group" onmouseenter="showTadarusSideFlyout(this)" onmouseleave="scheduleHideTadarusSideFlyout()">
-                    <a href="{{ route('quran.tadarus.index') }}" data-tooltip="Tadarus Al-Qur'an" class="flex items-center justify-between px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('quran.tadarus.*') ? 'bg-emerald-600 text-white shadow-xs shadow-emerald-600/30' : 'text-emerald-200 hover:bg-emerald-900/40 hover:text-white' }}">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="text-base leading-none shrink-0">🕌</span>
-                            <span class="sidebar-label font-bold">Tadarus Al-Qur'an</span>
-                        </div>
-                        <span class="sidebar-label text-emerald-300 font-black text-sm leading-none">›</span>
-                    </a>
-                </div>
+                <!-- Menu Khusus Tadarus Al-Qur'an (Tepat di bawah Perpustakaan) -->
+                <a href="{{ route('quran.tadarus.index') }}" data-tooltip="Tadarus Al-Qur'an" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('quran.tadarus.*') ? 'bg-emerald-600 text-white shadow-xs shadow-emerald-600/30' : 'text-emerald-200 hover:bg-emerald-900/40 hover:text-white' }}">
+                    <span class="text-base leading-none shrink-0">🕌</span>
+                    <span class="sidebar-label font-bold">Tadarus Al-Qur'an</span>
+                </a>
 
                 <!-- Al-Qur'an Digital -->
                 <a href="{{ route('quran.index') }}" data-tooltip="Al-Qur'an Digital" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('quran.index') || request()->routeIs('quran.show') ? 'bg-emerald-600 text-white shadow-xs shadow-emerald-600/30' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
@@ -552,16 +547,11 @@
                 </a>
                 @endif
 
-                <!-- Menu Khusus Tadarus Al-Qur'an (Tepat di bawah Perpustakaan, Submenu ke Samping) -->
-                <div class="relative group" onmouseenter="showTadarusSideFlyout(this)" onmouseleave="scheduleHideTadarusSideFlyout()">
-                    <a href="{{ route('quran.tadarus.index') }}" data-tooltip="Tadarus Al-Qur'an" class="flex items-center justify-between px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('quran.*') ? 'bg-emerald-600 text-white shadow-xs shadow-emerald-600/30' : 'text-emerald-200 hover:bg-emerald-900/40 hover:text-white' }}">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="text-base leading-none shrink-0">🕌</span>
-                            <span class="sidebar-label font-bold">Tadarus Al-Qur'an</span>
-                        </div>
-                        <span class="sidebar-label text-emerald-300 font-black text-sm leading-none">›</span>
-                    </a>
-                </div>
+                <!-- Menu Khusus Tadarus Al-Qur'an (Tepat di bawah Perpustakaan) -->
+                <a href="{{ route('quran.tadarus.index') }}" data-tooltip="Tadarus Al-Qur'an" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('quran.*') ? 'bg-emerald-600 text-white shadow-xs shadow-emerald-600/30' : 'text-emerald-200 hover:bg-emerald-900/40 hover:text-white' }}">
+                    <span class="text-base leading-none shrink-0">🕌</span>
+                    <span class="sidebar-label font-bold">Tadarus Al-Qur'an</span>
+                </a>
 
                 @if($canNav('tu') && ($navUser?->role !== 'guru' || $navUser?->hasAnyRole(['kepala_sekolah', 'admin', 'super_admin', 'kepala_administrasi'])))
                 {{-- 7. Adm. Ketatausahaan (Menu Kontrol Terpadu TU & Eksekutif) --}}
@@ -1233,12 +1223,9 @@
                 </a>
 
                 <!-- Menu Khusus Tadarus Al-Qur'an Mobile Siswa -->
-                <a href="{{ route('quran.tadarus.index') }}" class="flex items-center justify-between px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('quran.tadarus.*') ? 'bg-emerald-600 text-white shadow-xs' : 'text-emerald-200 hover:bg-emerald-900/40 hover:text-white' }}">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="text-base leading-none shrink-0">🕌</span>
-                        <span class="font-bold">Tadarus Al-Qur'an</span>
-                    </div>
-                    <span class="text-emerald-300 font-black text-sm leading-none">›</span>
+                <a href="{{ route('quran.tadarus.index') }}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('quran.tadarus.*') ? 'bg-emerald-600 text-white shadow-xs' : 'text-emerald-200 hover:bg-emerald-900/40 hover:text-white' }}">
+                    <span class="text-base leading-none shrink-0">🕌</span>
+                    <span class="font-bold">Tadarus Al-Qur'an</span>
                 </a>
 
                 <!-- Al-Qur'an Digital -->
@@ -1447,12 +1434,9 @@
                 @endif
 
                 <!-- Menu Khusus Tadarus Al-Qur'an Mobile Staff -->
-                <a href="{{ route('quran.tadarus.index') }}" class="flex items-center justify-between px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('quran.*') ? 'bg-emerald-600 text-white shadow-xs' : 'text-emerald-200 hover:bg-emerald-900/40 hover:text-white' }}">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="text-base leading-none shrink-0">🕌</span>
-                        <span class="font-bold">Tadarus Al-Qur'an</span>
-                    </div>
-                    <span class="text-emerald-300 font-black text-sm leading-none">›</span>
+                <a href="{{ route('quran.tadarus.index') }}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('quran.*') ? 'bg-emerald-600 text-white shadow-xs' : 'text-emerald-200 hover:bg-emerald-900/40 hover:text-white' }}">
+                    <span class="text-base leading-none shrink-0">🕌</span>
+                    <span class="font-bold">Tadarus Al-Qur'an</span>
                 </a>
 
                 @if($canNav('tu') && ($navUser?->role !== 'guru' || $navUser?->hasAnyRole(['kepala_sekolah', 'admin', 'super_admin', 'kepala_administrasi'])))
@@ -2504,64 +2488,6 @@
             </div>
         </div>
     </div>
-
-    <!-- Floating Side Flyout Menu Khusus Tadarus Al-Qur'an (Muncul di Samping Sidebar) -->
-    @auth
-    <div id="tadarus-side-flyout"
-         onmouseenter="cancelHideTadarusSideFlyout()"
-         onmouseleave="scheduleHideTadarusSideFlyout()"
-         class="hidden fixed z-50 w-60 rounded-2xl bg-slate-900 border border-emerald-500/40 shadow-2xl p-2 space-y-1">
-        <div class="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-400 border-b border-slate-800">
-            🕌 Menu Tadarus Al-Qur'an
-        </div>
-        <a href="{{ route('quran.tadarus.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition {{ request()->routeIs('quran.tadarus.index') ? 'bg-emerald-600 text-white' : 'text-slate-200 hover:bg-slate-800 hover:text-white' }}">
-            <span>🎯</span>
-            <span>Tadarus Saya</span>
-        </a>
-        <a href="{{ route('quran.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition {{ (request()->routeIs('quran.index') || request()->routeIs('quran.show')) ? 'bg-teal-600 text-white' : 'text-slate-200 hover:bg-slate-800 hover:text-white' }}">
-            <span>📖</span>
-            <span>Mushaf (Mulai Baca)</span>
-        </a>
-        <a href="{{ route('quran.tadarus.ranking') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition {{ request()->routeIs('quran.tadarus.ranking*') ? 'bg-amber-500 text-slate-950' : 'text-amber-300 hover:bg-slate-800 hover:text-amber-200' }}">
-            <span>🏆</span>
-            <span>Ranking &amp; Piagam</span>
-        </a>
-        @if(Auth::user()?->canViewTadarusLeadershipReport())
-        <a href="{{ route('quran.tadarus.report') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition {{ request()->routeIs('quran.tadarus.report*') ? 'bg-indigo-600 text-white' : 'text-sky-300 hover:bg-slate-800 hover:text-sky-200' }}">
-            <span>📋</span>
-            <span>Laporan Pimpinan</span>
-        </a>
-        @endif
-    </div>
-    <script>
-        var tadarusFlyoutTimer = null;
-        function showTadarusSideFlyout(triggerEl) {
-            if (window.innerWidth < 1024) return;
-            var flyout = document.getElementById('tadarus-side-flyout');
-            if (!flyout || !triggerEl) return;
-            if (tadarusFlyoutTimer) {
-                clearTimeout(tadarusFlyoutTimer);
-                tadarusFlyoutTimer = null;
-            }
-            var rect = triggerEl.getBoundingClientRect();
-            flyout.style.left = (rect.right + 8) + 'px';
-            flyout.style.top = Math.max(12, Math.min(rect.top - 8, window.innerHeight - 230)) + 'px';
-            flyout.classList.remove('hidden');
-        }
-        function cancelHideTadarusSideFlyout() {
-            if (tadarusFlyoutTimer) {
-                clearTimeout(tadarusFlyoutTimer);
-                tadarusFlyoutTimer = null;
-            }
-        }
-        function scheduleHideTadarusSideFlyout() {
-            tadarusFlyoutTimer = setTimeout(function () {
-                var flyout = document.getElementById('tadarus-side-flyout');
-                if (flyout) flyout.classList.add('hidden');
-            }, 180);
-        }
-    </script>
-    @endauth
 
     @stack('modals')
     @stack('scripts')
