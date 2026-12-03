@@ -334,13 +334,29 @@
                     <span class="sidebar-label">Perpustakaan</span>
                 </a>
 
-                <!-- Al-Qur'an Digital -->
-                <a href="{{ route('quran.index') }}" data-tooltip="Al-Qur'an Digital" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('quran.*') ? 'bg-emerald-600 text-white shadow-xs shadow-emerald-600/30' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                <!-- Al-Qur'an Digital & Tadarus Terverifikasi -->
+                <a href="{{ route('quran.index') }}" data-tooltip="Al-Qur'an Digital" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('quran.index') || request()->routeIs('quran.show') ? 'bg-emerald-600 text-white shadow-xs shadow-emerald-600/30' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
                     <svg class="w-4.5 h-4.5 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
                     </svg>
                     <span class="sidebar-label">Al-Qur'an Digital</span>
                 </a>
+
+                <a href="{{ route('quran.tadarus.index') }}" data-tooltip="Tadarus Al-Qur'an" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-semibold leading-snug transition {{ request()->routeIs('quran.tadarus.index') ? 'bg-teal-600 text-white shadow-xs shadow-teal-600/30' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                    <svg class="w-4.5 h-4.5 shrink-0 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span class="sidebar-label">Tadarus Terverifikasi</span>
+                </a>
+
+                @if(Auth::user()?->canViewTadarusLeadershipReport())
+                <a href="{{ route('quran.tadarus.report') }}" data-tooltip="Laporan Tadarus Pimpinan" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-semibold leading-snug transition {{ request()->routeIs('quran.tadarus.report*') ? 'bg-amber-600 text-white shadow-xs shadow-amber-600/30' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                    <svg class="w-4.5 h-4.5 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    <span class="sidebar-label">Laporan Tadarus</span>
+                </a>
+                @endif
 
                 <!-- E-VOTING (Pemilihan OSIS, MPK & Ketua Ekskul) -->
                 <a href="{{ route('elections.index') }}" data-tooltip="E-VOTING" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('elections.*') ? 'bg-indigo-600 text-white shadow-xs shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
@@ -1189,13 +1205,29 @@
                     <span>Perpustakaan</span>
                 </a>
 
-                <!-- Al-Qur'an Digital -->
-                <a href="{{ route('quran.index') }}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('quran.*') ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                <!-- Al-Qur'an Digital & Tadarus Terverifikasi -->
+                <a href="{{ route('quran.index') }}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('quran.index') || request()->routeIs('quran.show') ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
                     <svg class="w-4.5 h-4.5 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
                     </svg>
                     <span>Al-Qur'an Digital</span>
                 </a>
+
+                <a href="{{ route('quran.tadarus.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-semibold leading-snug transition {{ request()->routeIs('quran.tadarus.index') ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                    <svg class="w-4.5 h-4.5 shrink-0 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span>Tadarus Terverifikasi</span>
+                </a>
+
+                @if(Auth::user()?->canViewTadarusLeadershipReport())
+                <a href="{{ route('quran.tadarus.report') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-semibold leading-snug transition {{ request()->routeIs('quran.tadarus.report*') ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                    <svg class="w-4.5 h-4.5 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    <span>Laporan Tadarus</span>
+                </a>
+                @endif
 
                 <!-- E-VOTING (Pemilihan OSIS, MPK & Ketua Ekskul) -->
                 <a href="{{ route('elections.index') }}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ request()->routeIs('elections.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">

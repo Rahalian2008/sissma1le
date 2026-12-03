@@ -477,6 +477,30 @@ class User extends Authenticatable
         return $this->hasAnyRole(['admin', 'super_admin', 'guru', 'wali_kelas', 'koordinator_keagamaan', 'kepala_sekolah']);
     }
 
+    /**
+     * Hak akses melihat Laporan Monitoring Tadarus Al-Qur'an Warga Sekolah.
+     */
+    public function canViewTadarusLeadershipReport(): bool
+    {
+        return $this->hasAnyRole([
+            'admin', 'super_admin', 'kepala_sekolah', 'koordinator_keagamaan',
+            'wakasek_kesiswaan', 'kesiswaan', 'wakasek_kurikulum', 'kurikulum',
+            'wakasek_humas', 'wakasek_sarpras', 'kepala_administrasi', 'wali_kelas',
+        ]);
+    }
+
+    /**
+     * Hak akses audit penuh (Setujui / Tandai Anomali / Tolak) untuk seluruh unsur warga sekolah.
+     */
+    public function canAuditAllTadarus(): bool
+    {
+        return $this->hasAnyRole([
+            'admin', 'super_admin', 'kepala_sekolah', 'koordinator_keagamaan',
+            'wakasek_kesiswaan', 'kesiswaan', 'wakasek_kurikulum', 'kurikulum',
+            'wakasek_humas', 'wakasek_sarpras', 'kepala_administrasi',
+        ]);
+    }
+
     public function isExtracurricularMember(): bool
     {
         return $this->hasAnyRole(['pembina_ekstra', 'sekretaris_ekstra', 'admin', 'super_admin']);
@@ -1036,6 +1060,11 @@ class User extends Authenticatable
     public function auditLogs(): HasMany
     {
         return $this->hasMany(AuditLog::class);
+    }
+
+    public function quranTadarusLogs(): HasMany
+    {
+        return $this->hasMany(QuranTadarusLog::class);
     }
 
     public function lastLoginAudit(): HasOne

@@ -66,6 +66,43 @@
         </div>
     </div>
 
+    <!-- PANEL TADARUS TERVERIFIKASI WARGA SEKOLAH -->
+    @if(!empty($tadarusSummary))
+    <div class="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-900 border border-emerald-500/30 dark:border-emerald-800 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex items-start sm:items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-2xl shrink-0">
+                🕌
+            </div>
+            <div class="space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                        Tadarus Terverifikasi • {{ $tadarusSummary['participant_group_label'] }}
+                    </span>
+                    <span class="text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                        🔥 Streak {{ $tadarusSummary['streak_days'] }} Hari
+                    </span>
+                </div>
+                <div class="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                    Hari ini: {{ $tadarusSummary['today_valid_ayahs'] }} / {{ $tadarusSummary['daily_target_ayahs'] }} ayat terverifikasi ({{ $tadarusSummary['today_target_pct'] }}%)
+                </div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                    Total terverifikasi: <strong class="text-emerald-600 dark:text-emerald-400">{{ number_format($tadarusSummary['total_valid_ayahs']) }} ayat</strong> ({{ $tadarusSummary['total_valid_sessions'] }} sesi • {{ $tadarusSummary['total_valid_minutes'] }} menit). Buka surat manapun untuk memulai perekaman tadarus otomatis.
+                </div>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap shrink-0">
+            <a href="{{ route('quran.tadarus.index') }}" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5">
+                <span>📊 Dashboard Tadarus Saya</span>
+            </a>
+            @if(!empty($canViewTadarusReport))
+                <a href="{{ route('quran.tadarus.report') }}" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-xs transition flex items-center gap-1.5">
+                    <span>📋 Laporan Pimpinan</span>
+                </a>
+            @endif
+        </div>
+    </div>
+    @endif
+
     <!-- WIDGET TERAKHIR DIBACA (BOOKMARK OTOMATIS LOCALSTORAGE) -->
     <div x-show="lastRead && lastRead.surahNumber" x-cloak class="p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-gradient-to-r from-amber-500/10 via-emerald-500/10 to-teal-500/10 border border-amber-500/30 dark:border-amber-400/20 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex items-center gap-3.5">

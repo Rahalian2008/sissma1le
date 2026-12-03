@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\QuranTadarusLog;
 use App\Services\QuranDataService;
+use App\Services\QuranTadarusService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class QuranDigitalController extends Controller
@@ -12,7 +16,7 @@ class QuranDigitalController extends Controller
     /**
      * Tampilan Indeks Al-Qur'an Digital 114 Surah (Bisa diakses oleh semua role)
      */
-    public function index(Request $request): View
+    public function index(Request $request, QuranTadarusService $tadarusService): View
     {
         $allSurahs = QuranDataService::getAllSurahs();
         $featuredSurahs = QuranDataService::getFeaturedSurahs();
@@ -26,7 +30,11 @@ class QuranDigitalController extends Controller
             'madaniyah_count' => collect($allSurahs)->where('type', 'Madaniyah')->count(),
         ];
 
-        return view('quran.index', compact('allSurahs', 'featuredSurahs', 'stats'));
+        $user = Auth::user();
+        $tadarusSummary = $user ? $tadarusService->getPersonalStats($user) : null;
+        $canViewTadarusReport = $user ? $user->canViewTadarusLeadershipReport() : false;
+
+        return view('quran.index', compact('allSurahs', 'featuredSurahs', 'stats', 'tadarusSummary', 'canViewTadarusReport'));
     }
 
     /**
@@ -47,7 +55,21 @@ class QuranDigitalController extends Controller
 
         $tafsir = QuranDataService::getSurahTafsir($number);
 
-        return view('quran.show', compact('surah', 'allSurahs', 'tafsir'));
+        $user = Auth::user();
+        $activeTadarusLog = null;
+        if ($user) {
+            $activeTadarusLog = QuranTadarusLog::query()
+                ->where('user_id', $user->id)
+                ->where('surah_number', $number)
+                ->where('reading_mode', QuranTadarusLog::MODE_DIGITAL)
+                ->where('verification_status', QuranTadarusLog::STATUS_IN_PROGRESS)
+                ->where('reading_date', Carbon::now('Asia/Jakarta')->toDateString())
+                ->where('started_at', '>=', Carbon::now('Asia/Jakarta')->subHours(2))
+                ->latest('id')
+                ->first();
+        }
+
+        return view('quran.show', compact('surah', 'allSurahs', 'tafsir', 'activeTadarusLog'));
     }
 
     /**

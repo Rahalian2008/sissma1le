@@ -42,6 +42,7 @@ use App\Http\Controllers\PortfolioController;
 use App\Http\Controllers\PublicElectionController;
 use App\Http\Controllers\PublicPortalController;
 use App\Http\Controllers\QuranDigitalController;
+use App\Http\Controllers\QuranTadarusController;
 use App\Http\Controllers\QuranTahfidzController;
 use App\Http\Controllers\RaporKurnasController;
 use App\Http\Controllers\ReflectionController;
@@ -587,6 +588,19 @@ Route::middleware('auth')->group(function () {
         Route::get('/surah/{number}', [QuranDigitalController::class, 'show'])->name('show');
         Route::get('/api/surah/{number}', [QuranDigitalController::class, 'apiSurah'])->name('api.surah');
         Route::get('/api/tafsir/{number}', [QuranDigitalController::class, 'apiTafsir'])->name('api.tafsir');
+
+        // Modul Tadarus Al-Qur'an Terverifikasi (Siswa, Guru, Kepala Sekolah & TU)
+        Route::prefix('tadarus')->name('tadarus.')->group(function () {
+            Route::get('/', [QuranTadarusController::class, 'index'])->name('index');
+            Route::post('/start', [QuranTadarusController::class, 'start'])->name('start');
+            Route::post('/manual', [QuranTadarusController::class, 'storeManual'])->name('manual.store');
+            Route::get('/report', [QuranTadarusController::class, 'report'])->name('report');
+            Route::get('/report/print', [QuranTadarusController::class, 'printReport'])->name('report_print');
+            Route::post('/{log}/heartbeat', [QuranTadarusController::class, 'heartbeat'])->name('heartbeat');
+            Route::get('/{log}/checkpoint', [QuranTadarusController::class, 'checkpoint'])->name('checkpoint');
+            Route::post('/{log}/complete', [QuranTadarusController::class, 'complete'])->name('complete');
+            Route::patch('/{log}/review', [QuranTadarusController::class, 'review'])->name('review');
+        });
     });
 
     // AI Analisis Perkembangan Siswa

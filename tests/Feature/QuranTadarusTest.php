@@ -1,0 +1,366 @@
+<?php
+
+use App\Models\AuditLog;
+use App\Models\QuranTadarusLog;
+use App\Models\SchoolClass;
+use App\Models\Student;
+use App\Models\Teacher;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
+
+beforeEach(function () {
+    Carbon::setTestNow(Carbon::create(2026, 12, 3, 7, 30, 0, 'Asia/Jakarta'));
+
+    // Cache Al-Fatihah (Surah 1) deterministically agar unit/feature test cepat dan bebas ketergantungan internet
+    Cache::put('quran_surah_detail_v5_1', [
+        'number' => 1,
+        'number_arabic' => '١',
+        'name' => 'Al-Fatihah',
+        'arabic' => 'الفاتحة',
+        'translation' => 'Pembukaan',
+        'revelation' => 'Makkiyah',
+        'ayah_count' => 7,
+        'ayah_count_arabic' => '٧',
+        'description' => 'Surat pembuka dalam Al-Qur\'an.',
+        'audio_full' => 'https://example.com/001.mp3',
+        'audio_options' => [],
+        'prev_surah' => null,
+        'next_surah' => ['number' => 2, 'name' => 'Al-Baqarah'],
+        'verses' => [
+            ['number' => 1, 'number_arabic' => '١', 'arabic' => 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ', 'latin' => 'Bismillahirrahmanirrahim', 'translation' => 'Dengan nama Allah Yang Maha Pengasih lagi Maha Penyayang.', 'audio' => null],
+            ['number' => 2, 'number_arabic' => '٢', 'arabic' => 'اَلْحَمْدُ لِلّٰهِ رَبِّ الْعٰلَمِيْنَ', 'latin' => 'Alhamdulillahi rabbil alamin', 'translation' => 'Segala puji bagi Allah, Tuhan seluruh alam.', 'audio' => null],
+            ['number' => 3, 'number_arabic' => '٣', 'arabic' => 'الرَّحْمٰنِ الرَّحِيْمِ', 'latin' => 'Arrahmanirrahim', 'translation' => 'Yang Maha Pengasih lagi Maha Penyayang.', 'audio' => null],
+            ['number' => 4, 'number_arabic' => '٤', 'arabic' => 'مٰلِكِ يَوْمِ الدِّيْنِ', 'latin' => 'Maliki yaumiddin', 'translation' => 'Pemilik hari pembalasan.', 'audio' => null],
+            ['number' => 5, 'number_arabic' => '٥', 'arabic' => 'اِيَّاكَ نَعْبُدُ وَاِيَّاكَ نَسْتَعِيْنُ', 'latin' => 'Iyyaka na\'budu wa iyyaka nasta\'in', 'translation' => 'Hanya kepada Engkaulah kami menyembah dan hanya kepada Engkaulah kami mohon pertolongan.', 'audio' => null],
+            ['number' => 6, 'number_arabic' => '٦', 'arabic' => 'اِهْدِنَا الصِّرَاطَ الْمُسْتَقِيْمَ', 'latin' => 'Ihdinas siratal mustaqim', 'translation' => 'Tunjukilah kami jalan yang lurus,', 'audio' => null],
+            ['number' => 7, 'number_arabic' => '٧', 'arabic' => 'صِرَاطَ الَّذِيْنَ اَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوْبِ عَلَيْهِمْ وَلَا الضَّاۤلِّيْنَ', 'latin' => 'Siratal lazina an\'amta alaihim', 'translation' => '(yaitu) jalan orang-orang yang telah Engkau beri nikmat kepadanya, bukan mereka yang dimurkai dan bukan pula yang sesat.', 'audio' => null],
+        ],
+    ], now()->addHour());
+
+    Cache::put('quran_surah_tafsir_v3_1', [
+        1 => 'Penjelasan ringkas ayat pertama.',
+    ], now()->addHour());
+});
+
+afterEach(function () {
+    Carbon::setTestNow();
+});
+
+test('semua unsur warga sekolah (siswa, guru, kepala sekolah, staf tu) dapat membuka halaman tadarus dan alquran digital', function () {
+    $class = SchoolClass::create(['name' => 'X Merdeka 1', 'grade' => 'X', 'academic_year' => '2026/2027', 'is_active' => true]);
+
+    $siswa = User::factory()->create(['name' => 'Siswa Tadarus', 'role' => 'siswa', 'roles' => ['siswa'], 'is_active' => true]);
+    Student::create([
+        'user_id' => $siswa->id,
+        'nis' => '2526001',
+        'nisn' => '0099001101',
+        'name' => 'Siswa Tadarus',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'current_class_level' => 'X',
+        'current_rombel' => 'X Merdeka 1',
+        'is_active' => true,
+    ]);
+
+    $guru = User::factory()->create(['name' => 'Guru PAI', 'role' => 'guru', 'roles' => ['guru'], 'is_active' => true]);
+    $kepsek = User::factory()->create(['name' => 'Kepala Sekolah', 'role' => 'kepala_sekolah', 'roles' => ['kepala_sekolah'], 'is_active' => true]);
+    $tu = User::factory()->create(['name' => 'Staf Tata Usaha', 'role' => 'tu', 'roles' => ['tu'], 'is_active' => true]);
+
+    expect(QuranTadarusLog::resolveParticipantGroup($siswa))->toBe('siswa');
+    expect(QuranTadarusLog::resolveParticipantGroup($guru))->toBe('guru');
+    expect(QuranTadarusLog::resolveParticipantGroup($kepsek))->toBe('kepala_sekolah');
+    expect(QuranTadarusLog::resolveParticipantGroup($tu))->toBe('tu');
+
+    foreach ([$siswa, $guru, $kepsek, $tu] as $user) {
+        $this->actingAs($user)->get(route('quran.index'))->assertOk()->assertSee('Dashboard Tadarus Saya', false);
+        $this->actingAs($user)->get(route('quran.show', 1))->assertOk()->assertSee('Sesi Tadarus Terverifikasi', false);
+        $this->actingAs($user)->get(route('quran.tadarus.index'))->assertOk()->assertSee("Dashboard Tadarus Al-Qur'an", false);
+    }
+});
+
+test('sesi tadarus dengan durasi baca wajar, scroll layar penuh, dan uji ayat benar menghasilkan status Terverifikasi Sistem', function () {
+    $class = SchoolClass::create(['name' => 'XI Merdeka 2', 'grade' => 'XI', 'academic_year' => '2026/2027', 'is_active' => true]);
+    $siswa = User::factory()->create(['name' => 'Ahmad Siswa', 'role' => 'siswa', 'roles' => ['siswa'], 'is_active' => true]);
+    Student::create([
+        'user_id' => $siswa->id,
+        'nis' => '2526002',
+        'nisn' => '0099001102',
+        'name' => 'Ahmad Siswa',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'current_class_level' => 'XI',
+        'current_rombel' => 'XI Merdeka 2',
+        'is_active' => true,
+    ]);
+
+    // 1. Mulai sesi Surah Al-Fatihah (7 ayat)
+    $startRes = $this->actingAs($siswa)
+        ->postJson(route('quran.tadarus.start'), ['surah_number' => 1, 'ayah_start' => 1])
+        ->assertOk();
+
+    $logId = $startRes->json('log.id');
+    expect($logId)->not->toBeNull();
+
+    // 2. Simulasi pembacaan nyata selama 42 detik + heartbeat
+    Carbon::setTestNow(Carbon::now('Asia/Jakarta')->addSeconds(42));
+
+    $this->actingAs($siswa)
+        ->postJson(route('quran.tadarus.heartbeat', $logId), [
+            'active_delta_seconds' => 42,
+            'audio_delta_seconds' => 20,
+            'max_scrolled_ayah' => 7,
+        ])
+        ->assertOk();
+
+    // 3. Ambil challenge checkpoint terenkripsi/HMAC
+    $cpRes = $this->actingAs($siswa)
+        ->getJson(route('quran.tadarus.checkpoint', ['log' => $logId, 'ayah_start' => 1, 'ayah_end' => 7]))
+        ->assertOk();
+
+    $challenge = $cpRes->json('challenge');
+    $checkpointAyah = (int) $challenge['checkpoint_ayah'];
+    $expectedTranslation = collect(Cache::get('quran_surah_detail_v5_1')['verses'])
+        ->firstWhere('number', $checkpointAyah)['translation'];
+
+    $matchingOption = collect($challenge['options'])->first(
+        fn (array $opt): bool => str_contains($expectedTranslation, rtrim($opt['label'], '.'))
+            || str_contains($opt['label'], mb_substr($expectedTranslation, 0, 25))
+    );
+    expect($matchingOption)->not->toBeNull();
+
+    // 4. Submit penyelesaian sesi dengan jawaban checkpoint benar
+    $completeRes = $this->actingAs($siswa)
+        ->postJson(route('quran.tadarus.complete', $logId), [
+            'ayah_start' => 1,
+            'ayah_end' => 7,
+            'active_seconds' => 42,
+            'audio_seconds' => 20,
+            'max_scrolled_ayah' => 7,
+            'checkpoint_token' => $challenge['token'],
+            'selected_option_key' => $matchingOption['key'],
+            'reflection_note' => 'Memohon petunjuk jalan yang lurus setiap hari.',
+        ])
+        ->assertOk();
+
+    expect($completeRes->json('log.verification_status'))->toBe('verified');
+    expect($completeRes->json('log.checkpoint_passed'))->toBeTrue();
+    expect($completeRes->json('log.validity_score'))->toBe(100);
+});
+
+test('manipulasi timer atau bacaan terlalu cepat otomatis ditandai Indikasi Anomali / Perlu Tinjauan dan tidak dihitung sah', function () {
+    $guru = User::factory()->create(['name' => 'Guru Uji', 'role' => 'guru', 'roles' => ['guru'], 'is_active' => true]);
+
+    $startRes = $this->actingAs($guru)
+        ->postJson(route('quran.tadarus.start'), ['surah_number' => 2, 'ayah_start' => 1])
+        ->assertOk();
+    $logId = $startRes->json('log.id');
+
+    // Hanya berselang 2 detik di server, tetapi payload mencoba memalsukan active_seconds = 500
+    Carbon::setTestNow(Carbon::now('Asia/Jakarta')->addSeconds(2));
+
+    $cpRes = $this->actingAs($guru)
+        ->getJson(route('quran.tadarus.checkpoint', ['log' => $logId, 'ayah_start' => 1, 'ayah_end' => 20]))
+        ->assertOk();
+
+    $challenge = $cpRes->json('challenge');
+
+    $completeRes = $this->actingAs($guru)
+        ->postJson(route('quran.tadarus.complete', $logId), [
+            'ayah_start' => 1,
+            'ayah_end' => 20,
+            'active_seconds' => 500, // Manipulasi JS
+            'audio_seconds' => 0,
+            'max_scrolled_ayah' => 2,
+            'checkpoint_token' => $challenge['token'],
+            'selected_option_key' => 'invalid-option-key',
+        ])
+        ->assertOk();
+
+    expect($completeRes->json('log.verification_status'))->toBe('flagged');
+    expect($completeRes->json('log.active_seconds'))->toBeLessThanOrEqual(7);
+    expect($completeRes->json('log.flag_reason'))->toContain('Durasi baca terlalu cepat');
+
+    // User lain tidak boleh mengirim heartbeat untuk sesi guru tersebut
+    $other = User::factory()->create(['role' => 'siswa', 'roles' => ['siswa']]);
+    $this->actingAs($other)
+        ->postJson(route('quran.tadarus.heartbeat', $logId), ['active_delta_seconds' => 10])
+        ->assertForbidden();
+});
+
+test('catat mushaf cetak, otorisasi laporan pimpinan, daftar belum tadarus, audit manual, dan cetak A4 berjalan sesuai RBAC', function () {
+    $class = SchoolClass::create(['name' => 'XII IPA 1', 'grade' => 'XII', 'academic_year' => '2026/2027', 'is_active' => true]);
+
+    $kepsek = User::factory()->create(['name' => 'Pian Sopian, S.Pd.', 'role' => 'kepala_sekolah', 'roles' => ['kepala_sekolah'], 'is_active' => true]);
+    $tu = User::factory()->create(['name' => 'Budi Staf TU', 'role' => 'tu', 'roles' => ['tu'], 'is_active' => true]);
+    $guruBelumBaca = User::factory()->create(['name' => 'Guru Belum Tadarus', 'role' => 'guru', 'roles' => ['guru'], 'is_active' => true]);
+    Teacher::create([
+        'user_id' => $guruBelumBaca->id,
+        'nip' => '999985010120100199',
+        'name' => 'Guru Belum Tadarus',
+        'employment_type' => 'Guru',
+        'is_active' => true,
+    ]);
+
+    $siswa = User::factory()->create(['name' => 'Siti Siswa', 'role' => 'siswa', 'roles' => ['siswa'], 'is_active' => true]);
+    Student::create([
+        'user_id' => $siswa->id,
+        'nis' => '2526003',
+        'nisn' => '0099001103',
+        'name' => 'Siti Siswa',
+        'gender' => 'P',
+        'class_id' => $class->id,
+        'current_class_level' => 'XII',
+        'current_rombel' => 'XII IPA 1',
+        'is_active' => true,
+    ]);
+
+    // 1. Staf TU mencatat Mushaf Cetak -> status pending_manual
+    $this->actingAs($tu)
+        ->post(route('quran.tadarus.manual.store'), [
+            'surah_number' => 36,
+            'ayah_start' => 1,
+            'ayah_end' => 30,
+            'duration_minutes' => 12,
+            'witness_name' => 'Kepala Tata Usaha',
+            'reflection_note' => 'Tadarus pagi di ruang TU.',
+            'reading_date' => '2026-12-03',
+        ])
+        ->assertRedirect(route('quran.tadarus.index'));
+
+    $manualLog = QuranTadarusLog::where('user_id', $tu->id)->first();
+    expect($manualLog)->not->toBeNull();
+    expect($manualLog->participant_group)->toBe('tu');
+    expect($manualLog->reading_mode)->toBe('mushaf_cetak');
+    expect($manualLog->verification_status)->toBe('pending_manual');
+
+    // 2. Siswa dan Staf TU DILARANG mengakses laporan pimpinan maupun melakukan audit
+    $this->actingAs($siswa)->get(route('quran.tadarus.report'))->assertForbidden();
+    $this->actingAs($tu)->get(route('quran.tadarus.report_print'))->assertForbidden();
+    $this->actingAs($siswa)->patch(route('quran.tadarus.review', $manualLog), ['decision' => 'approve'])->assertForbidden();
+
+    // 3. Kepala Sekolah membuka laporan: melihat daftar Belum Tadarus & catatan pending TU
+    $this->actingAs($kepsek)
+        ->get(route('quran.tadarus.report', ['period' => 'daily', 'date' => '2026-12-03']))
+        ->assertOk()
+        ->assertSee('Guru Belum Tadarus')
+        ->assertSee('Budi Staf TU')
+        ->assertSee('Yasin');
+
+    // 4. Kepala Sekolah menyetujui laporan Mushaf Cetak Staf TU
+    $this->actingAs($kepsek)
+        ->patch(route('quran.tadarus.review', $manualLog), [
+            'decision' => 'approve',
+            'review_note' => 'Terkonfirmasi hadir tadarus pagi.',
+        ])
+        ->assertRedirect();
+
+    $manualLog->refresh();
+    expect($manualLog->verification_status)->toBe('approved');
+    expect($manualLog->reviewed_by)->toBe($kepsek->id);
+    expect(AuditLog::where('action', 'TADARUS_AUDIT')->where('auditable_id', $manualLog->id)->exists())->toBeTrue();
+
+    // 5. Halaman cetak A4 resmi memuat rekapitulasi & tanda tangan kepala sekolah
+    $this->actingAs($kepsek)
+        ->get(route('quran.tadarus.report_print', ['period' => 'daily', 'date' => '2026-12-03']))
+        ->assertOk()
+        ->assertSee('LAPORAN REKAPITULASI & VERIFIKASI TADARUS', false)
+        ->assertSee('Pian Sopian', false);
+});
+
+test('wali kelas hanya dapat mengaudit siswa kelas binaannya dan tidak boleh mengaudit guru atau kelas lain', function () {
+    $classA = SchoolClass::create(['name' => 'X Merdeka 10', 'grade' => 'X', 'academic_year' => '2026/2027', 'is_active' => true]);
+    $classB = SchoolClass::create(['name' => 'X Merdeka 11', 'grade' => 'X', 'academic_year' => '2026/2027', 'is_active' => true]);
+
+    $waliUser = User::factory()->create(['name' => 'Wali Kelas A', 'role' => 'wali_kelas', 'roles' => ['wali_kelas'], 'is_active' => true]);
+    $waliTeacher = Teacher::create([
+        'user_id' => $waliUser->id,
+        'nip' => '999986010120100188',
+        'name' => 'Wali Kelas A',
+        'employment_type' => 'Guru',
+        'is_active' => true,
+    ]);
+    $classA->update(['homeroom_teacher_id' => $waliTeacher->id]);
+
+    $siswaA = User::factory()->create(['name' => 'Siswa Kelas A', 'role' => 'siswa', 'roles' => ['siswa'], 'is_active' => true]);
+    Student::create([
+        'user_id' => $siswaA->id,
+        'nis' => '2526991',
+        'nisn' => '0099991101',
+        'name' => 'Siswa Kelas A',
+        'gender' => 'L',
+        'class_id' => $classA->id,
+        'current_class_level' => 'X',
+        'current_rombel' => 'X Merdeka 10',
+        'is_active' => true,
+    ]);
+
+    $siswaB = User::factory()->create(['name' => 'Siswa Kelas B', 'role' => 'siswa', 'roles' => ['siswa'], 'is_active' => true]);
+    Student::create([
+        'user_id' => $siswaB->id,
+        'nis' => '2526992',
+        'nisn' => '0099991102',
+        'name' => 'Siswa Kelas B',
+        'gender' => 'P',
+        'class_id' => $classB->id,
+        'current_class_level' => 'X',
+        'current_rombel' => 'X Merdeka 11',
+        'is_active' => true,
+    ]);
+
+    $logA = QuranTadarusLog::create([
+        'user_id' => $siswaA->id,
+        'participant_group' => 'siswa',
+        'school_class_id' => $classA->id,
+        'surah_number' => 112,
+        'surah_name' => 'Al-Ikhlas',
+        'juz_number' => 30,
+        'ayah_start' => 1,
+        'ayah_end' => 4,
+        'total_ayahs' => 4,
+        'reading_mode' => 'mushaf_cetak',
+        'started_at' => now()->subMinutes(5),
+        'completed_at' => now(),
+        'reading_date' => '2026-12-03',
+        'active_seconds' => 120,
+        'min_expected_seconds' => 16,
+        'validity_score' => 65,
+        'verification_status' => 'pending_manual',
+    ]);
+
+    $logB = QuranTadarusLog::create([
+        'user_id' => $siswaB->id,
+        'participant_group' => 'siswa',
+        'school_class_id' => $classB->id,
+        'surah_number' => 112,
+        'surah_name' => 'Al-Ikhlas',
+        'juz_number' => 30,
+        'ayah_start' => 1,
+        'ayah_end' => 4,
+        'total_ayahs' => 4,
+        'reading_mode' => 'mushaf_cetak',
+        'started_at' => now()->subMinutes(5),
+        'completed_at' => now(),
+        'reading_date' => '2026-12-03',
+        'active_seconds' => 120,
+        'min_expected_seconds' => 16,
+        'validity_score' => 65,
+        'verification_status' => 'pending_manual',
+    ]);
+
+    $this->actingAs($waliUser)
+        ->get(route('quran.tadarus.report', ['period' => 'daily', 'date' => '2026-12-03']))
+        ->assertOk()
+        ->assertSee('Siswa Kelas A')
+        ->assertDontSee('Siswa Kelas B');
+
+    $this->actingAs($waliUser)
+        ->patch(route('quran.tadarus.review', $logA), ['decision' => 'approve'])
+        ->assertRedirect();
+
+    expect($logA->fresh()->verification_status)->toBe('approved');
+
+    $this->actingAs($waliUser)
+        ->patch(route('quran.tadarus.review', $logB), ['decision' => 'approve'])
+        ->assertForbidden();
+});
