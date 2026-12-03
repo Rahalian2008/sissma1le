@@ -22,7 +22,7 @@
     <!-- Table Users -->
     <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
         <div class="p-4 border-b border-slate-100 flex flex-col md:flex-row justify-between items-center gap-3">
-            <form method="GET" action="{{ route('users.index') }}" class="w-full md:w-80">
+            <form method="GET" action="{{ route('master.users') }}" class="w-full md:w-80">
                 <div class="relative">
                     <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama, username, NIP, atau email..." class="w-full pl-9 pr-4 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
                     <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
@@ -123,14 +123,14 @@
                                             'roles' => $u->all_roles,
                                             'role_ids' => $roles->whereIn('name', $u->all_roles)->pluck('id')->values()->toArray(),
                                             'is_active' => (bool)$u->is_active,
-                                            'action_url' => route('users.update', $u),
+                                            'action_url' => route('master.users.update', $u),
                                         ]) }})"
                                         class="text-blue-600 hover:text-blue-800 font-semibold hover:underline inline-flex items-center text-xs">
                                     <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
                                     Edit Peran
                                 </button>
                                 @if($u->id !== auth()->id())
-                                    <form action="{{ route('users.destroy', $u) }}" method="POST" class="inline" onsubmit="return confirm('Hapus akun pengguna {{ $u->name }}?')">
+                                    <form action="{{ route('master.users.destroy', $u) }}" method="POST" class="inline" onsubmit="return confirm('Hapus akun pengguna {{ $u->name }}?')">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-rose-600 hover:text-rose-800 font-semibold hover:underline inline-flex items-center text-xs">
@@ -161,7 +161,7 @@
             </div>
             <button onclick="document.getElementById('addUserModal').classList.add('hidden')" class="text-slate-400 hover:text-white">&times;</button>
         </div>
-        <form action="{{ route('users.store') }}" method="POST" class="p-5 space-y-3.5 text-xs overflow-y-auto">
+        <form action="{{ route('master.users.store') }}" method="POST" class="p-5 space-y-3.5 text-xs overflow-y-auto">
             @csrf
             <div class="bg-blue-50/80 p-3 rounded-xl border border-blue-200">
                 <label class="block font-bold text-blue-900 mb-1">Ambil dari Data Guru & Tendik (Otomatis)</label>
@@ -221,6 +221,7 @@
                     <select name="role" id="addUserPrimaryRole" onchange="handleUserPrimaryRoleChange('add')" required class="w-full px-3 py-2 bg-white border border-blue-300 rounded-lg text-xs font-bold text-blue-900 focus:ring-2 focus:ring-blue-500">
                         <option value="guru">Tenaga Pendidik (Guru Mapel)</option>
                         <option value="staff">Tenaga Kependidikan (Staf TU)</option>
+                        <option value="pengawas_pembina">Pengawas Pembina (Supervisi Eksternal / Read-Only)</option>
                         <option value="admin">Admin</option>
                     </select>
                 </div>
@@ -357,6 +358,11 @@
                     </div>
                 </div>
 
+                <!-- Info Box Pengawas Pembina -->
+                <div id="add_user_pengawas_roles_box" class="hidden p-2.5 rounded-lg bg-sky-50 border border-sky-200 text-[11px] text-sky-900 font-medium">
+                    🛡️ <strong>Pengawas Pembina (Eksternal • Read-Only):</strong> Tidak tergolong Guru maupun TU. Hanya dapat memantau seluruh laporan dan grafik perkembangan sekolah tanpa mengubah data. <em>(Kosongkan pilihan "Ambil dari Data Guru &amp; Tendik" di atas untuk pengawas eksternal).</em>
+                </div>
+
                 <!-- Info Box Admin -->
                 <div id="add_user_admin_roles_box" class="hidden p-2.5 rounded-lg bg-red-50 border border-red-200 text-[11px] text-red-800 font-medium">
                     🛡️ <strong>Peran Utama Admin:</strong> Memiliki wewenang Administrator Sekolah penuh untuk mengakses seluruh modul dan konfigurasi.
@@ -423,6 +429,7 @@
                     <select name="role" id="editUserPrimaryRole" onchange="handleUserPrimaryRoleChange('edit')" required class="w-full px-3 py-2 bg-white border border-blue-300 rounded-lg text-xs font-bold text-blue-900 focus:ring-2 focus:ring-blue-500">
                         <option value="guru">Tenaga Pendidik (Guru Mapel)</option>
                         <option value="staff">Tenaga Kependidikan (Staf TU)</option>
+                        <option value="pengawas_pembina">Pengawas Pembina (Supervisi Eksternal / Read-Only)</option>
                         <option value="admin">Admin</option>
                     </select>
                 </div>
@@ -559,6 +566,11 @@
                     </div>
                 </div>
 
+                <!-- Info Box Pengawas Pembina -->
+                <div id="edit_user_pengawas_roles_box" class="hidden p-2.5 rounded-lg bg-sky-50 border border-sky-200 text-[11px] text-sky-900 font-medium">
+                    🛡️ <strong>Pengawas Pembina (Eksternal • Read-Only):</strong> Tidak tergolong Guru maupun TU. Hanya dapat memantau seluruh laporan dan perkembangan sekolah tanpa hak edit data.
+                </div>
+
                 <!-- Info Box Admin -->
                 <div id="edit_user_admin_roles_box" class="hidden p-2.5 rounded-lg bg-red-50 border border-red-200 text-[11px] text-red-800 font-medium">
                     🛡️ <strong>Peran Utama Admin:</strong> Memiliki wewenang Administrator Sekolah penuh untuk mengakses seluruh modul dan konfigurasi.
@@ -587,16 +599,20 @@ function handleUserPrimaryRoleChange(prefix) {
     const role = roleSelect ? roleSelect.value : 'guru';
     const pendidikBox = document.getElementById(prefix + '_user_pendidik_roles_box');
     const tendikBox = document.getElementById(prefix + '_user_tendik_roles_box');
+    const pengawasBox = document.getElementById(prefix + '_user_pengawas_roles_box');
     const adminBox = document.getElementById(prefix + '_user_admin_roles_box');
 
     if (pendidikBox) pendidikBox.classList.add('hidden');
     if (tendikBox) tendikBox.classList.add('hidden');
+    if (pengawasBox) pengawasBox.classList.add('hidden');
     if (adminBox) adminBox.classList.add('hidden');
 
     if (role === 'guru') {
         if (pendidikBox) pendidikBox.classList.remove('hidden');
     } else if (role === 'staff') {
         if (tendikBox) tendikBox.classList.remove('hidden');
+    } else if (role === 'pengawas_pembina') {
+        if (pengawasBox) pengawasBox.classList.remove('hidden');
     } else if (role === 'admin') {
         if (adminBox) adminBox.classList.remove('hidden');
     }
@@ -642,6 +658,8 @@ function openEditUserModal(data) {
     let mappedPrimaryRole = 'guru';
     if (rawRole === 'admin' || userRoles.includes('admin')) {
         mappedPrimaryRole = 'admin';
+    } else if (rawRole === 'pengawas_pembina' || userRoles.includes('pengawas_pembina')) {
+        mappedPrimaryRole = 'pengawas_pembina';
     } else if (['staff', 'tenaga_administrasi', 'kepala_administrasi', 'bendahara_bosp', 'bendahara_bopd', 'bendahara_gaji', 'operator_dapodik', 'ta_kesiswaan', 'ta_kepegawaian', 'ta_sarpras', 'ta_persuratan', 'tu_piket', 'bendahara', 'operator'].includes(rawRole)) {
         mappedPrimaryRole = 'staff';
     } else {

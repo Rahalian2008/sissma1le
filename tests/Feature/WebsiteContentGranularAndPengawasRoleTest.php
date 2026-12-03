@@ -254,3 +254,46 @@ test('super admin can simulate pengawas_pembina role via quick switch', function
     $followUp->assertStatus(200);
     $followUp->assertSee('Mode Supervisi Read-Only');
 });
+
+test('admin can open master users menu and create or update pengawas_pembina account without teacher or tu link', function () {
+    $admin = User::factory()->create([
+        'role' => 'admin',
+        'roles' => ['admin'],
+    ]);
+
+    $indexResponse = $this->actingAs($admin)->get(route('master.users'));
+    $indexResponse->assertStatus(200);
+    $indexResponse->assertSee('Pengawas Pembina (Supervisi Eksternal / Read-Only)', false);
+
+    $storeResponse = $this->actingAs($admin)->post(route('master.users.store'), [
+        'name' => 'Dr. H. Dadang Pengawas, M.Pd.',
+        'username' => 'pengawas.lengkong',
+        'nip' => '197001011998021001',
+        'email' => 'pengawas@disdik.jabarprov.go.id',
+        'password' => 'Pengawas123!',
+        'role' => 'pengawas_pembina',
+        'roles' => ['guru'], // Even if stray form checkbox exists, pengawas_pembina stays strictly isolated
+    ]);
+    $storeResponse->assertRedirect();
+
+    $created = User::where('username', 'pengawas.lengkong')->firstOrFail();
+    expect($created->role)->toBe('pengawas_pembina');
+    expect($created->all_roles)->toBe(['pengawas_pembina']);
+    expect($created->isPengawasPembina())->toBeTrue();
+    expect($created->isTeacher())->toBeFalse();
+    expect($created->isTu())->toBeFalse();
+    expect($created->teacher)->toBeNull();
+    expect($created->employee)->toBeNull();
+
+    // Update user via PUT master.users.update
+    $updateResponse = $this->actingAs($admin)->put(route('master.users.update', $created), [
+        'name' => 'Dr. H. Dadang Pengawas, M.Pd.',
+        'username' => 'pengawas.lengkong',
+        'nip' => '197001011998021001',
+        'email' => 'pengawas@disdik.jabarprov.go.id',
+        'role' => 'pengawas_pembina',
+        'is_active' => '1',
+    ]);
+    $updateResponse->assertRedirect();
+    expect($created->fresh()->all_roles)->toBe(['pengawas_pembina']);
+});

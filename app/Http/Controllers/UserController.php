@@ -73,7 +73,10 @@ class UserController extends Controller
         $roleNames = $selectedRoles->pluck('name')->toArray();
         $primaryRole = $request->input('role') ?: ($roleNames[0] ?? 'guru');
         $primaryRoleModel = Role::where('name', $primaryRole)->first();
-        if ($primaryRoleModel && ! in_array($primaryRoleModel->id, $roleIds, true)) {
+        if ($primaryRole === 'pengawas_pembina') {
+            $roleNames = ['pengawas_pembina'];
+            $roleIds = $primaryRoleModel ? [$primaryRoleModel->id] : [];
+        } elseif ($primaryRoleModel && ! in_array($primaryRoleModel->id, $roleIds, true)) {
             $roleIds[] = $primaryRoleModel->id;
             $roleNames[] = $primaryRole;
         }
@@ -167,7 +170,10 @@ class UserController extends Controller
 
         $primaryRole = $request->input('role') ?: ($roleNames[0] ?? ($user->role ?? 'guru'));
         $primaryRoleModel = Role::where('name', $primaryRole)->first();
-        if ($primaryRoleModel && ! in_array($primaryRoleModel->id, $roleIds, true)) {
+        if ($primaryRole === 'pengawas_pembina') {
+            $roleNames = ['pengawas_pembina'];
+            $roleIds = $primaryRoleModel ? [$primaryRoleModel->id] : [];
+        } elseif ($primaryRoleModel && ! in_array($primaryRoleModel->id, $roleIds, true)) {
             $roleIds[] = $primaryRoleModel->id;
             $roleNames[] = $primaryRole;
         }
