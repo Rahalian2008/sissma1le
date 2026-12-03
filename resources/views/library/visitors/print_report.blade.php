@@ -171,7 +171,72 @@
 
         @media print {
             .print-btn-bar { display: none !important; }
-            body { margin: 0; padding: 0; }
+            body {
+                margin: 0;
+                padding: 0;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+        .chart-section {
+            border: 1px solid #94a3b8;
+            border-radius: 6px;
+            padding: 10px 12px;
+            margin-bottom: 14px;
+            background: #fff;
+            page-break-inside: avoid;
+        }
+        .chart-heading {
+            font-family: system-ui, -apple-system, sans-serif;
+            font-size: 9.5pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: #0f172a;
+            border-bottom: 1px solid #cbd5e1;
+            padding-bottom: 4px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .horizon-grid {
+            display: table;
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 6px 0;
+            margin-bottom: 10px;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        .horizon-card {
+            display: table-cell;
+            width: 25%;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            padding: 6px 8px;
+            background: #f8fafc;
+        }
+        .diagram-split {
+            display: table;
+            width: 100%;
+            border-collapse: collapse;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        .diagram-col-donut {
+            display: table-cell;
+            width: 150px;
+            vertical-align: middle;
+            text-align: center;
+            padding-right: 10px;
+        }
+        .diagram-col-bars {
+            display: table-cell;
+            vertical-align: middle;
+        }
+        .section-caption {
+            font-weight: bold;
+            font-size: 10pt;
+            margin: 10px 0 6px;
+            text-transform: uppercase;
         }
     </style>
 </head>
@@ -221,8 +286,8 @@
         <!-- Metadata Rekap Ringkas -->
         <table class="meta-table">
             <tr>
-                <td style="width: 15%;"><strong>Unit Layanan</strong></td>
-                <td style="width: 35%;">: Perpustakaan {{ $schoolName ?? 'SMAN 1 Lengkong' }}</td>
+                <td style="width: 17%;"><strong>Unit Layanan</strong></td>
+                <td style="width: 33%;">: Perpustakaan {{ $schoolName ?? 'SMAN 1 Lengkong' }}</td>
                 <td style="width: 20%;"><strong>Total Pengunjung</strong></td>
                 <td style="width: 30%;">: <strong>{{ number_format($totalVisitors) }} Orang</strong></td>
             </tr>
@@ -233,12 +298,155 @@
                 <td>: Siswa: {{ $studentVisitors }} | Guru/Tendik: {{ $teacherVisitors }} | Umum: {{ $generalVisitors }}</td>
             </tr>
             <tr>
+                <td><strong>Keperluan</strong></td>
+                <td>: <strong>{{ $purposeLabelDisplay }}</strong></td>
+                <td><strong>Tipe Pengunjung</strong></td>
+                <td>: {{ $visitorTypeLabelDisplay }}</td>
+            </tr>
+            <tr>
                 <td><strong>Tanggal Cetak</strong></td>
                 <td>: {{ \Carbon\Carbon::now()->translatedFormat('d F Y, H:i') }} WIB</td>
                 <td><strong>Status Verifikasi</strong></td>
                 <td>: Dokumen Resmi Terverifikasi Sistem</td>
             </tr>
         </table>
+
+        <!-- BAGIAN I: RINGKASAN GRAFIK & DIAGRAM PENGUNJUNG -->
+        <div class="section-caption">I. Grafik Tren &amp; Diagram Rekapitulasi Pengunjung</div>
+
+        <div class="chart-section">
+            <div class="chart-heading">
+                <span>{{ $trendChart['title'] }} ({{ $purposeLabelDisplay }})</span>
+                <span style="font-size: 8.5pt; font-weight: normal; color: #334155;">
+                    Rata-rata: {{ $trendChart['average'] }} org/interval
+                    @if($trendChart['peak']) &bull; Puncak: {{ $trendChart['peak']['label'] }} ({{ $trendChart['peak']['count'] }} org) @endif
+                </span>
+            </div>
+
+            <!-- 4 Horizon Comparison -->
+            <div class="horizon-grid">
+                @foreach($horizonSummary as $h)
+                    <div class="horizon-card">
+                        <div style="font-size: 7.5pt; font-weight: bold; color: #475569; text-transform: uppercase;">{{ $h['title'] }}</div>
+                        <div style="font-size: 14pt; font-weight: 900; color: {{ $h['color'] }}; line-height: 1.15; margin: 2px 0;">{{ number_format($h['count']) }} <span style="font-size: 7.5pt; color: #64748b;">org</span></div>
+                        <div style="font-size: 7pt; color: #64748b;">{{ $h['sublabel'] }}</div>
+                    </div>
+                @endforeach
+            </div>
+
+            <!-- SVG Bar Chart -->
+            @php
+                $pBuckets = $trendChart['buckets'];
+                $pCount = max(1, count($pBuckets));
+                $pSvgW = max(680, $pCount * 24);
+                $pSvgH = 175;
+                $pPadL = 34;
+                $pPadR = 12;
+                $pPadT = 20;
+                $pPadB = 30;
+                $pPlotW = $pSvgW - $pPadL - $pPadR;
+                $pPlotH = $pSvgH - $pPadT - $pPadB;
+                $pSlotW = $pPlotW / $pCount;
+                $pBarW = min(32, max(7, $pSlotW * 0.62));
+                $pMax = max(1, (int) ($trendChart['max'] ?? 1));
+            @endphp
+            <svg viewBox="0 0 {{ $pSvgW }} {{ $pSvgH }}" style="width: 100%; height: 155px; display: block;" role="img" aria-label="{{ $trendChart['title'] }}">
+                @for($g = 0; $g <= 4; $g++)
+                    @php
+                        $gy = $pPadT + ($pPlotH * (1 - ($g / 4)));
+                        $tVal = round(($pMax * $g) / 4, $pMax < 4 ? 1 : 0);
+                    @endphp
+                    <line x1="{{ $pPadL }}" y1="{{ $gy }}" x2="{{ $pSvgW - $pPadR }}" y2="{{ $gy }}"
+                          stroke="#94a3b8" stroke-opacity="0.55" stroke-dasharray="{{ $g === 0 ? '0' : '3 3' }}" stroke-width="1" />
+                    <text x="{{ $pPadL - 5 }}" y="{{ $gy + 3 }}" text-anchor="end" fill="#475569" font-size="9" font-family="sans-serif">{{ $tVal }}</text>
+                @endfor
+
+                @foreach($pBuckets as $bIdx => $b)
+                    @php
+                        $bx = $pPadL + ($bIdx * $pSlotW) + (($pSlotW - $pBarW) / 2);
+                        $bh = $b['count'] > 0 ? max(4, ($b['count'] / $pMax) * $pPlotH) : 0;
+                        $by = $pPadT + $pPlotH - $bh;
+                        $cx = $pPadL + ($bIdx * $pSlotW) + ($pSlotW / 2);
+                        $isPeakBar = $trendChart['peak'] && $b['count'] === $trendChart['peak']['count'] && $b['count'] > 0;
+                    @endphp
+                    @if($bh > 0)
+                        <rect x="{{ round($bx, 2) }}" y="{{ round($by, 2) }}" width="{{ round($pBarW, 2) }}" height="{{ round($bh, 2) }}" rx="3"
+                              fill="{{ $isPeakBar ? '#059669' : '#4f46e5' }}" />
+                        <text x="{{ round($cx, 2) }}" y="{{ round($by - 4, 2) }}" text-anchor="middle" fill="#0f172a" font-size="9.5" font-weight="bold" font-family="sans-serif">{{ $b['count'] }}</text>
+                    @else
+                        <rect x="{{ round($bx, 2) }}" y="{{ round($pPadT + $pPlotH - 1.5, 2) }}" width="{{ round($pBarW, 2) }}" height="1.5" fill="#cbd5e1" />
+                    @endif
+                    <text x="{{ round($cx, 2) }}" y="{{ $pSvgH - 10 }}" text-anchor="middle" fill="#334155" font-size="{{ $pCount > 20 ? '8' : '9' }}" font-family="sans-serif">{{ $b['short_label'] }}</text>
+                @endforeach
+            </svg>
+
+            @if(!empty($monthlyWeeklyBreakdown))
+                <table class="data-table" style="margin-top: 8px; margin-bottom: 0; font-size: 8.5pt;">
+                    <thead>
+                        <tr>
+                            @foreach($monthlyWeeklyBreakdown as $mw)
+                                <th>{{ $mw['label'] }} ({{ $mw['range'] }})</th>
+                            @endforeach
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="text-center">
+                            @foreach($monthlyWeeklyBreakdown as $mw)
+                                <td><strong>{{ number_format($mw['count']) }} Pengunjung</strong></td>
+                            @endforeach
+                        </tr>
+                    </tbody>
+                </table>
+            @endif
+        </div>
+
+        <!-- Diagram Donat & Batang Keperluan Kunjungan -->
+        <div class="chart-section">
+            <div class="chart-heading">
+                <span>Diagram Komposisi Keperluan Kunjungan ({{ $periodLabel }})</span>
+                <span style="font-size: 8.5pt; font-weight: normal; color: #334155;">Total Semua Keperluan: {{ number_format($purposeDiagram['total']) }} Pengunjung</span>
+            </div>
+
+            <div class="diagram-split">
+                <div class="diagram-col-donut">
+                    <svg viewBox="0 0 140 140" style="width: 115px; height: 115px; transform: rotate(-90deg);" role="img" aria-label="Diagram Donat Keperluan">
+                        <circle cx="70" cy="70" r="54" fill="none" stroke="#e2e8f0" stroke-width="18" />
+                        @foreach($purposeDiagram['donut_segments'] as $seg)
+                            <circle cx="70" cy="70" r="54" fill="none"
+                                    stroke="{{ $seg['color'] }}"
+                                    stroke-width="18"
+                                    stroke-dasharray="{{ $seg['dasharray'] }}"
+                                    stroke-dashoffset="{{ $seg['dashoffset'] }}" />
+                        @endforeach
+                    </svg>
+                    <div style="font-size: 8.5pt; font-weight: bold; margin-top: 4px;">{{ number_format($purposeDiagram['total']) }} Total</div>
+                </div>
+
+                <div class="diagram-col-bars">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 8.5pt;">
+                        @foreach($purposeDiagram['rows'] as $row)
+                            <tr>
+                                <td style="width: 38%; padding: 3px 4px; font-weight: {{ $row['is_selected'] ? 'bold' : 'normal' }};">
+                                    <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:{{ $row['color'] }};margin-right:4px;"></span>
+                                    {{ $row['label'] }}
+                                </td>
+                                <td style="width: 44%; padding: 3px 6px;">
+                                    <div style="width:100%; height:8px; background:#e2e8f0; border-radius:4px; overflow:hidden;">
+                                        <div style="width:{{ $row['pct'] }}%; height:8px; background:{{ $row['color'] }};"></div>
+                                    </div>
+                                </td>
+                                <td style="width: 18%; text-align: right; padding: 3px 4px; font-weight: bold;">
+                                    {{ $row['count'] }} ({{ $row['pct'] }}%)
+                                </td>
+                            </tr>
+                        @endforeach
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- BAGIAN II: TABEL DAFTAR NAMA PENGUNJUNG -->
+        <div class="section-caption">II. Daftar Rincian Nama Pengunjung Perpustakaan</div>
 
         <!-- Tabel Rincian Kunjungan -->
         <table class="data-table">

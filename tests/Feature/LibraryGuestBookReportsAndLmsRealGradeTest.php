@@ -17,6 +17,7 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -363,5 +364,114 @@ class LibraryGuestBookReportsAndLmsRealGradeTest extends TestCase
     {
         $response = $this->actingAs($this->teacherUser)->post('/library/leaderboard/reset');
         $response->assertStatus(403);
+    }
+
+    public function test_visitor_reports_charts_work_across_periods_and_purposes_and_print_includes_graphs_and_names(): void
+    {
+        $today = Carbon::today();
+
+        // Buat berbagai kunjungan lintas keperluan dan waktu
+        LibraryVisitor::create([
+            'visitor_type' => 'siswa',
+            'student_id' => $this->student->id,
+            'name' => 'Siswa Membaca Hari Ini',
+            'identity_number' => '0012345678',
+            'class_or_institution' => 'X-1',
+            'purpose' => 'Membaca Buku',
+            'visited_at' => $today->copy()->setTime(9, 15),
+        ]);
+
+        LibraryVisitor::create([
+            'visitor_type' => 'siswa',
+            'student_id' => $this->student->id,
+            'name' => 'Siswa Membaca Digital Flip',
+            'identity_number' => '0012345679',
+            'class_or_institution' => 'X-1',
+            'purpose' => 'Membaca Buku Digital (Flip HTML)',
+            'visited_at' => $today->copy()->setTime(10, 30),
+        ]);
+
+        $weeklySampleDate = $today->copy()->subDay();
+        if (! $weeklySampleDate->isSameMonth($today) || ! $weeklySampleDate->isSameWeek($today)) {
+            $weeklySampleDate = $today->copy();
+        }
+
+        LibraryVisitor::create([
+            'visitor_type' => 'guru',
+            'teacher_id' => $this->teacher->id,
+            'name' => 'Guru Pinjam Buku Pekan Ini',
+            'identity_number' => '198501012010011001',
+            'class_or_institution' => 'Guru',
+            'purpose' => 'Pinjam / Balik Buku',
+            'visited_at' => $weeklySampleDate->setTime(11, 0),
+        ]);
+
+        LibraryVisitor::create([
+            'visitor_type' => 'umum',
+            'name' => 'Tamu Riset Bulan Ini',
+            'identity_number' => '3204010101900001',
+            'class_or_institution' => 'Peneliti Tamu',
+            'purpose' => 'Riset / Penelitian',
+            'visited_at' => $today->copy()->startOfMonth()->setTime(13, 0),
+        ]);
+
+        // 1. Mode Harian + Filter Keperluan "Membaca Buku" (harus menangkap Membaca Buku + Membaca Buku Digital)
+        $dailyReading = $this->actingAs($this->adminUser)->get('/library/reports/visitors?'.http_build_query([
+            'period' => 'daily',
+            'date' => $today->toDateString(),
+            'purpose' => 'Membaca Buku',
+        ]));
+
+        $dailyReading->assertOk()
+            ->assertSee('Grafik Kunjungan Harian per Jam')
+            ->assertSee('Diagram Komposisi')
+            ->assertSee('Siswa Membaca Hari Ini')
+            ->assertSee('Siswa Membaca Digital Flip')
+            ->assertDontSee('Guru Pinjam Buku Pekan Ini')
+            ->assertSee('Pinjam / Balik Buku')
+            ->assertSee('Mengerjakan Tugas')
+            ->assertSee('Diskusi Kelompok')
+            ->assertSee('Komputer &amp; E-Book', false)
+            ->assertSee('Riset / Penelitian');
+
+        // 2. Mode Mingguan, Bulanan & Rentang Bebas
+        $this->actingAs($this->adminUser)->get('/library/reports/visitors?period=weekly&week_date='.$today->toDateString())
+            ->assertOk()
+            ->assertSee('Grafik Kunjungan Mingguan (7 Hari)')
+            ->assertSee('Guru Pinjam Buku Pekan Ini');
+
+        $this->actingAs($this->adminUser)->get('/library/reports/visitors?period=monthly&month='.$today->month.'&year='.$today->year)
+            ->assertOk()
+            ->assertSee('Grafik Kunjungan Harian Sepanjang Bulan')
+            ->assertSee('Rekap Kunjungan Per Minggu')
+            ->assertSee('Tamu Riset Bulan Ini');
+
+        $this->actingAs($this->adminUser)->get('/library/reports/visitors?'.http_build_query([
+            'period' => 'custom',
+            'start_date' => $today->copy()->startOfMonth()->toDateString(),
+            'end_date' => $today->toDateString(),
+            'purpose' => 'Riset / Penelitian',
+        ]))
+            ->assertOk()
+            ->assertSee('Grafik Kunjungan Harian dalam Rentang Tanggal')
+            ->assertSee('Tamu Riset Bulan Ini')
+            ->assertDontSee('Siswa Membaca Hari Ini');
+
+        // 3. Cetak Laporan Buku Tamu menyertakan Grafik SVG, Diagram Keperluan & Daftar Nama Pengunjung
+        $printView = $this->actingAs($this->adminUser)->get('/library/reports/visitors/print?'.http_build_query([
+            'period' => 'monthly',
+            'month' => $today->month,
+            'year' => $today->year,
+            'purpose' => 'all',
+        ]));
+
+        $printView->assertOk()
+            ->assertSee('Grafik Tren &amp; Diagram Rekapitulasi Pengunjung', false)
+            ->assertSee('Diagram Komposisi Keperluan Kunjungan')
+            ->assertSee('Daftar Rincian Nama Pengunjung Perpustakaan')
+            ->assertSee('Siswa Membaca Hari Ini')
+            ->assertSee('Guru Pinjam Buku Pekan Ini')
+            ->assertSee('Tamu Riset Bulan Ini')
+            ->assertSee('<svg', false);
     }
 }

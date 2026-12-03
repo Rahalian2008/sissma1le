@@ -21,6 +21,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -2545,85 +2546,196 @@ class LibraryController extends Controller
     }
 
     /**
-     * Laporan Buku Tamu Pengunjung Kustom (Harian, Mingguan, Bulanan, Rentang Tanggal)
+     * Laporan Buku Tamu Pengunjung Kustom (Harian, Mingguan, Bulanan, Rentang Tanggal) + Grafik & Diagram.
      */
     public function visitorReports(Request $request): View
     {
-        $period = $request->input('period', 'daily');
-        $date = $request->input('date', Carbon::today()->toDateString());
-        $weekDate = $request->input('week_date', Carbon::today()->toDateString());
-        $month = (int) $request->input('month', Carbon::now()->month);
-        $year = (int) $request->input('year', Carbon::now()->year);
-        $startDate = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
-        $endDate = $request->input('end_date', Carbon::now()->toDateString());
+        $payload = $this->buildVisitorReportPayload($request, paginate: true);
 
-        $visitorType = $request->input('visitor_type', 'all');
-        $purpose = $request->input('purpose', 'all');
-        $search = $request->input('search');
+        return view('library.visitors.report', $payload);
+    }
 
-        $query = LibraryVisitor::with(['student.schoolClass', 'teacher', 'member']);
+    /**
+     * Cetak Dokumen Resmi Laporan Buku Tamu Pengunjung beserta Grafik/Diagram & Daftar Nama (A4).
+     */
+    public function printVisitorReports(Request $request): View
+    {
+        $payload = $this->buildVisitorReportPayload($request, paginate: false);
+        $branding = $this->getSchoolBranding();
 
-        // Periode Filter
+        return view('library.visitors.print_report', array_merge($payload, $branding));
+    }
+
+    /**
+     * Menyusun payload terpadu filter, ringkasan 4 horizon waktu, grafik tren, diagram keperluan, dan daftar pengunjung.
+     *
+     * @return array<string, mixed>
+     */
+    protected function buildVisitorReportPayload(Request $request, bool $paginate = true): array
+    {
+        $period = (string) $request->input('period', 'daily');
+        if (! in_array($period, ['daily', 'weekly', 'monthly', 'custom'], true)) {
+            $period = 'daily';
+        }
+
+        $date = (string) $request->input('date', Carbon::today()->toDateString());
+        $weekDate = (string) $request->input('week_date', Carbon::today()->toDateString());
+        $month = max(1, min(12, (int) $request->input('month', Carbon::now()->month)));
+        $year = max(2000, min(2100, (int) $request->input('year', Carbon::now()->year)));
+        $startDate = (string) $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
+        $endDate = (string) $request->input('end_date', Carbon::now()->toDateString());
+
+        $visitorType = (string) $request->input('visitor_type', 'all');
+        $purpose = (string) $request->input('purpose', 'all');
+        $search = trim((string) $request->input('search', ''));
+
         if ($period === 'weekly') {
-            $start = Carbon::parse($weekDate)->startOfWeek();
-            $end = Carbon::parse($weekDate)->endOfWeek();
-            $query->whereBetween('visited_at', [$start->copy()->startOfDay(), $end->copy()->endOfDay()]);
-            $periodLabel = 'Mingguan ('.$start->translatedFormat('d M Y').' - '.$end->translatedFormat('d M Y').')';
+            $periodStart = Carbon::parse($weekDate)->startOfWeek()->startOfDay();
+            $periodEnd = Carbon::parse($weekDate)->endOfWeek()->endOfDay();
+            $periodLabel = 'Mingguan ('.$periodStart->translatedFormat('d M Y').' s/d '.$periodEnd->translatedFormat('d M Y').')';
         } elseif ($period === 'monthly') {
-            $query->whereMonth('visited_at', $month)->whereYear('visited_at', $year);
-            $periodLabel = 'Bulan '.Carbon::createFromDate($year, $month, 1)->translatedFormat('F Y');
+            $periodStart = Carbon::createFromDate($year, $month, 1)->startOfMonth()->startOfDay();
+            $periodEnd = $periodStart->copy()->endOfMonth()->endOfDay();
+            $periodLabel = 'Bulan '.$periodStart->translatedFormat('F Y');
         } elseif ($period === 'custom') {
-            $start = Carbon::parse($startDate)->startOfDay();
-            $end = Carbon::parse($endDate)->endOfDay();
-            $query->whereBetween('visited_at', [$start, $end]);
-            $periodLabel = 'Periode '.$start->translatedFormat('d M Y').' s/d '.$end->translatedFormat('d M Y');
+            $periodStart = Carbon::parse($startDate)->startOfDay();
+            $periodEnd = Carbon::parse($endDate)->endOfDay();
+            if ($periodStart->gt($periodEnd)) {
+                [$periodStart, $periodEnd] = [$periodEnd->copy()->startOfDay(), $periodStart->copy()->endOfDay()];
+                [$startDate, $endDate] = [$periodStart->toDateString(), $periodEnd->toDateString()];
+            }
+            $periodLabel = 'Periode '.$periodStart->translatedFormat('d M Y').' s/d '.$periodEnd->translatedFormat('d M Y');
         } else {
-            // Default Harian
-            $query->whereDate('visited_at', $date);
-            $periodLabel = 'Tanggal '.Carbon::parse($date)->translatedFormat('d F Y');
+            $periodStart = Carbon::parse($date)->startOfDay();
+            $periodEnd = $periodStart->copy()->endOfDay();
+            $periodLabel = 'Hari/Tanggal '.$periodStart->translatedFormat('l, d F Y');
         }
 
-        if ($visitorType && $visitorType !== 'all') {
-            $query->where('visitor_type', $visitorType);
+        // Base query non-periode & non-purpose agar dapat dipakai lintas kalkulasi diagram
+        $baseQuery = LibraryVisitor::with(['student.schoolClass', 'teacher', 'member']);
+        if ($visitorType !== '' && $visitorType !== 'all') {
+            $baseQuery->where('visitor_type', $visitorType);
         }
-
-        if ($purpose && $purpose !== 'all') {
-            $query->where('purpose', $purpose);
-        }
-
-        if ($search) {
-            $query->where(function ($q) use ($search) {
+        if ($search !== '') {
+            $baseQuery->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('identity_number', 'like', "%{$search}%")
                     ->orWhere('class_or_institution', 'like', "%{$search}%")
-                    ->orWhere('notes', 'like', "%{$search}%");
+                    ->orWhere('notes', 'like', "%{$search}%")
+                    ->orWhere('purpose', 'like', "%{$search}%");
             });
         }
 
-        // Clone query untuk statistik periode
-        $statsQuery = clone $query;
-        $totalVisitors = $statsQuery->count();
-        $studentVisitors = (clone $query)->where('visitor_type', 'siswa')->count();
-        $teacherVisitors = (clone $query)->where('visitor_type', 'guru')->count();
-        $generalVisitors = (clone $query)->where('visitor_type', 'umum')->count();
-
-        $purposeStats = (clone $query)
-            ->select('purpose', DB::raw('count(*) as total'))
-            ->groupBy('purpose')
-            ->orderByDesc('total')
+        // Data seluruh keperluan dalam periode aktif (untuk Diagram Komposisi Keperluan)
+        $allPurposeInPeriod = (clone $baseQuery)
+            ->whereBetween('visited_at', [$periodStart, $periodEnd])
+            ->orderBy('visited_at', 'asc')
             ->get();
 
-        $visitors = $query->latest('visited_at')->paginate(20)->withQueryString();
+        // Terapkan filter keperluan kunjungan bila dipilih spesifik
+        $filteredQuery = (clone $baseQuery)->forPurpose($purpose);
+        $filteredInPeriodQuery = (clone $filteredQuery)->whereBetween('visited_at', [$periodStart, $periodEnd]);
 
-        return view('library.visitors.report', compact(
+        $filteredCollection = (clone $filteredInPeriodQuery)->orderBy('visited_at', 'asc')->get();
+        $visitors = $paginate
+            ? (clone $filteredInPeriodQuery)->latest('visited_at')->paginate(20)->withQueryString()
+            : $filteredCollection;
+
+        $totalVisitors = $filteredCollection->count();
+        $studentVisitors = $filteredCollection->where('visitor_type', 'siswa')->count();
+        $teacherVisitors = $filteredCollection->where('visitor_type', 'guru')->count();
+        $generalVisitors = $filteredCollection->where('visitor_type', 'umum')->count();
+
+        $purposeStats = $filteredCollection
+            ->groupBy(fn (LibraryVisitor $v) => LibraryVisitor::normalizePurpose($v->purpose))
+            ->map(fn ($group, $label) => (object) ['purpose' => $label, 'total' => $group->count()])
+            ->sortByDesc('total')
+            ->values();
+
+        // 4-Horizon Perbandingan Waktu (Harian, Mingguan, Bulanan, Rentang Filter)
+        $refDay = $period === 'daily' ? $periodStart->copy() : Carbon::today();
+        $refWeekDate = $period === 'weekly' ? Carbon::parse($weekDate) : $refDay;
+        $refMonthStart = $period === 'monthly' ? $periodStart->copy() : $refDay->copy()->startOfMonth();
+
+        $dailyCount = (clone $filteredQuery)
+            ->whereBetween('visited_at', [$refDay->copy()->startOfDay(), $refDay->copy()->endOfDay()])
+            ->count();
+        $weeklyCount = (clone $filteredQuery)
+            ->whereBetween('visited_at', [$refWeekDate->copy()->startOfWeek()->startOfDay(), $refWeekDate->copy()->endOfWeek()->endOfDay()])
+            ->count();
+        $monthlyCount = (clone $filteredQuery)
+            ->whereBetween('visited_at', [$refMonthStart->copy()->startOfMonth()->startOfDay(), $refMonthStart->copy()->endOfMonth()->endOfDay()])
+            ->count();
+
+        $maxHorizon = max(1, $dailyCount, $weeklyCount, $monthlyCount, $totalVisitors);
+        $horizonSummary = [
+            [
+                'key' => 'daily',
+                'title' => $refDay->isToday() ? 'Hari Ini' : 'Harian ('.$refDay->translatedFormat('d M').')',
+                'sublabel' => $refDay->translatedFormat('d F Y'),
+                'count' => $dailyCount,
+                'pct' => round(($dailyCount / $maxHorizon) * 100, 1),
+                'color' => '#4f46e5',
+                'is_active' => $period === 'daily',
+            ],
+            [
+                'key' => 'weekly',
+                'title' => 'Mingguan',
+                'sublabel' => $refWeekDate->copy()->startOfWeek()->format('d/m').' - '.$refWeekDate->copy()->endOfWeek()->format('d/m/Y'),
+                'count' => $weeklyCount,
+                'pct' => round(($weeklyCount / $maxHorizon) * 100, 1),
+                'color' => '#0284c7',
+                'is_active' => $period === 'weekly',
+            ],
+            [
+                'key' => 'monthly',
+                'title' => 'Bulanan',
+                'sublabel' => $refMonthStart->translatedFormat('F Y'),
+                'count' => $monthlyCount,
+                'pct' => round(($monthlyCount / $maxHorizon) * 100, 1),
+                'color' => '#059669',
+                'is_active' => $period === 'monthly',
+            ],
+            [
+                'key' => 'custom',
+                'title' => $period === 'custom' ? 'Rentang Terpilih' : 'Total Filter Aktif',
+                'sublabel' => $periodStart->translatedFormat('d/m/y').' s/d '.$periodEnd->translatedFormat('d/m/y'),
+                'count' => $totalVisitors,
+                'pct' => round(($totalVisitors / $maxHorizon) * 100, 1),
+                'color' => '#7c3aed',
+                'is_active' => $period === 'custom',
+            ],
+        ];
+
+        $trendChart = $this->buildVisitorTrendSeries($filteredCollection, $period, $periodStart, $periodEnd);
+        $monthlyWeeklyBreakdown = $period === 'monthly'
+            ? $this->buildMonthlyWeeklyBreakdown($filteredCollection, $periodStart, $periodEnd)
+            : [];
+        $purposeDiagram = $this->buildVisitorPurposeDiagram($allPurposeInPeriod, $purpose);
+
+        $purposeLabelDisplay = $purpose === 'all' ? 'Semua Keperluan Kunjungan' : $purpose;
+        $visitorTypeLabelDisplay = match ($visitorType) {
+            'siswa' => 'Siswa / Siswi',
+            'guru' => 'Guru / Tenaga Kependidikan',
+            'umum' => 'Pengunjung Umum / Luar',
+            default => 'Semua Tipe Pengunjung',
+        };
+
+        return compact(
             'visitors',
             'totalVisitors',
             'studentVisitors',
             'teacherVisitors',
             'generalVisitors',
             'purposeStats',
+            'horizonSummary',
+            'trendChart',
+            'monthlyWeeklyBreakdown',
+            'purposeDiagram',
             'period',
             'periodLabel',
+            'purposeLabelDisplay',
+            'visitorTypeLabelDisplay',
             'date',
             'weekDate',
             'month',
@@ -2633,70 +2745,259 @@ class LibraryController extends Controller
             'visitorType',
             'purpose',
             'search'
-        ));
+        );
     }
 
     /**
-     * Cetak Dokumen Resmi Laporan Buku Tamu Pengunjung (A4 / F4)
+     * Membangun titik data grafik batang tren kunjungan (per jam, hari, minggu, atau bulan).
+     *
+     * @param  Collection<int, LibraryVisitor>  $visitors
+     * @return array<string, mixed>
      */
-    public function printVisitorReports(Request $request): View
+    protected function buildVisitorTrendSeries($visitors, string $period, Carbon $periodStart, Carbon $periodEnd): array
     {
-        $period = $request->input('period', 'daily');
-        $date = $request->input('date', Carbon::today()->toDateString());
-        $weekDate = $request->input('week_date', Carbon::today()->toDateString());
-        $month = (int) $request->input('month', Carbon::now()->month);
-        $year = (int) $request->input('year', Carbon::now()->year);
-        $startDate = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
-        $endDate = $request->input('end_date', Carbon::now()->toDateString());
+        $buckets = [];
+        $title = 'Grafik Pengunjung';
+        $subtitle = '';
 
-        $visitorType = $request->input('visitor_type', 'all');
-        $purpose = $request->input('purpose', 'all');
+        if ($period === 'daily') {
+            $minHour = 7;
+            $maxHour = 16;
+            foreach ($visitors as $v) {
+                if ($v->visited_at) {
+                    $h = (int) $v->visited_at->timezone('Asia/Jakarta')->format('G');
+                    $minHour = min($minHour, $h);
+                    $maxHour = max($maxHour, $h);
+                }
+            }
 
-        $query = LibraryVisitor::with(['student.schoolClass', 'teacher', 'member']);
-
-        if ($period === 'weekly') {
-            $start = Carbon::parse($weekDate)->startOfWeek();
-            $end = Carbon::parse($weekDate)->endOfWeek();
-            $query->whereBetween('visited_at', [$start->copy()->startOfDay(), $end->copy()->endOfDay()]);
-            $periodLabel = 'Mingguan ('.$start->translatedFormat('d M Y').' s/d '.$end->translatedFormat('d M Y').')';
-        } elseif ($period === 'monthly') {
-            $query->whereMonth('visited_at', $month)->whereYear('visited_at', $year);
-            $periodLabel = 'Bulan '.Carbon::createFromDate($year, $month, 1)->translatedFormat('F Y');
-        } elseif ($period === 'custom') {
-            $start = Carbon::parse($startDate)->startOfDay();
-            $end = Carbon::parse($endDate)->endOfDay();
-            $query->whereBetween('visited_at', [$start, $end]);
-            $periodLabel = 'Periode '.$start->translatedFormat('d M Y').' s/d '.$end->translatedFormat('d M Y');
+            $grouped = $visitors->groupBy(fn (LibraryVisitor $v) => $v->visited_at ? $v->visited_at->timezone('Asia/Jakarta')->format('H') : '00');
+            for ($h = $minHour; $h <= $maxHour; $h++) {
+                $key = str_pad((string) $h, 2, '0', STR_PAD_LEFT);
+                $items = $grouped->get($key, collect());
+                $buckets[] = [
+                    'label' => $key.':00',
+                    'short_label' => $key,
+                    'full_label' => 'Pukul '.$key.':00 - '.$key.':59 WIB',
+                    'count' => $items->count(),
+                    'siswa' => $items->where('visitor_type', 'siswa')->count(),
+                    'guru' => $items->where('visitor_type', 'guru')->count(),
+                    'umum' => $items->where('visitor_type', 'umum')->count(),
+                ];
+            }
+            $title = 'Grafik Kunjungan Harian per Jam';
+            $subtitle = 'Distribusi jam kedatangan pada '.$periodStart->translatedFormat('d F Y');
         } else {
-            $query->whereDate('visited_at', $date);
-            $periodLabel = 'Hari/Tanggal '.Carbon::parse($date)->translatedFormat('l, d F Y');
+            $daysCount = (int) $periodStart->copy()->startOfDay()->diffInDays($periodEnd->copy()->startOfDay()) + 1;
+
+            if ($daysCount <= 45) {
+                $grouped = $visitors->groupBy(fn (LibraryVisitor $v) => $v->visited_at ? $v->visited_at->timezone('Asia/Jakarta')->format('Y-m-d') : '');
+                $cursor = $periodStart->copy()->startOfDay();
+                $endDay = $periodEnd->copy()->startOfDay();
+                $useDayNumberOnly = $period === 'monthly' || $daysCount > 14;
+
+                while ($cursor->lte($endDay)) {
+                    $key = $cursor->format('Y-m-d');
+                    $items = $grouped->get($key, collect());
+                    $buckets[] = [
+                        'label' => $period === 'weekly' ? $cursor->translatedFormat('D d/m') : $cursor->format('d/m'),
+                        'short_label' => $useDayNumberOnly ? $cursor->format('d') : $cursor->translatedFormat('D d/m'),
+                        'full_label' => $cursor->translatedFormat('l, d F Y'),
+                        'count' => $items->count(),
+                        'siswa' => $items->where('visitor_type', 'siswa')->count(),
+                        'guru' => $items->where('visitor_type', 'guru')->count(),
+                        'umum' => $items->where('visitor_type', 'umum')->count(),
+                    ];
+                    $cursor->addDay();
+                }
+                $title = $period === 'weekly'
+                    ? 'Grafik Kunjungan Mingguan (7 Hari)'
+                    : ($period === 'monthly' ? 'Grafik Kunjungan Harian Sepanjang Bulan' : 'Grafik Kunjungan Harian dalam Rentang Tanggal');
+                $subtitle = 'Jumlah pengunjung per tanggal dari '.$periodStart->translatedFormat('d M Y').' s/d '.$periodEnd->translatedFormat('d M Y');
+            } elseif ($daysCount <= 180) {
+                $cursor = $periodStart->copy()->startOfDay();
+                $endDay = $periodEnd->copy()->startOfDay();
+                $weekNo = 1;
+                while ($cursor->lte($endDay)) {
+                    $wkEnd = $cursor->copy()->addDays(6)->endOfDay();
+                    if ($wkEnd->gt($periodEnd)) {
+                        $wkEnd = $periodEnd->copy()->endOfDay();
+                    }
+                    $items = $visitors->filter(fn (LibraryVisitor $v) => $v->visited_at && $v->visited_at->betweenIncluded($cursor, $wkEnd));
+                    $buckets[] = [
+                        'label' => 'Pekan '.$weekNo,
+                        'short_label' => 'P'.$weekNo,
+                        'full_label' => 'Pekan '.$weekNo.' ('.$cursor->format('d/m').' - '.$wkEnd->format('d/m/Y').')',
+                        'count' => $items->count(),
+                        'siswa' => $items->where('visitor_type', 'siswa')->count(),
+                        'guru' => $items->where('visitor_type', 'guru')->count(),
+                        'umum' => $items->where('visitor_type', 'umum')->count(),
+                    ];
+                    $cursor = $wkEnd->copy()->addSecond()->startOfDay();
+                    $weekNo++;
+                }
+                $title = 'Grafik Kunjungan per Minggu (Rentang Tanggal)';
+                $subtitle = 'Rekapitulasi mingguan '.$periodStart->translatedFormat('d M Y').' s/d '.$periodEnd->translatedFormat('d M Y');
+            } else {
+                $grouped = $visitors->groupBy(fn (LibraryVisitor $v) => $v->visited_at ? $v->visited_at->timezone('Asia/Jakarta')->format('Y-m') : '');
+                $cursor = $periodStart->copy()->startOfMonth();
+                $endMonth = $periodEnd->copy()->startOfMonth();
+                while ($cursor->lte($endMonth)) {
+                    $key = $cursor->format('Y-m');
+                    $items = $grouped->get($key, collect());
+                    $buckets[] = [
+                        'label' => $cursor->translatedFormat('M Y'),
+                        'short_label' => $cursor->translatedFormat('M y'),
+                        'full_label' => $cursor->translatedFormat('F Y'),
+                        'count' => $items->count(),
+                        'siswa' => $items->where('visitor_type', 'siswa')->count(),
+                        'guru' => $items->where('visitor_type', 'guru')->count(),
+                        'umum' => $items->where('visitor_type', 'umum')->count(),
+                    ];
+                    $cursor->addMonth();
+                }
+                $title = 'Grafik Kunjungan Bulanan (Rentang Panjang)';
+                $subtitle = 'Rekapitulasi per bulan '.$periodStart->translatedFormat('M Y').' s/d '.$periodEnd->translatedFormat('M Y');
+            }
         }
 
-        if ($visitorType && $visitorType !== 'all') {
-            $query->where('visitor_type', $visitorType);
+        $maxCount = max(1, collect($buckets)->max('count') ?? 0);
+        $total = collect($buckets)->sum('count');
+        $peak = collect($buckets)->sortByDesc('count')->first();
+
+        foreach ($buckets as &$b) {
+            $b['height_pct'] = $b['count'] > 0 ? max(6, round(($b['count'] / $maxCount) * 100, 1)) : 0;
+        }
+        unset($b);
+
+        return [
+            'title' => $title,
+            'subtitle' => $subtitle,
+            'buckets' => $buckets,
+            'max' => $maxCount,
+            'total' => $total,
+            'average' => count($buckets) > 0 ? round($total / count($buckets), 1) : 0,
+            'peak' => ($peak && ($peak['count'] ?? 0) > 0) ? $peak : null,
+        ];
+    }
+
+    /**
+     * Rekap mingguan di dalam bulan aktif (Minggu ke-1 s/d ke-5).
+     *
+     * @param  Collection<int, LibraryVisitor>  $visitors
+     * @return list<array{label: string, range: string, count: int, pct: float}>
+     */
+    protected function buildMonthlyWeeklyBreakdown($visitors, Carbon $monthStart, Carbon $monthEnd): array
+    {
+        $weeks = [];
+        $cursor = $monthStart->copy()->startOfDay();
+        $weekNum = 1;
+        while ($cursor->lte($monthEnd)) {
+            $wkEnd = $cursor->copy()->addDays(6)->endOfDay();
+            if ($wkEnd->gt($monthEnd)) {
+                $wkEnd = $monthEnd->copy()->endOfDay();
+            }
+            $count = $visitors->filter(fn (LibraryVisitor $v) => $v->visited_at && $v->visited_at->betweenIncluded($cursor, $wkEnd))->count();
+            $weeks[] = [
+                'label' => 'Minggu '.$weekNum,
+                'range' => $cursor->format('d').' - '.$wkEnd->format('d M'),
+                'count' => $count,
+                'pct' => 0.0,
+            ];
+            $cursor = $wkEnd->copy()->addSecond()->startOfDay();
+            $weekNum++;
         }
 
-        if ($purpose && $purpose !== 'all') {
-            $query->where('purpose', $purpose);
+        $maxWeek = max(1, collect($weeks)->max('count') ?? 0);
+        foreach ($weeks as &$w) {
+            $w['pct'] = round(($w['count'] / $maxWeek) * 100, 1);
+        }
+        unset($w);
+
+        return $weeks;
+    }
+
+    /**
+     * Membangun data Diagram Batang & Donat Komposisi Keperluan Kunjungan (6 Kategori Resmi + Lainnya).
+     *
+     * @param  Collection<int, LibraryVisitor>  $allPurposeVisitors
+     * @return array<string, mixed>
+     */
+    protected function buildVisitorPurposeDiagram($allPurposeVisitors, string $activePurpose): array
+    {
+        $counts = [];
+        foreach (LibraryVisitor::purposeDefinitions() as $key => $meta) {
+            $counts[$key] = 0;
+        }
+        $otherCount = 0;
+
+        foreach ($allPurposeVisitors as $visitor) {
+            $canonical = LibraryVisitor::normalizePurpose($visitor->purpose);
+            if (isset($counts[$canonical])) {
+                $counts[$canonical]++;
+            } else {
+                $otherCount++;
+            }
         }
 
-        $visitors = $query->orderBy('visited_at', 'asc')->get();
+        $total = $allPurposeVisitors->count();
+        $rows = [];
+        foreach (LibraryVisitor::purposeDefinitions() as $key => $meta) {
+            $c = $counts[$key];
+            $rows[] = [
+                'key' => $key,
+                'label' => $meta['label'],
+                'icon' => $meta['icon'],
+                'color' => $meta['color'],
+                'count' => $c,
+                'pct' => $total > 0 ? round(($c / $total) * 100, 1) : 0.0,
+                'is_selected' => $activePurpose === $key,
+            ];
+        }
 
-        $totalVisitors = $visitors->count();
-        $studentVisitors = $visitors->where('visitor_type', 'siswa')->count();
-        $teacherVisitors = $visitors->where('visitor_type', 'guru')->count();
-        $generalVisitors = $visitors->where('visitor_type', 'umum')->count();
+        if ($otherCount > 0) {
+            $rows[] = [
+                'key' => LibraryVisitor::PURPOSE_OTHER,
+                'label' => LibraryVisitor::PURPOSE_OTHER,
+                'icon' => '📌',
+                'color' => '#64748b',
+                'count' => $otherCount,
+                'pct' => $total > 0 ? round(($otherCount / $total) * 100, 1) : 0.0,
+                'is_selected' => $activePurpose === LibraryVisitor::PURPOSE_OTHER,
+            ];
+        }
 
-        $branding = $this->getSchoolBranding();
+        // Hitung segmen SVG Donut (radius 54 -> circumference 339.292)
+        $radius = 54;
+        $circumference = 2 * M_PI * $radius;
+        $offset = 0.0;
+        $donutSegments = [];
 
-        return view('library.visitors.print_report', array_merge(compact(
-            'visitors',
-            'totalVisitors',
-            'studentVisitors',
-            'teacherVisitors',
-            'generalVisitors',
-            'periodLabel'
-        ), $branding));
+        if ($total > 0) {
+            foreach ($rows as $row) {
+                if ($row['count'] <= 0) {
+                    continue;
+                }
+                $length = ($row['count'] / $total) * $circumference;
+                $donutSegments[] = [
+                    'label' => $row['label'],
+                    'color' => $row['color'],
+                    'count' => $row['count'],
+                    'pct' => $row['pct'],
+                    'dasharray' => round($length, 2).' '.round(max(0, $circumference - $length), 2),
+                    'dashoffset' => round(-$offset, 2),
+                ];
+                $offset += $length;
+            }
+        }
+
+        return [
+            'total' => $total,
+            'rows' => $rows,
+            'donut_segments' => $donutSegments,
+            'circumference' => round($circumference, 2),
+            'active_purpose' => $activePurpose,
+        ];
     }
 
     /**
