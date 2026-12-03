@@ -478,15 +478,22 @@ class User extends Authenticatable
     }
 
     /**
-     * Hak akses melihat Laporan Monitoring Tadarus Al-Qur'an Warga Sekolah.
+     * Hak akses melihat Laporan Monitoring Tadarus Al-Qur'an Warga Sekolah (mengikuti peran aktif).
      */
     public function canViewTadarusLeadershipReport(): bool
     {
-        return $this->hasAnyRole([
+        $active = $this->active_role;
+        $allowed = [
             'admin', 'super_admin', 'kepala_sekolah', 'koordinator_keagamaan',
             'wakasek_kesiswaan', 'kesiswaan', 'wakasek_kurikulum', 'kurikulum',
             'wakasek_humas', 'wakasek_sarpras', 'kepala_administrasi', 'wali_kelas',
-        ]);
+        ];
+
+        if ($active === 'all_roles') {
+            return $this->hasAnyRole($allowed) || in_array($this->role, $allowed, true);
+        }
+
+        return in_array($active, $allowed, true);
     }
 
     /**
@@ -494,11 +501,18 @@ class User extends Authenticatable
      */
     public function canAuditAllTadarus(): bool
     {
-        return $this->hasAnyRole([
+        $active = $this->active_role;
+        $allowedFull = [
             'admin', 'super_admin', 'kepala_sekolah', 'koordinator_keagamaan',
             'wakasek_kesiswaan', 'kesiswaan', 'wakasek_kurikulum', 'kurikulum',
-            'wakasek_humas', 'wakasek_sarpras', 'kepala_administrasi',
-        ]);
+            'wakasek_humas', 'wakasek_sarpras',
+        ];
+
+        if ($active === 'all_roles') {
+            return $this->hasAnyRole($allowedFull) || in_array($this->role, $allowedFull, true);
+        }
+
+        return in_array($active, $allowedFull, true);
     }
 
     public function isExtracurricularMember(): bool

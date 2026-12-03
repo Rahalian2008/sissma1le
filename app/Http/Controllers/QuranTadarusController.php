@@ -288,10 +288,12 @@ class QuranTadarusController extends Controller
         $user = Auth::user();
         $filters = $request->only(['period', 'date', 'category']);
         $ranking = $this->tadarusService->getRankingLeaderboard($filters);
+        $roleContext = $this->tadarusService->resolveRoleDashboardContext($user);
         $canIssueCertificates = $user->canViewTadarusLeadershipReport();
 
         return view('quran.tadarus.ranking', array_merge($ranking, [
             'user' => $user,
+            'roleContext' => $roleContext,
             'canIssueCertificates' => $canIssueCertificates,
         ]));
     }
@@ -418,7 +420,15 @@ class QuranTadarusController extends Controller
             return true;
         }
 
-        if ($user->hasRole('wali_kelas') && $log->participant_group === QuranTadarusLog::GROUP_SISWA) {
+        $active = strtolower((string) $user->active_role);
+
+        if (($active === 'kepala_administrasi' || ($active === 'all_roles' && $user->hasRole('kepala_administrasi')))
+            && $log->participant_group === QuranTadarusLog::GROUP_TU) {
+            return true;
+        }
+
+        if (($active === 'wali_kelas' || ($active === 'all_roles' && $user->hasRole('wali_kelas')))
+            && $log->participant_group === QuranTadarusLog::GROUP_SISWA) {
             $classIds = $user->getHomeroomClasses()->pluck('id')->all();
 
             return in_array((int) $log->school_class_id, $classIds, true);

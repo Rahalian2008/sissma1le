@@ -3,13 +3,23 @@
 @section('title', 'Tadarus Al-Qur\'an Terverifikasi - SMAN 1 Lengkong')
 
 @section('content')
+@php
+    $roleCtx = $stats['role_context'] ?? [];
+    $heroGradient = $roleCtx['hero_gradient'] ?? 'from-emerald-900 via-teal-950 to-slate-950';
+    $profileKey = $roleCtx['profile_key'] ?? 'teacher';
+    $supSummary = $roleCtx['supervision_summary'] ?? null;
+    $supBreakdown = $roleCtx['supervision_breakdown'] ?? [];
+    $childSummary = $roleCtx['child_summary'] ?? null;
+    $topThreePeers = $roleCtx['category_top_three'] ?? collect();
+    $myWeeklyEntry = $roleCtx['my_weekly_entry'] ?? null;
+@endphp
 <div class="space-y-6" x-data="{ activeTab: 'history' }">
 
     <!-- NAVIGASI TADARUS MENYAMPING -->
     @include('quran.tadarus.partials.nav')
 
-    <!-- HERO HEADER DASHBOARD TADARUS -->
-    <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-900 via-teal-950 to-slate-950 p-6 sm:p-8 text-white border border-emerald-500/30 shadow-2xl">
+    <!-- HERO HEADER DASHBOARD TADARUS (MENYESUAIKAN ROLE AKTIF) -->
+    <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br {{ $heroGradient }} p-6 sm:p-8 text-white border border-emerald-500/30 shadow-2xl">
         <div class="absolute -right-16 -top-16 w-80 h-80 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none"></div>
         <div class="absolute -left-16 -bottom-16 w-80 h-80 rounded-full bg-amber-500/10 blur-3xl pointer-events-none"></div>
 
@@ -17,19 +27,19 @@
             <div class="space-y-2 max-w-2xl">
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                        🕌 PROGRAM TADARUS TERVERIFIKASI
+                        {{ $roleCtx['role_badge'] ?? '🕌 PROGRAM TADARUS TERVERIFIKASI' }}
                     </span>
-                    <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-amber-500/20 text-amber-300 border border-amber-400/30">
-                        {{ $stats['participant_group_label'] }}
+                    <span class="px-3 py-1 rounded-full text-[10px] font-bold bg-white/10 text-amber-200 border border-white/15">
+                        {{ $roleCtx['identity_meta'] ?? $stats['participant_group_label'] }}
                     </span>
                 </div>
 
                 <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
-                    Dashboard Tadarus Al-Qur'an
+                    {{ $roleCtx['hero_title'] ?? "Dashboard Tadarus Al-Qur'an" }}
                 </h1>
 
                 <p class="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
-                    Selamat datang, <strong>{{ $user->getOfficialName() ?: $user->name }}</strong>. Setiap bacaan Anda pada Mushaf Digital direkam otomatis berbasis durasi fokus layar, jangkauan ayat, dan uji pemahaman ayat agar laporan tadarus warga SMAN 1 Lengkong jujur, terukur, dan terverifikasi.
+                    Selamat datang, <strong>{{ $user->getOfficialName() ?: $user->name }}</strong>. {{ $roleCtx['hero_subtitle'] ?? "Setiap bacaan Anda pada Mushaf Digital direkam otomatis berbasis durasi fokus layar, jangkauan ayat, dan uji pemahaman ayat." }}
                 </p>
 
                 <div class="pt-2 flex flex-wrap items-center gap-2">
@@ -42,9 +52,13 @@
                             <span>▶ Lanjutkan QS. {{ $stats['last_read_log']->surah_name }}:{{ $stats['last_read_log']->ayah_end }}</span>
                         </a>
                     @endif
+                    <a href="{{ route('quran.tadarus.ranking', ['category' => $profileKey === 'leadership' ? 'all' : ($roleCtx['ranking_group'] ?? 'all')]) }}"
+                       class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-lg transition flex items-center gap-1.5">
+                        <span>🏆 Peringkat {{ $profileKey === 'leadership' ? 'Sekolah' : ($roleCtx['ranking_category_label'] ?? 'Tadarus') }}</span>
+                    </a>
                     @if($canViewReport)
-                        <a href="{{ route('quran.tadarus.report') }}" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-lg transition flex items-center gap-1.5">
-                            <span>📋 Laporan Monitoring Pimpinan</span>
+                        <a href="{{ route('quran.tadarus.report') }}" class="px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs shadow-lg transition flex items-center gap-1.5">
+                            <span>📋 {{ $profileKey === 'homeroom' ? 'Audit Kelas Binaan' : ($profileKey === 'tu_head' ? 'Audit Staf TU' : 'Laporan Monitoring Pimpinan') }}</span>
                         </a>
                     @endif
                 </div>
@@ -80,6 +94,99 @@
             </div>
         </div>
     </div>
+
+    <!-- PANEL KHUSUS PERAN PENGGUNA (KENDALI PIMPINAN / WALI KELAS / KTU / ORANG TUA / PEER RANKING) -->
+    @if(in_array($profileKey, ['leadership', 'homeroom', 'tu_head'], true) && !empty($supSummary))
+        <div class="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900 shadow-xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div class="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                        Panel Pembinaan &amp; Monitoring Hari Ini
+                    </div>
+                    <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-white">{{ $roleCtx['supervision_title'] }}</h2>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('quran.tadarus.report') }}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold transition">
+                        📋 Detail &amp; Audit
+                    </a>
+                    <a href="{{ route('quran.tadarus.report_print') }}" target="_blank" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold transition">
+                        🖨️ Cetak Hari Ini
+                    </a>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">
+                    <div class="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-300">Sudah Tadarus Sah</div>
+                    <div class="text-xl font-black text-emerald-700 dark:text-emerald-300 mt-1">{{ $supSummary['valid_participants'] }} <span class="text-xs font-bold">/ {{ $supSummary['total_members'] }}</span></div>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800">
+                    <div class="text-[10px] font-black uppercase text-rose-700 dark:text-rose-300">Belum Tadarus Sah</div>
+                    <div class="text-xl font-black text-rose-700 dark:text-rose-300 mt-1">{{ $supSummary['not_yet_participants'] }}</div>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
+                    <div class="text-[10px] font-black uppercase text-amber-700 dark:text-amber-300">Antrean Audit/Anomali</div>
+                    <div class="text-xl font-black text-amber-700 dark:text-amber-300 mt-1">{{ $supSummary['flagged_sessions'] }}</div>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                    <div class="text-[10px] font-black uppercase text-slate-500">Total Ayat Sah</div>
+                    <div class="text-xl font-black text-slate-900 dark:text-white mt-1">{{ number_format($supSummary['valid_ayahs']) }}</div>
+                </div>
+            </div>
+
+            @if(count($supBreakdown) > 1)
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    @foreach($supBreakdown as $grp)
+                        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs">
+                            <span class="font-bold text-slate-700 dark:text-slate-300">{{ $grp['label'] }}</span>
+                            <span class="font-black text-emerald-600 dark:text-emerald-400">{{ $grp['valid_participants'] }}/{{ $grp['total_members'] }} ({{ $grp['participation_pct'] }}%)</span>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+    @elseif($profileKey === 'parent' && !empty($childSummary))
+        <div class="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-teal-200 dark:border-teal-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <div class="text-[10px] font-black uppercase tracking-wider text-teal-600 dark:text-teal-400">Pantauan Orang Tua</div>
+                <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                    Capaian Tadarus Ananda: {{ $childSummary['student_name'] }} ({{ $childSummary['class_name'] }})
+                </h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Hari ini terbaca sah: <strong class="text-emerald-600 dark:text-emerald-400">{{ $childSummary['today_ayahs'] }} ayat</strong> • Total akumulasi: <strong>{{ number_format($childSummary['total_ayahs']) }} ayat</strong>
+                    @if(!empty($childSummary['last_surah']))
+                        • Terakhir: QS. {{ $childSummary['last_surah'] }}:{{ $childSummary['last_ayah_end'] }}
+                    @endif
+                </p>
+            </div>
+        </div>
+    @else
+        <!-- Panel Ringkas Peringkat Mingguan Sesama Unsur (Siswa / Guru / Staf TU) -->
+        <div class="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-emerald-900/60 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="space-y-1">
+                <div class="text-[10px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                    🏆 Papan Peringkat Minggu Ini • Kategori {{ $roleCtx['ranking_category_label'] ?? 'Warga Sekolah' }}
+                </div>
+                <div class="text-sm font-black text-slate-900 dark:text-white">
+                    @if($myWeeklyEntry)
+                        Posisi Anda: <span class="text-emerald-600 dark:text-emerald-400">Peringkat #{{ $myWeeklyEntry['rank'] }}</span> dengan {{ number_format($myWeeklyEntry['total_ayahs']) }} ayat terverifikasi minggu ini.
+                    @else
+                        Anda belum memiliki catatan ayat terverifikasi minggu ini. Mulai tadarus untuk masuk peringkat {{ $roleCtx['ranking_category_label'] ?? '' }}!
+                    @endif
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                @foreach($topThreePeers as $peer)
+                    <span class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                        {{ $peer['rank'] === 1 ? '🥇' : ($peer['rank'] === 2 ? '🥈' : '🥉') }} {{ \Illuminate\Support\Str::limit($peer['name'], 18) }} ({{ $peer['total_ayahs'] }} ay)
+                    </span>
+                @endforeach
+                <a href="{{ route('quran.tadarus.ranking', ['category' => $roleCtx['ranking_group'] ?? 'all']) }}" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition">
+                    Lihat Ranking ➔
+                </a>
+            </div>
+        </div>
+    @endif
 
     <!-- FLASH MESSAGES -->
     @if(session('success'))

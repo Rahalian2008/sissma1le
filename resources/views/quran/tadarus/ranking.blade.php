@@ -61,6 +61,32 @@
         </div>
     @endif
 
+    <!-- PANEL POSISI PRIBADI SESUAI PERAN -->
+    @if(!empty($roleContext))
+        @php
+            $myGroupKey = $roleContext['ranking_group'] ?? 'siswa';
+            $myEntry = $roleContext['my_weekly_entry'] ?? null;
+        @endphp
+        <div class="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <div class="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                    {{ $roleContext['role_badge'] ?? 'Warga Sekolah' }}
+                </div>
+                <div class="text-sm font-black text-slate-900 dark:text-white mt-0.5">
+                    @if($myEntry)
+                        Peringkat Mingguan Anda: <span class="text-amber-600 dark:text-amber-400">#{{ $myEntry['rank'] }}</span> di Kategori {{ $roleContext['ranking_category_label'] ?? '' }} ({{ number_format($myEntry['total_ayahs']) }} ayat sah)
+                    @else
+                        Kategori Penghargaan Anda: <strong>{{ $roleContext['ranking_category_label'] ?? 'Warga Sekolah' }}</strong> • Ayo baca minimal {{ $roleContext['daily_target_ayahs'] ?? 10 }} ayat hari ini!
+                    @endif
+                </div>
+            </div>
+            <a href="{{ route('quran.tadarus.ranking', ['period' => $period, 'date' => $filters['date'], 'category' => $myGroupKey]) }}"
+               class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition shrink-0">
+                Fokus ke Kategori {{ $roleContext['ranking_category_label'] ?? '' }}
+            </a>
+        </div>
+    @endif
+
     <!-- TAB FILTER KATEGORI PENGHARGAAN (SISWA / GURU / TU) -->
     <div class="flex flex-wrap items-center gap-2">
         @php
@@ -70,6 +96,11 @@
                 'guru' => '👨‍🏫 Kategori Dewan Guru',
                 'tu' => '🗂️ Kategori Staf TU',
             ];
+            $viewerGroupOrder = array_keys($categories);
+            $preferredCat = $roleContext['ranking_group'] ?? null;
+            if ($preferredCat && in_array($preferredCat, $viewerGroupOrder, true)) {
+                $viewerGroupOrder = array_values(array_unique(array_merge([$preferredCat], $viewerGroupOrder)));
+            }
         @endphp
         @foreach($catTabs as $catKey => $catLabel)
             <a href="{{ route('quran.tadarus.ranking', ['period' => $period, 'date' => $filters['date'], 'category' => $catKey]) }}"
@@ -81,7 +112,8 @@
 
     <!-- DAFTAR KATEGORI RANKING & PODIUM -->
     <div class="space-y-6">
-        @foreach($categories as $catKey => $cat)
+        @foreach($viewerGroupOrder as $catKey)
+            @php $cat = $categories[$catKey]; @endphp
             @if($filters['category'] === 'all' || $filters['category'] === $catKey)
                 <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
                     <div class="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

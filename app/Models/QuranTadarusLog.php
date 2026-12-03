@@ -146,10 +146,44 @@ class QuranTadarusLog extends Model
     }
 
     /**
-     * Menentukan unsur warga sekolah (Siswa, Guru, Kepala Sekolah, Staf TU) secara konsisten.
+     * Menentukan unsur warga sekolah (Siswa, Guru, Kepala Sekolah, Staf TU) secara konsisten,
+     * menghormati mode peran aktif hanya untuk akun pengguna yang sedang login.
      */
-    public static function resolveParticipantGroup(User $user): string
+    public static function resolveParticipantGroup(User $user, ?bool $respectActiveSession = null): string
     {
+        $useActive = $respectActiveSession ?? (auth()->check() && (int) auth()->id() === (int) $user->id);
+        $activeRole = $useActive ? strtolower((string) $user->active_role) : strtolower((string) $user->role);
+
+        $tuRoles = [
+            'tu', 'staff', 'kepala_administrasi', 'tenaga_administrasi',
+            'bendahara', 'bendahara_bosp', 'bendahara_bopd', 'bendahara_gaji',
+            'operator', 'operator_dapodik', 'ta_kesiswaan', 'ta_kepegawaian',
+            'ta_sarpras', 'ta_persuratan', 'tu_piket', 'kepala_perpustakaan',
+            'pengelola_perpustakaan', 'pustakawan', 'kepala_laboratorium',
+        ];
+
+        $teacherRoles = [
+            'guru', 'wali_kelas', 'wakasek_kurikulum', 'wakasek_kesiswaan',
+            'wakasek_humas', 'wakasek_sarpras', 'kesiswaan', 'kurikulum',
+            'koordinator_bk', 'koordinator_keagamaan', 'bk', 'guru_bk', 'konselor',
+            'pembina_ekstra', 'guru_piket',
+        ];
+
+        if ($useActive && $activeRole !== '' && $activeRole !== 'all_roles') {
+            if ($activeRole === 'kepala_sekolah') {
+                return self::GROUP_KEPALA_SEKOLAH;
+            }
+            if (in_array($activeRole, ['siswa', 'sekretaris_kelas', 'sekretaris_ekstra'], true)) {
+                return self::GROUP_SISWA;
+            }
+            if (in_array($activeRole, $tuRoles, true)) {
+                return self::GROUP_TU;
+            }
+            if (in_array($activeRole, $teacherRoles, true)) {
+                return self::GROUP_GURU;
+            }
+        }
+
         $roles = array_map(
             static fn ($item) => strtolower((string) $item),
             array_filter(array_unique([$user->role, ...$user->all_roles]))
@@ -170,21 +204,6 @@ class QuranTadarusLog extends Model
                 return self::GROUP_TU;
             }
         }
-
-        $tuRoles = [
-            'tu', 'staff', 'kepala_administrasi', 'tenaga_administrasi',
-            'bendahara', 'bendahara_bosp', 'bendahara_bopd', 'bendahara_gaji',
-            'operator', 'operator_dapodik', 'ta_kesiswaan', 'ta_kepegawaian',
-            'ta_sarpras', 'ta_persuratan', 'tu_piket', 'kepala_perpustakaan',
-            'pengelola_perpustakaan', 'pustakawan', 'kepala_laboratorium',
-        ];
-
-        $teacherRoles = [
-            'guru', 'wali_kelas', 'wakasek_kurikulum', 'wakasek_kesiswaan',
-            'wakasek_humas', 'wakasek_sarpras', 'kesiswaan', 'kurikulum',
-            'koordinator_bk', 'koordinator_keagamaan', 'bk', 'guru_bk', 'konselor',
-            'pembina_ekstra', 'guru_piket',
-        ];
 
         // Cek relasi employee / TU jika bukan pendidik
         if ($user->employee()->exists() && empty(array_intersect($roles, $teacherRoles))) {

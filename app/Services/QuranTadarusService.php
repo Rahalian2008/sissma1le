@@ -470,13 +470,15 @@ class QuranTadarusService
     }
 
     /**
-     * Ringkasan statistik pribadi untuk halaman Dashboard Tadarus Saya.
+     * Ringkasan statistik pribadi & konteks tampilan per peran untuk Dashboard Tadarus.
      *
      * @return array<string, mixed>
      */
     public function getPersonalStats(User $user): array
     {
         $today = Carbon::now('Asia/Jakarta')->toDateString();
+        $roleContext = $this->resolveRoleDashboardContext($user);
+        $dailyTarget = (int) ($roleContext['daily_target_ayahs'] ?? self::DAILY_TARGET_AYAHS);
 
         $allCompleted = QuranTadarusLog::query()
             ->where('user_id', $user->id)
@@ -533,13 +535,14 @@ class QuranTadarusService
         }
 
         $lastReadLog = $allCompleted->first();
+        $groupKey = QuranTadarusLog::resolveParticipantGroup($user, true);
 
         return [
-            'participant_group' => QuranTadarusLog::resolveParticipantGroup($user),
-            'participant_group_label' => QuranTadarusLog::participantGroupLabels()[QuranTadarusLog::resolveParticipantGroup($user)] ?? 'Warga Sekolah',
-            'daily_target_ayahs' => self::DAILY_TARGET_AYAHS,
+            'participant_group' => $groupKey,
+            'participant_group_label' => QuranTadarusLog::participantGroupLabels()[$groupKey] ?? 'Warga Sekolah',
+            'daily_target_ayahs' => $dailyTarget,
             'today_valid_ayahs' => $todayValidAyahs,
-            'today_target_pct' => (int) min(100, round(($todayValidAyahs / self::DAILY_TARGET_AYAHS) * 100)),
+            'today_target_pct' => (int) min(100, round(($todayValidAyahs / max(1, $dailyTarget)) * 100)),
             'total_valid_ayahs' => $totalValidAyahs,
             'total_valid_sessions' => $validLogs->count(),
             'total_valid_minutes' => (int) round($totalValidSeconds / 60),
@@ -549,6 +552,237 @@ class QuranTadarusService
             'surah_progress' => $surahProgress,
             'last_read_log' => $lastReadLog,
             'recent_logs' => $allCompleted->take(25),
+            'role_context' => $roleContext,
+        ];
+    }
+
+    /**
+     * Menyesuaikan tema, judul, target, dan panel pengawasan Tadarus Al-Qur'an berdasarkan peran aktif pengguna.
+     *
+     * @return array<string, mixed>
+     */
+    public function resolveRoleDashboardContext(User $user): array
+    {
+        $active = strtolower((string) $user->active_role);
+        if ($active === 'all_roles' || $active === '') {
+            $active = strtolower((string) ($user->role ?: ($user->all_roles[0] ?? 'user')));
+        }
+
+        $group = QuranTadarusLog::resolveParticipantGroup($user, true);
+        $rankingGroup = in_array($group, [QuranTadarusLog::GROUP_SISWA, QuranTadarusLog::GROUP_GURU, QuranTadarusLog::GROUP_TU], true)
+            ? $group
+            : QuranTadarusLog::GROUP_GURU;
+
+        // Data ranking mingguan pribadi untuk motivasi di dashboard masing-masing role
+        $weeklyRanking = $this->getRankingLeaderboard(['period' => 'weekly']);
+        $categoryRows = $weeklyRanking['categories'][$rankingGroup]['rows'] ?? collect();
+        $myWeeklyEntry = $categoryRows->firstWhere('user_id', (int) $user->id);
+        $categoryTopThree = $weeklyRanking['categories'][$rankingGroup]['top_three'] ?? collect();
+
+        $leadershipRoles = [
+            'super_admin', 'admin', 'kepala_sekolah', 'koordinator_keagamaan',
+            'wakasek_kesiswaan', 'kesiswaan', 'wakasek_kurikulum', 'kurikulum',
+            'wakasek_humas', 'wakasek_sarpras',
+        ];
+
+        $tuRoles = [
+            'tu', 'staff', 'tenaga_administrasi', 'bendahara', 'bendahara_bosp',
+            'bendahara_bopd', 'bendahara_gaji', 'operator', 'operator_dapodik',
+            'ta_kesiswaan', 'ta_kepegawaian', 'ta_sarpras', 'ta_persuratan',
+            'tu_piket', 'kepala_perpustakaan', 'pengelola_perpustakaan',
+            'pustakawan', 'kepala_laboratorium',
+        ];
+
+        // 1. Pimpinan Sekolah & Koordinator Keagamaan
+        if (in_array($active, $leadershipRoles, true)) {
+            $dailyOverview = $this->getLeadershipReport($user, ['period' => 'daily']);
+
+            return [
+                'profile_key' => 'leadership',
+                'active_role_slug' => $active,
+                'role_badge' => '👑 '.$user->getRoleTitleFor($active),
+                'hero_gradient' => 'from-slate-900 via-emerald-950 to-slate-950',
+                'hero_title' => 'Tadarus & Kendali Program Pimpinan',
+                'hero_subtitle' => 'Pantau keteladanan tadarus seluruh unsur warga SMAN 1 Lengkong (Siswa, Dewan Guru, Kepala Sekolah & Staf TU) secara real-time dan terverifikasi.',
+                'identity_meta' => $user->teacher?->nip ? 'NIP. '.$user->teacher->nip : 'Pimpinan / Koordinator Sekolah',
+                'daily_target_ayahs' => 20,
+                'ranking_group' => $rankingGroup,
+                'ranking_category_label' => $weeklyRanking['categories'][$rankingGroup]['short_label'] ?? 'Warga Sekolah',
+                'my_weekly_entry' => $myWeeklyEntry,
+                'category_top_three' => $categoryTopThree,
+                'supervision_mode' => 'all',
+                'supervision_title' => 'Rekap Kepatuhan Tadarus Hari Ini (Seluruh Unsur)',
+                'supervision_summary' => $dailyOverview['summary'],
+                'supervision_breakdown' => $dailyOverview['group_breakdown'],
+                'child_summary' => null,
+            ];
+        }
+
+        // 2. Wali Kelas
+        if ($active === 'wali_kelas') {
+            $homeroomNames = $user->getHomeroomClasses()->pluck('name')->implode(', ') ?: 'Kelas Binaan';
+            $dailyHomeroom = $this->getLeadershipReport($user, ['period' => 'daily']);
+
+            return [
+                'profile_key' => 'homeroom',
+                'active_role_slug' => $active,
+                'role_badge' => '🏫 Wali Kelas • '.$homeroomNames,
+                'hero_gradient' => 'from-slate-900 via-indigo-950 to-slate-900',
+                'hero_title' => 'Tadarus & Pembinaan Kelas '.$homeroomNames,
+                'hero_subtitle' => 'Selain mencatat tadarus pribadi Anda sebagai teladan, pantau langsung siapa siswa di kelas binaan '.$homeroomNames.' yang sudah atau belum bertadarus hari ini.',
+                'identity_meta' => 'Wali Kelas '.$homeroomNames.($user->teacher?->nip ? ' • NIP. '.$user->teacher->nip : ''),
+                'daily_target_ayahs' => 15,
+                'ranking_group' => QuranTadarusLog::GROUP_GURU,
+                'ranking_category_label' => 'Dewan Guru',
+                'my_weekly_entry' => $myWeeklyEntry,
+                'category_top_three' => $categoryTopThree,
+                'supervision_mode' => 'homeroom',
+                'supervision_title' => 'Monitoring Tadarus Kelas '.$homeroomNames.' Hari Ini',
+                'supervision_summary' => $dailyHomeroom['summary'],
+                'supervision_breakdown' => $dailyHomeroom['group_breakdown'],
+                'child_summary' => null,
+            ];
+        }
+
+        // 3. Kepala Urusan Tata Usaha
+        if ($active === 'kepala_administrasi') {
+            $dailyTu = $this->getLeadershipReport($user, ['period' => 'daily', 'group' => QuranTadarusLog::GROUP_TU]);
+
+            return [
+                'profile_key' => 'tu_head',
+                'active_role_slug' => $active,
+                'role_badge' => '🗂️ Kepala Urusan Tata Usaha',
+                'hero_gradient' => 'from-slate-900 via-emerald-950 to-slate-950',
+                'hero_title' => 'Tadarus & Pembinaan Staf Tata Usaha',
+                'hero_subtitle' => 'Catat tadarus harian Anda sekaligus pantau keikutsertaan dan keabsahan tadarus seluruh staf Tata Usaha SMAN 1 Lengkong.',
+                'identity_meta' => $user->employee?->nip ? 'NIP. '.$user->employee->nip : 'Kepala Administrasi TU',
+                'daily_target_ayahs' => 15,
+                'ranking_group' => QuranTadarusLog::GROUP_TU,
+                'ranking_category_label' => 'Staf TU',
+                'my_weekly_entry' => $myWeeklyEntry,
+                'category_top_three' => $categoryTopThree,
+                'supervision_mode' => 'tu_unit',
+                'supervision_title' => 'Monitoring Tadarus Staf Tata Usaha Hari Ini',
+                'supervision_summary' => $dailyTu['summary'],
+                'supervision_breakdown' => $dailyTu['group_breakdown'],
+                'child_summary' => null,
+            ];
+        }
+
+        // 4. Staf Tata Usaha / Tenaga Kependidikan
+        if (in_array($active, $tuRoles, true) || $group === QuranTadarusLog::GROUP_TU) {
+            return [
+                'profile_key' => 'tu',
+                'active_role_slug' => $active,
+                'role_badge' => '🗂️ '.$user->getRoleTitleFor($active),
+                'hero_gradient' => 'from-slate-900 via-indigo-950 to-slate-900',
+                'hero_title' => 'Tadarus Harian Staf Tata Usaha',
+                'hero_subtitle' => 'Awali layanan administrasi dengan keberkahan tilawah Al-Qur\'an terverifikasi dan raih piagam pembaca ayat terbanyak kategori Staf TU.',
+                'identity_meta' => $user->getOfficialNip() && $user->getOfficialNip() !== '-' ? 'NIP. '.$user->getOfficialNip() : 'Tenaga Kependidikan SMAN 1 Lengkong',
+                'daily_target_ayahs' => 10,
+                'ranking_group' => QuranTadarusLog::GROUP_TU,
+                'ranking_category_label' => 'Staf TU',
+                'my_weekly_entry' => $myWeeklyEntry,
+                'category_top_three' => $categoryTopThree,
+                'supervision_mode' => null,
+                'supervision_title' => null,
+                'supervision_summary' => null,
+                'supervision_breakdown' => [],
+                'child_summary' => null,
+            ];
+        }
+
+        // 5. Orang Tua / Wali Siswa
+        if ($active === 'orang_tua') {
+            $childStudent = $user->parentProfile?->student;
+            $childUser = $childStudent?->user;
+            $childSummary = null;
+            if ($childUser) {
+                $childLogs = QuranTadarusLog::query()
+                    ->where('user_id', $childUser->id)
+                    ->whereIn('verification_status', QuranTadarusLog::countedStatuses())
+                    ->orderByDesc('completed_at')
+                    ->get();
+                $childToday = (int) $childLogs->filter(
+                    fn (QuranTadarusLog $l): bool => $l->reading_date?->toDateString() === Carbon::now('Asia/Jakarta')->toDateString()
+                )->sum('total_ayahs');
+
+                $childSummary = [
+                    'student_name' => $childStudent->name,
+                    'class_name' => $childStudent->schoolClass?->name ?? $childStudent->current_rombel ?? '-',
+                    'today_ayahs' => $childToday,
+                    'total_ayahs' => (int) $childLogs->sum('total_ayahs'),
+                    'last_surah' => $childLogs->first()?->surah_name,
+                    'last_ayah_end' => $childLogs->first()?->ayah_end,
+                ];
+            }
+
+            return [
+                'profile_key' => 'parent',
+                'active_role_slug' => $active,
+                'role_badge' => '👪 Orang Tua / Wali Siswa',
+                'hero_gradient' => 'from-emerald-900 via-teal-950 to-slate-950',
+                'hero_title' => 'Tadarus Keluarga & Pantauan Putra/Putri',
+                'hero_subtitle' => 'Catat bacaan Al-Qur\'an Anda di rumah dan pantau keaktifan tadarus terverifikasi putra/putri di SMAN 1 Lengkong.',
+                'identity_meta' => $childStudent ? 'Wali dari '.$childStudent->name : 'Wali Murid SMAN 1 Lengkong',
+                'daily_target_ayahs' => 10,
+                'ranking_group' => QuranTadarusLog::GROUP_SISWA,
+                'ranking_category_label' => 'Siswa',
+                'my_weekly_entry' => null,
+                'category_top_three' => $categoryTopThree,
+                'supervision_mode' => null,
+                'supervision_title' => null,
+                'supervision_summary' => null,
+                'supervision_breakdown' => [],
+                'child_summary' => $childSummary,
+            ];
+        }
+
+        // 6. Peserta Didik (Siswa)
+        if ($active === 'siswa' || $active === 'sekretaris_kelas' || $active === 'sekretaris_ekstra' || $group === QuranTadarusLog::GROUP_SISWA) {
+            $student = $user->student;
+            $className = $student?->schoolClass?->name ?? $student?->current_rombel ?? 'Peserta Didik';
+
+            return [
+                'profile_key' => 'student',
+                'active_role_slug' => $active,
+                'role_badge' => '🎓 Peserta Didik • '.$className,
+                'hero_gradient' => 'from-emerald-900 via-teal-950 to-slate-950',
+                'hero_title' => 'Tadarus Harian Siswa SMAN 1 Lengkong',
+                'hero_subtitle' => 'Biasakan membaca Al-Qur\'an minimal 10 ayat setiap hari lewat Mushaf Digital terverifikasi untuk membangun karakter mulia dan meraih Piagam Penghargaan Mingguan/Bulanan.',
+                'identity_meta' => $student ? "Kelas {$className} • NISN: {$student->nisn}" : 'Peserta Didik SMAN 1 Lengkong',
+                'daily_target_ayahs' => 10,
+                'ranking_group' => QuranTadarusLog::GROUP_SISWA,
+                'ranking_category_label' => 'Siswa',
+                'my_weekly_entry' => $myWeeklyEntry,
+                'category_top_three' => $categoryTopThree,
+                'supervision_mode' => null,
+                'supervision_title' => null,
+                'supervision_summary' => null,
+                'supervision_breakdown' => [],
+                'child_summary' => null,
+            ];
+        }
+
+        // 7. Dewan Guru (Pendidik / Mapel / BK / Piket / Ekstra)
+        return [
+            'profile_key' => 'teacher',
+            'active_role_slug' => $active,
+            'role_badge' => '👨‍🏫 '.$user->getRoleTitleFor($active),
+            'hero_gradient' => 'from-slate-900 via-indigo-950 to-slate-900',
+            'hero_title' => 'Tadarus Harian Dewan Guru',
+            'hero_subtitle' => 'Jadilah teladan pembiasaan membaca Al-Qur\'an terverifikasi bagi peserta didik dan ikuti apresiasi ranking bacaan ayat terbanyak kategori Dewan Guru.',
+            'identity_meta' => ($user->teacher?->teaching_subject ? $user->teacher->teaching_subject.' • ' : '').($user->getOfficialNip() && $user->getOfficialNip() !== '-' ? 'NIP. '.$user->getOfficialNip() : 'Dewan Guru SMAN 1 Lengkong'),
+            'daily_target_ayahs' => 15,
+            'ranking_group' => QuranTadarusLog::GROUP_GURU,
+            'ranking_category_label' => 'Dewan Guru',
+            'my_weekly_entry' => $myWeeklyEntry,
+            'category_top_three' => $categoryTopThree,
+            'supervision_mode' => null,
+            'supervision_title' => null,
+            'supervision_summary' => null,
+            'supervision_breakdown' => [],
+            'child_summary' => null,
         ];
     }
 
@@ -630,13 +864,21 @@ class QuranTadarusService
         $search = trim((string) ($filters['search'] ?? ''));
 
         $canAuditAll = $viewer->canAuditAllTadarus();
+        $activeViewerRole = strtolower((string) $viewer->active_role);
+        $isTuHeadOnly = ! $canAuditAll && $activeViewerRole === 'kepala_administrasi';
+        $isHomeroomOnly = ! $canAuditAll && ! $isTuHeadOnly;
+
+        $scopeMode = $canAuditAll ? 'all' : ($isTuHeadOnly ? 'tu_unit' : 'homeroom');
         $homeroomClassIds = [];
-        if (! $canAuditAll && $viewer->hasRole('wali_kelas')) {
+        if ($isHomeroomOnly) {
             $homeroomClassIds = $viewer->getHomeroomClasses()->pluck('id')->all();
             $groupFilter = QuranTadarusLog::GROUP_SISWA;
             if ($classIdFilter !== null && ! in_array($classIdFilter, $homeroomClassIds, true)) {
                 $classIdFilter = $homeroomClassIds[0] ?? 0;
             }
+        } elseif ($isTuHeadOnly) {
+            $groupFilter = QuranTadarusLog::GROUP_TU;
+            $classIdFilter = null;
         }
 
         // Ambil seluruh warga sekolah aktif sesuai cakupan filter
@@ -650,9 +892,11 @@ class QuranTadarusService
             ->whereDate('reading_date', '<=', $range['end_date'])
             ->where('verification_status', '!=', QuranTadarusLog::STATUS_IN_PROGRESS);
 
-        if (! $canAuditAll) {
+        if ($isHomeroomOnly) {
             $baseLogQuery->where('participant_group', QuranTadarusLog::GROUP_SISWA)
                 ->whereIn('school_class_id', ! empty($homeroomClassIds) ? $homeroomClassIds : [0]);
+        } elseif ($isTuHeadOnly) {
+            $baseLogQuery->where('participant_group', QuranTadarusLog::GROUP_TU);
         }
 
         if ($groupFilter !== 'all') {
@@ -695,7 +939,10 @@ class QuranTadarusService
         // Ringkasan per Unsur Warga Sekolah (Siswa, Guru, Kepala Sekolah, Staf TU)
         $groupBreakdown = [];
         foreach (QuranTadarusLog::participantGroupLabels() as $key => $label) {
-            if (! $canAuditAll && $key !== QuranTadarusLog::GROUP_SISWA) {
+            if ($isHomeroomOnly && $key !== QuranTadarusLog::GROUP_SISWA) {
+                continue;
+            }
+            if ($isTuHeadOnly && $key !== QuranTadarusLog::GROUP_TU) {
                 continue;
             }
             $members = $populationByGroup->get($key, collect());
@@ -780,9 +1027,17 @@ class QuranTadarusService
         ];
 
         $classesQuery = SchoolClass::query()->orderBy('name');
-        if (! $canAuditAll) {
+        if ($isHomeroomOnly) {
             $classesQuery->whereIn('id', ! empty($homeroomClassIds) ? $homeroomClassIds : [0]);
+        } elseif ($isTuHeadOnly) {
+            $classesQuery->whereRaw('1 = 0');
         }
+
+        $scopeLabel = match ($scopeMode) {
+            'homeroom' => 'Khusus Kelas Binaan ('.($viewer->getHomeroomClasses()->pluck('name')->implode(', ') ?: 'Belum Ada Rombel').')',
+            'tu_unit' => 'Khusus Unsur Staf Tata Usaha (Tendik)',
+            default => 'Seluruh Warga Sekolah (Siswa, Guru, Kepala Sekolah & TU)',
+        };
 
         return [
             'range' => $range,
@@ -797,6 +1052,8 @@ class QuranTadarusService
                 'search' => $search,
             ],
             'can_audit_all' => $canAuditAll,
+            'scope_mode' => $scopeMode,
+            'scope_label' => $scopeLabel,
             'classes' => $classesQuery->get(),
             'summary' => $summary,
             'group_breakdown' => $groupBreakdown,
@@ -841,7 +1098,7 @@ class QuranTadarusService
                 continue;
             }
 
-            $group = QuranTadarusLog::resolveParticipantGroup($u);
+            $group = QuranTadarusLog::resolveParticipantGroup($u, false);
             $classId = $group === QuranTadarusLog::GROUP_SISWA ? ($u->student?->class_id) : null;
             $className = $group === QuranTadarusLog::GROUP_SISWA ? ($u->student?->schoolClass?->name) : null;
 

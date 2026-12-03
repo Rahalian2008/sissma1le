@@ -81,14 +81,15 @@ test('semua unsur warga sekolah (siswa, guru, kepala sekolah, staf tu) dapat mem
             ->assertSee('Mushaf (Mulai Baca)', false)
             ->assertSee('Ranking &amp; Piagam', false);
         $this->actingAs($user)->get(route('quran.show', 1))->assertOk()->assertSee('Sesi Tadarus Terverifikasi', false);
-        $this->actingAs($user)->get(route('quran.tadarus.index'))->assertOk()->assertSee("Dashboard Tadarus Al-Qur'an", false);
+        $this->actingAs($user)->get(route('quran.tadarus.index'))->assertOk();
     }
 
     // Pastikan Kepala Sekolah melihat kartu dashboard & menu Lap. Tadarus, sedangkan TU tidak melihat Laporan Pimpinan
     $this->actingAs($kepsek)->get(route('dashboard'))->assertOk()->assertSee('Tadarus Sekolah', false)->assertSee('Lap. Tadarus', false);
-    $this->actingAs($kepsek)->get(route('quran.tadarus.index'))->assertOk()->assertSee('Laporan Pimpinan', false);
-    $this->actingAs($siswa)->get(route('dashboard'))->assertOk()->assertSee("Tadarus Al-Qur'an", false);
-    $this->actingAs($tu)->get(route('quran.tadarus.index'))->assertOk()->assertSee("Tadarus Al-Qur'an", false)->assertDontSee('Laporan Pimpinan', false);
+    $this->actingAs($kepsek)->get(route('quran.tadarus.index'))->assertOk()->assertSee('Tadarus &amp; Kendali Program Pimpinan', false)->assertSee('Laporan Pimpinan', false);
+    $this->actingAs($siswa)->get(route('quran.tadarus.index'))->assertOk()->assertSee('Tadarus Harian Siswa SMAN 1 Lengkong', false);
+    $this->actingAs($guru)->get(route('quran.tadarus.index'))->assertOk()->assertSee('Tadarus Harian Dewan Guru', false)->assertDontSee('Laporan Pimpinan', false);
+    $this->actingAs($tu)->get(route('quran.tadarus.index'))->assertOk()->assertSee('Tadarus Harian Staf Tata Usaha', false)->assertDontSee('Laporan Pimpinan', false);
 });
 
 test('sesi tadarus dengan durasi baca wajar, scroll layar penuh, dan uji ayat benar menghasilkan status Terverifikasi Sistem', function () {
@@ -528,4 +529,101 @@ test('ranking mingguan dan bulanan menghitung ayat terverifikasi terbanyak untuk
     $this->actingAs($siswaCurang)
         ->get(route('quran.tadarus.certificate', ['user' => $siswa1->id, 'period' => 'weekly', 'date' => '2026-12-03', 'category' => 'siswa']))
         ->assertForbidden();
+});
+
+test('tampilan tadarus menyesuaikan active_role saat beralih peran dan kepala tata usaha hanya memantau unit TU', function () {
+    $class = SchoolClass::create(['name' => 'X Merdeka 20', 'grade' => 'X', 'academic_year' => '2026/2027']);
+
+    $multiRoleUser = User::factory()->create([
+        'name' => 'Pak Multi Peran',
+        'role' => 'wakasek_kesiswaan',
+        'roles' => ['wakasek_kesiswaan', 'wali_kelas', 'guru'],
+        'is_active' => true,
+    ]);
+    $multiTeacher = Teacher::create([
+        'user_id' => $multiRoleUser->id,
+        'nip' => '999988010120100177',
+        'name' => 'Pak Multi Peran',
+        'employment_type' => 'Guru',
+        'is_active' => true,
+    ]);
+    $class->update(['homeroom_teacher_id' => $multiTeacher->id]);
+
+    // Mode 1: Sebagai Wakasek Kesiswaan -> Kendali Pimpinan
+    $this->actingAs($multiRoleUser)
+        ->withSession(['active_role' => 'wakasek_kesiswaan'])
+        ->get(route('quran.tadarus.index'))
+        ->assertOk()
+        ->assertSee('Tadarus &amp; Kendali Program Pimpinan', false)
+        ->assertSee('Laporan Pimpinan', false);
+
+    // Mode 2: Beralih ke Wali Kelas -> Pembinaan Kelas X Merdeka 20
+    $this->actingAs($multiRoleUser)
+        ->withSession(['active_role' => 'wali_kelas'])
+        ->get(route('quran.tadarus.index'))
+        ->assertOk()
+        ->assertSee('Tadarus &amp; Pembinaan Kelas X Merdeka 20', false)
+        ->assertSee('Audit Kelas Binaan', false);
+
+    // Mode 3: Beralih ke Guru Mapel -> Tampilan Guru biasa tanpa akses Laporan Pimpinan
+    $this->actingAs($multiRoleUser)
+        ->withSession(['active_role' => 'guru'])
+        ->get(route('quran.tadarus.index'))
+        ->assertOk()
+        ->assertSee('Tadarus Harian Dewan Guru', false)
+        ->assertDontSee('Laporan Pimpinan', false);
+
+    // Kepala Administrasi (KTU) hanya memantau & mengaudit Staf TU
+    $ktu = User::factory()->create(['name' => 'Bu Kasubag TU', 'role' => 'kepala_administrasi', 'roles' => ['kepala_administrasi'], 'is_active' => true]);
+    $stafTu = User::factory()->create(['name' => 'Staf TU Rajin', 'role' => 'tu', 'roles' => ['tu'], 'is_active' => true]);
+    $guruLain = User::factory()->create(['name' => 'Guru Lain', 'role' => 'guru', 'roles' => ['guru'], 'is_active' => true]);
+
+    $logTu = QuranTadarusLog::create([
+        'user_id' => $stafTu->id,
+        'participant_group' => 'tu',
+        'surah_number' => 112,
+        'surah_name' => 'Al-Ikhlas',
+        'juz_number' => 30,
+        'ayah_start' => 1,
+        'ayah_end' => 4,
+        'total_ayahs' => 4,
+        'reading_mode' => 'mushaf_cetak',
+        'started_at' => now()->subMinutes(5),
+        'completed_at' => now(),
+        'reading_date' => '2026-12-03',
+        'active_seconds' => 120,
+        'min_expected_seconds' => 16,
+        'validity_score' => 65,
+        'verification_status' => 'pending_manual',
+    ]);
+
+    $logGuru = QuranTadarusLog::create([
+        'user_id' => $guruLain->id,
+        'participant_group' => 'guru',
+        'surah_number' => 113,
+        'surah_name' => 'Al-Falaq',
+        'juz_number' => 30,
+        'ayah_start' => 1,
+        'ayah_end' => 5,
+        'total_ayahs' => 5,
+        'reading_mode' => 'mushaf_cetak',
+        'started_at' => now()->subMinutes(5),
+        'completed_at' => now(),
+        'reading_date' => '2026-12-03',
+        'active_seconds' => 120,
+        'min_expected_seconds' => 20,
+        'validity_score' => 65,
+        'verification_status' => 'pending_manual',
+    ]);
+
+    $this->actingAs($ktu)
+        ->get(route('quran.tadarus.report', ['period' => 'daily', 'date' => '2026-12-03']))
+        ->assertOk()
+        ->assertSee('Staf TU Rajin', false)
+        ->assertDontSee('Guru Lain', false);
+
+    $this->actingAs($ktu)->patch(route('quran.tadarus.review', $logTu), ['decision' => 'approve'])->assertRedirect();
+    expect($logTu->fresh()->verification_status)->toBe('approved');
+
+    $this->actingAs($ktu)->patch(route('quran.tadarus.review', $logGuru), ['decision' => 'approve'])->assertForbidden();
 });

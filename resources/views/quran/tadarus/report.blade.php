@@ -16,17 +16,23 @@
             <div class="space-y-2 max-w-2xl">
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-amber-500/20 text-amber-300 border border-amber-400/30">
-                        📋 KENDALI & AUDIT PIMPINAN SEKOLAH
+                        📋 {{ ($scope_mode ?? 'all') === 'homeroom' ? 'MONITORING WALI KELAS' : (($scope_mode ?? 'all') === 'tu_unit' ? 'MONITORING KEPALA TU' : 'KENDALI & AUDIT PIMPINAN SEKOLAH') }}
                     </span>
                     <span class="px-3 py-1 rounded-full text-[10px] font-bold bg-white/10 text-emerald-200">
                         {{ $range['label'] }}
                     </span>
                 </div>
                 <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
-                    Laporan Tadarus Al-Qur'an Seluruh Warga Sekolah
+                    Laporan Tadarus Al-Qur'an — {{ $scope_label ?? 'Seluruh Warga Sekolah' }}
                 </h1>
                 <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                    Pantau keikutsertaan & keabsahan bacaan <strong>Siswa, Dewan Guru, Kepala Sekolah, dan Staf Tata Usaha</strong> berbasis bukti durasi fokus, jangkauan layar, uji pemahaman ayat, serta daftar anggota yang belum bertadarus.
+                    @if(($scope_mode ?? 'all') === 'homeroom')
+                        Pantau keikutsertaan &amp; keabsahan bacaan siswa pada kelas binaan Anda secara langsung dan setujui catatan Mushaf Cetak.
+                    @elseif(($scope_mode ?? 'all') === 'tu_unit')
+                        Pantau keikutsertaan &amp; keabsahan bacaan Staf Tata Usaha (Tendik) serta daftar anggota yang belum bertadarus.
+                    @else
+                        Pantau keikutsertaan &amp; keabsahan bacaan <strong>Siswa, Dewan Guru, Kepala Sekolah, dan Staf Tata Usaha</strong> berbasis bukti durasi fokus, jangkauan layar, uji pemahaman ayat, serta daftar anggota yang belum bertadarus.
+                    @endif
                 </p>
             </div>
 
@@ -85,12 +91,15 @@
                         @foreach($groupLabels as $key => $label)
                             <option value="{{ $key }}" {{ $filters['group'] === $key ? 'selected' : '' }}>{{ $label }}</option>
                         @endforeach
+                    @elseif(($scope_mode ?? 'all') === 'tu_unit')
+                        <option value="tu" selected>Staf Tata Usaha (Tendik)</option>
                     @else
                         <option value="siswa" selected>Peserta Didik (Kelas Binaan)</option>
                     @endif
                 </select>
             </div>
 
+            @if(($scope_mode ?? 'all') !== 'tu_unit')
             <div>
                 <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Filter Kelas (Siswa)</label>
                 <select name="class_id" class="w-full px-3 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
@@ -100,6 +109,7 @@
                     @endforeach
                 </select>
             </div>
+            @endif
 
             <div>
                 <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Status Keabsahan</label>
