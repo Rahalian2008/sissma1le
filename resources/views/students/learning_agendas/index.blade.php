@@ -32,12 +32,30 @@
                 <svg class="w-4 h-4 mr-1.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
                 🖨️ Cetak Jurnal Terisi
             </a>
-            <button onclick="openModalCreate()" class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer">
-                <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                + Tambah Jurnal KBM
-            </button>
+            @if(! empty($isTeacherRestrictedToLms))
+                <a href="{{ route('lms.journals.index') }}" class="inline-flex items-center px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer">
+                    📖 Isi Jurnal Guru di LMS
+                </a>
+            @else
+                <button onclick="openModalCreate()" class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer">
+                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    + Tambah Jurnal KBM
+                </button>
+            @endif
         </div>
     </div>
+
+    @if(! empty($isTeacherRestrictedToLms))
+        <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <div class="font-bold">Pengisian Jurnal Mengajar Guru Wajib Melalui LMS Pembelajaran</div>
+                <p class="text-indigo-700 mt-0.5">Sesuai ketentuan sekolah, guru menginput jurnal mengajar langsung di LMS sesuai jam jadwal mengajar dan lokasi GPS area sekolah. Halaman ini otomatis tersinkronisasi dari LMS.</p>
+            </div>
+            <a href="{{ route('lms.journals.index') }}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shrink-0 text-center transition">
+                Buka Jurnal Mengajar LMS
+            </a>
+        </div>
+    @endif
 
     <!-- Rombel Selector Pills -->
     <div class="bg-white rounded-2xl p-3 shadow-2xs border border-slate-200 overflow-x-auto">
@@ -224,21 +242,25 @@
                                 @endif
                             </td>
                             <td class="py-3 px-4 text-center">
-                                <div class="flex items-center justify-center gap-1">
-                                    <button type="button" 
-                                            onclick='openModalEdit(@json($item))' 
-                                            class="p-1 text-slate-400 hover:text-blue-600 rounded transition cursor-pointer" 
-                                            title="Edit Jurnal KBM">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
-                                    </button>
-                                    <form action="{{ route('students.learning-agendas.destroy', $item) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus catatan agenda pembelajaran ini?');" class="inline">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="p-1 text-slate-400 hover:text-rose-600 rounded transition cursor-pointer" title="Hapus Jurnal KBM">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                @if(! empty($isTeacherRestrictedToLms))
+                                    <span class="text-[11px] font-semibold text-indigo-600">Via LMS</span>
+                                @else
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button type="button" 
+                                                onclick='openModalEdit(@json($item))' 
+                                                class="p-1 text-slate-400 hover:text-blue-600 rounded transition cursor-pointer" 
+                                                title="Edit Jurnal KBM">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
                                         </button>
-                                    </form>
-                                </div>
+                                        <form action="{{ route('students.learning-agendas.destroy', $item) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus catatan agenda pembelajaran ini?');" class="inline">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="p-1 text-slate-400 hover:text-rose-600 rounded transition cursor-pointer" title="Hapus Jurnal KBM">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                            </button>
+                                        </form>
+                                    </div>
+                                @endif
                             </td>
                         </tr>
                     @empty
@@ -247,7 +269,11 @@
                                 <div class="flex flex-col items-center justify-center text-slate-400">
                                     <svg class="w-12 h-12 mb-3 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                                     <p class="text-sm font-semibold text-slate-600">Belum ada agenda pembelajaran untuk rombel dan periode ini.</p>
-                                    <p class="text-xs text-slate-400 mt-1">Klik tombol "+ Tambah Jurnal KBM" di atas untuk menambahkan catatan pembelajaran kelas.</p>
+                                    @if(! empty($isTeacherRestrictedToLms))
+                                        <p class="text-xs text-slate-400 mt-1">Guru menginput jurnal mengajar langsung melalui modul LMS Pembelajaran, lalu data otomatis tersinkronisasi di sini.</p>
+                                    @else
+                                        <p class="text-xs text-slate-400 mt-1">Klik tombol "+ Tambah Jurnal KBM" di atas untuk menambahkan catatan pembelajaran kelas.</p>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

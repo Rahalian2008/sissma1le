@@ -14,6 +14,7 @@ use App\Models\Teacher;
 use App\Models\TeacherReflection;
 use App\Models\TeachingJournal;
 use App\Models\User;
+use Carbon\Carbon;
 
 test('sub-menu navigations have overflow-x-auto and semantic accessibility tags', function () {
     $admin = User::factory()->create(['role' => 'admin']);
@@ -300,10 +301,19 @@ test('end-to-end uat lifecycle flow: cp -> tp -> modul ajar -> approval -> quest
         'kkm' => 75,
     ]);
 
+    $nowWib = Carbon::parse('2026-10-21 08:15:00', 'Asia/Jakarta'); // Rabu
+    Carbon::setTestNow($nowWib);
+
     $courseClass = CourseClass::create([
         'subject_id' => $subject->id,
         'class_id' => $schoolClass->id,
         'teacher_id' => $teacher->id,
+        'day_of_week' => 'Rabu',
+        'start_time' => '07:30',
+        'end_time' => '09:00',
+        'schedules' => [
+            ['day' => 'Rabu', 'start_time' => '07:30', 'end_time' => '09:00'],
+        ],
         'is_active' => true,
     ]);
 
@@ -410,7 +420,7 @@ test('end-to-end uat lifecycle flow: cp -> tp -> modul ajar -> approval -> quest
     // ==========================================
     $responseJournal = $this->actingAs($userTeacher)->post(route('lms.journals.store'), [
         'course_class_id' => $courseClass->id,
-        'date' => now()->toDateString(),
+        'date' => $nowWib->toDateString(),
         'meeting_number' => 1,
         'time_slot' => '07:30 - 09:00 WIB',
         'topic' => 'Eksperimen Pengaruh Suhu dan Konsentrasi',
@@ -423,8 +433,12 @@ test('end-to-end uat lifecycle flow: cp -> tp -> modul ajar -> approval -> quest
         'alfa_count' => 0,
         'learning_achievement_status' => 'TERCAPAI',
         'classroom_dynamics_notes' => 'Siswa sangat aktif saat melihat perubahan warna endapan belerang',
+        'latitude' => -7.56845,
+        'longitude' => 112.04612,
     ]);
     $responseJournal->assertRedirect();
+
+    Carbon::setTestNow();
 
     $journal = TeachingJournal::where('course_class_id', $courseClass->id)->first();
     expect($journal)->not->toBeNull()

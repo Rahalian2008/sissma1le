@@ -9,6 +9,7 @@ use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeachingJournal;
 use App\Models\User;
+use Carbon\Carbon;
 
 test('material and assignment can be linked to a learning objective (TP)', function () {
     $user = User::factory()->create(['role' => 'guru']);
@@ -105,10 +106,19 @@ test('teacher can record teaching journal, kurikulum can verify it, and print pr
         'academic_year' => '2026/2027',
     ]);
 
+    $nowWib = Carbon::parse('2026-10-21 08:15:00', 'Asia/Jakarta'); // Rabu
+    Carbon::setTestNow($nowWib);
+
     $courseClass = CourseClass::create([
         'subject_id' => $subject->id,
         'class_id' => $schoolClass->id,
         'teacher_id' => $teacher->id,
+        'day_of_week' => 'Rabu',
+        'start_time' => '07:30',
+        'end_time' => '09:00',
+        'schedules' => [
+            ['day' => 'Rabu', 'start_time' => '07:30', 'end_time' => '09:00'],
+        ],
         'is_active' => true,
     ]);
 
@@ -122,10 +132,10 @@ test('teacher can record teaching journal, kurikulum can verify it, and print pr
         'is_active' => true,
     ]);
 
-    // 1. Simpan Jurnal Mengajar
+    // 1. Simpan Materi / Jurnal Mengajar sesuai jadwal & koordinat geofence sekolah
     $journalResponse = $this->actingAs($teacherUser)->post(route('lms.journals.store'), [
         'course_class_id' => $courseClass->id,
-        'date' => now()->toDateString(),
+        'date' => $nowWib->toDateString(),
         'meeting_number' => 1,
         'time_slot' => '07:30 - 09:00 WIB',
         'topic' => 'Struktur dan Karakteristik Virus',
@@ -138,7 +148,11 @@ test('teacher can record teaching journal, kurikulum can verify it, and print pr
         'learning_achievement_status' => 'TERCAPAI',
         'classroom_dynamics_notes' => 'Siswa sangat aktif saat sesi tanya jawab mengenai vaksin.',
         'follow_up_action' => 'Penugasan pembuatan infografis daur litik dan lisogenik.',
+        'latitude' => -7.56845,
+        'longitude' => 112.04612,
     ]);
+
+    Carbon::setTestNow();
 
     $journalResponse->assertRedirect(route('lms.journals.index'));
     $journalResponse->assertSessionHas('success');

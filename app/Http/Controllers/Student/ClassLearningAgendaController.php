@@ -19,10 +19,33 @@ use Illuminate\View\View;
 class ClassLearningAgendaController extends Controller
 {
     /**
+     * Cek apakah user memiliki peran guru yang wajib mengisi jurnal mengajar melalui LMS saja.
+     */
+    protected function isTeacherRestrictedToLms(): bool
+    {
+        $user = auth()->user();
+
+        return $user !== null
+            && $user->hasAnyRole([
+                'guru',
+                'wali_kelas',
+                'wakasek_kurikulum',
+                'wakasek_kesiswaan',
+                'wakasek_humas',
+                'wakasek_sarpras',
+                'pembina_ekstra',
+                'bk',
+                'koordinator_keagamaan',
+            ])
+            && ! $user->hasAnyRole(['super_admin', 'admin', 'kepala_sekolah', 'tu', 'tata_usaha', 'sekretaris_kelas']);
+    }
+
+    /**
      * Tampilkan agenda pembelajaran kelas dengan filter rombel dan periode
      */
     public function index(Request $request): View
     {
+        $isTeacherRestrictedToLms = $this->isTeacherRestrictedToLms();
         $rombels = ReferenceItem::where('category', 'rombel')
             ->where('is_active', true)
             ->orderBy('sort_order')
@@ -105,7 +128,8 @@ class ClassLearningAgendaController extends Controller
             'sumSick',
             'sumPermitted',
             'sumAbsent',
-            'attendanceRate'
+            'attendanceRate',
+            'isTeacherRestrictedToLms'
         ));
     }
 
@@ -114,6 +138,12 @@ class ClassLearningAgendaController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        if ($this->isTeacherRestrictedToLms()) {
+            return redirect()->route('lms.journals.index')->with(
+                'error',
+                'Pengisian jurnal mengajar guru wajib dilakukan langsung di dalam modul LMS Pembelajaran sesuai jadwal aktif dan lokasi sekolah.'
+            );
+        }
         $validated = $request->validate([
             'rombel' => ['required', 'string', 'max:50'],
             'date' => ['required', 'date'],
@@ -174,6 +204,12 @@ class ClassLearningAgendaController extends Controller
      */
     public function update(Request $request, ClassLearningAgenda $learningAgenda): RedirectResponse
     {
+        if ($this->isTeacherRestrictedToLms()) {
+            return redirect()->route('lms.journals.index')->with(
+                'error',
+                'Pembaruan jurnal mengajar guru hanya dapat dilakukan di dalam modul LMS Pembelajaran.'
+            );
+        }
         $validated = $request->validate([
             'rombel' => ['required', 'string', 'max:50'],
             'date' => ['required', 'date'],
@@ -233,6 +269,12 @@ class ClassLearningAgendaController extends Controller
      */
     public function destroy(ClassLearningAgenda $learningAgenda): RedirectResponse
     {
+        if ($this->isTeacherRestrictedToLms()) {
+            return redirect()->route('lms.journals.index')->with(
+                'error',
+                'Pengelolaan jurnal mengajar guru hanya dapat dilakukan di dalam modul LMS Pembelajaran.'
+            );
+        }
         $rombel = $learningAgenda->rombel;
         $month = $learningAgenda->date ? $learningAgenda->date->format('Y-m') : now()->format('Y-m');
 

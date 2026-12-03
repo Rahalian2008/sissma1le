@@ -8,6 +8,8 @@ use App\Models\CourseClass;
 use App\Models\LmsSubjectAttendance;
 use App\Models\SchoolSetting;
 use App\Models\TeachingJournal;
+use App\Services\AttendanceService;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,6 +17,8 @@ use Illuminate\View\View;
 
 class TeachingJournalController extends Controller
 {
+    public function __construct(protected AttendanceService $attendanceService) {}
+
     /**
      * Halaman Utama Rekap Jurnal Mengajar Harian Guru SMAN 1 Lengkong
      */
@@ -63,6 +67,29 @@ class TeachingJournalController extends Controller
             'verified' => (clone $statsQuery)->where('is_verified_by_kurikulum', true)->count(),
         ];
 
+        $nowWib = Carbon::now('Asia/Jakarta');
+        $geofenceConfig = $this->attendanceService->getSchoolGeofenceConfig();
+
+        $classScheduleMeta = [];
+        foreach ($myClasses as $cls) {
+            $hasExplicitSchedule = $cls->hasExplicitSchedule();
+            $activeSlot = $cls->getActiveScheduleSlot($nowWib, true);
+
+            $classScheduleMeta[$cls->id] = [
+                'id' => $cls->id,
+                'subject_name' => $cls->subject->name ?? '-',
+                'class_name' => $cls->schoolClass->name ?? '-',
+                'has_explicit_schedule' => $hasExplicitSchedule,
+                'schedule_text' => $hasExplicitSchedule
+                    ? $cls->schedule_text
+                    : 'Jadwal hari & jam mengajar belum diatur di LMS',
+                'slots' => $cls->getNormalizedSchedulesList(true),
+                'is_active_now' => $activeSlot !== null,
+                'active_slot' => $activeSlot,
+                'course_url' => route('lms.course', $cls->id),
+            ];
+        }
+
         return view('lms.journals.index', compact(
             'journals',
             'myClasses',
@@ -70,7 +97,10 @@ class TeachingJournalController extends Controller
             'isKurikulum',
             'isTeacher',
             'classFilter',
-            'statusFilter'
+            'statusFilter',
+            'geofenceConfig',
+            'classScheduleMeta',
+            'nowWib'
         ));
     }
 
@@ -81,7 +111,7 @@ class TeachingJournalController extends Controller
     {
         $validated = $request->validate([
             'course_class_id' => 'required|exists:course_classes,id',
-            'date' => 'required|date',
+            'date' => 'nullable|date',
             'meeting_number' => 'required|integer|min:1',
             'time_slot' => 'nullable|string|max:100',
             'topic' => 'required|string|max:255',
@@ -96,15 +126,66 @@ class TeachingJournalController extends Controller
             'learning_achievement_status' => 'required|in:TERCAPAI,SEBAGIAN_TERCAPAI,BELUM_TERCAPAI',
             'classroom_dynamics_notes' => 'nullable|string',
             'follow_up_action' => 'nullable|string',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
         ]);
 
         $user = Auth::user();
-        $courseClass = CourseClass::findOrFail($validated['course_class_id']);
+        $courseClass = CourseClass::with(['subject', 'schoolClass'])->findOrFail($validated['course_class_id']);
 
         if (! $user->hasAnyRole(['super_admin', 'admin', 'wakasek_kurikulum'])) {
             if (! $user->teacher || $courseClass->teacher_id !== $user->teacher->id) {
                 abort(403, 'Anda tidak memiliki hak akses mengajar pada kelas ini.');
             }
+        }
+
+        $nowWib = Carbon::now('Asia/Jakarta');
+        $todayDate = $nowWib->toDateString();
+
+        if (! empty($validated['date']) && Carbon::parse($validated['date'], 'Asia/Jakarta')->toDateString() !== $todayDate) {
+            return redirect()->back()->withInput()->with(
+                'error',
+                "Pengisian jurnal mengajar hanya dapat dilakukan pada tanggal hari ini ({$nowWib->locale('id')->translatedFormat('d F Y')}) sesuai jam mengajar aktif."
+            );
+        }
+
+        if (! $courseClass->hasExplicitSchedule()) {
+            return redirect()->back()->withInput()->with(
+                'error',
+                "Kelas {$courseClass->subject?->name} ({$courseClass->schoolClass?->name}) belum memiliki jadwal hari & jam mengajar di LMS. Silakan atur jadwal kelas terlebih dahulu di LMS."
+            );
+        }
+
+        $activeSlot = $courseClass->getActiveScheduleSlot($nowWib, true);
+        if ($activeSlot === null) {
+            AuditLog::log('TEACHING_JOURNAL_OUTSIDE_SCHEDULE', 'CourseClass', $courseClass->id, null, [
+                'teacher_id' => $courseClass->teacher_id ?: ($user->teacher?->id),
+                'attempted_at_wib' => $nowWib->format('Y-m-d H:i:s'),
+                'configured_schedule' => $courseClass->schedule_text,
+            ]);
+
+            return redirect()->back()->withInput()->with(
+                'error',
+                "Di luar jam mengajar! Jurnal mengajar {$courseClass->subject?->name} ({$courseClass->schoolClass?->name}) hanya dapat diisi pada jadwal: {$courseClass->schedule_text}. Waktu saat ini: {$nowWib->locale('id')->translatedFormat('l, H:i')} WIB."
+            );
+        }
+
+        $userLat = isset($validated['latitude']) && is_numeric($validated['latitude']) ? (float) $validated['latitude'] : null;
+        $userLng = isset($validated['longitude']) && is_numeric($validated['longitude']) ? (float) $validated['longitude'] : null;
+
+        $geofenceCheck = $this->attendanceService->validateSchoolGeofence($userLat, $userLng, 'pengisian jurnal mengajar sekolah');
+        if (! $geofenceCheck['allowed']) {
+            if ($geofenceCheck['error_code'] === 'OUT_OF_RADIUS') {
+                AuditLog::log('TEACHING_JOURNAL_OUT_OF_GEOFENCE', 'CourseClass', $courseClass->id, null, [
+                    'teacher_id' => $courseClass->teacher_id ?: ($user->teacher?->id),
+                    'user_distance' => $geofenceCheck['distance'],
+                    'allowed_radius' => $geofenceCheck['allowed_radius'],
+                    'latitude' => $userLat,
+                    'longitude' => $userLng,
+                ]);
+            }
+
+            return redirect()->back()->withInput()->with('error', $geofenceCheck['message']);
         }
 
         $teacherId = $courseClass->teacher_id ?: ($user->teacher?->id);
@@ -136,9 +217,9 @@ class TeachingJournalController extends Controller
             'lesson_plan_id' => $validated['lesson_plan_id'] ?? null,
             'learning_objective_id' => $validated['learning_objective_id'] ?? null,
             'subject_attendance_id' => $validated['subject_attendance_id'] ?? null,
-            'date' => $validated['date'],
+            'date' => $todayDate,
             'meeting_number' => $validated['meeting_number'],
-            'time_slot' => $validated['time_slot'] ?: '07:30 - 09:00 WIB',
+            'time_slot' => $activeSlot['label'],
             'topic' => $validated['topic'],
             'teaching_activities' => $validated['teaching_activities'],
             'student_attendance_summary' => $attendanceSummary,
@@ -146,6 +227,9 @@ class TeachingJournalController extends Controller
             'classroom_dynamics_notes' => $validated['classroom_dynamics_notes'] ?? null,
             'follow_up_action' => $validated['follow_up_action'] ?? null,
             'is_verified_by_kurikulum' => false,
+            'latitude' => $userLat,
+            'longitude' => $userLng,
+            'distance_meters' => $userLat !== null && $userLng !== null ? $geofenceCheck['distance'] : null,
         ]);
 
         if (class_exists(ClassLearningAgenda::class)) {
@@ -155,6 +239,9 @@ class TeachingJournalController extends Controller
         AuditLog::log('TEACHING_JOURNAL_CREATED', 'TeachingJournal', $journal->id, null, [
             'topic' => $journal->topic,
             'meeting' => $journal->meeting_number,
+            'time_slot' => $journal->time_slot,
+            'distance_meters' => $journal->distance_meters,
+            'geofence_enabled' => $geofenceCheck['geofence_enabled'],
         ]);
 
         $redirectRoute = $request->input('redirect_to_course')

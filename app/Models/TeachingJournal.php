@@ -29,6 +29,9 @@ class TeachingJournal extends Model
         'verified_by',
         'verified_at',
         'verification_notes',
+        'latitude',
+        'longitude',
+        'distance_meters',
     ];
 
     protected function casts(): array
@@ -39,6 +42,9 @@ class TeachingJournal extends Model
             'is_verified_by_kurikulum' => 'boolean',
             'verified_at' => 'datetime',
             'meeting_number' => 'integer',
+            'latitude' => 'float',
+            'longitude' => 'float',
+            'distance_meters' => 'float',
         ];
     }
 

@@ -165,40 +165,112 @@ class CourseClass extends Model
     }
 
     /**
-     * Periksa apakah mata pelajaran ini sedang aktif dan boleh dikerjakan oleh siswa
-     * berdasarkan hari dan jam saat ini (WIB).
+     * Normalisasi format jam jadwal (misal "7:30", "07.30", "07:30:00") menjadi "HH:MM".
      */
-    public function isCurrentlyActiveForStudent(): bool
+    public function normalizeScheduleTime(?string $time): ?string
     {
-        $now = Carbon::now('Asia/Jakarta');
-        $indonesianDays = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-        $currentDay = $indonesianDays[$now->dayOfWeek];
-        $currentTime = $now->format('H:i');
-
-        $schedules = $this->getSchedulesList();
-        if (empty($schedules)) {
-            return false;
+        $raw = trim((string) $time);
+        if ($raw === '' || ! preg_match('/^(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?$/', $raw, $matches)) {
+            return null;
         }
 
-        foreach ($schedules as $slot) {
-            $day = trim($slot['day'] ?? '');
-            $start = trim($slot['start_time'] ?? '');
-            $end = trim($slot['end_time'] ?? '');
+        $hour = (int) $matches[1];
+        $minute = (int) $matches[2];
+        if ($hour < 0 || $hour > 23 || $minute < 0 || $minute > 59) {
+            return null;
+        }
 
-            if (empty($day) || empty($start) || empty($end)) {
-                continue;
-            }
+        return sprintf('%02d:%02d', $hour, $minute);
+    }
 
-            // Samakan pengecekan hari (case-insensitive)
-            if (strcasecmp($day, $currentDay) === 0) {
-                // Periksa apakah waktu sekarang berada dalam rentang jam mulai - jam selesai
-                if ($currentTime >= $start && $currentTime <= $end) {
+    /**
+     * Cek apakah guru mapel sudah menetapkan jadwal hari & jam secara eksplisit di LMS.
+     */
+    public function hasExplicitSchedule(): bool
+    {
+        if (! empty($this->schedules) && is_array($this->schedules)) {
+            foreach ($this->schedules as $slot) {
+                $day = trim((string) ($slot['day'] ?? ''));
+                $start = $this->normalizeScheduleTime($slot['start_time'] ?? null);
+                $end = $this->normalizeScheduleTime($slot['end_time'] ?? null);
+                if ($day !== '' && $start !== null && $end !== null && $start <= $end) {
                     return true;
                 }
             }
         }
 
-        return false;
+        $hasDays = ! empty(array_filter(array_map('trim', explode(',', (string) ($this->day_of_week ?? '')))));
+        $start = $this->normalizeScheduleTime($this->start_time);
+        $end = $this->normalizeScheduleTime($this->end_time);
+
+        return $hasDays && $start !== null && $end !== null && $start <= $end;
+    }
+
+    /**
+     * Mengambil daftar slot jadwal ter-normalisasi (opsional mewajibkan jadwal eksplisit).
+     *
+     * @return array<int, array{day: string, day_key: string, start_time: string, end_time: string}>
+     */
+    public function getNormalizedSchedulesList(bool $requireExplicitSchedule = false): array
+    {
+        if ($requireExplicitSchedule && ! $this->hasExplicitSchedule()) {
+            return [];
+        }
+
+        $normalized = [];
+        foreach ($this->getSchedulesList() as $slot) {
+            $day = trim((string) ($slot['day'] ?? ''));
+            $start = $this->normalizeScheduleTime($slot['start_time'] ?? null);
+            $end = $this->normalizeScheduleTime($slot['end_time'] ?? null);
+
+            if ($day === '' || $start === null || $end === null || $start > $end) {
+                continue;
+            }
+
+            $normalized[] = [
+                'day' => $day,
+                'day_key' => str_replace(["'", '’', '`', ' '], '', strtolower($day)),
+                'start_time' => $start,
+                'end_time' => $end,
+            ];
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Dapatkan slot jadwal aktif pada waktu tertentu (default waktu WIB sekarang), atau null jika di luar jam.
+     *
+     * @return array{day: string, start_time: string, end_time: string, label: string}|null
+     */
+    public function getActiveScheduleSlot(?Carbon $at = null, bool $requireExplicitSchedule = false): ?array
+    {
+        $now = ($at ? $at->copy() : Carbon::now('Asia/Jakarta'))->timezone('Asia/Jakarta');
+        $indonesianDays = ['minggu', 'senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
+        $currentDayKey = $indonesianDays[$now->dayOfWeek];
+        $currentTime = $now->format('H:i');
+
+        foreach ($this->getNormalizedSchedulesList($requireExplicitSchedule) as $slot) {
+            if ($slot['day_key'] === $currentDayKey && $currentTime >= $slot['start_time'] && $currentTime <= $slot['end_time']) {
+                return [
+                    'day' => $slot['day'],
+                    'start_time' => $slot['start_time'],
+                    'end_time' => $slot['end_time'],
+                    'label' => "{$slot['start_time']} - {$slot['end_time']} WIB",
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Periksa apakah mata pelajaran ini sedang aktif dan boleh dikerjakan oleh siswa
+     * berdasarkan hari dan jam saat ini (WIB).
+     */
+    public function isCurrentlyActiveForStudent(): bool
+    {
+        return $this->getActiveScheduleSlot() !== null;
     }
 
     public function subject(): BelongsTo

@@ -42,6 +42,99 @@ class AttendanceService
     }
 
     /**
+     * Ambil konfigurasi titik koordinat & radius geofence sekolah aktif (sama seperti presensi).
+     *
+     * @return array{enabled: bool, location_name: string, latitude: float, longitude: float, radius_meters: int}
+     */
+    public function getSchoolGeofenceConfig(): array
+    {
+        $location = AttendanceLocation::primary();
+
+        return [
+            'enabled' => SchoolSetting::get('enable_geofence_radius', '1') === '1',
+            'location_name' => (string) ($location->name ?? 'SMA Negeri 1 Lengkong'),
+            'latitude' => (float) ($location->latitude ?? SchoolSetting::get('school_lat', -7.56845)),
+            'longitude' => (float) ($location->longitude ?? SchoolSetting::get('school_lng', 112.04612)),
+            'radius_meters' => (int) ($location->radius_meters ?? SchoolSetting::get('geofence_radius_meters', 100)),
+        ];
+    }
+
+    /**
+     * Validasi koordinat GPS terhadap radius geofence sekolah aktif.
+     *
+     * @return array{
+     *     allowed: bool,
+     *     error_code: ?string,
+     *     message: ?string,
+     *     distance: float,
+     *     allowed_radius: int,
+     *     geofence_enabled: bool,
+     *     location_name: string
+     * }
+     */
+    public function validateSchoolGeofence(?float $userLat, ?float $userLng, string $contextLabel = 'presensi sekolah'): array
+    {
+        $config = $this->getSchoolGeofenceConfig();
+
+        $hasValidCoordinates = $userLat !== null
+            && $userLng !== null
+            && $userLat >= -90.0
+            && $userLat <= 90.0
+            && $userLng >= -180.0
+            && $userLng <= 180.0;
+
+        $distance = $hasValidCoordinates
+            ? $this->calculateDistance($config['latitude'], $config['longitude'], $userLat, $userLng)
+            : 0.0;
+
+        if (! $config['enabled']) {
+            return [
+                'allowed' => true,
+                'error_code' => null,
+                'message' => null,
+                'distance' => $distance,
+                'allowed_radius' => $config['radius_meters'],
+                'geofence_enabled' => false,
+                'location_name' => $config['location_name'],
+            ];
+        }
+
+        if (! $hasValidCoordinates) {
+            return [
+                'allowed' => false,
+                'error_code' => 'GPS_REQUIRED',
+                'message' => "Izin lokasi GPS diperlukan untuk validasi {$contextLabel} di area sekolah.",
+                'distance' => 0.0,
+                'allowed_radius' => $config['radius_meters'],
+                'geofence_enabled' => true,
+                'location_name' => $config['location_name'],
+            ];
+        }
+
+        if ($distance > $config['radius_meters']) {
+            return [
+                'allowed' => false,
+                'error_code' => 'OUT_OF_RADIUS',
+                'message' => "Anda berada di luar area {$contextLabel}. Jarak Anda {$distance} meter dari titik sekolah (Maksimal radius: {$config['radius_meters']} meter).",
+                'distance' => $distance,
+                'allowed_radius' => $config['radius_meters'],
+                'geofence_enabled' => true,
+                'location_name' => $config['location_name'],
+            ];
+        }
+
+        return [
+            'allowed' => true,
+            'error_code' => null,
+            'message' => null,
+            'distance' => $distance,
+            'allowed_radius' => $config['radius_meters'],
+            'geofence_enabled' => true,
+            'location_name' => $config['location_name'],
+        ];
+    }
+
+    /**
      * Get active schedule for a given day (Senin s.d. Sabtu) with fallback to global settings.
      */
     public static function getScheduleForDay(?Carbon $date = null, ?int $schoolClassId = null): array
@@ -185,50 +278,26 @@ class AttendanceService
         }
 
         // 2. Validasi GPS & Geofencing
-        $isGeofenceEnabled = SchoolSetting::get('enable_geofence_radius', '1') === '1';
-
-        $location = AttendanceLocation::primary();
-        if (! $location) {
-            $location = (object) [
-                'latitude' => (float) SchoolSetting::get('school_lat', -7.56845),
-                'longitude' => (float) SchoolSetting::get('school_lng', 112.04612),
-                'radius_meters' => (int) SchoolSetting::get('geofence_radius_meters', 100),
-                'name' => 'SMA Negeri 1 Lengkong',
-            ];
-        }
-
         $userLat = isset($data['latitude']) && is_numeric($data['latitude']) ? (float) $data['latitude'] : null;
         $userLng = isset($data['longitude']) && is_numeric($data['longitude']) ? (float) $data['longitude'] : null;
+        $geofenceResult = $this->validateSchoolGeofence($userLat, $userLng, 'presensi sekolah');
+        $distance = $geofenceResult['distance'];
 
-        $distance = 0;
-        if ($userLat !== null && $userLng !== null) {
-            $distance = $this->calculateDistance($location->latitude, $location->longitude, $userLat, $userLng);
-        }
-
-        // Jika fitur radius geofence diaktifkan, terapkan batasan lokasi & radius secara ketat
-        if ($isGeofenceEnabled) {
-            if ($userLat === null || $userLng === null) {
-                return [
-                    'success' => false,
-                    'message' => 'Izin lokasi GPS diperlukan untuk validasi kehadiran di area sekolah.',
-                    'error_code' => 'GPS_REQUIRED',
-                ];
-            }
-
-            if ($distance > $location->radius_meters) {
+        if (! $geofenceResult['allowed']) {
+            if ($geofenceResult['error_code'] === 'OUT_OF_RADIUS') {
                 AuditLog::log('ATTENDANCE_OUT_OF_GEOFENCE', 'Student', $student->id, null, [
                     'user_distance' => $distance,
-                    'allowed_radius' => $location->radius_meters,
+                    'allowed_radius' => $geofenceResult['allowed_radius'],
                 ]);
-
-                return [
-                    'success' => false,
-                    'message' => "Anda berada di luar area presensi sekolah. Jarak Anda {$distance} meter dari titik sekolah (Maksimal radius: {$location->radius_meters} meter).",
-                    'error_code' => 'OUT_OF_RADIUS',
-                    'distance' => $distance,
-                    'allowed_radius' => $location->radius_meters,
-                ];
             }
+
+            return [
+                'success' => false,
+                'message' => $geofenceResult['message'],
+                'error_code' => $geofenceResult['error_code'],
+                'distance' => $distance,
+                'allowed_radius' => $geofenceResult['allowed_radius'],
+            ];
         }
 
         // 3. Deteksi Sesi Presensi: Sesi Masuk vs Sesi Pulang
