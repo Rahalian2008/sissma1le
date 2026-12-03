@@ -1088,6 +1088,7 @@ class QuranTadarusService
             ->get();
 
         $result = collect();
+        $seenNips = [];
         foreach ($users as $u) {
             // Abaikan akun orang tua murni
             if ($u->isParent() && ! $u->isStudent() && ! $u->teacher && ! $u->employee && ! $u->isAdmin()) {
@@ -1098,14 +1099,33 @@ class QuranTadarusService
             if ($u->student && $u->student->is_active === false && ! $u->teacher && ! $u->employee) {
                 continue;
             }
-            if ($u->teacher && $u->teacher->is_active === false && ! $u->student && ! $u->isAdmin()) {
+            if ($u->teacher && $u->teacher->is_active === false && ! $u->student) {
                 continue;
             }
 
             $group = QuranTadarusLog::resolveParticipantGroup($u, false);
-            if ($group === QuranTadarusLog::GROUP_PENGAWAS) {
+            if (in_array($group, [
+                QuranTadarusLog::GROUP_PENGAWAS,
+                QuranTadarusLog::GROUP_SATPAM,
+                QuranTadarusLog::GROUP_PARENT,
+                QuranTadarusLog::GROUP_SYSTEM,
+            ], true)) {
                 continue;
             }
+
+            // Pastikan unsur Siswa hanya menghitung peserta didik aktif terdaftar (mencegah akun demo siswa tanpa data master)
+            if ($group === QuranTadarusLog::GROUP_SISWA && (! $u->student || $u->student->is_active === false)) {
+                continue;
+            }
+
+            $personNip = trim((string) ($u->teacher?->nip ?: $u->nip));
+            if ($personNip !== '' && isset($seenNips[$personNip])) {
+                continue;
+            }
+            if ($personNip !== '') {
+                $seenNips[$personNip] = true;
+            }
+
             $classId = $group === QuranTadarusLog::GROUP_SISWA ? ($u->student?->class_id) : null;
             $className = $group === QuranTadarusLog::GROUP_SISWA ? ($u->student?->schoolClass?->name) : null;
 

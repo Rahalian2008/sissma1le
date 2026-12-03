@@ -1,11 +1,13 @@
 <?php
 
 use App\Models\AuditLog;
+use App\Models\Employee;
 use App\Models\QuranTadarusLog;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Services\QuranTadarusService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -626,4 +628,80 @@ test('tampilan tadarus menyesuaikan active_role saat beralih peran dan kepala ta
     expect($logTu->fresh()->verification_status)->toBe('approved');
 
     $this->actingAs($ktu)->patch(route('quran.tadarus.review', $logGuru), ['decision' => 'approve'])->assertForbidden();
+});
+
+test('rekap kepatuhan tadarus memisahkan wakil kepala sekolah ke guru dan mengecualikan satpam, super admin serta pengawas dari jumlah unsur nyata', function () {
+    // Hapus akun dummy bawaan SchoolMasterSeeder (Pest.php) agar sisa data mencerminkan 40 PTK resmi migrasi SMAN 1 Lengkong
+    User::whereIn('email', ['kepsek@sma1le.sch.id', 'guru@sma1le.sch.id', 'walikelas@sma1le.sch.id', 'bk@sma1le.sch.id'])->delete();
+    Teacher::whereIn('nip', ['196803151994031004', '197804122005011003', '198205152008012004', '197503102002122002'])->delete();
+
+    $kepsekReal = User::where('nip', '198009132008011005')->firstOrFail();
+
+    // 1. Verifikasi komposisi nyata PTK SMAN 1 Lengkong (1 Kepsek, 27 Guru termasuk seluruh Wakasek, 9 Staf TU = 37 PTK; 3 Satpam, Orang Tua, Admin & Super Admin dikecualikan)
+    $service = app(QuranTadarusService::class);
+    $realReport = $service->getLeadershipReport($kepsekReal, ['period' => 'daily', 'date' => '2026-12-03']);
+    $realBreakdown = $realReport['group_breakdown'];
+
+    expect($realBreakdown['kepala_sekolah']['total_members'])->toBe(1);
+    expect($realBreakdown['guru']['total_members'])->toBe(27);
+    expect($realBreakdown['tu']['total_members'])->toBe(9);
+    $initialStudentCount = $realBreakdown['siswa']['total_members'];
+    expect($initialStudentCount)->toBe(Student::where('is_active', true)->count());
+
+    // 2. Pastikan tambahan Wakil Kepala Sekolah masuk Dewan Guru (bukan Kepsek), sedangkan Satpam/Admin/Pengawas tidak menambah populasi
+    $class = SchoolClass::create(['name' => 'X Merdeka 1', 'grade' => 'X', 'academic_year' => '2026/2027', 'is_active' => true]);
+    $siswa = User::factory()->create(['name' => 'Siswa Aktif', 'role' => 'siswa', 'roles' => ['siswa'], 'is_active' => true]);
+    Student::create([
+        'user_id' => $siswa->id,
+        'nis' => '2627901',
+        'nisn' => '0099900011',
+        'name' => 'Siswa Aktif',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'is_active' => true,
+    ]);
+
+    $wakasekExtra = User::factory()->create(['name' => 'Uji Wakasek Tambahan', 'nip' => '997911162008012099', 'role' => 'wakasek_kesiswaan', 'roles' => ['wakasek_kesiswaan', 'guru'], 'is_active' => true]);
+    Teacher::create([
+        'user_id' => $wakasekExtra->id,
+        'nip' => '997911162008012099',
+        'name' => 'Uji Wakasek Tambahan',
+        'position' => 'Wakil Kepala Sekolah Bidang Kesiswaan',
+        'employment_type' => 'Guru',
+        'is_active' => true,
+    ]);
+
+    $satpamExtra = User::factory()->create(['name' => 'Uji Satpam', 'nip' => '99202265099', 'role' => 'satpam', 'roles' => ['satpam'], 'is_active' => true]);
+    Teacher::create([
+        'user_id' => $satpamExtra->id,
+        'nip' => '99202265099',
+        'name' => 'Uji Satpam',
+        'position' => 'Petugas Keamanan Gerbang Utama (Satpam)',
+        'employment_type' => 'Tenaga Keamanan',
+        'is_active' => true,
+    ]);
+    Employee::create([
+        'user_id' => $satpamExtra->id,
+        'nip' => '99202265099',
+        'name' => 'Uji Satpam',
+        'gender' => 'L',
+        'employment_type' => 'Tenaga Keamanan',
+        'is_active' => true,
+    ]);
+
+    User::factory()->create(['name' => 'Admin Sistem Tambahan', 'role' => 'admin', 'roles' => ['admin'], 'is_active' => true]);
+    User::factory()->create(['name' => 'Pengawas Pembina Tambahan', 'role' => 'pengawas_pembina', 'roles' => ['pengawas_pembina'], 'is_active' => true]);
+
+    expect(QuranTadarusLog::resolveParticipantGroup($kepsekReal, false))->toBe(QuranTadarusLog::GROUP_KEPALA_SEKOLAH);
+    expect(QuranTadarusLog::resolveParticipantGroup($wakasekExtra, false))->toBe(QuranTadarusLog::GROUP_GURU);
+    expect(QuranTadarusLog::resolveParticipantGroup($satpamExtra, false))->toBe(QuranTadarusLog::GROUP_SATPAM);
+
+    $updatedReport = $service->getLeadershipReport($kepsekReal, ['period' => 'daily', 'date' => '2026-12-03']);
+    $updatedBreakdown = $updatedReport['group_breakdown'];
+
+    expect($updatedBreakdown['kepala_sekolah']['total_members'])->toBe(1);
+    expect($updatedBreakdown['guru']['total_members'])->toBe(28);
+    expect($updatedBreakdown['tu']['total_members'])->toBe(9);
+    expect($updatedBreakdown['siswa']['total_members'])->toBe($initialStudentCount + 1);
+    expect($updatedReport['summary']['total_members'])->toBe(38 + $initialStudentCount + 1);
 });

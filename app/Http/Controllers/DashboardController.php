@@ -818,11 +818,14 @@ class DashboardController extends Controller
             })
             ->count();
 
-        $tendikFromTeachers = Teacher::where('is_active', true)
+        $totalTendik = Teacher::where('is_active', true)
             ->where('employment_type', 'Tenaga Kependidikan')
             ->count();
-        $tendikFromEmployees = Schema::hasTable('employees') ? Employee::count() : 0;
-        $totalTendik = max($tendikFromTeachers, $tendikFromEmployees);
+        if ($totalTendik === 0 && Schema::hasTable('employees')) {
+            $totalTendik = Employee::where('is_active', true)
+                ->where('employment_type', 'Tenaga Kependidikan')
+                ->count();
+        }
 
         $curriculumStats = [
             'lesson_plans' => Schema::hasTable('lesson_plans') ? LessonPlan::count() : 0,

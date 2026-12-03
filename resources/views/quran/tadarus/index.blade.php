@@ -135,13 +135,18 @@
             </div>
 
             @if(count($supBreakdown) > 1)
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                    @foreach($supBreakdown as $grp)
-                        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs">
-                            <span class="font-bold text-slate-700 dark:text-slate-300">{{ $grp['label'] }}</span>
-                            <span class="font-black text-emerald-600 dark:text-emerald-400">{{ $grp['valid_participants'] }}/{{ $grp['total_members'] }} ({{ $grp['participation_pct'] }}%)</span>
-                        </div>
-                    @endforeach
+                <div class="space-y-2">
+                    <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                        Rincian Partisipasi Hari Ini per Unsur <span class="font-normal">(Sudah Tadarus / Total Unsur Aktif)</span>:
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                        @foreach($supBreakdown as $grp)
+                            <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs">
+                                <span class="font-bold text-slate-700 dark:text-slate-300">{{ $grp['label'] }}</span>
+                                <span class="font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{{ $grp['valid_participants'] }}/{{ $grp['total_members'] }} ({{ $grp['participation_pct'] }}%)</span>
+                            </div>
+                        @endforeach
+                    </div>
                 </div>
             @endif
         </div>

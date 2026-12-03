@@ -20,6 +20,12 @@ class QuranTadarusLog extends Model
 
     public const GROUP_PENGAWAS = 'pengawas';
 
+    public const GROUP_SATPAM = 'satpam';
+
+    public const GROUP_PARENT = 'orang_tua';
+
+    public const GROUP_SYSTEM = 'system';
+
     public const MODE_DIGITAL = 'mushaf_digital';
 
     public const MODE_CETAK = 'mushaf_cetak';
@@ -175,6 +181,9 @@ class QuranTadarusLog extends Model
             if ($activeRole === 'pengawas_pembina') {
                 return self::GROUP_PENGAWAS;
             }
+            if (in_array($activeRole, ['satpam', 'security'], true)) {
+                return self::GROUP_SATPAM;
+            }
             if ($activeRole === 'kepala_sekolah') {
                 return self::GROUP_KEPALA_SEKOLAH;
             }
@@ -194,28 +203,58 @@ class QuranTadarusLog extends Model
             array_filter(array_unique([$user->role, ...$user->all_roles]))
         );
 
-        if (in_array('pengawas_pembina', $roles, true) && empty(array_intersect($roles, array_merge($teacherRoles, $tuRoles, ['kepala_sekolah', 'siswa', 'admin', 'super_admin'])))) {
+        $teacher = $user->relationLoaded('teacher') ? $user->teacher : $user->teacher()->first();
+        $employee = $user->relationLoaded('employee') ? $user->employee : $user->employee()->first();
+
+        // Akun admin / super_admin sistem murni (tidak merangkap guru/kepsek/tu) tidak dihitung dalam populasi wajib sekolah
+        $primaryRole = strtolower((string) $user->role);
+        $internalStaffRoles = array_merge($teacherRoles, $tuRoles, ['kepala_sekolah', 'siswa']);
+        if (in_array($primaryRole, ['admin', 'super_admin'], true) && empty(array_intersect($roles, $internalStaffRoles))) {
+            return $useActive ? self::GROUP_TU : self::GROUP_SYSTEM;
+        }
+
+        if (in_array('pengawas_pembina', $roles, true) && empty(array_intersect($roles, array_merge($internalStaffRoles, ['admin', 'super_admin'])))) {
             return self::GROUP_PENGAWAS;
         }
 
-        if (in_array('kepala_sekolah', $roles, true)) {
+        // Petugas Satpam / Keamanan tidak digolongkan sebagai Guru, Kepala Sekolah, maupun Staf TU
+        if (($teacher && ($teacher->employment_type ?? '') === 'Tenaga Keamanan')
+            || ($employee && ($employee->employment_type ?? '') === 'Tenaga Keamanan')
+            || (! empty(array_intersect($roles, ['satpam', 'security'])) && empty(array_intersect($roles, array_merge($teacherRoles, $tuRoles, ['kepala_sekolah']))))) {
+            return self::GROUP_SATPAM;
+        }
+
+        if (in_array('orang_tua', $roles, true) && ! $teacher && ! $employee && empty(array_intersect($roles, $internalStaffRoles))) {
+            return self::GROUP_PARENT;
+        }
+
+        // Cek apakah jabatan pada tabel teachers menunjukkan Kepala Sekolah (bukan Wakil Kepala Sekolah / Wakasek)
+        $pos = strtolower(trim((string) ($teacher?->position ?? '')));
+        $titleLower = strtolower(trim((string) ($teacher?->title ?? '')));
+        $isDeputyByPosition = str_contains($pos, 'wakil') || str_contains($pos, 'wakasek');
+        $isPrincipalByPosition = $teacher && ! $isDeputyByPosition && (
+            str_contains($pos, 'kepala sekolah')
+            || str_contains($pos, 'kepala sma')
+            || str_contains($pos, 'plt kepala')
+            || str_contains($pos, 'plt. kepala')
+        );
+        $isDeputyPrincipal = $isDeputyByPosition || ($pos === '' && (str_contains($titleLower, 'wakil') || str_contains($titleLower, 'wakasek')));
+
+        if ($isPrincipalByPosition || (in_array('kepala_sekolah', $roles, true) && ! $isDeputyPrincipal)) {
             return self::GROUP_KEPALA_SEKOLAH;
         }
 
-        // Cek apakah jabatan pada tabel teachers menunjukkan Kepala Sekolah
-        $teacher = $user->relationLoaded('teacher') ? $user->teacher : $user->teacher()->first();
         if ($teacher) {
-            $pos = strtolower((string) ($teacher->position ?? ''));
-            if (str_contains($pos, 'kepala sekolah') || str_contains($pos, 'plt kepala')) {
-                return self::GROUP_KEPALA_SEKOLAH;
-            }
             if (($teacher->employment_type ?? '') === 'Tenaga Kependidikan') {
                 return self::GROUP_TU;
+            }
+            if (($teacher->employment_type ?? '') === 'Guru') {
+                return self::GROUP_GURU;
             }
         }
 
         // Cek relasi employee / TU jika bukan pendidik
-        if ($user->employee()->exists() && empty(array_intersect($roles, $teacherRoles))) {
+        if ($employee && empty(array_intersect($roles, $teacherRoles))) {
             return self::GROUP_TU;
         }
 
@@ -223,7 +262,7 @@ class QuranTadarusLog extends Model
             return self::GROUP_TU;
         }
 
-        if (! empty(array_intersect($roles, $teacherRoles)) || $teacher !== null) {
+        if (! empty(array_intersect($roles, $teacherRoles))) {
             return self::GROUP_GURU;
         }
 
@@ -231,12 +270,12 @@ class QuranTadarusLog extends Model
             return self::GROUP_SISWA;
         }
 
-        // Admin murni tanpa role guru/siswa masuk ke kelompok TU / pengelola sekolah
+        // Akun admin / super_admin sistem murni tanpa profil GTK/Siswa
         if (! empty(array_intersect($roles, ['admin', 'super_admin']))) {
-            return self::GROUP_TU;
+            return $useActive ? self::GROUP_TU : self::GROUP_SYSTEM;
         }
 
-        return self::GROUP_GURU;
+        return $useActive ? self::GROUP_GURU : self::GROUP_SYSTEM;
     }
 
     public function getGroupLabelAttribute(): string
