@@ -76,10 +76,10 @@ test('semua unsur warga sekolah (siswa, guru, kepala sekolah, staf tu) dapat mem
         $this->actingAs($user)
             ->get(route('quran.index'))
             ->assertOk()
-            ->assertSee('Dashboard Tadarus Saya', false)
             ->assertSee("Tadarus Al-Qur'an", false)
             ->assertSee('Tadarus Saya', false)
-            ->assertSee('Mushaf (Mulai Baca)', false);
+            ->assertSee('Mushaf (Mulai Baca)', false)
+            ->assertSee('Ranking &amp; Piagam', false);
         $this->actingAs($user)->get(route('quran.show', 1))->assertOk()->assertSee('Sesi Tadarus Terverifikasi', false);
         $this->actingAs($user)->get(route('quran.tadarus.index'))->assertOk()->assertSee("Dashboard Tadarus Al-Qur'an", false);
     }
@@ -373,5 +373,158 @@ test('wali kelas hanya dapat mengaudit siswa kelas binaannya dan tidak boleh men
 
     $this->actingAs($waliUser)
         ->patch(route('quran.tadarus.review', $logB), ['decision' => 'approve'])
+        ->assertForbidden();
+});
+
+test('ranking mingguan dan bulanan menghitung ayat terverifikasi terbanyak untuk siswa, guru, dan TU serta dapat mencetak piagam', function () {
+    $class = SchoolClass::create(['name' => 'XI MIPA 1', 'grade' => 'XI', 'academic_year' => '2026/2027']);
+
+    $kepsek = User::factory()->create(['name' => 'Kepala Sekolah Pengesah', 'role' => 'kepala_sekolah', 'roles' => ['kepala_sekolah'], 'is_active' => true]);
+
+    $siswa1 = User::factory()->create(['name' => 'Siswa Juara Satu', 'role' => 'siswa', 'roles' => ['siswa'], 'is_active' => true]);
+    Student::create([
+        'user_id' => $siswa1->id,
+        'nis' => '2526771',
+        'nisn' => '0097771101',
+        'name' => 'Siswa Juara Satu',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'current_class_level' => 'XI',
+        'current_rombel' => 'XI MIPA 1',
+        'is_active' => true,
+    ]);
+
+    $siswaCurang = User::factory()->create(['name' => 'Siswa Anomali Curang', 'role' => 'siswa', 'roles' => ['siswa'], 'is_active' => true]);
+    Student::create([
+        'user_id' => $siswaCurang->id,
+        'nis' => '2526772',
+        'nisn' => '0097771102',
+        'name' => 'Siswa Anomali Curang',
+        'gender' => 'P',
+        'class_id' => $class->id,
+        'current_class_level' => 'XI',
+        'current_rombel' => 'XI MIPA 1',
+        'is_active' => true,
+    ]);
+
+    $guru1 = User::factory()->create(['name' => 'Guru Juara Tadarus', 'role' => 'guru', 'roles' => ['guru'], 'is_active' => true]);
+    $tu1 = User::factory()->create(['name' => 'Staf TU Juara Tadarus', 'role' => 'tu', 'roles' => ['tu'], 'is_active' => true]);
+
+    // Siswa Juara: 83 ayat terverifikasi
+    QuranTadarusLog::create([
+        'user_id' => $siswa1->id,
+        'participant_group' => 'siswa',
+        'school_class_id' => $class->id,
+        'surah_number' => 36,
+        'surah_name' => 'Yasin',
+        'juz_number' => 22,
+        'ayah_start' => 1,
+        'ayah_end' => 83,
+        'total_ayahs' => 83,
+        'reading_mode' => 'mushaf_digital',
+        'started_at' => now()->subMinutes(15),
+        'completed_at' => now(),
+        'reading_date' => '2026-12-03',
+        'active_seconds' => 600,
+        'min_expected_seconds' => 332,
+        'validity_score' => 98,
+        'verification_status' => 'verified',
+    ]);
+
+    // Siswa Anomali: 286 ayat tapi status flagged -> TIDAK boleh masuk ranking!
+    QuranTadarusLog::create([
+        'user_id' => $siswaCurang->id,
+        'participant_group' => 'siswa',
+        'school_class_id' => $class->id,
+        'surah_number' => 2,
+        'surah_name' => 'Al-Baqarah',
+        'juz_number' => 1,
+        'ayah_start' => 1,
+        'ayah_end' => 286,
+        'total_ayahs' => 286,
+        'reading_mode' => 'mushaf_digital',
+        'started_at' => now()->subSeconds(10),
+        'completed_at' => now(),
+        'reading_date' => '2026-12-03',
+        'active_seconds' => 5,
+        'min_expected_seconds' => 1144,
+        'validity_score' => 10,
+        'verification_status' => 'flagged',
+    ]);
+
+    // Guru Juara: 50 ayat approved
+    QuranTadarusLog::create([
+        'user_id' => $guru1->id,
+        'participant_group' => 'guru',
+        'surah_number' => 56,
+        'surah_name' => "Al-Waqi'ah",
+        'juz_number' => 27,
+        'ayah_start' => 1,
+        'ayah_end' => 50,
+        'total_ayahs' => 50,
+        'reading_mode' => 'mushaf_digital',
+        'started_at' => now()->subMinutes(10),
+        'completed_at' => now(),
+        'reading_date' => '2026-12-02',
+        'active_seconds' => 420,
+        'min_expected_seconds' => 200,
+        'validity_score' => 95,
+        'verification_status' => 'approved',
+    ]);
+
+    // Staf TU Juara: 30 ayat verified
+    QuranTadarusLog::create([
+        'user_id' => $tu1->id,
+        'participant_group' => 'tu',
+        'surah_number' => 67,
+        'surah_name' => 'Al-Mulk',
+        'juz_number' => 29,
+        'ayah_start' => 1,
+        'ayah_end' => 30,
+        'total_ayahs' => 30,
+        'reading_mode' => 'mushaf_digital',
+        'started_at' => now()->subMinutes(8),
+        'completed_at' => now(),
+        'reading_date' => '2026-12-01',
+        'active_seconds' => 300,
+        'min_expected_seconds' => 120,
+        'validity_score' => 96,
+        'verification_status' => 'verified',
+    ]);
+
+    // Halaman Ranking Mingguan menampilkan Siswa, Guru, TU dan mengabaikan log anomali
+    $this->actingAs($siswa1)
+        ->get(route('quran.tadarus.ranking', ['period' => 'weekly', 'date' => '2026-12-03']))
+        ->assertOk()
+        ->assertSee('Siswa Juara Satu', false)
+        ->assertSee('Guru Juara Tadarus', false)
+        ->assertSee('Staf TU Juara Tadarus', false)
+        ->assertSee('83 ayat', false)
+        ->assertDontSee('Siswa Anomali Curang', false);
+
+    // Halaman Ranking Bulanan juga berfungsi
+    $this->actingAs($guru1)
+        ->get(route('quran.tadarus.ranking', ['period' => 'monthly', 'date' => '2026-12-03']))
+        ->assertOk()
+        ->assertSee('Siswa Juara Satu', false)
+        ->assertSee('Guru Juara Tadarus', false);
+
+    // Kepala Sekolah dapat mencetak piagam pemenang Siswa, Guru, maupun TU
+    $this->actingAs($kepsek)
+        ->get(route('quran.tadarus.certificate', ['user' => $tu1->id, 'period' => 'monthly', 'date' => '2026-12-03', 'category' => 'tu']))
+        ->assertOk()
+        ->assertSee('PIAGAM PENGHARGAAN', false)
+        ->assertSee('Staf TU Juara Tadarus', false)
+        ->assertSee('30 Ayat', false)
+        ->assertSee('Pian Sopian', false);
+
+    // Pemenang (Top 3) dapat mencetak piagam miliknya sendiri, namun user lain bukan pimpinan ditolak (403)
+    $this->actingAs($siswa1)
+        ->get(route('quran.tadarus.certificate', ['user' => $siswa1->id, 'period' => 'weekly', 'date' => '2026-12-03', 'category' => 'siswa']))
+        ->assertOk()
+        ->assertSee('83 Ayat', false);
+
+    $this->actingAs($siswaCurang)
+        ->get(route('quran.tadarus.certificate', ['user' => $siswa1->id, 'period' => 'weekly', 'date' => '2026-12-03', 'category' => 'siswa']))
         ->assertForbidden();
 });

@@ -592,6 +592,8 @@ Route::middleware('auth')->group(function () {
         // Modul Tadarus Al-Qur'an Terverifikasi (Siswa, Guru, Kepala Sekolah & TU)
         Route::prefix('tadarus')->name('tadarus.')->group(function () {
             Route::get('/', [QuranTadarusController::class, 'index'])->name('index');
+            Route::get('/ranking', [QuranTadarusController::class, 'ranking'])->name('ranking');
+            Route::get('/certificate/{user}', [QuranTadarusController::class, 'printCertificate'])->name('certificate');
             Route::post('/start', [QuranTadarusController::class, 'start'])->name('start');
             Route::post('/manual', [QuranTadarusController::class, 'storeManual'])->name('manual.store');
             Route::get('/report', [QuranTadarusController::class, 'report'])->name('report');

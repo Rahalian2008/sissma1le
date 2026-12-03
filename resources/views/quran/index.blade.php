@@ -13,6 +13,9 @@
 @section('content')
 <div class="space-y-6" x-data="quranIndexApp()">
 
+    <!-- NAVIGASI TADARUS MENYAMPING -->
+    @include('quran.tadarus.partials.nav')
+
     <!-- HERO HEADER: ELEGAN, ISLAMI & MODERN -->
     <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-900 via-teal-950 to-slate-950 p-6 sm:p-8 text-white border border-emerald-500/30 shadow-2xl">
         <!-- Ambient decorative lights & Islamic pattern aura -->
@@ -92,10 +95,13 @@
         </div>
         <div class="flex items-center gap-2 flex-wrap shrink-0">
             <a href="{{ route('quran.tadarus.index') }}" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5">
-                <span>📊 Dashboard Tadarus Saya</span>
+                <span>🎯 Dashboard Tadarus</span>
+            </a>
+            <a href="{{ route('quran.tadarus.ranking') }}" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-xs transition flex items-center gap-1.5">
+                <span>🏆 Ranking &amp; Piagam</span>
             </a>
             @if(!empty($canViewTadarusReport))
-                <a href="{{ route('quran.tadarus.report') }}" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-xs transition flex items-center gap-1.5">
+                <a href="{{ route('quran.tadarus.report') }}" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs shadow-xs transition flex items-center gap-1.5">
                     <span>📋 Laporan Pimpinan</span>
                 </a>
             @endif

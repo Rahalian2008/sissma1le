@@ -5,6 +5,9 @@
 @section('content')
 <div class="space-y-6" x-data="{ activeTab: 'history' }">
 
+    <!-- NAVIGASI TADARUS MENYAMPING -->
+    @include('quran.tadarus.partials.nav')
+
     <!-- HERO HEADER DASHBOARD TADARUS -->
     <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-900 via-teal-950 to-slate-950 p-6 sm:p-8 text-white border border-emerald-500/30 shadow-2xl">
         <div class="absolute -right-16 -top-16 w-80 h-80 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none"></div>

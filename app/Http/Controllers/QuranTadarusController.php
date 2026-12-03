@@ -271,6 +271,65 @@ class QuranTadarusController extends Controller
         ]);
 
         $report = $this->tadarusService->getLeadershipReport($user, $filters);
+        $signatories = $this->resolvePrintSignatories();
+
+        return view('quran.tadarus.print_report', array_merge($report, $signatories, [
+            'user' => $user,
+            'groupLabels' => QuranTadarusLog::participantGroupLabels(),
+            'statusLabels' => QuranTadarusLog::verificationStatusLabels(),
+        ]));
+    }
+
+    /**
+     * Halaman Ranking Mingguan & Bulanan Tadarus (Ayat Terbanyak) untuk Siswa, Guru, dan Staf TU.
+     */
+    public function ranking(Request $request): View
+    {
+        $user = Auth::user();
+        $filters = $request->only(['period', 'date', 'category']);
+        $ranking = $this->tadarusService->getRankingLeaderboard($filters);
+        $canIssueCertificates = $user->canViewTadarusLeadershipReport();
+
+        return view('quran.tadarus.ranking', array_merge($ranking, [
+            'user' => $user,
+            'canIssueCertificates' => $canIssueCertificates,
+        ]));
+    }
+
+    /**
+     * Cetak Piagam Penghargaan Pemenang Tadarus Ayat Terbanyak (Mingguan / Bulanan).
+     */
+    public function printCertificate(Request $request, User $user): View|RedirectResponse
+    {
+        $viewer = Auth::user();
+        $period = $request->query('period', 'weekly') === 'monthly' ? 'monthly' : 'weekly';
+        $date = $request->query('date');
+        $categoryGroup = $request->query('category');
+
+        $certData = $this->tadarusService->getCertificateData($user, $period, $date, $categoryGroup);
+        if (! $certData) {
+            return redirect()
+                ->route('quran.tadarus.ranking', ['period' => $period, 'date' => $date])
+                ->with('error', 'Peserta belum memiliki capaian ayat terverifikasi pada periode tersebut untuk dicetak piagam.');
+        }
+
+        $isTopThreeSelf = (int) $viewer->id === (int) $user->id && (int) ($certData['entry']['rank'] ?? 99) <= 3;
+        if (! $viewer->canViewTadarusLeadershipReport() && ! $isTopThreeSelf) {
+            abort(403, 'Hanya Pimpinan/Koordinator Keagamaan atau peraih Peringkat 3 Besar bersangkutan yang dapat mencetak Piagam Penghargaan.');
+        }
+
+        $signatories = $this->resolvePrintSignatories();
+
+        return view('quran.tadarus.certificate_print', array_merge($certData, $signatories));
+    }
+
+    /**
+     * Mengambil metadata sekolah serta penandatangan resmi Kepala Sekolah & Koordinator Keagamaan.
+     *
+     * @return array{school: array<string, mixed>, headmasterName: string, headmasterNip: string, coordinatorName: string, coordinatorNip: string, printedAt: Carbon}
+     */
+    protected function resolvePrintSignatories(): array
+    {
         $school = SchoolSetting::allAsAssoc();
 
         // Utamakan pengaturan resmi Kepala Sekolah (SchoolSetting), fallback ke Master PTK bila kosong
@@ -297,19 +356,14 @@ class QuranTadarusController extends Controller
         $coordinatorName = $coordinatorUser?->getOfficialName() ?: 'Koordinator Program Keagamaan';
         $coordinatorNip = $coordinatorUser?->getOfficialNip() ?: '-';
 
-        $printedAt = Carbon::now('Asia/Jakarta');
-
-        return view('quran.tadarus.print_report', array_merge($report, [
-            'user' => $user,
+        return [
             'school' => $school,
             'headmasterName' => $headmasterName,
             'headmasterNip' => $headmasterNip,
             'coordinatorName' => $coordinatorName,
             'coordinatorNip' => $coordinatorNip,
-            'printedAt' => $printedAt,
-            'groupLabels' => QuranTadarusLog::participantGroupLabels(),
-            'statusLabels' => QuranTadarusLog::verificationStatusLabels(),
-        ]));
+            'printedAt' => Carbon::now('Asia/Jakarta'),
+        ];
     }
 
     /**

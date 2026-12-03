@@ -779,7 +779,7 @@ class QuranTadarusService
             'rejected_sessions' => $periodLogsAll->where('verification_status', QuranTadarusLog::STATUS_REJECTED)->count(),
         ];
 
-        $classesQuery = SchoolClass::query()->where('is_active', true)->orderBy('name');
+        $classesQuery = SchoolClass::query()->orderBy('name');
         if (! $canAuditAll) {
             $classesQuery->whereIn('id', ! empty($homeroomClassIds) ? $homeroomClassIds : [0]);
         }
@@ -976,5 +976,202 @@ class QuranTadarusService
         } catch (\Throwable) {
             return $fallback->copy();
         }
+    }
+
+    /**
+     * Peringkat Mingguan & Bulanan Tadarus Al-Qur'an berdasarkan JUMLAH AYAT TERVERIFIKASI terbanyak
+     * untuk kategori Peserta Didik (Siswa), Dewan Guru, dan Staf Tata Usaha (TU).
+     *
+     * @param  array{period?: string, date?: string|null, category?: string|null}  $filters
+     * @return array<string, mixed>
+     */
+    public function getRankingLeaderboard(array $filters): array
+    {
+        $period = ($filters['period'] ?? 'weekly') === 'monthly' ? 'monthly' : 'weekly';
+        $range = $this->resolvePeriodRange($period, $filters['date'] ?? null, null, null);
+        $selectedCategory = (string) ($filters['category'] ?? 'all');
+
+        $validLogs = QuranTadarusLog::query()
+            ->with(['user.student.schoolClass', 'user.teacher', 'user.employee', 'schoolClass'])
+            ->whereDate('reading_date', '>=', $range['start_date'])
+            ->whereDate('reading_date', '<=', $range['end_date'])
+            ->whereIn('verification_status', QuranTadarusLog::countedStatuses())
+            ->get();
+
+        $awardCategories = [
+            QuranTadarusLog::GROUP_SISWA => [
+                'key' => QuranTadarusLog::GROUP_SISWA,
+                'title' => 'Kategori Peserta Didik (Siswa)',
+                'short_label' => 'Siswa',
+                'badge_color' => 'emerald',
+                'rows' => collect(),
+            ],
+            QuranTadarusLog::GROUP_GURU => [
+                'key' => QuranTadarusLog::GROUP_GURU,
+                'title' => 'Kategori Dewan Guru (Pendidik)',
+                'short_label' => 'Dewan Guru',
+                'badge_color' => 'indigo',
+                'rows' => collect(),
+            ],
+            QuranTadarusLog::GROUP_TU => [
+                'key' => QuranTadarusLog::GROUP_TU,
+                'title' => 'Kategori Staf Tata Usaha (TU)',
+                'short_label' => 'Staf TU',
+                'badge_color' => 'amber',
+                'rows' => collect(),
+            ],
+        ];
+
+        $groupedByUser = $validLogs->groupBy('user_id');
+
+        foreach ($groupedByUser as $userId => $logs) {
+            /** @var QuranTadarusLog $first */
+            $first = $logs->first();
+            $u = $first->user;
+            if (! $u) {
+                continue;
+            }
+
+            $group = $first->participant_group;
+            if (! isset($awardCategories[$group])) {
+                continue;
+            }
+
+            $displayName = $u->getOfficialName();
+            if ($displayName === 'Petugas' || $displayName === '') {
+                $displayName = $u->name;
+            }
+
+            $identifier = $u->student?->nisn
+                ?? $u->teacher?->nip
+                ?? $u->employee?->nip
+                ?? $u->nip
+                ?? $u->username
+                ?? '-';
+
+            $className = $first->schoolClass?->name ?? $u->student?->schoolClass?->name;
+
+            $awardCategories[$group]['rows']->push([
+                'user_id' => (int) $userId,
+                'name' => $displayName,
+                'identifier' => $identifier,
+                'group' => $group,
+                'group_label' => $awardCategories[$group]['short_label'],
+                'class_name' => $className,
+                'subtitle' => $className ? "Kelas {$className}" : ($u->teacher?->title ?: ($awardCategories[$group]['short_label'].' SMAN 1 Lengkong')),
+                'total_ayahs' => (int) $logs->sum('total_ayahs'),
+                'active_seconds' => (int) $logs->sum('active_seconds'),
+                'total_minutes' => (int) round($logs->sum('active_seconds') / 60),
+                'sessions_count' => $logs->count(),
+                'surahs_count' => $logs->pluck('surah_number')->unique()->count(),
+                'avg_validity' => (int) round($logs->avg('validity_score')),
+            ]);
+        }
+
+        foreach ($awardCategories as $key => $cat) {
+            $sorted = $cat['rows']
+                ->sort(function (array $a, array $b): int {
+                    if ($b['total_ayahs'] !== $a['total_ayahs']) {
+                        return $b['total_ayahs'] <=> $a['total_ayahs'];
+                    }
+                    if ($b['active_seconds'] !== $a['active_seconds']) {
+                        return $b['active_seconds'] <=> $a['active_seconds'];
+                    }
+
+                    return $b['avg_validity'] <=> $a['avg_validity'];
+                })
+                ->values()
+                ->map(function (array $row, int $index): array {
+                    $row['rank'] = $index + 1;
+                    $row['is_winner'] = $row['rank'] <= 3;
+
+                    return $row;
+                });
+
+            $awardCategories[$key]['rows'] = $sorted;
+            $awardCategories[$key]['top_three'] = $sorted->take(3);
+            $awardCategories[$key]['total_participants'] = $sorted->count();
+            $awardCategories[$key]['total_ayahs'] = (int) $sorted->sum('total_ayahs');
+        }
+
+        return [
+            'period' => $period,
+            'range' => $range,
+            'filters' => [
+                'period' => $period,
+                'date' => $range['start_date'],
+                'category' => $selectedCategory,
+            ],
+            'categories' => $awardCategories,
+        ];
+    }
+
+    /**
+     * Menyiapkan data resmi Piagam Penghargaan Tadarus Ayat Terbanyak bagi pemenang Mingguan/Bulanan.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function getCertificateData(
+        User $targetUser,
+        string $period = 'weekly',
+        ?string $date = null,
+        ?string $categoryGroup = null
+    ): ?array {
+        $ranking = $this->getRankingLeaderboard([
+            'period' => $period,
+            'date' => $date,
+        ]);
+
+        $preferredGroup = $categoryGroup ?: QuranTadarusLog::resolveParticipantGroup($targetUser);
+        $matchedRow = null;
+        $matchedCategory = null;
+
+        if (isset($ranking['categories'][$preferredGroup])) {
+            $matchedRow = $ranking['categories'][$preferredGroup]['rows']->firstWhere('user_id', (int) $targetUser->id);
+            $matchedCategory = $ranking['categories'][$preferredGroup];
+        }
+
+        if (! $matchedRow) {
+            foreach ($ranking['categories'] as $cat) {
+                $found = $cat['rows']->firstWhere('user_id', (int) $targetUser->id);
+                if ($found) {
+                    $matchedRow = $found;
+                    $matchedCategory = $cat;
+                    break;
+                }
+            }
+        }
+
+        if (! $matchedRow || (int) $matchedRow['total_ayahs'] <= 0) {
+            return null;
+        }
+
+        $periodStart = Carbon::parse($ranking['range']['start_date'], 'Asia/Jakarta');
+        $periodCode = $ranking['period'] === 'monthly' ? 'BLN' : 'MGG';
+        $certNumber = sprintf(
+            '421.3/%03d/TDR-%s/%s/%s',
+            $matchedRow['rank'],
+            $periodCode,
+            $periodStart->format('Ym'),
+            str_pad((string) $targetUser->id, 4, '0', STR_PAD_LEFT)
+        );
+
+        $rankTitle = match ((int) $matchedRow['rank']) {
+            1 => 'PERINGKAT I (TERBAIK 1)',
+            2 => 'PERINGKAT II (TERBAIK 2)',
+            3 => 'PERINGKAT III (TERBAIK 3)',
+            default => 'PERINGKAT KE-'.$matchedRow['rank'],
+        };
+
+        return [
+            'certificate_number' => $certNumber,
+            'period' => $ranking['period'],
+            'period_title' => $ranking['period'] === 'monthly' ? 'Program Tadarus Bulanan' : 'Program Tadarus Mingguan',
+            'range' => $ranking['range'],
+            'category' => $matchedCategory,
+            'entry' => $matchedRow,
+            'rank_title' => $rankTitle,
+            'issued_at' => Carbon::now('Asia/Jakarta'),
+        ];
     }
 }
