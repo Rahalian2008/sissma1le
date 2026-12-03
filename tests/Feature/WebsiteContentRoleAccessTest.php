@@ -21,21 +21,23 @@ test('kepala sekolah has full access to all website content tabs and features', 
     $response->assertSee('Slogan & Hero', false);
     $response->assertSee('Sambutan Kepala Sekolah', false);
     $response->assertSee('Fasilitas Sekolah', false);
-    $response->assertSee('Guru & Staf TU', false);
+    $response->assertSee('Guru, Staf TU & Satpam', false);
 
     // Can access staff tab
     $responseStaff = $this->actingAs($principal)->get('/master/website-content?tab=staff');
     $responseStaff->assertStatus(200);
 });
 
-test('wakasek kurikulum, kesiswaan, humas, koordinator bk, kepala perpus, and koordinator keagamaan have access to news and agendas only', function () {
+test('wakasek kurikulum, kesiswaan, humas, and sarpras have access to news and agendas only', function () {
     $rolesToTest = [
         'wakasek_kurikulum',
         'wakasek_kesiswaan',
         'wakasek_humas',
-        'koordinator_bk',
-        'kepala_perpustakaan',
-        'koordinator_keagamaan',
+        'wakasek_sarpras',
+        'kurikulum',
+        'kesiswaan',
+        'humas',
+        'sarpras',
     ];
 
     foreach ($rolesToTest as $role) {
@@ -61,39 +63,37 @@ test('wakasek kurikulum, kesiswaan, humas, koordinator bk, kepala perpus, and ko
         $response->assertDontSee('tab=facilities');
         $response->assertDontSee('tab=staff');
 
-        // Accessing forbidden tab should be 403
-        $forbiddenResponse = $this->actingAs($user)->get('/master/website-content?tab=facilities');
-        $forbiddenResponse->assertStatus(403);
+        // Accessing agendas should succeed
+        $this->actingAs($user)->get('/master/website-content?tab=agendas')->assertStatus(200);
 
-        $forbiddenStaff = $this->actingAs($user)->get('/master/website-content?tab=staff');
-        $forbiddenStaff->assertStatus(403);
+        // Accessing forbidden tabs should return 403
+        $this->actingAs($user)->get('/master/website-content?tab=facilities')->assertStatus(403);
+        $this->actingAs($user)->get('/master/website-content?tab=staff')->assertStatus(403);
+        $this->actingAs($user)->get('/master/website-content?tab=hero')->assertStatus(403);
     }
 });
 
-test('wakasek sarpras has access to news, agendas, and facilities, but forbidden from staff or hero', function () {
-    $sarpras = User::factory()->create([
-        'role' => 'wakasek_sarpras',
-        'roles' => ['wakasek_sarpras'],
-    ]);
-
-    expect($sarpras->canManageWebsiteContent())->toBeTrue();
-    expect($sarpras->allowedWebsiteContentTabs())->toBe(['news', 'agendas', 'facilities']);
-    expect($sarpras->canAccessWebsiteContentTab('news'))->toBeTrue();
-    expect($sarpras->canAccessWebsiteContentTab('agendas'))->toBeTrue();
-    expect($sarpras->canAccessWebsiteContentTab('facilities'))->toBeTrue();
-    expect($sarpras->canAccessWebsiteContentTab('staff'))->toBeFalse();
-    expect($sarpras->canAccessWebsiteContentTab('hero'))->toBeFalse();
-
-    $response = $this->actingAs($sarpras)->get('/master/website-content?tab=facilities');
-    $response->assertStatus(200);
-    $response->assertSee('Fasilitas Sekolah');
-
-    $forbiddenResponse = $this->actingAs($sarpras)->get('/master/website-content?tab=staff');
-    $forbiddenResponse->assertStatus(403);
-});
-
-test('guru, tu, wali kelas, pembina ekstra, and guru bk can only access news', function () {
-    $rolesToTest = ['guru', 'tu', 'wali_kelas', 'pembina_ekstra', 'guru_bk', 'bk'];
+test('all guru and tu roles can access website content limited strictly to news', function () {
+    $rolesToTest = [
+        'guru',
+        'wali_kelas',
+        'pembina_ekstra',
+        'guru_bk',
+        'bk',
+        'koordinator_bk',
+        'koordinator_keagamaan',
+        'guru_piket',
+        'tu',
+        'staff',
+        'tenaga_administrasi',
+        'kepala_administrasi',
+        'bendahara_bosp',
+        'operator_dapodik',
+        'ta_kesiswaan',
+        'kepala_perpustakaan',
+        'pustakawan',
+        'kepala_laboratorium',
+    ];
 
     foreach ($rolesToTest as $role) {
         $user = User::factory()->create([
@@ -106,6 +106,7 @@ test('guru, tu, wali kelas, pembina ekstra, and guru bk can only access news', f
         expect($user->canAccessWebsiteContentTab('news'))->toBeTrue();
         expect($user->canAccessWebsiteContentTab('agendas'))->toBeFalse();
         expect($user->canAccessWebsiteContentTab('facilities'))->toBeFalse();
+        expect($user->canAccessWebsiteContentTab('hero'))->toBeFalse();
 
         $response = $this->actingAs($user)->get('/master/website-content');
         $response->assertStatus(200);
@@ -115,8 +116,7 @@ test('guru, tu, wali kelas, pembina ekstra, and guru bk can only access news', f
         $response->assertDontSee('tab=facilities');
         $response->assertDontSee('tab=staff');
 
-        $forbiddenResponse = $this->actingAs($user)->get('/master/website-content?tab=agendas');
-        $forbiddenResponse->assertStatus(403);
+        $this->actingAs($user)->get('/master/website-content?tab=agendas')->assertStatus(403);
     }
 });
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicSupervision;
 use App\Models\AcademicYear;
 use App\Models\Achievement;
 use App\Models\Attendance;
@@ -13,14 +14,18 @@ use App\Models\AttendanceSelfie;
 use App\Models\AttendanceSession;
 use App\Models\AuditLog;
 use App\Models\BkCounselingSession;
+use App\Models\CbtExam;
 use App\Models\ClassLearningAgenda;
 use App\Models\CourseClass;
 use App\Models\EarlyLeaveRequest;
+use App\Models\Election;
+use App\Models\Employee;
 use App\Models\Extracurricular;
 use App\Models\ExtracurricularAttendance;
 use App\Models\GuidanceRecord;
 use App\Models\Habit;
 use App\Models\HabitDailyLog;
+use App\Models\LessonPlan;
 use App\Models\LibraryBook;
 use App\Models\LibraryLoan;
 use App\Models\LibraryMember;
@@ -32,12 +37,15 @@ use App\Models\LmsQuiz;
 use App\Models\Notification;
 use App\Models\ParentGuardian;
 use App\Models\PicketSchedule;
+use App\Models\QuranTadarusLog;
 use App\Models\QuranTahfidzRecord;
 use App\Models\SchoolClass;
 use App\Models\SchoolExitPermit;
 use App\Models\SchoolHoliday;
+use App\Models\SchoolSetting;
 use App\Models\Student;
 use App\Models\Teacher;
+use App\Models\TeachingJournal;
 use App\Models\User;
 use App\Models\Violation;
 use App\Models\WorshipAttendance;
@@ -96,6 +104,9 @@ class DashboardController extends Controller
             if ($activeRole === 'kepala_sekolah') {
                 return $this->principalDashboard();
             }
+            if ($activeRole === 'pengawas_pembina') {
+                return $this->pengawasDashboard();
+            }
             if ($activeRole === 'wakasek_kesiswaan' || $activeRole === 'kesiswaan') {
                 return $this->studentAffairsDashboard();
             }
@@ -150,6 +161,9 @@ class DashboardController extends Controller
         $primary = $user->role;
         if ($primary === 'kepala_sekolah') {
             return $this->principalDashboard();
+        }
+        if ($primary === 'pengawas_pembina') {
+            return $this->pengawasDashboard();
         }
         if ($primary === 'wakasek_kesiswaan' || $primary === 'kesiswaan') {
             return $this->studentAffairsDashboard();
@@ -780,6 +794,131 @@ class DashboardController extends Controller
      */
     public function principalDashboard(): View
     {
+        return view('dashboards.principal', $this->buildPrincipalCoreMetrics());
+    }
+
+    /**
+     * Dashboard Pengawas Pembina (Pendamping Satuan Pendidikan — Monitoring & Laporan Read-Only)
+     */
+    public function pengawasDashboard(): View
+    {
+        $core = $this->buildPrincipalCoreMetrics();
+        $today = Carbon::today('Asia/Jakarta');
+        $todayDate = $today->toDateString();
+        $monthStart = $today->copy()->startOfMonth()->toDateString();
+
+        $totalClasses = SchoolClass::count();
+        $activeAcademicYear = AcademicYear::where('is_active', true)->first();
+        $headmaster = Teacher::getHeadmaster();
+        $schoolSettings = SchoolSetting::allAsAssoc();
+
+        $totalTeachers = Teacher::where('is_active', true)
+            ->where(function ($q) {
+                $q->where('employment_type', 'Guru')->orWhereNull('employment_type');
+            })
+            ->count();
+
+        $tendikFromTeachers = Teacher::where('is_active', true)
+            ->where('employment_type', 'Tenaga Kependidikan')
+            ->count();
+        $tendikFromEmployees = Schema::hasTable('employees') ? Employee::count() : 0;
+        $totalTendik = max($tendikFromTeachers, $tendikFromEmployees);
+
+        $curriculumStats = [
+            'lesson_plans' => Schema::hasTable('lesson_plans') ? LessonPlan::count() : 0,
+            'journals_month' => Schema::hasTable('teaching_journals')
+                ? TeachingJournal::whereDate('date', '>=', $monthStart)->whereDate('date', '<=', $todayDate)->count()
+                : 0,
+            'journals_verified' => Schema::hasTable('teaching_journals')
+                ? TeachingJournal::whereDate('date', '>=', $monthStart)->whereDate('date', '<=', $todayDate)->where('is_verified_by_kurikulum', true)->count()
+                : 0,
+            'cbt_total' => Schema::hasTable('cbt_exams') ? CbtExam::count() : 0,
+            'cbt_active' => Schema::hasTable('cbt_exams') ? CbtExam::whereIn('status', ['published', 'active'])->count() : 0,
+            'supervisions_count' => Schema::hasTable('academic_supervisions') ? AcademicSupervision::count() : 0,
+            'supervisions_avg' => Schema::hasTable('academic_supervisions')
+                ? round((float) (AcademicSupervision::whereNotNull('final_score')->avg('final_score') ?? 0), 1)
+                : 0.0,
+        ];
+
+        $tadarusStats = [
+            'today_sessions' => 0,
+            'today_ayahs' => 0,
+            'month_sessions' => 0,
+            'month_ayahs' => 0,
+            'flagged_count' => 0,
+        ];
+        if (Schema::hasTable('quran_tadarus_logs')) {
+            $validStatuses = QuranTadarusLog::countedStatuses();
+            $tadarusStats = [
+                'today_sessions' => QuranTadarusLog::whereDate('reading_date', $todayDate)->whereIn('verification_status', $validStatuses)->count(),
+                'today_ayahs' => (int) QuranTadarusLog::whereDate('reading_date', $todayDate)->whereIn('verification_status', $validStatuses)->sum('total_ayahs'),
+                'month_sessions' => QuranTadarusLog::whereDate('reading_date', '>=', $monthStart)->whereDate('reading_date', '<=', $todayDate)->whereIn('verification_status', $validStatuses)->count(),
+                'month_ayahs' => (int) QuranTadarusLog::whereDate('reading_date', '>=', $monthStart)->whereDate('reading_date', '<=', $todayDate)->whereIn('verification_status', $validStatuses)->sum('total_ayahs'),
+                'flagged_count' => QuranTadarusLog::whereIn('verification_status', [QuranTadarusLog::STATUS_FLAGGED, QuranTadarusLog::STATUS_PENDING_MANUAL])->count(),
+            ];
+        }
+
+        $monthlyLibraryVisitors = Schema::hasTable('library_visitors')
+            ? LibraryVisitor::whereDate('visit_date', '>=', $monthStart)->whereDate('visit_date', '<=', $todayDate)->count()
+            : 0;
+
+        $extracurricularCount = Schema::hasTable('extracurriculars')
+            ? Extracurricular::where('is_active', true)->count()
+            : 0;
+
+        $electionStats = [
+            'total' => 0,
+            'active' => 0,
+            'closed' => 0,
+            'latest' => null,
+        ];
+        if (Schema::hasTable('elections')) {
+            $electionStats = [
+                'total' => Election::count(),
+                'active' => Election::where('status', Election::STATUS_ACTIVE)->count(),
+                'closed' => Election::where('status', Election::STATUS_CLOSED)->count(),
+                'latest' => Election::withCount(['candidates', 'participations'])->latest('id')->first(),
+            ];
+        }
+
+        $bkStats = [
+            'counseling_month' => Schema::hasTable('bk_counseling_sessions')
+                ? BkCounselingSession::whereDate('date', '>=', $monthStart)->whereDate('date', '<=', $todayDate)->count()
+                : 0,
+            'active_guidance' => Schema::hasTable('guidance_records')
+                ? GuidanceRecord::where('status', 'DALAM_PROSES')->count()
+                : 0,
+        ];
+
+        $supervisionSnapshot = [
+            'total_classes' => $totalClasses,
+            'total_teachers' => $totalTeachers,
+            'total_tendik' => $totalTendik,
+            'active_academic_year' => $activeAcademicYear?->name ?? ($schoolSettings['academic_year'] ?? date('Y').'/'.(date('Y') + 1)),
+            'headmaster_name' => $headmaster['name'] ?? ($schoolSettings['headmaster_name'] ?? 'Kepala SMAN 1 Lengkong'),
+            'headmaster_nip' => $headmaster['nip'] ?? ($schoolSettings['headmaster_nip'] ?? '-'),
+            'school_name' => $schoolSettings['school_name'] ?? 'SMA Negeri 1 Lengkong',
+            'npsn' => $schoolSettings['npsn'] ?? '20202274',
+            'monthly_library_visitors' => $monthlyLibraryVisitors,
+            'extracurricular_count' => $extracurricularCount,
+        ];
+
+        return view('dashboards.pengawas_pembina', array_merge($core, compact(
+            'curriculumStats',
+            'tadarusStats',
+            'electionStats',
+            'bkStats',
+            'supervisionSnapshot'
+        )));
+    }
+
+    /**
+     * Agregasi KPI inti sekolah untuk Dashboard Kepala Sekolah dan Dashboard Pengawas Pembina.
+     *
+     * @return array<string, mixed>
+     */
+    protected function buildPrincipalCoreMetrics(): array
+    {
         $today = Carbon::today('Asia/Jakarta')->toDateString();
         $totalStudents = Student::where('is_active', true)->count();
         $todayAttendances = Attendance::whereDate('date', $today)->get();
@@ -901,7 +1040,7 @@ class DashboardController extends Controller
         $lmsLibraryData = $this->getLmsLibraryDashboardData(Auth::user());
         $schoolAgendasData = $this->getTodayAgendasAndActivitiesData();
 
-        return view('dashboards.principal', array_merge(compact(
+        return array_merge(compact(
             'totalStudents',
             'attendanceStats',
             'gradeStats',
@@ -922,7 +1061,7 @@ class DashboardController extends Controller
             'criticalGuidanceStudents',
             'lmsLibraryData',
             'schoolAgendasData'
-        ), $analytics));
+        ), $analytics);
     }
 
     /**

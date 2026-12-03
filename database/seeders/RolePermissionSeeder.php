@@ -14,6 +14,7 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'super_admin', 'display_name' => 'Super Administrator', 'description' => 'Akses penuh seluruh modul sistem', 'level' => 1],
             ['name' => 'admin', 'display_name' => 'Administrator', 'description' => 'Pengelolaan data, master, dan operasional sekolah', 'level' => 2],
             ['name' => 'kepala_sekolah', 'display_name' => 'Kepala Sekolah', 'description' => 'Pengawasan eksekutif, rekapitulasi, dan monitoring', 'level' => 3],
+            ['name' => 'pengawas_pembina', 'display_name' => 'Pengawas Pembina', 'description' => 'Pengawas Pembina / Pendamping Satuan Pendidikan eksternal dengan akses monitoring laporan dan perkembangan SMAN 1 Lengkong (Read-Only)', 'level' => 3],
             ['name' => 'wakasek_kurikulum', 'display_name' => 'Wakasek Kurikulum', 'description' => 'Akademik, pembelajaran, jadwal, dan kurikulum', 'level' => 4],
             ['name' => 'wakasek_kesiswaan', 'display_name' => 'Wakasek Kesiswaan', 'description' => 'Kesiswaan, tata tertib, presensi, dan ekstrakurikuler', 'level' => 4],
             ['name' => 'wakasek_humas', 'display_name' => 'Wakasek Humas', 'description' => 'Hubungan masyarakat, portal orang tua, dan kemitraan', 'level' => 4],

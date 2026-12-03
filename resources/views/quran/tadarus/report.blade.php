@@ -221,7 +221,9 @@
                         <th class="px-4 py-3">Bacaan Surat & Ayat</th>
                         <th class="px-4 py-3">Bukti Waktu & Layar</th>
                         <th class="px-4 py-3">Skor & Status Verifikasi</th>
-                        <th class="px-4 py-3 text-right">Aksi Audit Pimpinan</th>
+                        @if(! $user->isPengawasPembina())
+                            <th class="px-4 py-3 text-right">Aksi Audit Pimpinan</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -279,6 +281,7 @@
                                     <div class="text-[10px] text-slate-400 mt-1">Diaudit: {{ $log->reviewer->name }} ({{ $log->reviewed_at?->format('d/m H:i') }})</div>
                                 @endif
                             </td>
+                            @if(! $user->isPengawasPembina())
                             <td class="px-4 py-3 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5">
                                     <form action="{{ route('quran.tadarus.review', $log) }}" method="POST">
@@ -299,10 +302,11 @@
                                     </form>
                                 </div>
                             </td>
+                            @endif
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
+                            <td colspan="{{ $user->isPengawasPembina() ? 4 : 5 }}" class="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
                                 Belum ada catatan sesi tadarus pada periode dan filter yang dipilih.
                             </td>
                         </tr>

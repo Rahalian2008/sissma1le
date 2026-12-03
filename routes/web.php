@@ -729,8 +729,8 @@ Route::middleware('auth')->group(function () {
         Route::delete('/extracurriculars/{id}/members/{studentId}', [MasterDataController::class, 'removeExtracurricularMember'])->name('extracurriculars.members.remove');
     });
 
-    // Kelola Konten & Tampilan Website Sekolah (Menu Mandiri Terpisah - Khusus Humas, Adm Web, Kepsek & Admin)
-    Route::middleware(['auth', 'role:super_admin,admin,kepala_sekolah,wakasek_humas,humas,adm_web'])->group(function () {
+    // Kelola Konten & Tampilan Website Sekolah (Menu Mandiri — Hak Akses Granular Per Role di WebsiteContentController)
+    Route::middleware(['auth'])->group(function () {
         Route::prefix('master')->name('master.')->group(function () {
             Route::get('/website-content', [WebsiteContentController::class, 'index'])->name('website_content');
             Route::post('/website-content/hero', [WebsiteContentController::class, 'updateHero'])->name('website_content.hero');

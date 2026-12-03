@@ -864,11 +864,15 @@ class QuranTadarusService
         $search = trim((string) ($filters['search'] ?? ''));
 
         $canAuditAll = $viewer->canAuditAllTadarus();
+        $isSupervisorReadOnly = ! $canAuditAll && $viewer->isPengawasPembina();
+        $canViewAllScope = $canAuditAll || $isSupervisorReadOnly;
         $activeViewerRole = strtolower((string) $viewer->active_role);
-        $isTuHeadOnly = ! $canAuditAll && $activeViewerRole === 'kepala_administrasi';
-        $isHomeroomOnly = ! $canAuditAll && ! $isTuHeadOnly;
+        $isTuHeadOnly = ! $canViewAllScope && $activeViewerRole === 'kepala_administrasi';
+        $isHomeroomOnly = ! $canViewAllScope && ! $isTuHeadOnly;
 
-        $scopeMode = $canAuditAll ? 'all' : ($isTuHeadOnly ? 'tu_unit' : 'homeroom');
+        $scopeMode = $canAuditAll
+            ? 'all'
+            : ($isSupervisorReadOnly ? 'supervisor_readonly' : ($isTuHeadOnly ? 'tu_unit' : 'homeroom'));
         $homeroomClassIds = [];
         if ($isHomeroomOnly) {
             $homeroomClassIds = $viewer->getHomeroomClasses()->pluck('id')->all();
@@ -1099,6 +1103,9 @@ class QuranTadarusService
             }
 
             $group = QuranTadarusLog::resolveParticipantGroup($u, false);
+            if ($group === QuranTadarusLog::GROUP_PENGAWAS) {
+                continue;
+            }
             $classId = $group === QuranTadarusLog::GROUP_SISWA ? ($u->student?->class_id) : null;
             $className = $group === QuranTadarusLog::GROUP_SISWA ? ($u->student?->schoolClass?->name) : null;
 

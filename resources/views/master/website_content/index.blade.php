@@ -27,8 +27,19 @@
             </div>
             <h1 class="text-2xl sm:text-3xl font-heading font-black text-white tracking-tight">Kelola Isi & Konten Website Sekolah</h1>
             <p class="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-                Pusat kendali mandiri untuk mengatur publikasi berita, sambutan kepala sekolah, visi misi, gambar dokumentasi, kalender agenda, dan fasilitas sekolah tanpa koding.
+                Pusat kendali mandiri untuk mengatur publikasi konten website resmi SMAN 1 Lengkong sesuai hak akses peran aktif Anda.
             </p>
+            @php
+                $accessScopeLabel = match (true) {
+                    count($allowedTabs ?? []) >= 9 => 'Akses Penuh Seluruh Fitur (Berita, Agenda, Profil, Hero, Media, Fasilitas & GTK)',
+                    in_array('agendas', $allowedTabs ?? [], true) => 'Akses Wakasek: Publikasi Berita & Agenda Kegiatan Sekolah',
+                    default => 'Akses Kontributor Guru / Staf TU: Publikasi Berita & Kabar Sekolah',
+                };
+            @endphp
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-[11px] font-bold text-indigo-100">
+                <span>🔐</span>
+                <span>{{ $accessScopeLabel }}</span>
+            </div>
         </div>
 
         <div class="flex items-center gap-2.5 relative z-10 shrink-0">

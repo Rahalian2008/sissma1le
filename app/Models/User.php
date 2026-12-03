@@ -484,7 +484,7 @@ class User extends Authenticatable
     {
         $active = $this->active_role;
         $allowed = [
-            'admin', 'super_admin', 'kepala_sekolah', 'koordinator_keagamaan',
+            'admin', 'super_admin', 'kepala_sekolah', 'pengawas_pembina', 'koordinator_keagamaan',
             'wakasek_kesiswaan', 'kesiswaan', 'wakasek_kurikulum', 'kurikulum',
             'wakasek_humas', 'wakasek_sarpras', 'kepala_administrasi', 'wali_kelas',
         ];
@@ -494,6 +494,24 @@ class User extends Authenticatable
         }
 
         return in_array($active, $allowed, true);
+    }
+
+    /**
+     * Memeriksa apakah pengguna aktif berperan sebagai Pengawas Pembina (Eksternal Read-Only).
+     */
+    public function isPengawasPembina(): bool
+    {
+        $active = strtolower((string) $this->active_role);
+        if ($active === 'pengawas_pembina') {
+            return true;
+        }
+
+        if ($active === 'all_roles' || $active === '') {
+            return ($this->hasRole('pengawas_pembina') || strtolower((string) $this->role) === 'pengawas_pembina')
+                && ! $this->hasAnyRole(['super_admin', 'admin', 'kepala_sekolah', 'guru', 'wali_kelas', 'tu', 'staff']);
+        }
+
+        return false;
     }
 
     /**
@@ -530,22 +548,55 @@ class User extends Authenticatable
         return $this->hasAnyRole(['admin', 'super_admin', 'kepala_perpustakaan', 'pengelola_perpustakaan', 'pustakawan']);
     }
 
+    /**
+     * Daftar tab lengkap pada modul Kelola Konten Website Sekolah.
+     *
+     * @var array<int, string>
+     */
+    public const WEBSITE_CONTENT_ALL_TABS = [
+        'news', 'hero', 'running_text', 'headmaster', 'vision', 'media', 'agendas', 'facilities', 'staff',
+    ];
+
+    /**
+     * Kelompok peran dengan akses penuh seluruh fitur Kelola Konten Website.
+     *
+     * @var array<int, string>
+     */
+    public const WEBSITE_CONTENT_FULL_ROLES = [
+        'admin', 'super_admin', 'kepala_sekolah',
+    ];
+
+    /**
+     * Kelompok Wakasek dengan akses Berita & Agenda pada Kelola Konten Website.
+     *
+     * @var array<int, string>
+     */
+    public const WEBSITE_CONTENT_NEWS_AGENDA_ROLES = [
+        'wakasek_kesiswaan', 'kesiswaan',
+        'wakasek_humas', 'humas',
+        'wakasek_sarpras', 'sarpras',
+        'wakasek_kurikulum', 'kurikulum',
+    ];
+
+    /**
+     * Kelompok seluruh Guru, Staf TU, dan Adm Web siswa dengan akses Berita saja.
+     *
+     * @var array<int, string>
+     */
+    public const WEBSITE_CONTENT_NEWS_ONLY_ROLES = [
+        'guru', 'wali_kelas', 'bk', 'guru_bk', 'konselor', 'koordinator_bk',
+        'koordinator_keagamaan', 'pembina_ekstra', 'guru_piket', 'petugas_piket', 'piket',
+        'tu', 'staff', 'tenaga_administrasi', 'kepala_administrasi',
+        'bendahara', 'bendahara_bosp', 'bendahara_bopd', 'bendahara_gaji',
+        'operator', 'operator_dapodik',
+        'ta_kesiswaan', 'ta_kepegawaian', 'ta_sarpras', 'ta_persuratan', 'tu_piket',
+        'kepala_perpustakaan', 'pengelola_perpustakaan', 'pustakawan', 'kepala_laboratorium',
+        'adm_web',
+    ];
+
     public function canManageWebsiteContent(): bool
     {
-        if ($this->hasAnyRole(['admin', 'super_admin', 'kepala_sekolah']) || in_array($this->role, ['admin', 'super_admin', 'kepala_sekolah'], true)) {
-            return true;
-        }
-
-        $active = $this->active_role;
-        $rolesToCheck = ($active === 'all_roles') ? $this->all_roles : array_unique(array_filter([$active, $this->role]));
-
-        $allowedRoles = [
-            'admin', 'super_admin', 'kepala_sekolah',
-            'wakasek_humas', 'humas',
-            'adm_web',
-        ];
-
-        return ! empty(array_intersect($rolesToCheck, $allowedRoles)) || $this->hasAnyRole($allowedRoles);
+        return ! empty($this->allowedWebsiteContentTabs());
     }
 
     public function canAccessSchoolBell(): bool
@@ -569,33 +620,51 @@ class User extends Authenticatable
     }
 
     /**
-     * Mengambil daftar tab kelola konten website yang boleh diakses pengguna sesuai peran aktif/otoritasnya.
+     * Mengambil daftar tab kelola konten website yang boleh diakses pengguna sesuai peran aktif/otoritasnya:
+     * - Kepala Sekolah / Admin / Super Admin: seluruh fitur.
+     * - Wakasek Kesiswaan, Humas, Sarpras, Kurikulum: Berita & Agenda.
+     * - Semua Guru, Staf Tata Usaha & Adm Web: Berita saja.
+     * - Pengawas Pembina, Siswa, Orang Tua, Satpam: tidak berwenang (read-only/publik).
      *
      * @return array<string>
      */
     public function allowedWebsiteContentTabs(): array
     {
-        // 1. Akun Admin/Super Admin & Kepala Sekolah: akses penuh seluruh fitur konten
-        if ($this->hasAnyRole(['admin', 'super_admin', 'kepala_sekolah'])
-            || in_array($this->role, ['admin', 'super_admin', 'kepala_sekolah'], true)
-            || in_array($this->active_role, ['admin', 'super_admin', 'kepala_sekolah'], true)) {
-            return ['news', 'hero', 'running_text', 'headmaster', 'vision', 'media', 'agendas', 'facilities', 'staff'];
+        $active = strtolower((string) $this->active_role);
+
+        // Role pengawas pembina dan peran non-pengelola selalu ditolak (bersifat monitoring)
+        if (in_array($active, ['pengawas_pembina', 'siswa', 'orang_tua', 'satpam', 'security'], true)) {
+            return [];
         }
 
-        $active = $this->active_role;
-        $rolesToCheck = ($active === 'all_roles') ? $this->all_roles : array_unique(array_filter([$active, $this->role]));
+        $rolesToCheck = ($active === 'all_roles' || $active === '')
+            ? array_map(static fn ($r) => strtolower((string) $r), $this->all_roles)
+            : [$active];
 
-        // 2. Akun Wakasek Humas: kelola publikasi, berita, agenda, media, fasilitas sekolah
-        if (! empty(array_intersect(['wakasek_humas', 'humas'], $rolesToCheck)) || $this->hasAnyRole(['wakasek_humas', 'humas'])) {
-            return ['news', 'hero', 'running_text', 'vision', 'media', 'agendas', 'facilities'];
+        // Jika masih memiliki privilege admin/super_admin murni pada all_roles
+        if ($active === 'all_roles' && $this->hasAnyRole(['admin', 'super_admin'])) {
+            return self::WEBSITE_CONTENT_ALL_TABS;
         }
 
-        // 3. Akun Pengelola Konten Web Siswa / Staf Web (adm_web): Berita, Agenda, dan Fasilitas
-        if (! empty(array_intersect(['adm_web'], $rolesToCheck)) || $this->hasAnyRole(['adm_web'])) {
-            return ['news', 'agendas', 'facilities'];
+        if (! empty(array_intersect($rolesToCheck, self::WEBSITE_CONTENT_FULL_ROLES))) {
+            return self::WEBSITE_CONTENT_ALL_TABS;
         }
 
-        return [];
+        $tabs = [];
+
+        if (! empty(array_intersect($rolesToCheck, self::WEBSITE_CONTENT_NEWS_AGENDA_ROLES))) {
+            $tabs = array_merge($tabs, ['news', 'agendas']);
+        }
+
+        if (! empty(array_intersect($rolesToCheck, self::WEBSITE_CONTENT_NEWS_ONLY_ROLES))) {
+            $tabs = array_merge($tabs, ['news']);
+        }
+
+        if (empty($tabs)) {
+            return [];
+        }
+
+        return array_values(array_intersect(self::WEBSITE_CONTENT_ALL_TABS, array_unique($tabs)));
     }
 
     public function canAccessWebsiteContentTab(string $tab): bool
@@ -1008,7 +1077,7 @@ class User extends Authenticatable
 
     public function isStudent(): bool
     {
-        return $this->hasRole('siswa') && ! $this->hasAnyRole(['admin', 'super_admin', 'guru', 'wali_kelas', 'kepala_sekolah', 'bk', 'kesiswaan', 'wakasek_kesiswaan', 'wakasek_kurikulum', 'wakasek_humas', 'wakasek_sarpras', 'tu', 'staff']);
+        return $this->hasRole('siswa') && ! $this->hasAnyRole(['admin', 'super_admin', 'pengawas_pembina', 'guru', 'wali_kelas', 'kepala_sekolah', 'bk', 'kesiswaan', 'wakasek_kesiswaan', 'wakasek_kurikulum', 'wakasek_humas', 'wakasek_sarpras', 'tu', 'staff']);
     }
 
     /**

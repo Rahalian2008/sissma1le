@@ -416,6 +416,10 @@ class QuranTadarusController extends Controller
 
     protected function canAuditLog(User $user, QuranTadarusLog $log): bool
     {
+        if ($user->isPengawasPembina()) {
+            return false;
+        }
+
         if ($user->canAuditAllTadarus()) {
             return true;
         }

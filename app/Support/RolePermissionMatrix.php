@@ -17,7 +17,7 @@ class RolePermissionMatrix
     {
         return [
             'dashboard' => [
-                'super_admin', 'admin', 'kepala_sekolah',
+                'super_admin', 'admin', 'kepala_sekolah', 'pengawas_pembina',
                 'wakasek_kurikulum', 'wakasek_kesiswaan', 'wakasek_humas', 'wakasek_sarpras',
                 'kepala_administrasi', 'koordinator_bk', 'guru_bk', 'bk',
                 'kepala_perpustakaan', 'pengelola_perpustakaan', 'pustakawan',
@@ -28,6 +28,10 @@ class RolePermissionMatrix
                 'operator', 'operator_dapodik', 'kepala_laboratorium',
                 'guru', 'staff', 'tu', 'tenaga_administrasi',
                 'siswa', 'sekretaris_kelas', 'sekretaris_ekstra', 'orang_tua', 'adm_web',
+            ],
+
+            'pengawas_reports' => [
+                'super_admin', 'admin', 'kepala_sekolah', 'pengawas_pembina',
             ],
 
             'master_data' => [
@@ -44,7 +48,7 @@ class RolePermissionMatrix
             ],
 
             'quran' => [
-                'super_admin', 'admin', 'kepala_sekolah',
+                'super_admin', 'admin', 'kepala_sekolah', 'pengawas_pembina',
                 'wakasek_kurikulum', 'wakasek_kesiswaan', 'wakasek_humas', 'wakasek_sarpras',
                 'kepala_administrasi', 'koordinator_bk', 'guru_bk', 'bk',
                 'kepala_perpustakaan', 'pengelola_perpustakaan', 'pustakawan',
@@ -204,11 +208,11 @@ class RolePermissionMatrix
                 'tu_piket', 'guru_piket', 'petugas_piket',
             ],
 
-            'website_content' => [
-                'super_admin', 'admin', 'kepala_sekolah',
-                'wakasek_humas', 'humas',
-                'adm_web',
-            ],
+            'website_content' => array_values(array_unique(array_merge(
+                User::WEBSITE_CONTENT_FULL_ROLES,
+                User::WEBSITE_CONTENT_NEWS_AGENDA_ROLES,
+                User::WEBSITE_CONTENT_NEWS_ONLY_ROLES
+            ))),
         ];
     }
 
@@ -217,6 +221,13 @@ class RolePermissionMatrix
      */
     public static function canAccess(User $user, string $menuKey, ?string $activeRole = null): bool
     {
+        $active = $activeRole ?? session('active_role') ?? $user->active_role;
+
+        // 0. Mode Pengawas Pembina (Eksternal Read-Only): hanya boleh mengakses dashboard, laporan supervisi, dan Al-Qur'an
+        if ($active === 'pengawas_pembina') {
+            return in_array($menuKey, ['dashboard', 'quran', 'pengawas_reports'], true);
+        }
+
         $map = self::getModuleRoleMap();
         $allowed = $map[$menuKey] ?? ['super_admin', 'admin'];
 
@@ -229,8 +240,6 @@ class RolePermissionMatrix
         if ($user->hasRole('kepala_sekolah') || $user->role === 'kepala_sekolah') {
             return true;
         }
-
-        $active = $activeRole ?? session('active_role') ?? $user->active_role;
 
         // 3. Batasan Tenaga Pendidik murni untuk modul Tata Usaha
         if (str_starts_with($menuKey, 'tu')) {
@@ -304,6 +313,7 @@ class RolePermissionMatrix
             'super_admin' => 'Super Administrator',
             'admin' => 'Administrator',
             'kepala_sekolah' => 'Kepala Sekolah',
+            'pengawas_pembina' => 'Pengawas Pembina (Pendamping Satuan Pendidikan)',
             'wakasek_kurikulum' => 'Wakasek Kurikulum',
             'wakasek_kesiswaan' => 'Wakasek Kesiswaan',
             'wakasek_humas' => 'Wakasek Humas',

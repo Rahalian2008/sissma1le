@@ -145,13 +145,15 @@
 
                 <div class="flex items-center justify-between gap-1.5">
                     @if(Auth::check() && (Auth::user()->role === 'super_admin' || session('switched_from_super_admin')))
+                        @php $quickSwitchCurrent = session('active_role') ?: (Auth::user()->role ?? ''); @endphp
                         <form action="{{ route('quick.switch') }}" method="POST" class="w-full">
                             @csrf
                             <select name="role" onchange="this.form.submit()" title="Ganti Role (Khusus Super Admin)" class="w-full text-xs bg-slate-800 border border-slate-700 text-slate-200 rounded-lg px-2 py-1.5 outline-none focus:border-indigo-500 cursor-pointer hover:bg-slate-700 transition">
                                 <option value="" disabled selected>⚡ Simulasi Role Super Admin</option>
-                                <option value="super_admin" {{ Auth::user()->role === 'super_admin' ? 'selected' : '' }}>Super Admin</option>
-                                <option value="admin" {{ Auth::user()->role === 'admin' ? 'selected' : '' }}>Admin</option>
-                                <option value="kepala_sekolah" {{ Auth::user()->role === 'kepala_sekolah' ? 'selected' : '' }}>Kepala Sekolah</option>
+                                <option value="super_admin" {{ $quickSwitchCurrent === 'super_admin' ? 'selected' : '' }}>Super Admin</option>
+                                <option value="admin" {{ $quickSwitchCurrent === 'admin' ? 'selected' : '' }}>Admin</option>
+                                <option value="kepala_sekolah" {{ $quickSwitchCurrent === 'kepala_sekolah' ? 'selected' : '' }}>Kepala Sekolah</option>
+                                <option value="pengawas_pembina" {{ $quickSwitchCurrent === 'pengawas_pembina' ? 'selected' : '' }}>Pengawas Pembina (Supervisi)</option>
                                 <option value="wakasek_kurikulum" {{ Auth::user()->role === 'wakasek_kurikulum' ? 'selected' : '' }}>Wakasek Kurikulum</option>
                                 <option value="wakasek_kesiswaan" {{ Auth::user()->role === 'wakasek_kesiswaan' ? 'selected' : '' }}>Wakasek Kesiswaan</option>
                                 <option value="wakasek_humas" {{ Auth::user()->role === 'wakasek_humas' ? 'selected' : '' }}>Wakasek Humas</option>
@@ -213,7 +215,8 @@
                     $studentGender = $navUser?->student?->gender ?? $navUser?->parentProfile?->student?->gender;
                     $canSeeKiosk = $navUser && ! ($hasRole('siswa', 'sekretaris_kelas', 'wali_kelas', 'koordinator_keagamaan') && ! $hasRole('admin', 'super_admin'));
                     $isGuruOnly = $navUser && ($navUser->role === 'guru' && ! $navUser->hasAnyRole(['admin', 'super_admin', 'wali_kelas', 'koordinator_keagamaan', 'kepala_sekolah', 'pembina_ekstra', 'wakasek_kesiswaan', 'wakasek_kurikulum', 'wakasek_humas', 'wakasek_sarpras', 'kesiswaan']));
-                    $isStudentUser = $navUser && ($navUser->role === 'siswa' || in_array('siswa', $roles)) && ! $hasRole('pembina_ekstra', 'admin', 'super_admin', 'guru', 'wali_kelas', 'kesiswaan', 'wakasek_kesiswaan', 'wakasek_kurikulum', 'wakasek_humas', 'wakasek_sarpras', 'kepala_sekolah', 'bk');
+                    $isPengawasUser = $navUser && $navUser->isPengawasPembina();
+                    $isStudentUser = ! $isPengawasUser && $navUser && ($navUser->role === 'siswa' || in_array('siswa', $roles)) && ! $hasRole('pembina_ekstra', 'admin', 'super_admin', 'guru', 'wali_kelas', 'kesiswaan', 'wakasek_kesiswaan', 'wakasek_kurikulum', 'wakasek_humas', 'wakasek_sarpras', 'kepala_sekolah', 'bk');
                     $canSeeExtraAttendance = ! $isStudentUser || ($navUser && $navUser->isExtracurricularMember());
                     $isKesiswaanActive = request()->routeIs('attendance.*')
                         || request()->routeIs('worship.*')
@@ -265,7 +268,10 @@
                     <span class="sidebar-label">Dashboard</span>
                 </a>
 
-            @if($isStudentUser || $navUser?->isStudent())
+            @if($isPengawasUser)
+                @include('layouts.partials.pengawas_sidebar_links', ['isDesktop' => true])
+
+            @elseif($isStudentUser || $navUser?->isStudent())
                 {{-- ========================================================
                      NAVIGASI KHUSUS SISWA (FOKUS, MANDIRI & RAMAH SISWA)
                      ======================================================== --}}
@@ -785,14 +791,16 @@
                         $activeRoleCurrent = $topUser ? ($topUser->active_role) : null;
                     @endphp
                     @if($topUser && ($topUser->role === 'super_admin' || session('switched_from_super_admin')))
+                        @php $topQuickCurrent = session('active_role') ?: ($topUser->role ?? ''); @endphp
                         <div class="hidden sm:flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs whitespace-nowrap shrink-0">
                             <span class="text-slate-500 dark:text-slate-400 font-medium text-[10px] shrink-0">Super:</span>
                             <form action="{{ route('quick.switch') }}" method="POST" class="inline">
                                 @csrf
                                 <select name="role" onchange="this.form.submit()" title="Ganti Role (Khusus Super Admin)" class="bg-transparent font-bold text-indigo-600 dark:text-indigo-400 outline-none cursor-pointer text-xs">
-                                    <option value="super_admin" {{ $topUser->role === 'super_admin' ? 'selected' : '' }}>Super Admin</option>
-                                    <option value="admin" {{ $topUser->role === 'admin' ? 'selected' : '' }}>Admin</option>
-                                    <option value="kepala_sekolah" {{ $topUser->role === 'kepala_sekolah' ? 'selected' : '' }}>Kepala Sekolah</option>
+                                    <option value="super_admin" {{ $topQuickCurrent === 'super_admin' ? 'selected' : '' }}>Super Admin</option>
+                                    <option value="admin" {{ $topQuickCurrent === 'admin' ? 'selected' : '' }}>Admin</option>
+                                    <option value="kepala_sekolah" {{ $topQuickCurrent === 'kepala_sekolah' ? 'selected' : '' }}>Kepala Sekolah</option>
+                                    <option value="pengawas_pembina" {{ $topQuickCurrent === 'pengawas_pembina' ? 'selected' : '' }}>Pengawas Pembina</option>
                                     <option value="wakasek_kurikulum" {{ $topUser->role === 'wakasek_kurikulum' ? 'selected' : '' }}>Wakasek Kurikulum</option>
                                     <option value="wakasek_kesiswaan" {{ $topUser->role === 'wakasek_kesiswaan' ? 'selected' : '' }}>Wakasek Kesiswaan</option>
                                     <option value="wakasek_humas" {{ $topUser->role === 'wakasek_humas' ? 'selected' : '' }}>Wakasek Humas</option>
@@ -1089,13 +1097,15 @@
             </div>
 
             @if(Auth::check() && (Auth::user()->role === 'super_admin' || session('switched_from_super_admin')))
+                @php $mobileQuickCurrent = session('active_role') ?: (Auth::user()->role ?? ''); @endphp
                 <form action="{{ route('quick.switch') }}" method="POST" class="mt-2">
                     @csrf
                     <select name="role" onchange="this.form.submit()" class="w-full text-xs bg-slate-800 border border-slate-700 text-slate-200 rounded-xl px-3 py-1.5 outline-none focus:border-indigo-500 cursor-pointer">
                         <option value="" disabled selected>⚡ Simulasi Role Super Admin</option>
-                        <option value="super_admin" {{ Auth::user()->role === 'super_admin' ? 'selected' : '' }}>Super Admin</option>
-                        <option value="admin" {{ Auth::user()->role === 'admin' ? 'selected' : '' }}>Admin</option>
-                        <option value="kepala_sekolah" {{ Auth::user()->role === 'kepala_sekolah' ? 'selected' : '' }}>Kepala Sekolah</option>
+                        <option value="super_admin" {{ $mobileQuickCurrent === 'super_admin' ? 'selected' : '' }}>Super Admin</option>
+                        <option value="admin" {{ $mobileQuickCurrent === 'admin' ? 'selected' : '' }}>Admin</option>
+                        <option value="kepala_sekolah" {{ $mobileQuickCurrent === 'kepala_sekolah' ? 'selected' : '' }}>Kepala Sekolah</option>
+                        <option value="pengawas_pembina" {{ $mobileQuickCurrent === 'pengawas_pembina' ? 'selected' : '' }}>Pengawas Pembina (Supervisi)</option>
                         <option value="wakasek_kurikulum" {{ Auth::user()->role === 'wakasek_kurikulum' ? 'selected' : '' }}>Wakasek Kurikulum</option>
                         <option value="wakasek_kesiswaan" {{ Auth::user()->role === 'wakasek_kesiswaan' ? 'selected' : '' }}>Wakasek Kesiswaan</option>
                         <option value="wakasek_humas" {{ Auth::user()->role === 'wakasek_humas' ? 'selected' : '' }}>Wakasek Humas</option>
@@ -1153,7 +1163,10 @@
                 <span>Dashboard</span>
             </a>
 
-            @if($isStudentUser || $navUser?->isStudent())
+            @if($isPengawasUser)
+                @include('layouts.partials.pengawas_sidebar_links', ['isDesktop' => false])
+
+            @elseif($isStudentUser || $navUser?->isStudent())
                 {{-- ========================================================
                      NAVIGASI MOBILE KHUSUS SISWA (FOKUS & SESUAI KAPASITAS)
                      ======================================================== --}}

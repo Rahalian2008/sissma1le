@@ -18,6 +18,8 @@ class QuranTadarusLog extends Model
 
     public const GROUP_TU = 'tu';
 
+    public const GROUP_PENGAWAS = 'pengawas';
+
     public const MODE_DIGITAL = 'mushaf_digital';
 
     public const MODE_CETAK = 'mushaf_cetak';
@@ -170,6 +172,9 @@ class QuranTadarusLog extends Model
         ];
 
         if ($useActive && $activeRole !== '' && $activeRole !== 'all_roles') {
+            if ($activeRole === 'pengawas_pembina') {
+                return self::GROUP_PENGAWAS;
+            }
             if ($activeRole === 'kepala_sekolah') {
                 return self::GROUP_KEPALA_SEKOLAH;
             }
@@ -188,6 +193,10 @@ class QuranTadarusLog extends Model
             static fn ($item) => strtolower((string) $item),
             array_filter(array_unique([$user->role, ...$user->all_roles]))
         );
+
+        if (in_array('pengawas_pembina', $roles, true) && empty(array_intersect($roles, array_merge($teacherRoles, $tuRoles, ['kepala_sekolah', 'siswa', 'admin', 'super_admin'])))) {
+            return self::GROUP_PENGAWAS;
+        }
 
         if (in_array('kepala_sekolah', $roles, true)) {
             return self::GROUP_KEPALA_SEKOLAH;

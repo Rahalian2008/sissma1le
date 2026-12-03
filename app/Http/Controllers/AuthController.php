@@ -176,6 +176,7 @@ class AuthController extends Controller
             'super_admin',
             'admin',
             'kepala_sekolah',
+            'pengawas_pembina',
             'wakasek_kesiswaan',
             'wakasek_kurikulum',
             'wakasek_humas',
@@ -270,6 +271,17 @@ class AuthController extends Controller
             $user = User::where('role', $role)
                 ->orWhereJsonContains('roles', $role)
                 ->first();
+        }
+
+        if (! $user && $role === 'pengawas_pembina' && $isFromSuperAdmin) {
+            $currentAdmin = Auth::user();
+            if ($currentAdmin) {
+                session(['switched_from_super_admin' => true, 'active_role' => 'pengawas_pembina']);
+                AuditLog::log('QUICK_ROLE_SWITCH', 'User', $currentAdmin->id, null, ['switched_to' => 'pengawas_pembina', 'simulation_only' => true]);
+
+                return redirect()->route('dashboard')
+                    ->with('success', 'Mode Simulasi Pengawas Pembina (Read-Only Monitoring) aktif.');
+            }
         }
 
         if (! $user) {

@@ -1183,7 +1183,7 @@ class ElectionController extends Controller
     public function printMinutes(Election $election): View
     {
         $user = Auth::user();
-        if (! $this->electionService->canUserManageElection($user, $election)) {
+        if (! $this->electionService->canUserManageElection($user, $election) && ! $user?->isPengawasPembina()) {
             abort(403, 'Hanya panitia / admin / pembina berwenang yang dapat mencetak Berita Acara.');
         }
 
@@ -1202,7 +1202,7 @@ class ElectionController extends Controller
     public function printDpt(Election $election, Request $request): View
     {
         $user = Auth::user();
-        if (! $this->electionService->canUserManageElection($user, $election)) {
+        if (! $this->electionService->canUserManageElection($user, $election) && ! $user?->isPengawasPembina()) {
             abort(403);
         }
 
