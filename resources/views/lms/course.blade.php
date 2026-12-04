@@ -59,7 +59,11 @@
                         <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                         </svg>
-                        <span>Jadwal: {{ $courseClass->day_of_week }} ({{ $courseClass->start_time }} - {{ $courseClass->end_time }} WIB)</span>
+                        <span>Jadwal: {{ $courseClass->hasExplicitSchedule() ? $courseClass->schedule_text : ($courseClass->day_of_week . ' (' . $courseClass->start_time . ' - ' . $courseClass->end_time . ' WIB)') }}</span>
+                    </div>
+                    <span class="text-slate-500">•</span>
+                    <div class="flex items-center gap-1.5 text-cyan-300 font-semibold">
+                        <span>📅 {{ $todayFormattedWib ?? \Carbon\Carbon::now('Asia/Jakarta')->locale('id')->translatedFormat('l, d F Y') }}</span>
                     </div>
                 </div>
             </div>

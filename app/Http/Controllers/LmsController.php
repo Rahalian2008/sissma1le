@@ -159,6 +159,38 @@ class LmsController extends Controller
             })->whereNull('graded_at')->count();
         }
 
+        $nowWib = Carbon::now('Asia/Jakarta');
+        $todayStudentReflectionMap = [];
+        if ($isStudent && $student && $courseClasses->isNotEmpty() && Schema::hasTable('lms_course_teacher_reflections')) {
+            $todayDateWib = $nowWib->toDateString();
+            $hasScheduleCols = Schema::hasColumn('lms_course_teacher_reflections', 'schedule_slot');
+            $todayRefsByCourse = LmsCourseTeacherReflection::where('student_id', $student->id)
+                ->whereIn('course_class_id', $courseClasses->pluck('id'))
+                ->whereDate('reflection_date', $todayDateWib)
+                ->get()
+                ->groupBy('course_class_id');
+
+            foreach ($courseClasses as $cc) {
+                $activeSlot = $cc->getActiveScheduleSlot($nowWib, true);
+                $courseTodayRefs = $todayRefsByCourse->get($cc->id, collect());
+                $hasSubmittedSlot = $activeSlot !== null && $courseTodayRefs->contains(function (LmsCourseTeacherReflection $ref) use ($activeSlot, $hasScheduleCols): bool {
+                    if (! $hasScheduleCols) {
+                        return true;
+                    }
+
+                    return $ref->schedule_slot === $activeSlot['label'];
+                });
+
+                $todayStudentReflectionMap[$cc->id] = [
+                    'is_active_slot' => $activeSlot !== null,
+                    'slot_label' => $activeSlot['label'] ?? null,
+                    'slot_day' => $activeSlot['day'] ?? null,
+                    'has_submitted' => $hasSubmittedSlot,
+                    'today_count' => $courseTodayRefs->count(),
+                ];
+            }
+        }
+
         return view('lms.index', compact(
             'courseClasses',
             'allStudentCourses',
@@ -175,7 +207,9 @@ class LmsController extends Controller
             'isTeacher',
             'isAdminOrKurikulum',
             'student',
-            'teacher'
+            'teacher',
+            'nowWib',
+            'todayStudentReflectionMap'
         ))->with('currentTeacher', $teacher);
     }
 
@@ -368,6 +402,45 @@ class LmsController extends Controller
             ->unique()
             ->values();
 
+        $nowWib = Carbon::now('Asia/Jakarta');
+        $todayDateWib = $nowWib->toDateString();
+        $todayFormattedWib = $nowWib->copy()->locale('id')->translatedFormat('l, d F Y');
+        $hasExplicitCourseSchedule = $courseClass->hasExplicitSchedule();
+        $indonesianDays = ['minggu', 'senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
+        $currentDayKey = $indonesianDays[$nowWib->dayOfWeek];
+        $currentTimeWib = $nowWib->format('H:i');
+
+        $courseScheduleSlots = collect($courseClass->getNormalizedSchedulesList(true))
+            ->map(function (array $slot) use ($currentDayKey, $currentTimeWib): array {
+                $isActiveNow = $slot['day_key'] === $currentDayKey
+                    && $currentTimeWib >= $slot['start_time']
+                    && $currentTimeWib <= $slot['end_time'];
+
+                return array_merge($slot, [
+                    'label' => "{$slot['start_time']} - {$slot['end_time']} WIB",
+                    'is_active_now' => $isActiveNow,
+                ]);
+            })
+            ->values();
+
+        $activeReflectionSlot = $courseClass->getActiveScheduleSlot($nowWib, true);
+        $todayReflectionForActiveSlot = null;
+        if ($isStudent && $student && $activeReflectionSlot && Schema::hasTable('lms_course_teacher_reflections')) {
+            $hasScheduleCols = Schema::hasColumn('lms_course_teacher_reflections', 'schedule_slot');
+            $todayReflectionForActiveSlot = $courseTeacherReflections->first(
+                function (LmsCourseTeacherReflection $ref) use ($todayDateWib, $activeReflectionSlot, $hasScheduleCols): bool {
+                    if ($ref->reflection_date?->toDateString() !== $todayDateWib) {
+                        return false;
+                    }
+                    if (! $hasScheduleCols) {
+                        return true;
+                    }
+
+                    return $ref->schedule_slot === $activeReflectionSlot['label'];
+                }
+            );
+        }
+
         return view('lms.course', compact(
             'courseClass',
             'materials',
@@ -395,7 +468,14 @@ class LmsController extends Controller
             'courseTeacherReflections',
             'reflectionAnalytics',
             'canViewTeacherReflections',
-            'courseTopics'
+            'courseTopics',
+            'nowWib',
+            'todayDateWib',
+            'todayFormattedWib',
+            'hasExplicitCourseSchedule',
+            'courseScheduleSlots',
+            'activeReflectionSlot',
+            'todayReflectionForActiveSlot'
         ));
     }
 

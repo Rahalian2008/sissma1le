@@ -9,11 +9,13 @@ use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 
 class LmsStudentReflectionController extends Controller
 {
     /**
      * Simpan refleksi & penilaian siswa terhadap guru pada kelas pembelajaran LMS.
+     * Aktif setiap kali jadwal pelajaran kelas sedang berlangsung (WIB) dan tercatat per tanggal + sesi jadwal.
      */
     public function store(Request $request, CourseClass $courseClass): RedirectResponse
     {
@@ -29,6 +31,8 @@ class LmsStudentReflectionController extends Controller
         }
 
         $validated = $request->validate([
+            'reflection_date' => 'nullable|date',
+            'schedule_slot' => 'nullable|string|max:60',
             'topic_or_meeting' => 'nullable|string|max:255',
             'clarity_rating' => 'required|integer|min:1|max:5',
             'interaction_rating' => 'required|integer|min:1|max:5',
@@ -40,11 +44,56 @@ class LmsStudentReflectionController extends Controller
             'is_anonymous' => 'nullable|boolean',
         ]);
 
-        $reflection = LmsCourseTeacherReflection::create([
+        $nowWib = Carbon::now('Asia/Jakarta');
+        $todayDate = $nowWib->toDateString();
+        $todayLabel = $nowWib->copy()->locale('id')->translatedFormat('l, d F Y');
+
+        if (! empty($validated['reflection_date']) && Carbon::parse($validated['reflection_date'], 'Asia/Jakarta')->toDateString() !== $todayDate) {
+            return redirect()
+                ->route('lms.course', ['courseClass' => $courseClass->id, 'tab' => 'refleksi_guru'])
+                ->withInput()
+                ->with('error', "Pengisian refleksi guru hanya dapat dilakukan pada tanggal jadwal pelajaran hari ini ({$todayLabel}).");
+        }
+
+        if (! $courseClass->hasExplicitSchedule()) {
+            return redirect()
+                ->route('lms.course', ['courseClass' => $courseClass->id, 'tab' => 'refleksi_guru'])
+                ->withInput()
+                ->with('error', "Kelas {$courseClass->subject?->name} ({$courseClass->schoolClass?->name}) belum memiliki jadwal hari & jam pelajaran di LMS. Refleksi aktif otomatis setelah jadwal pelajaran ditetapkan.");
+        }
+
+        $activeSlot = $courseClass->getActiveScheduleSlot($nowWib, true);
+        if ($activeSlot === null) {
+            AuditLog::log('LMS_STUDENT_REFLECTION_OUTSIDE_SCHEDULE', 'CourseClass', $courseClass->id, null, [
+                'student_id' => $student->id,
+                'attempted_at_wib' => $nowWib->format('Y-m-d H:i:s'),
+                'configured_schedule' => $courseClass->schedule_text,
+            ]);
+
+            return redirect()
+                ->route('lms.course', ['courseClass' => $courseClass->id, 'tab' => 'refleksi_guru'])
+                ->withInput()
+                ->with('error', "Di luar jadwal pelajaran kelas! Refleksi & penilaian guru untuk {$courseClass->subject?->name} hanya aktif setiap ada jadwal pelajaran di kelas ({$courseClass->schedule_text}). Waktu saat ini: {$todayLabel} • {$nowWib->format('H:i')} WIB.");
+        }
+
+        $hasScheduleColumns = Schema::hasColumn('lms_course_teacher_reflections', 'schedule_slot');
+        $alreadySubmittedForSlot = LmsCourseTeacherReflection::where('course_class_id', $courseClass->id)
+            ->where('student_id', $student->id)
+            ->whereDate('reflection_date', $todayDate)
+            ->when($hasScheduleColumns, fn ($q) => $q->where('schedule_slot', $activeSlot['label']))
+            ->exists();
+
+        if ($alreadySubmittedForSlot) {
+            return redirect()
+                ->route('lms.course', ['courseClass' => $courseClass->id, 'tab' => 'refleksi_guru'])
+                ->with('error', "Anda sudah mengisi refleksi & penilaian guru untuk jadwal hari ini ({$todayLabel} • {$activeSlot['label']}). Fitur akan aktif kembali pada jadwal pelajaran berikutnya.");
+        }
+
+        $payload = [
             'course_class_id' => $courseClass->id,
             'student_id' => $student->id,
             'teacher_id' => $courseClass->teacher_id,
-            'reflection_date' => Carbon::now('Asia/Jakarta')->toDateString(),
+            'reflection_date' => $todayDate,
             'topic_or_meeting' => $validated['topic_or_meeting'] ?: 'Pembelajaran Umum',
             'clarity_rating' => (int) $validated['clarity_rating'],
             'interaction_rating' => (int) $validated['interaction_rating'],
@@ -54,10 +103,20 @@ class LmsStudentReflectionController extends Controller
             'reflection_text' => trim($validated['reflection_text']),
             'constructive_suggestion' => isset($validated['constructive_suggestion']) ? trim((string) $validated['constructive_suggestion']) : null,
             'is_anonymous' => $request->boolean('is_anonymous'),
-        ]);
+        ];
+
+        if ($hasScheduleColumns) {
+            $payload['schedule_day'] = $activeSlot['day'];
+            $payload['schedule_slot'] = $activeSlot['label'];
+        }
+
+        $reflection = LmsCourseTeacherReflection::create($payload);
 
         AuditLog::log('LMS_STUDENT_TEACHER_REFLECTION_CREATED', 'LmsCourseTeacherReflection', $reflection->id, null, [
             'course_class_id' => $courseClass->id,
+            'reflection_date' => $todayDate,
+            'schedule_day' => $activeSlot['day'],
+            'schedule_slot' => $activeSlot['label'],
             'avg_rating' => $reflection->averageRating(),
             'understanding_level' => $reflection->understanding_level,
             'is_anonymous' => $reflection->is_anonymous,
@@ -65,7 +124,7 @@ class LmsStudentReflectionController extends Controller
 
         return redirect()
             ->route('lms.course', ['courseClass' => $courseClass->id, 'tab' => 'refleksi_guru'])
-            ->with('success', 'Terima kasih! Refleksi dan penilaian Anda terhadap pembelajaran guru telah tersimpan.');
+            ->with('success', "Terima kasih! Refleksi & penilaian guru untuk jadwal {$todayLabel} ({$activeSlot['label']}) berhasil tersimpan.");
     }
 
     /**

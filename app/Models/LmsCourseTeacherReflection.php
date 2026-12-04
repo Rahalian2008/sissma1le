@@ -22,6 +22,8 @@ class LmsCourseTeacherReflection extends Model
         'student_id',
         'teacher_id',
         'reflection_date',
+        'schedule_day',
+        'schedule_slot',
         'topic_or_meeting',
         'clarity_rating',
         'interaction_rating',
@@ -82,5 +84,12 @@ class LmsCourseTeacherReflection extends Model
     public function getUnderstandingLabelAttribute(): string
     {
         return self::UNDERSTANDING_LABELS[$this->understanding_level] ?? 'Paham';
+    }
+
+    public function getFormattedReflectionDateAttribute(): string
+    {
+        return $this->reflection_date
+            ? $this->reflection_date->copy()->locale('id')->translatedFormat('l, d F Y')
+            : '-';
     }
 }

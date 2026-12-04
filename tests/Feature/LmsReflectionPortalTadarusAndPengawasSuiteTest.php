@@ -14,8 +14,15 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
+use Carbon\Carbon;
+
+afterEach(function (): void {
+    Carbon::setTestNow();
+});
 
 test('student can submit teacher reflection in LMS course and teacher can view and respond while respecting anonymity', function () {
+    Carbon::setTestNow(Carbon::parse('2026-10-19 08:15:00', 'Asia/Jakarta')); // Senin dalam jadwal 07:30 - 09:00
+
     $teacherUser = User::factory()->create(['role' => 'guru', 'roles' => ['guru'], 'name' => 'Budi Santoso, S.Pd.']);
     $teacher = Teacher::create([
         'user_id' => $teacherUser->id,
@@ -86,13 +93,17 @@ test('student can submit teacher reflection in LMS course and teacher can view a
         'reflection_text' => 'Mencoba menilai kelas lain yang tidak diikuti.',
     ])->assertStatus(403);
 
-    // 2. Siswa kelas membuka tab Refleksi & Penilaian Guru dan mengirim refleksi anonim
+    // 2. Siswa kelas membuka tab Refleksi & Penilaian Guru dan mengirim refleksi anonim sesuai jadwal aktif
     $this->actingAs($studentUser)
         ->get(route('lms.course', ['courseClass' => $courseClass->id, 'tab' => 'refleksi_guru']))
         ->assertStatus(200)
-        ->assertSee('Refleksi & Penilaian Siswa Terhadap Pembelajaran Guru');
+        ->assertSee('Refleksi & Penilaian Siswa Terhadap Pembelajaran Guru')
+        ->assertSee('Senin, 19 Oktober 2026', false)
+        ->assertSee('07:30 - 09:00 WIB', false);
 
     $storeResp = $this->actingAs($studentUser)->post(route('lms.student_reflections.store', $courseClass->id), [
+        'reflection_date' => '2026-10-19',
+        'schedule_slot' => '07:30 - 09:00 WIB',
         'topic_or_meeting' => 'Hukum Newton Tentang Gerak',
         'clarity_rating' => 5,
         'interaction_rating' => 4,
@@ -109,6 +120,9 @@ test('student can submit teacher reflection in LMS course and teacher can view a
 
     $reflection = LmsCourseTeacherReflection::where('course_class_id', $courseClass->id)->first();
     expect($reflection)->not->toBeNull()
+        ->and($reflection->reflection_date->toDateString())->toBe('2026-10-19')
+        ->and($reflection->schedule_day)->toBe('Senin')
+        ->and($reflection->schedule_slot)->toBe('07:30 - 09:00 WIB')
         ->and($reflection->is_anonymous)->toBeTrue()
         ->and($reflection->averageRating())->toBe(4.8);
 
@@ -329,4 +343,180 @@ test('pengawas pembina can monitor all six school domains read-only while teache
     // Pastikan role non-pengawas/non-pimpinan (guru) ditolak pada endpoint /pengawas/*
     $this->actingAs($teacher)->get(route('pengawas.kesiswaan'))->assertStatus(403);
     $this->actingAs($teacher)->get(route('pengawas.tu'))->assertStatus(403);
+});
+
+test('student teacher reflection displays date and activates on every scheduled lesson slot of the class', function () {
+    $teacherUser = User::factory()->create(['role' => 'guru', 'roles' => ['guru'], 'name' => 'Dra. Siti Jadwal, M.Pd.']);
+    $teacher = Teacher::create([
+        'user_id' => $teacherUser->id,
+        'name' => 'Dra. Siti Jadwal, M.Pd.',
+        'nip' => fake()->unique()->numerify('19860505##########'),
+        'is_active' => true,
+    ]);
+
+    $schoolClass = SchoolClass::create([
+        'name' => 'XI IPA Jadwal',
+        'grade' => 'XI',
+        'academic_year' => '2026/2027',
+    ]);
+
+    $subject = Subject::first() ?? Subject::create([
+        'code' => 'BIO-JWL',
+        'name' => 'Biologi Lanjut',
+        'grade' => 'XI',
+        'group' => 'Pilihan',
+        'kkm' => 75,
+    ]);
+
+    $courseClass = CourseClass::create([
+        'subject_id' => $subject->id,
+        'class_id' => $schoolClass->id,
+        'teacher_id' => $teacher->id,
+        'academic_year_id' => AcademicYear::where('is_active', true)->first()?->id ?? AcademicYear::first()?->id,
+        'day_of_week' => 'Senin, Kamis',
+        'start_time' => '07:30',
+        'end_time' => '09:00',
+        'schedules' => [
+            ['day' => 'Senin', 'start_time' => '07:30', 'end_time' => '09:00'],
+            ['day' => 'Senin', 'start_time' => '13:00', 'end_time' => '14:30'],
+            ['day' => 'Kamis', 'start_time' => '09:00', 'end_time' => '10:30'],
+        ],
+        'is_active' => true,
+    ]);
+
+    $studentUser = User::factory()->create(['role' => 'siswa', 'roles' => ['siswa'], 'name' => 'Rafi Pratama']);
+    $student = Student::create([
+        'user_id' => $studentUser->id,
+        'nis' => fake()->unique()->numerify('2611####'),
+        'nisn' => fake()->unique()->numerify('008814####'),
+        'name' => 'Rafi Pratama',
+        'gender' => 'L',
+        'class_id' => $schoolClass->id,
+        'is_active' => true,
+    ]);
+
+    // 1. Di luar jadwal (Senin 07:00 WIB sebelum pelajaran mulai): form terkunci & POST ditolak
+    Carbon::setTestNow(Carbon::parse('2026-10-19 07:00:00', 'Asia/Jakarta'));
+    $this->actingAs($studentUser)
+        ->get(route('lms.course', ['courseClass' => $courseClass->id, 'tab' => 'refleksi_guru']))
+        ->assertStatus(200)
+        ->assertSee('Di Luar Jam Jadwal Pelajaran Kelas', false)
+        ->assertSee('Senin, 19 Oktober 2026', false);
+
+    $blockedEarly = $this->actingAs($studentUser)->post(route('lms.student_reflections.store', $courseClass->id), [
+        'reflection_date' => '2026-10-19',
+        'clarity_rating' => 5,
+        'interaction_rating' => 5,
+        'mastery_rating' => 5,
+        'feedback_rating' => 5,
+        'understanding_level' => 'PAHAM',
+        'reflection_text' => 'Mencoba mengisi sebelum jadwal pelajaran dimulai.',
+    ]);
+    $blockedEarly->assertSessionHas('error');
+    expect(LmsCourseTeacherReflection::where('course_class_id', $courseClass->id)->count())->toBe(0);
+
+    // 2. Di dalam jadwal Senin Sesi 1 (08:00 WIB): dashboard LMS & tab refleksi aktif + tampil tanggal
+    Carbon::setTestNow(Carbon::parse('2026-10-19 08:00:00', 'Asia/Jakarta'));
+    $this->actingAs($studentUser)->get(route('lms.index'))
+        ->assertStatus(200)
+        ->assertSee('Senin, 19 Oktober 2026', false)
+        ->assertSee('Isi Refleksi &amp; Nilai Guru', false);
+
+    $this->actingAs($studentUser)
+        ->get(route('lms.course', ['courseClass' => $courseClass->id, 'tab' => 'refleksi_guru']))
+        ->assertStatus(200)
+        ->assertSee('Senin, 19 Oktober 2026', false)
+        ->assertSee('07:30 - 09:00 WIB', false)
+        ->assertSee('name="reflection_date" value="2026-10-19"', false);
+
+    // Mencoba spoof tanggal kemarin harus ditolak
+    $this->actingAs($studentUser)->post(route('lms.student_reflections.store', $courseClass->id), [
+        'reflection_date' => '2026-10-18',
+        'clarity_rating' => 5,
+        'interaction_rating' => 5,
+        'mastery_rating' => 5,
+        'feedback_rating' => 5,
+        'understanding_level' => 'PAHAM',
+        'reflection_text' => 'Mencoba mengisi untuk tanggal kemarin.',
+    ])->assertSessionHas('error');
+
+    // Kirim refleksi Sesi 1 Senin
+    $this->actingAs($studentUser)->post(route('lms.student_reflections.store', $courseClass->id), [
+        'reflection_date' => '2026-10-19',
+        'topic_or_meeting' => 'Sel & Jaringan (Sesi Pagi)',
+        'clarity_rating' => 5,
+        'interaction_rating' => 5,
+        'mastery_rating' => 5,
+        'feedback_rating' => 5,
+        'understanding_level' => 'SANGAT_PAHAM',
+        'reflection_text' => 'Penjelasan guru pada sesi pagi sangat runtut dan jelas.',
+    ])->assertSessionHas('success');
+
+    // Mengirim kedua kali pada jadwal & sesi yang sama harus dicegah agar tidak ganda
+    $this->actingAs($studentUser)->post(route('lms.student_reflections.store', $courseClass->id), [
+        'reflection_date' => '2026-10-19',
+        'topic_or_meeting' => 'Duplikat Sesi Pagi',
+        'clarity_rating' => 4,
+        'interaction_rating' => 4,
+        'mastery_rating' => 4,
+        'feedback_rating' => 4,
+        'understanding_level' => 'PAHAM',
+        'reflection_text' => 'Percobaan kirim ulang pada sesi jadwal yang sama.',
+    ])->assertSessionHas('error');
+
+    $this->actingAs($studentUser)
+        ->get(route('lms.course', ['courseClass' => $courseClass->id, 'tab' => 'refleksi_guru']))
+        ->assertSee('Refleksi &amp; Penilaian Jadwal Hari Ini Sudah Terkirim', false);
+
+    // 3. Saat jadwal Senin Sesi 2 (13:30 WIB, 13:00 - 14:30 WIB) aktif kembali -> siswa dapat menulis lagi!
+    Carbon::setTestNow(Carbon::parse('2026-10-19 13:30:00', 'Asia/Jakarta'));
+    $this->actingAs($studentUser)
+        ->get(route('lms.course', ['courseClass' => $courseClass->id, 'tab' => 'refleksi_guru']))
+        ->assertStatus(200)
+        ->assertSee('13:00 - 14:30 WIB', false)
+        ->assertSee('Tulis Refleksi &amp; Penilaian untuk Guru Pengampu', false);
+
+    $this->actingAs($studentUser)->post(route('lms.student_reflections.store', $courseClass->id), [
+        'reflection_date' => '2026-10-19',
+        'topic_or_meeting' => 'Praktikum Mikroskop (Sesi Siang)',
+        'clarity_rating' => 5,
+        'interaction_rating' => 4,
+        'mastery_rating' => 5,
+        'feedback_rating' => 5,
+        'understanding_level' => 'SANGAT_PAHAM',
+        'reflection_text' => 'Praktikum biologi sesi siang membuat materi cepat dipahami.',
+    ])->assertSessionHas('success');
+
+    // 4. Pada jadwal hari berikutnya (Kamis, 22 Oktober 2026, 09:30 WIB) -> aktif lagi & tercatat tanggal baru!
+    Carbon::setTestNow(Carbon::parse('2026-10-22 09:30:00', 'Asia/Jakarta'));
+    $this->actingAs($studentUser)
+        ->get(route('lms.course', ['courseClass' => $courseClass->id, 'tab' => 'refleksi_guru']))
+        ->assertStatus(200)
+        ->assertSee('Kamis, 22 Oktober 2026', false)
+        ->assertSee('09:00 - 10:30 WIB', false)
+        ->assertSee('Tulis Refleksi &amp; Penilaian untuk Guru Pengampu', false);
+
+    $this->actingAs($studentUser)->post(route('lms.student_reflections.store', $courseClass->id), [
+        'reflection_date' => '2026-10-22',
+        'topic_or_meeting' => 'Transport Membran',
+        'clarity_rating' => 4,
+        'interaction_rating' => 5,
+        'mastery_rating' => 5,
+        'feedback_rating' => 4,
+        'understanding_level' => 'PAHAM',
+        'reflection_text' => 'Diskusi studi kasus osmosis di hari Kamis sangat membantu pemahaman saya.',
+    ])->assertSessionHas('success');
+
+    $reflections = LmsCourseTeacherReflection::where('course_class_id', $courseClass->id)
+        ->where('student_id', $student->id)
+        ->orderBy('id')
+        ->get();
+
+    expect($reflections)->toHaveCount(3)
+        ->and($reflections[0]->reflection_date->toDateString())->toBe('2026-10-19')
+        ->and($reflections[0]->schedule_slot)->toBe('07:30 - 09:00 WIB')
+        ->and($reflections[1]->reflection_date->toDateString())->toBe('2026-10-19')
+        ->and($reflections[1]->schedule_slot)->toBe('13:00 - 14:30 WIB')
+        ->and($reflections[2]->reflection_date->toDateString())->toBe('2026-10-22')
+        ->and($reflections[2]->schedule_slot)->toBe('09:00 - 10:30 WIB');
 });

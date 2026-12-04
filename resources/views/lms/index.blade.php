@@ -42,7 +42,7 @@
                     <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
                     </svg>
-                    <span>{{ Carbon\Carbon::now()->translatedFormat('l, d F Y') }}</span>
+                    <span>{{ ($nowWib ?? Carbon\Carbon::now('Asia/Jakarta'))->copy()->locale('id')->translatedFormat('l, d F Y') }}</span>
                 </div>
             </div>
         </div>
@@ -400,6 +400,19 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
                                     </svg>
                                 </a>
+
+                                @if($isStudent && isset($todayStudentReflectionMap[$course->id]))
+                                    @php $refMeta = $todayStudentReflectionMap[$course->id]; @endphp
+                                    <a href="{{ route('lms.course', ['courseClass' => $course->id, 'tab' => 'refleksi_guru']) }}"
+                                       class="w-full py-2 px-3 rounded-xl border text-[11px] font-bold flex items-center justify-between gap-2 transition {{ $refMeta['has_submitted'] ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300' : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100' }}">
+                                        <span class="truncate">
+                                            {{ $refMeta['has_submitted'] ? '✅ Refleksi Guru Terkirim' : '💬 Isi Refleksi & Nilai Guru' }}
+                                        </span>
+                                        <span class="shrink-0 text-[10px] font-semibold">
+                                            {{ ($nowWib ?? Carbon\Carbon::now('Asia/Jakarta'))->copy()->locale('id')->translatedFormat('d M Y') }}
+                                        </span>
+                                    </a>
+                                @endif
 
                                 @php
                                     $activeTeacherModel = $currentTeacher ?? ($teacher ?? (auth()->user()?->teacher ?? \App\Models\Teacher::where('user_id', auth()->id())->first()));
