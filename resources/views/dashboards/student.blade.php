@@ -312,7 +312,21 @@
                 </div>
                 <div>
                     <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400 truncate">LMS Belajar</h4>
-                    <p class="text-[10px] text-slate-400 truncate">Materi, Tugas & CBT</p>
+                    <p class="text-[10px] text-slate-400 truncate">Materi, Tugas &amp; Refleksi Guru</p>
+                </div>
+            </a>
+
+            <!-- 5b. Ujian Online (CBT) -->
+            <a href="{{ route('cbt.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-amber-50/40 dark:bg-amber-950/20 border-amber-200/80 dark:border-amber-800 hover:border-amber-400 hover:shadow-xs">
+                <div class="flex items-start justify-between gap-1 mb-2">
+                    <span class="text-xl">🖥️</span>
+                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                        {{ ($featureSummary['lms']['cbt_active'] ?? 0) > 0 ? ($featureSummary['lms']['cbt_active'] . ' AKTIF') : 'CBT' }}
+                    </span>
+                </div>
+                <div>
+                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 truncate">Ujian Online (CBT)</h4>
+                    <p class="text-[10px] text-slate-400 truncate">Asesmen &amp; Ruang Ujian</p>
                 </div>
             </a>
 
@@ -349,12 +363,12 @@
                 <div class="flex items-start justify-between gap-1 mb-2">
                     <span class="text-xl">🕌</span>
                     <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                        TADARUS
+                        {{ ($featureSummary['tadarus']['personal_month_ayahs'] ?? 0) > 0 ? ($featureSummary['tadarus']['personal_month_ayahs'] . ' AYAT') : 'TADARUS' }}
                     </span>
                 </div>
                 <div>
                     <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 truncate">Tadarus Al-Qur'an</h4>
-                    <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">Bacaan Harian Terverifikasi</p>
+                    <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">Hari ini: {{ $featureSummary['tadarus']['personal_today_ayahs'] ?? 0 }} ayat • Ranking</p>
                 </div>
             </a>
 
@@ -429,6 +443,22 @@
                     <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">OSIS, MPK &amp; Ketua Ekskul</p>
                 </div>
             </a>
+
+            @if(Auth::user()->canAccessInActiveRole('website_content'))
+            <!-- Khusus Siswa Peran Ganda Pengelola Konten Web (adm_web) -->
+            <a href="{{ route('master.website_content') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-sky-50/50 dark:bg-sky-950/20 border-sky-200/80 dark:border-sky-800 hover:border-sky-400 hover:shadow-xs">
+                <div class="flex items-start justify-between gap-1 mb-2">
+                    <span class="text-xl">🌐</span>
+                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+                        ADM WEB
+                    </span>
+                </div>
+                <div>
+                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 truncate">Kelola Konten Web</h4>
+                    <p class="text-[10px] text-slate-400 truncate">Publikasi Berita Sekolah</p>
+                </div>
+            </a>
+            @endif
 
             <!-- 11. Presensi Ekstrakurikuler (Jika Anggota) -->
             @if($hasExtraMember)

@@ -110,7 +110,7 @@
                         Layanan & Pantauan Terpadu Orang Tua
                     </h3>
                     <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                        Akses modul sekolah secara menyeluruh: Rapor Kurnas, LMS Pembelajaran, dan Ketatausahaan.
+                        Akses modul sekolah secara menyeluruh: Rapor Kurnas, LMS &amp; Refleksi Belajar, Tadarus Al-Qur'an, dan Portal Cepat Orang Tua.
                     </p>
                 </div>
             </div>
@@ -119,7 +119,7 @@
             </span>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-4">
             <!-- 1. Rapor Kurnas -->
             <a href="{{ route('rapor_kurnas.my_report') }}" class="group p-3.5 rounded-2xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/60 hover:border-emerald-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
                 <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-base mb-2 group-hover:scale-110 transition">
@@ -171,10 +171,72 @@
                 </div>
                 <div>
                     <div class="font-extrabold text-xs text-slate-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition truncate">Laporan Siswa</div>
-                    <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Rekap & berkas anak</div>
+                    <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Rekap &amp; berkas anak</div>
+                </div>
+            </a>
+
+            <!-- 7. Tadarus Al-Qur'an Anak & Ranking -->
+            <a href="{{ route('quran.tadarus.index') }}" class="group p-3.5 rounded-2xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/60 hover:border-emerald-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-base mb-2 group-hover:scale-110 transition">
+                    🕌
+                </div>
+                <div>
+                    <div class="font-extrabold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition truncate">Tadarus Anak</div>
+                    <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">{{ number_format($featureSummary['tadarus']['personal_month_ayahs'] ?? 0) }} ayat bln ini</div>
                 </div>
             </a>
         </div>
+    </div>
+
+    <!-- Pemantauan Tadarus Al-Qur'an Anak (Terhubung juga di Portal Ortu Tanpa Login) -->
+    @php
+        $pTadarus = $featureSummary['tadarus'] ?? [];
+        $pTadarusLogs = $pTadarus['personal_recent'] ?? collect();
+    @endphp
+    <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-emerald-200/80 dark:border-emerald-900/60 p-4 sm:p-6 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div>
+                <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                    <span>🕌</span> Laporan Tadarus Al-Qur'an Ananda {{ $student->name ?? '' }}
+                </h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Capaian bacaan Al-Qur'an terverifikasi ananda hari ini, bulan ini, serta tersedia di Portal Orang Tua tanpa login.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <a href="{{ route('parent.portal') }}" target="_blank" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">Buka Portal Ortu Cepat →</a>
+                <a href="{{ route('quran.tadarus.ranking') }}" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold transition">Peringkat Tadarus</a>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-3 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50">
+                <div class="text-[10px] font-bold text-slate-500 uppercase">Ayat Hari Ini</div>
+                <div class="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-num">{{ number_format($pTadarus['personal_today_ayahs'] ?? 0) }} <span class="text-xs font-semibold">Ayat</span></div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+                <div class="text-[10px] font-bold text-slate-500 uppercase">Akumulasi Bulan Ini</div>
+                <div class="text-xl font-black text-slate-900 dark:text-white mt-0.5 tabular-num">{{ number_format($pTadarus['personal_month_ayahs'] ?? 0) }} <span class="text-xs font-semibold">Ayat</span></div>
+            </div>
+            <div class="p-3 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900/50">
+                <div class="text-[10px] font-bold text-slate-500 uppercase">Sesi Terverifikasi Bln Ini</div>
+                <div class="text-xl font-black text-indigo-600 dark:text-indigo-400 mt-0.5 tabular-num">{{ $pTadarus['personal_month_sessions'] ?? 0 }} <span class="text-xs font-semibold">Sesi</span></div>
+            </div>
+        </div>
+
+        @if($pTadarusLogs->isNotEmpty())
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                @foreach($pTadarusLogs->take(3) as $tLog)
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="font-bold text-slate-900 dark:text-white truncate">{{ $tLog->surah_name }} ({{ $tLog->ayah_start }}–{{ $tLog->ayah_end }})</div>
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400">{{ optional($tLog->reading_date)->translatedFormat('d M Y') ?? '-' }} • {{ $tLog->total_ayahs }} ayat</div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ in_array($tLog->verification_status, ['verified', 'approved']) ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-amber-100 text-amber-700' }}">
+                            {{ $tLog->status_label ?? $tLog->verification_status }}
+                        </span>
+                    </div>
+                @endforeach
+            </div>
+        @endif
     </div>
 
     <!-- Rekapitulasi Presensi Kehadiran Anak (Harian, Mingguan, Bulanan, Custom) -->

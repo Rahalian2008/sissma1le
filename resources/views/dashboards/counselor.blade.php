@@ -24,6 +24,63 @@
     <!-- Menu Cepat Staf & Koordinator BK -->
     @include('dashboards.partials.staff_quick_actions')
 
+    <!-- Layanan Digital BK Terbaru, Tadarus & Berita Web -->
+    @php
+        $bkTadarus = $featureSummary['tadarus'] ?? [];
+        $bkMod = $featureSummary['modules'] ?? [];
+    @endphp
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <a href="{{ route('bk.curhat.index') }}" class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-teal-200/80 dark:border-teal-900/60 hover:border-teal-400 shadow-xs transition flex flex-col justify-between gap-2">
+            <div>
+                <div class="flex items-center justify-between text-[10px] font-black uppercase text-teal-600 dark:text-teal-400">
+                    <span>Ruang Curhat BK Online</span>
+                    <span>🤝</span>
+                </div>
+                <div class="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">Konseling &amp; Curhat Siswa</div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Tindak lanjuti ajuan curhat &amp; konsultasi siswa secara aman</p>
+            </div>
+            <span class="text-xs font-bold text-teal-600 dark:text-teal-400">Buka Ruang Curhat →</span>
+        </a>
+
+        <a href="{{ route('bk.akpd.index') }}" class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-purple-200/80 dark:border-purple-900/60 hover:border-purple-400 shadow-xs transition flex flex-col justify-between gap-2">
+            <div>
+                <div class="flex items-center justify-between text-[10px] font-black uppercase text-purple-600 dark:text-purple-400">
+                    <span>Asesmen AKPD / AUM</span>
+                    <span>📋</span>
+                </div>
+                <div class="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">Diagnostik Kebutuhan Siswa</div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Analisis AKPD Fase E &amp; layanan pemetaan kebutuhan konseling</p>
+            </div>
+            <span class="text-xs font-bold text-purple-600 dark:text-purple-400">Kelola Asesmen →</span>
+        </a>
+
+        <a href="{{ route('quran.tadarus.report') }}" class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 hover:border-emerald-400 shadow-xs transition flex flex-col justify-between gap-2">
+            <div>
+                <div class="flex items-center justify-between text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400">
+                    <span>Tadarus Al-Qur'an</span>
+                    <span>🕌</span>
+                </div>
+                <div class="text-lg font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-num">{{ number_format($bkTadarus['school_month_ayahs'] ?? 0) }} <span class="text-[11px] font-semibold text-slate-400">ayat bln ini</span></div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Monitoring pembiasaan Tadarus &amp; ranking pembinaan siswa</p>
+            </div>
+            <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">Lihat Rekap Tadarus →</span>
+        </a>
+
+        @if(Auth::user()->canAccessInActiveRole('website_content'))
+        <a href="{{ route('master.website_content') }}" class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-sky-200/80 dark:border-sky-800/60 hover:border-sky-400 shadow-xs transition flex flex-col justify-between gap-2">
+            <div>
+                <div class="flex items-center justify-between text-[10px] font-black uppercase text-sky-600 dark:text-sky-400">
+                    <span>Kelola Konten Web</span>
+                    <span>🌐</span>
+                </div>
+                <div class="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">{{ $bkMod['website_scope_label'] ?? 'Berita Sekolah' }}</div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Terbitkan berita penyuluhan, SNBP/SNBT &amp; informasi karir</p>
+            </div>
+            <span class="text-xs font-bold text-sky-600 dark:text-sky-400">Buat Berita Web →</span>
+        </a>
+        @endif
+    </div>
+
     <!-- 8 KARTU REKAPITULASI & INDIKATOR PERKEMBANGAN SISWA (THE 8 PILLARS FOR BK) -->
     <div>
         <div class="flex items-center justify-between mb-3">

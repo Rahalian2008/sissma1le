@@ -122,6 +122,26 @@
                 <span class="text-[10px] text-slate-400 mt-0.5">SIPD e-BMD</span>
             </a>
             @endif
+
+            <!-- Tadarus Al-Qur'an Staf TU & Peringkat -->
+            <a href="{{ route('quran.tadarus.index') }}" class="group flex flex-col items-center justify-center p-3 rounded-xl bg-emerald-50/60 hover:bg-emerald-100 border border-emerald-200/80 hover:border-emerald-400 transition text-center shadow-2xs card-hover flex-1 min-w-[110px] max-w-[160px]">
+                <div class="w-8 h-8 rounded-lg bg-emerald-100 group-hover:bg-emerald-600 text-emerald-700 group-hover:text-white flex items-center justify-center mb-1.5 transition font-bold text-base">
+                    🕌
+                </div>
+                <span class="text-[11px] font-bold text-emerald-800 group-hover:text-emerald-900 leading-tight">Tadarus TU</span>
+                <span class="text-[10px] text-emerald-600 mt-0.5">{{ number_format($tuTadarusStats['personal_month_ayahs'] ?? 0) }} Ayat Saya</span>
+            </a>
+
+            <!-- Kelola Konten Web (Berita Sekolah untuk Staf TU) -->
+            @if($user?->canAccessInActiveRole('website_content'))
+            <a href="{{ route('master.website_content') }}" class="group flex flex-col items-center justify-center p-3 rounded-xl bg-sky-50/60 hover:bg-sky-100 border border-sky-200/80 hover:border-sky-400 transition text-center shadow-2xs card-hover flex-1 min-w-[110px] max-w-[160px]">
+                <div class="w-8 h-8 rounded-lg bg-sky-100 group-hover:bg-sky-600 text-sky-700 group-hover:text-white flex items-center justify-center mb-1.5 transition font-bold text-base">
+                    📰
+                </div>
+                <span class="text-[11px] font-bold text-sky-800 group-hover:text-sky-900 leading-tight">Konten Web</span>
+                <span class="text-[10px] text-sky-600 mt-0.5">{{ count($user->allowedWebsiteContentTabs()) >= 9 ? 'Kendali Penuh' : 'Buat Berita' }}</span>
+            </a>
+            @endif
         </div>
     </div>
 

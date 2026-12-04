@@ -310,22 +310,25 @@
                 <span>10. Prestasi</span>
             </button>
             <button type="button" onclick="goToSlide(10)" id="pill-slide-10" class="slide-nav-pill px-1.5 lg:px-2 py-0.5 sm:py-1 rounded-lg font-bold text-slate-400 hover:text-white transition flex items-center gap-1 whitespace-nowrap text-[10.5px] lg:text-[11px]">
-                <span>11. Piket</span>
+                <span>11. Tadarus</span>
             </button>
             <button type="button" onclick="goToSlide(11)" id="pill-slide-11" class="slide-nav-pill px-1.5 lg:px-2 py-0.5 sm:py-1 rounded-lg font-bold text-slate-400 hover:text-white transition flex items-center gap-1 whitespace-nowrap text-[10.5px] lg:text-[11px]">
-                <span>12. Berita</span>
+                <span>12. Piket</span>
             </button>
             <button type="button" onclick="goToSlide(12)" id="pill-slide-12" class="slide-nav-pill px-1.5 lg:px-2 py-0.5 sm:py-1 rounded-lg font-bold text-slate-400 hover:text-white transition flex items-center gap-1 whitespace-nowrap text-[10.5px] lg:text-[11px]">
-                <span>13. Agenda</span>
+                <span>13. Berita</span>
             </button>
             <button type="button" onclick="goToSlide(13)" id="pill-slide-13" class="slide-nav-pill px-1.5 lg:px-2 py-0.5 sm:py-1 rounded-lg font-bold text-slate-400 hover:text-white transition flex items-center gap-1 whitespace-nowrap text-[10.5px] lg:text-[11px]">
-                <span>14. Keuangan</span>
+                <span>14. Agenda</span>
             </button>
             <button type="button" onclick="goToSlide(14)" id="pill-slide-14" class="slide-nav-pill px-1.5 lg:px-2 py-0.5 sm:py-1 rounded-lg font-bold text-slate-400 hover:text-white transition flex items-center gap-1 whitespace-nowrap text-[10.5px] lg:text-[11px]">
-                <span>15. Beasiswa</span>
+                <span>15. Keuangan</span>
             </button>
             <button type="button" onclick="goToSlide(15)" id="pill-slide-15" class="slide-nav-pill px-1.5 lg:px-2 py-0.5 sm:py-1 rounded-lg font-bold text-slate-400 hover:text-white transition flex items-center gap-1 whitespace-nowrap text-[10.5px] lg:text-[11px]">
-                <span>16. Tamu</span>
+                <span>16. Beasiswa</span>
+            </button>
+            <button type="button" onclick="goToSlide(16)" id="pill-slide-16" class="slide-nav-pill px-1.5 lg:px-2 py-0.5 sm:py-1 rounded-lg font-bold text-slate-400 hover:text-white transition flex items-center gap-1 whitespace-nowrap text-[10.5px] lg:text-[11px]">
+                <span>17. Tamu</span>
             </button>
         </div>
 
@@ -2266,33 +2269,43 @@
                     @endforeach
                 </div>
 
-                <!-- Right Recent Setoran Tahfidz Feed (4 Cols) -->
+                <!-- Right Recent Setoran Tahfidz Feed (4 Cols) — Berjalan Ke Atas seperti Prestasi -->
                 <div class="lg:col-span-4 rounded-2xl glass-panel border border-white/10 p-3 sm:p-4 flex flex-col justify-between overflow-hidden shadow-xl">
                     <div class="flex items-center justify-between pb-2 mb-2 border-b border-white/10 shrink-0">
-                        <div class="flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                            <span class="text-xs font-black text-white uppercase tracking-wider">Setoran Hafalan Terkini</span>
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0"></span>
+                            <div class="min-w-0">
+                                <h3 class="text-xs font-black text-white uppercase tracking-wider truncate">Setoran Hafalan Terbaru</h3>
+                                <p class="text-[9.5px] text-slate-400 truncate">Mutaba'ah Juz 30 (Berjalan Ke Atas)</p>
+                            </div>
                         </div>
-                        <span class="text-[10px] text-slate-400 font-mono">Buku Kontrol</span>
+                        <span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono shrink-0">
+                            Live Ticker
+                        </span>
                     </div>
 
-                    <div id="tahfidzRecentLogs" class="flex-1 min-h-0 overflow-hidden relative">
-                        @if(!empty($data['tahfidz']['recent']) && count($data['tahfidz']['recent']) > 0)
+                    @php
+                        $tahfidzFeedItems = !empty($data['tahfidz']['feed']) && count($data['tahfidz']['feed']) > 0
+                            ? $data['tahfidz']['feed']
+                            : ($data['tahfidz']['recent'] ?? []);
+                    @endphp
+                    <div id="tahfidzRecentLogs" class="flex-1 min-h-0 overflow-hidden relative bg-slate-950/40 rounded-xl p-2 border border-white/5">
+                        @if(count($tahfidzFeedItems) > 0)
                             <div class="animate-vertical-ticker-slow w-full space-y-2">
                                 @for($copyTahfidz = 0; $copyTahfidz < 2; $copyTahfidz++)
                                     <div class="space-y-2 pb-2">
-                                        @foreach($data['tahfidz']['recent'] as $rec)
-                                            <div class="bg-slate-900/70 border border-white/5 rounded-xl px-3 py-2 flex items-center justify-between hover:border-emerald-500/30 transition">
-                                                <div class="truncate mr-2">
-                                                    <div class="font-bold text-xs text-white truncate">{{ $rec['name'] }} <span class="text-slate-400 font-normal">({{ $rec['class'] }})</span></div>
-                                                    <div class="text-[10px] text-emerald-300 font-semibold">{{ $rec['surah'] }}</div>
-                                                    <div class="text-[9px] text-slate-400">Tajwid: {{ $rec['tajwid'] }} &bull; Kelancaran: {{ $rec['kelancaran'] }}</div>
+                                        @foreach($tahfidzFeedItems as $rec)
+                                            <div class="bg-slate-900/85 border border-white/5 rounded-xl px-3 py-2 flex items-center justify-between gap-2 hover:border-emerald-500/30 transition shadow-xs">
+                                                <div class="min-w-0 flex-1">
+                                                    <div class="font-bold text-xs text-white truncate">{{ $rec['name'] }} <span class="text-emerald-300 font-semibold">({{ $rec['class'] }})</span></div>
+                                                    <div class="text-[10.5px] text-emerald-300 font-semibold truncate mt-0.5">{{ $rec['surah'] }}</div>
+                                                    <div class="text-[9px] text-slate-400 mt-0.5">Tajwid: {{ $rec['tajwid'] }} &bull; Kelancaran: {{ $rec['kelancaran'] }}</div>
                                                 </div>
                                                 <div class="text-right shrink-0">
-                                                    <span class="px-2 py-0.5 rounded text-[10px] font-black {{ $rec['grade'] === 'Lulus' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30' }}">
+                                                    <span class="px-2 py-0.5 rounded text-[9.5px] font-black {{ $rec['grade'] === 'Lulus' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30' }}">
                                                         {{ $rec['grade'] }}
                                                     </span>
-                                                    <div class="text-[10px] text-slate-400 mt-1 font-mono">{{ $rec['time'] }}</div>
+                                                    <div class="text-[9px] text-slate-400 mt-1 font-mono">{{ !empty($rec['date']) ? $rec['date'].' • ' : '' }}{{ $rec['time'] }}</div>
                                                 </div>
                                             </div>
                                         @endforeach
@@ -2301,7 +2314,7 @@
                             </div>
                         @else
                             <div class="h-full flex items-center justify-center text-slate-500 text-xs italic">
-                                Belum ada riwayat setoran hafalan hari ini.
+                                Belum ada riwayat setoran hafalan terbaru.
                             </div>
                         @endif
                     </div>
@@ -2478,13 +2491,184 @@
         </section>
 
         <!-- ========================================================================= -->
-        <!-- SLIDE 10: KETERTIBAN SEKOLAH, PETUGAS PIKET & MONITORING POS SATPAM -->
+        <!-- SLIDE 10: PERINGKAT TADARUS AL-QUR'AN — GURU, STAF TU & SISWA -->
         <!-- ========================================================================= -->
-        <section id="slide-10" class="kiosk-slide hidden h-full w-full  flex-col justify-between overflow-hidden gap-3">
+        <section id="slide-10" class="kiosk-slide hidden h-full w-full flex-col justify-between overflow-hidden gap-3">
             <!-- Slide Title Header -->
             <div class="flex items-center justify-between shrink-0 pb-1 border-b border-white/5">
                 <div class="flex items-center gap-2">
-                    <div class="w-7 h-7 rounded-lg bg-sky-500/20 text-sky-300 flex items-center justify-center font-black text-sm">11</div>
+                    <div class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-black text-sm">11</div>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
+                            <span>Tadarus Al-Qur'an Terverifikasi: Ranking Guru, Staf TU &amp; Siswa</span>
+                        </h2>
+                        <p class="text-[11px] text-slate-400">Papan peringkat capaian ayat sah periode <span class="text-emerald-300 font-semibold">{{ $data['tadarus']['month_label'] ?? now('Asia/Jakarta')->translatedFormat('F Y') }}</span> di lingkungan SMAN 1 Lengkong</p>
+                    </div>
+                </div>
+                <div class="text-[11px] text-emerald-300 font-mono hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30">
+                    <span>🕌 Program Tadarus Terverifikasi</span>
+                </div>
+            </div>
+
+            <!-- Top KPI Strip (4 Mini Glass Cards) -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+                <div class="p-2.5 rounded-2xl glass-panel border border-emerald-500/30 flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold text-slate-400 uppercase">Ayat Sah Hari Ini</div>
+                        <div class="text-lg font-black text-emerald-300 font-mono leading-tight" id="tadarusTodayAyahs">{{ number_format($data['tadarus']['today_ayahs'] ?? 0) }}</div>
+                        <div class="text-[9.5px] text-slate-400"><span id="tadarusTodaySessions">{{ $data['tadarus']['today_sessions'] ?? 0 }}</span> sesi terverifikasi</div>
+                    </div>
+                    <span class="text-xl">📖</span>
+                </div>
+                <div class="p-2.5 rounded-2xl glass-panel border border-teal-500/30 flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold text-slate-400 uppercase">Capaian Bulan Ini</div>
+                        <div class="text-lg font-black text-teal-300 font-mono leading-tight" id="tadarusMonthAyahs">{{ number_format($data['tadarus']['month_ayahs'] ?? 0) }}</div>
+                        <div class="text-[9.5px] text-slate-400"><span id="tadarusMonthSessions">{{ $data['tadarus']['month_sessions'] ?? 0 }}</span> sesi sah</div>
+                    </div>
+                    <span class="text-xl">🌙</span>
+                </div>
+                <div class="p-2.5 rounded-2xl glass-panel border border-indigo-500/30 flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold text-slate-400 uppercase">Guru &amp; Staf TU Aktif</div>
+                        <div class="text-lg font-black text-indigo-300 font-mono leading-tight" id="tadarusGtkParticipants">
+                            {{ ($data['tadarus']['group_totals']['guru']['participants'] ?? 0) + ($data['tadarus']['group_totals']['tu']['participants'] ?? 0) }}
+                        </div>
+                        <div class="text-[9.5px] text-slate-400">
+                            Guru: <strong class="text-indigo-200">{{ $data['tadarus']['group_totals']['guru']['participants'] ?? 0 }}</strong> &bull; TU: <strong class="text-amber-200">{{ $data['tadarus']['group_totals']['tu']['participants'] ?? 0 }}</strong>
+                        </div>
+                    </div>
+                    <span class="text-xl">👩‍🏫</span>
+                </div>
+                <div class="p-2.5 rounded-2xl glass-panel border border-emerald-500/30 flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold text-slate-400 uppercase">Siswa Aktif Bulan Ini</div>
+                        <div class="text-lg font-black text-emerald-300 font-mono leading-tight" id="tadarusSiswaParticipants">
+                            {{ $data['tadarus']['group_totals']['siswa']['participants'] ?? 0 }}
+                        </div>
+                        <div class="text-[9.5px] text-slate-400">Peserta Didik Terverifikasi</div>
+                    </div>
+                    <span class="text-xl">🎓</span>
+                </div>
+            </div>
+
+            <!-- Main 3-Column Leaderboards: Dewan Guru, Staf TU, Siswa -->
+            <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-3 overflow-hidden">
+                <!-- Col 1: Ranking Dewan Guru -->
+                <div class="rounded-2xl glass-panel border border-indigo-500/30 p-3 flex flex-col justify-between overflow-hidden shadow-lg">
+                    <div class="flex items-center justify-between pb-2 mb-2 border-b border-white/10 shrink-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 shrink-0">DEWAN GURU</span>
+                            <h3 class="text-xs font-extrabold text-white truncate">Peringkat Guru</h3>
+                        </div>
+                        <span class="text-[10px] font-mono text-indigo-300 shrink-0">{{ count($data['tadarus']['rankings']['guru'] ?? []) }} Terdata</span>
+                    </div>
+                    <div id="tadarusRankGuruList" class="flex-1 min-h-0 space-y-1.5 overflow-y-auto kiosk-scroll pr-1">
+                        @forelse($data['tadarus']['rankings']['guru'] ?? [] as $row)
+                            <div class="rounded-xl px-2.5 py-2 flex items-center justify-between border {{ $row['rank'] === 1 ? 'bg-indigo-500/15 border-indigo-400/50' : 'bg-slate-900/70 border-white/5' }}">
+                                <div class="flex items-center gap-2 min-w-0 mr-2">
+                                    <span class="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 {{ $row['rank'] === 1 ? 'bg-amber-400 text-slate-950' : ($row['rank'] === 2 ? 'bg-slate-300 text-slate-950' : ($row['rank'] === 3 ? 'bg-amber-700 text-white' : 'bg-slate-800 text-slate-300')) }}">
+                                        {{ $row['rank'] }}
+                                    </span>
+                                    <div class="min-w-0">
+                                        <div class="font-bold text-xs text-white truncate">{{ $row['name'] }}</div>
+                                        <div class="text-[9.5px] text-slate-400 truncate">{{ $row['subtitle'] }} &bull; {{ $row['sessions_count'] }} sesi</div>
+                                    </div>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-200 border border-indigo-500/30 font-mono font-black text-[11px] block">
+                                        {{ number_format($row['total_ayahs']) }} Ayat
+                                    </span>
+                                </div>
+                            </div>
+                        @empty
+                            <div class="h-full flex items-center justify-center text-center text-slate-500 text-xs italic py-6">
+                                Belum ada capaian tadarus Dewan Guru bulan ini.
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+
+                <!-- Col 2: Ranking Staf TU -->
+                <div class="rounded-2xl glass-panel border border-amber-500/30 p-3 flex flex-col justify-between overflow-hidden shadow-lg">
+                    <div class="flex items-center justify-between pb-2 mb-2 border-b border-white/10 shrink-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">STAF TU</span>
+                            <h3 class="text-xs font-extrabold text-white truncate">Peringkat Staf Tata Usaha</h3>
+                        </div>
+                        <span class="text-[10px] font-mono text-amber-300 shrink-0">{{ count($data['tadarus']['rankings']['tu'] ?? []) }} Terdata</span>
+                    </div>
+                    <div id="tadarusRankTuList" class="flex-1 min-h-0 space-y-1.5 overflow-y-auto kiosk-scroll pr-1">
+                        @forelse($data['tadarus']['rankings']['tu'] ?? [] as $row)
+                            <div class="rounded-xl px-2.5 py-2 flex items-center justify-between border {{ $row['rank'] === 1 ? 'bg-amber-500/15 border-amber-400/50' : 'bg-slate-900/70 border-white/5' }}">
+                                <div class="flex items-center gap-2 min-w-0 mr-2">
+                                    <span class="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 {{ $row['rank'] === 1 ? 'bg-amber-400 text-slate-950' : ($row['rank'] === 2 ? 'bg-slate-300 text-slate-950' : ($row['rank'] === 3 ? 'bg-amber-700 text-white' : 'bg-slate-800 text-slate-300')) }}">
+                                        {{ $row['rank'] }}
+                                    </span>
+                                    <div class="min-w-0">
+                                        <div class="font-bold text-xs text-white truncate">{{ $row['name'] }}</div>
+                                        <div class="text-[9.5px] text-slate-400 truncate">{{ $row['subtitle'] }} &bull; {{ $row['sessions_count'] }} sesi</div>
+                                    </div>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-500/30 font-mono font-black text-[11px] block">
+                                        {{ number_format($row['total_ayahs']) }} Ayat
+                                    </span>
+                                </div>
+                            </div>
+                        @empty
+                            <div class="h-full flex items-center justify-center text-center text-slate-500 text-xs italic py-6">
+                                Belum ada capaian tadarus Staf TU bulan ini.
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+
+                <!-- Col 3: Ranking Peserta Didik (Siswa) -->
+                <div class="rounded-2xl glass-panel border border-emerald-500/30 p-3 flex flex-col justify-between overflow-hidden shadow-lg">
+                    <div class="flex items-center justify-between pb-2 mb-2 border-b border-white/10 shrink-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">PESERTA DIDIK</span>
+                            <h3 class="text-xs font-extrabold text-white truncate">Peringkat Siswa</h3>
+                        </div>
+                        <span class="text-[10px] font-mono text-emerald-300 shrink-0">{{ count($data['tadarus']['rankings']['siswa'] ?? []) }} Terdata</span>
+                    </div>
+                    <div id="tadarusRankSiswaList" class="flex-1 min-h-0 space-y-1.5 overflow-y-auto kiosk-scroll pr-1">
+                        @forelse($data['tadarus']['rankings']['siswa'] ?? [] as $row)
+                            <div class="rounded-xl px-2.5 py-2 flex items-center justify-between border {{ $row['rank'] === 1 ? 'bg-emerald-500/15 border-emerald-400/50' : 'bg-slate-900/70 border-white/5' }}">
+                                <div class="flex items-center gap-2 min-w-0 mr-2">
+                                    <span class="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 {{ $row['rank'] === 1 ? 'bg-amber-400 text-slate-950' : ($row['rank'] === 2 ? 'bg-slate-300 text-slate-950' : ($row['rank'] === 3 ? 'bg-amber-700 text-white' : 'bg-slate-800 text-slate-300')) }}">
+                                        {{ $row['rank'] }}
+                                    </span>
+                                    <div class="min-w-0">
+                                        <div class="font-bold text-xs text-white truncate">{{ $row['name'] }}</div>
+                                        <div class="text-[9.5px] text-slate-400 truncate">{{ $row['subtitle'] }} &bull; {{ $row['sessions_count'] }} sesi</div>
+                                    </div>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 border border-emerald-500/30 font-mono font-black text-[11px] block">
+                                        {{ number_format($row['total_ayahs']) }} Ayat
+                                    </span>
+                                </div>
+                            </div>
+                        @empty
+                            <div class="h-full flex items-center justify-center text-center text-slate-500 text-xs italic py-6">
+                                Belum ada capaian tadarus Siswa bulan ini.
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================================= -->
+        <!-- SLIDE 11: KETERTIBAN SEKOLAH, PETUGAS PIKET & MONITORING POS SATPAM -->
+        <!-- ========================================================================= -->
+        <section id="slide-11" class="kiosk-slide hidden h-full w-full  flex-col justify-between overflow-hidden gap-3">
+            <!-- Slide Title Header -->
+            <div class="flex items-center justify-between shrink-0 pb-1 border-b border-white/5">
+                <div class="flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-sky-500/20 text-sky-300 flex items-center justify-center font-black text-sm">12</div>
                     <div>
                         <h2 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
                             <span>Ketertiban Sekolah, Petugas Piket &amp; Monitoring Pos Satpam</span>
@@ -2704,13 +2888,13 @@
         </section>
 
         <!-- ========================================================================= -->
-        <!-- SLIDE 11: BERITA & WARTA SEKOLAH RESMI -->
+        <!-- SLIDE 12: BERITA & WARTA SEKOLAH RESMI -->
         <!-- ========================================================================= -->
-        <section id="slide-11" class="kiosk-slide h-full w-full hidden flex-col justify-between overflow-hidden gap-3">
+        <section id="slide-12" class="kiosk-slide h-full w-full hidden flex-col justify-between overflow-hidden gap-3">
             <!-- Slide Title Header -->
             <div class="flex items-center justify-between shrink-0 pb-1 border-b border-white/5">
                 <div class="flex items-center gap-2">
-                    <div class="w-7 h-7 rounded-lg bg-teal-500/20 text-teal-300 flex items-center justify-center font-black text-sm">12</div>
+                    <div class="w-7 h-7 rounded-lg bg-teal-500/20 text-teal-300 flex items-center justify-center font-black text-sm">13</div>
                     <div>
                         <h2 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
                             <span>Warta &amp; Publikasi Resmi Sekolah</span>
@@ -2860,13 +3044,13 @@
         </section>
 
         <!-- ========================================================================= -->
-        <!-- SLIDE 12: AGENDA & KALENDER KEGIATAN AKADEMIK RESMI -->
+        <!-- SLIDE 13: AGENDA & KALENDER KEGIATAN AKADEMIK RESMI -->
         <!-- ========================================================================= -->
-        <section id="slide-12" class="kiosk-slide h-full w-full hidden flex-col justify-between overflow-hidden gap-3">
+        <section id="slide-13" class="kiosk-slide h-full w-full hidden flex-col justify-between overflow-hidden gap-3">
             <!-- Slide Title Header -->
             <div class="flex items-center justify-between shrink-0 pb-1 border-b border-white/5">
                 <div class="flex items-center gap-2">
-                    <div class="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center font-black text-sm">13</div>
+                    <div class="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center font-black text-sm">14</div>
                     <div>
                         <h2 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
                             <span>Agenda &amp; Kalender Kegiatan Akademik</span>
@@ -3063,13 +3247,13 @@
         </section>
 
         <!-- ========================================================================= -->
-        <!-- SLIDE 13: LAPORAN KEUANGAN & REALISASI BKU SEKOLAH (TRANSPARANSI PUBLIK) -->
+        <!-- SLIDE 14: LAPORAN KEUANGAN & REALISASI BKU SEKOLAH (TRANSPARANSI PUBLIK) -->
         <!-- ========================================================================= -->
-        <section id="slide-13" class="kiosk-slide h-full w-full hidden flex-col justify-between overflow-hidden gap-3">
+        <section id="slide-14" class="kiosk-slide h-full w-full hidden flex-col justify-between overflow-hidden gap-3">
             <!-- Header Slide -->
             <div class="flex items-center justify-between pb-2 shrink-0">
                 <div class="flex items-center gap-2.5">
-                    <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 font-mono font-bold text-xs">14</span>
+                    <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 font-mono font-bold text-xs">15</span>
                     <div>
                         <h2 class="text-sm sm:text-base font-black text-white flex items-center gap-2">
                             <span>Laporan Keuangan &amp; Realisasi BKU Sekolah</span>
@@ -3290,13 +3474,13 @@
         </section>
 
         <!-- ========================================================================= -->
-        <!-- SLIDE 14: BEASISWA & BANTUAN SISWA (PIP KEMENDIKBUD & KETM JABAR) -->
+        <!-- SLIDE 15: BEASISWA & BANTUAN SISWA (PIP KEMENDIKBUD & KETM JABAR) -->
         <!-- ========================================================================= -->
-        <section id="slide-14" class="kiosk-slide h-full w-full hidden flex-col justify-between overflow-hidden gap-3">
+        <section id="slide-15" class="kiosk-slide h-full w-full hidden flex-col justify-between overflow-hidden gap-3">
             <!-- Header Slide -->
             <div class="flex items-center justify-between pb-2 shrink-0">
                 <div class="flex items-center gap-2.5">
-                    <span class="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-400 font-mono font-bold text-xs">15</span>
+                    <span class="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-400 font-mono font-bold text-xs">16</span>
                     <div>
                         <h2 class="text-sm sm:text-base font-black text-white flex items-center gap-2">
                             <span>Transparansi Beasiswa &amp; Bantuan Pendidikan Siswa</span>
@@ -3508,13 +3692,13 @@
         </section>
 
         <!-- ========================================================================= -->
-        <!-- SLIDE 15: BUKU TAMU KEDINASAN & KUNJUNGAN SEKOLAH (SIKATAS) -->
+        <!-- SLIDE 16: BUKU TAMU KEDINASAN & KUNJUNGAN SEKOLAH (SIKATAS) -->
         <!-- ========================================================================= -->
-        <section id="slide-15" class="kiosk-slide h-full w-full hidden flex-col justify-between overflow-hidden gap-3">
+        <section id="slide-16" class="kiosk-slide h-full w-full hidden flex-col justify-between overflow-hidden gap-3">
             <!-- Header Slide -->
             <div class="flex items-center justify-between pb-2 shrink-0">
                 <div class="flex items-center gap-2.5">
-                    <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400 font-mono font-bold text-xs">16</span>
+                    <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400 font-mono font-bold text-xs">17</span>
                     <div>
                         <h2 class="text-sm sm:text-base font-black text-white flex items-center gap-2">
                             <span>Buku Tamu Kedinasan &amp; Kunjungan Sekolah</span>
@@ -3690,7 +3874,7 @@
     <!-- JAVASCRIPT SLIDE CONTROLLER & BACKGROUND REALTIME POLLER -->
     <script>
         // Slide Deck State
-        const TOTAL_SLIDES = 16;
+        const TOTAL_SLIDES = 17;
         const SLIDE_DURATION = 20; // 20 detik per slide untuk rotasi tayangan
         let currentSlideIdx = 0;
         let slideRemainingTime = SLIDE_DURATION;
@@ -4256,22 +4440,22 @@
 
                     const thLogs = document.getElementById('tahfidzRecentLogs');
                     if (thLogs) {
-                        const items = d.tahfidz.recent || [];
+                        const items = (d.tahfidz.feed && d.tahfidz.feed.length > 0) ? d.tahfidz.feed : (d.tahfidz.recent || []);
                         if (items.length === 0) {
-                            thLogs.innerHTML = '<div class="h-full flex items-center justify-center text-slate-500 text-xs italic">Belum ada riwayat setoran hafalan hari ini.</div>';
+                            thLogs.innerHTML = '<div class="h-full flex items-center justify-center text-slate-500 text-xs italic">Belum ada riwayat setoran hafalan terbaru.</div>';
                         } else {
                             const renderTahfidzCard = rec => `
-                                <div class="bg-slate-900/70 border border-white/5 rounded-xl px-3 py-2 flex items-center justify-between hover:border-emerald-500/30 transition">
-                                    <div class="truncate mr-2">
-                                        <div class="font-bold text-xs text-white truncate">${rec.name} <span class="text-slate-400 font-normal">(${rec.class})</span></div>
-                                        <div class="text-[10px] text-emerald-300 font-semibold">${rec.surah}</div>
-                                        <div class="text-[9px] text-slate-400">Tajwid: ${rec.tajwid} &bull; Kelancaran: ${rec.kelancaran}</div>
+                                <div class="bg-slate-900/85 border border-white/5 rounded-xl px-3 py-2 flex items-center justify-between gap-2 hover:border-emerald-500/30 transition shadow-xs">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="font-bold text-xs text-white truncate">${rec.name} <span class="text-emerald-300 font-semibold">(${rec.class})</span></div>
+                                        <div class="text-[10.5px] text-emerald-300 font-semibold truncate mt-0.5">${rec.surah}</div>
+                                        <div class="text-[9px] text-slate-400 mt-0.5">Tajwid: ${rec.tajwid} &bull; Kelancaran: ${rec.kelancaran}</div>
                                     </div>
                                     <div class="text-right shrink-0">
-                                        <span class="px-2 py-0.5 rounded text-[10px] font-black ${rec.grade === 'Lulus' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}">
+                                        <span class="px-2 py-0.5 rounded text-[9.5px] font-black ${rec.grade === 'Lulus' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}">
                                             ${rec.grade}
                                         </span>
-                                        <div class="text-[10px] text-slate-400 mt-1 font-mono">${rec.time}</div>
+                                        <div class="text-[9px] text-slate-400 mt-1 font-mono">${rec.date ? rec.date + ' • ' : ''}${rec.time}</div>
                                     </div>
                                 </div>
                             `;
@@ -4279,10 +4463,70 @@
                             thLogs.innerHTML = `
                                 <div class="animate-vertical-ticker-slow w-full space-y-2">
                                     <div class="space-y-2 pb-2">${cardsHtml}</div>
-                                    ${items.length > 2 ? `<div class="space-y-2 pb-2">${cardsHtml}</div>` : ''}
+                                    <div class="space-y-2 pb-2">${cardsHtml}</div>
                                 </div>
                             `;
                         }
+                    }
+                }
+
+                // 4b. Update Tadarus Al-Qur'an Rankings (Guru, Staf TU & Siswa)
+                if (d.tadarus) {
+                    const tdAyahs = document.getElementById('tadarusTodayAyahs');
+                    const tdSess = document.getElementById('tadarusTodaySessions');
+                    const tmAyahs = document.getElementById('tadarusMonthAyahs');
+                    const tmSess = document.getElementById('tadarusMonthSessions');
+                    const tGtk = document.getElementById('tadarusGtkParticipants');
+                    const tSiswa = document.getElementById('tadarusSiswaParticipants');
+
+                    if (tdAyahs) tdAyahs.textContent = Number(d.tadarus.today_ayahs || 0).toLocaleString('id-ID');
+                    if (tdSess) tdSess.textContent = d.tadarus.today_sessions || 0;
+                    if (tmAyahs) tmAyahs.textContent = Number(d.tadarus.month_ayahs || 0).toLocaleString('id-ID');
+                    if (tmSess) tmSess.textContent = d.tadarus.month_sessions || 0;
+                    if (tGtk && d.tadarus.group_totals) {
+                        const gtkTotal = Number(d.tadarus.group_totals.guru?.participants || 0) + Number(d.tadarus.group_totals.tu?.participants || 0);
+                        tGtk.textContent = gtkTotal;
+                    }
+                    if (tSiswa && d.tadarus.group_totals) {
+                        tSiswa.textContent = d.tadarus.group_totals.siswa?.participants || 0;
+                    }
+
+                    const renderTadarusRows = (containerId, rows, accentBg, accentBorder, accentText, emptyLabel) => {
+                        const el = document.getElementById(containerId);
+                        if (!el) return;
+                        const items = rows || [];
+                        if (items.length === 0) {
+                            el.innerHTML = `<div class="h-full flex items-center justify-center text-center text-slate-500 text-xs italic py-6">${emptyLabel}</div>`;
+                            return;
+                        }
+                        el.innerHTML = items.map(row => {
+                            const rankBadgeClass = row.rank === 1
+                                ? 'bg-amber-400 text-slate-950'
+                                : (row.rank === 2 ? 'bg-slate-300 text-slate-950' : (row.rank === 3 ? 'bg-amber-700 text-white' : 'bg-slate-800 text-slate-300'));
+                            const rowWrapClass = row.rank === 1 ? `${accentBg} ${accentBorder}` : 'bg-slate-900/70 border-white/5';
+                            return `
+                                <div class="rounded-xl px-2.5 py-2 flex items-center justify-between border ${rowWrapClass}">
+                                    <div class="flex items-center gap-2 min-w-0 mr-2">
+                                        <span class="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 ${rankBadgeClass}">${row.rank}</span>
+                                        <div class="min-w-0">
+                                            <div class="font-bold text-xs text-white truncate">${row.name}</div>
+                                            <div class="text-[9.5px] text-slate-400 truncate">${row.subtitle} &bull; ${row.sessions_count} sesi</div>
+                                        </div>
+                                    </div>
+                                    <div class="text-right shrink-0">
+                                        <span class="px-2 py-0.5 rounded ${accentBg} ${accentText} border ${accentBorder} font-mono font-black text-[11px] block">
+                                            ${Number(row.total_ayahs || 0).toLocaleString('id-ID')} Ayat
+                                        </span>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('');
+                    };
+
+                    if (d.tadarus.rankings) {
+                        renderTadarusRows('tadarusRankGuruList', d.tadarus.rankings.guru, 'bg-indigo-500/15', 'border-indigo-400/50', 'text-indigo-200', 'Belum ada capaian tadarus Dewan Guru bulan ini.');
+                        renderTadarusRows('tadarusRankTuList', d.tadarus.rankings.tu, 'bg-amber-500/15', 'border-amber-400/50', 'text-amber-200', 'Belum ada capaian tadarus Staf TU bulan ini.');
+                        renderTadarusRows('tadarusRankSiswaList', d.tadarus.rankings.siswa, 'bg-emerald-500/15', 'border-emerald-400/50', 'text-emerald-200', 'Belum ada capaian tadarus Siswa bulan ini.');
                     }
                 }
 

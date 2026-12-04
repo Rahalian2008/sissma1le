@@ -17,6 +17,7 @@ use App\Models\GoodsReceipt;
 use App\Models\Guest;
 use App\Models\IncomingLetter;
 use App\Models\OutgoingLetter;
+use App\Models\QuranTadarusLog;
 use App\Models\Room;
 use App\Models\SchoolIdentity;
 use App\Models\Student;
@@ -26,6 +27,7 @@ use App\Models\StudentScholarship;
 use App\Models\Violation;
 use App\Services\SipdBmdService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class TuDashboardController extends Controller
@@ -152,6 +154,31 @@ class TuDashboardController extends Controller
             ->take(5)
             ->get();
 
+        // 9. Tadarus Al-Qur'an Staf TU & Personal
+        $tuTadarusStats = [
+            'personal_month_ayahs' => 0,
+            'tu_month_ayahs' => 0,
+            'tu_today_sessions' => 0,
+        ];
+        if (Schema::hasTable('quran_tadarus_logs')) {
+            $validStatuses = QuranTadarusLog::countedStatuses();
+            $monthStart = now('Asia/Jakarta')->startOfMonth()->toDateString();
+            $todayTuDate = now('Asia/Jakarta')->toDateString();
+
+            $tuTadarusStats['personal_month_ayahs'] = $user ? (int) QuranTadarusLog::where('user_id', $user->id)
+                ->whereDate('reading_date', '>=', $monthStart)
+                ->whereIn('verification_status', $validStatuses)
+                ->sum('total_ayahs') : 0;
+            $tuTadarusStats['tu_month_ayahs'] = (int) QuranTadarusLog::where('participant_group', QuranTadarusLog::GROUP_TU)
+                ->whereDate('reading_date', '>=', $monthStart)
+                ->whereIn('verification_status', $validStatuses)
+                ->sum('total_ayahs');
+            $tuTadarusStats['tu_today_sessions'] = QuranTadarusLog::where('participant_group', QuranTadarusLog::GROUP_TU)
+                ->whereDate('reading_date', $todayTuDate)
+                ->whereIn('verification_status', $validStatuses)
+                ->count();
+        }
+
         return view('tu.index', compact(
             'user',
             'school',
@@ -212,7 +239,8 @@ class TuDashboardController extends Controller
             'totalGuestsAll',
             'recentGuests',
             'recentIncomingLetters',
-            'pendingDispositions'
+            'pendingDispositions',
+            'tuTadarusStats'
         ));
     }
 }

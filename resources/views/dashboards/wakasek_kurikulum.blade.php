@@ -17,9 +17,12 @@
         </div>
         <h1 class="text-xl sm:text-3xl font-black text-white mt-2">Wakasek Bid. Kurikulum</h1>
         <p class="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-            Supervisi kegiatan belajar mengajar (KBM), ketercapaian kehadiran siswa per jenjang, evaluasi kurikulum, dan monitoring hafalan Al-Qur'an Juz 30.
+            Supervisi KBM, Jurnal Mengajar LMS terkunci jadwal &amp; GPS, Refleksi &amp; Penilaian Siswa atas Guru, Ujian CBT, Rapor Kurnas, dan Tadarus Al-Qur'an.
         </p>
     </div>
+
+    <!-- Menu Cepat Wakasek Kurikulum -->
+    @include('dashboards.partials.staff_quick_actions')
 
     <!-- Key Metrics Grid -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -54,6 +57,53 @@
             </div>
             <div class="text-3xl font-black text-teal-600 dark:text-teal-400 mt-2">{{ $totalTahfidzRecords }}</div>
             <p class="text-xs text-slate-400 mt-1">Total riwayat hafalan tersertifikasi</p>
+        </div>
+    </div>
+
+    <!-- Pembaruan Akademik Terbaru: Jurnal GPS LMS, Refleksi Siswa, CBT, Tadarus & Konten Web -->
+    @php
+        $kLms = $featureSummary['lms'] ?? [];
+        $kTadarus = $featureSummary['tadarus'] ?? [];
+        $kMod = $featureSummary['modules'] ?? [];
+    @endphp
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <span class="text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400">Jurnal Mengajar LMS (GPS)</span>
+                <div class="text-2xl font-black text-slate-900 dark:text-white mt-1 tabular-num">{{ $kLms['journals_month'] ?? 0 }} <span class="text-xs font-semibold text-slate-400">bln ini</span></div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Hari ini: {{ $kLms['journals_today'] ?? 0 }} • Terverifikasi: {{ $kLms['journals_verified'] ?? 0 }} • GPS: {{ $kLms['journals_gps'] ?? 0 }}</p>
+            </div>
+            <a href="{{ route('lms.journals.index') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline pt-2 border-t border-slate-100 dark:border-slate-800">Pantau Jurnal LMS →</a>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-cyan-200/80 dark:border-cyan-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <span class="text-[10px] font-black uppercase text-cyan-600 dark:text-cyan-400">Refleksi Siswa atas Guru</span>
+                <div class="text-2xl font-black text-cyan-600 dark:text-cyan-400 mt-1 tabular-num">{{ $kLms['reflections_count'] ?? 0 }} <span class="text-xs font-semibold text-slate-400">ulasan ({{ number_format($kLms['reflections_avg'] ?? 0, 1) }}/5)</span></div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Penilaian pembelajaran siswa pada tiap mata pelajaran LMS</p>
+            </div>
+            <a href="{{ route('lms.index') }}" class="text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline pt-2 border-t border-slate-100 dark:border-slate-800">Buka Ruang LMS →</a>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-amber-200/80 dark:border-amber-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <span class="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400">Ujian Online (CBT)</span>
+                <div class="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1 tabular-num">{{ $kLms['cbt_active'] ?? 0 }}/{{ $kLms['cbt_total'] ?? 0 }} <span class="text-xs font-semibold text-slate-400">paket aktif</span></div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Penilaian berbasis komputer terintegrasi nilai Rapor Kurnas</p>
+            </div>
+            <a href="{{ route('cbt.index') }}" class="text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline pt-2 border-t border-slate-100 dark:border-slate-800">Kelola Ujian CBT →</a>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-sky-200/80 dark:border-sky-800/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <span class="text-[10px] font-black uppercase text-sky-600 dark:text-sky-400">Tadarus &amp; Konten Web</span>
+                <div class="text-lg font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-num">{{ number_format($kTadarus['school_month_ayahs'] ?? 0) }} <span class="text-xs font-semibold text-slate-400">ayat bln ini</span></div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Akses Web: {{ $kMod['website_scope_label'] ?? 'Berita & Agenda' }}</p>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <a href="{{ route('master.website_content') }}" class="font-bold text-sky-600 dark:text-sky-400 hover:underline">Berita &amp; Agenda →</a>
+                <a href="{{ route('quran.tadarus.report') }}" class="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">Audit Tadarus</a>
+            </div>
         </div>
     </div>
 
@@ -145,7 +195,15 @@
                         💻
                     </div>
                     <div class="font-bold text-xs text-slate-800 dark:text-slate-200">LMS Pembelajaran</div>
-                    <div class="text-[10px] text-slate-400 mt-0.5">Modul, tugas daring & ujian CBT</div>
+                    <div class="text-[10px] text-slate-400 mt-0.5">Materi, tugas, refleksi siswa &amp; jurnal GPS</div>
+                </a>
+
+                <a href="{{ route('cbt.index') }}" class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:border-amber-500 transition group">
+                    <div class="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
+                        📝
+                    </div>
+                    <div class="font-bold text-xs text-slate-800 dark:text-slate-200">Ujian Online (CBT)</div>
+                    <div class="text-[10px] text-slate-400 mt-0.5">Bank soal &amp; pelaksanaan CBT</div>
                 </a>
 
                 <a href="{{ route('reports.print.combined') }}" target="_blank" class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:border-sky-500 transition group">

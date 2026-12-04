@@ -19,6 +19,7 @@ use App\Models\Budget;
 use App\Models\CashTransaction;
 use App\Models\CbtExam;
 use App\Models\ClassLearningAgenda;
+use App\Models\Complaint;
 use App\Models\CourseClass;
 use App\Models\Disposition;
 use App\Models\EarlyLeaveRequest;
@@ -53,12 +54,14 @@ use App\Models\SchoolExitPermit;
 use App\Models\SchoolHoliday;
 use App\Models\SchoolSetting;
 use App\Models\Student;
+use App\Models\StudentScholarship;
 use App\Models\Teacher;
 use App\Models\TeachingJournal;
 use App\Models\User;
 use App\Models\Violation;
 use App\Models\WorshipAttendance;
 use App\Services\AttendanceService;
+use App\Support\RolePermissionMatrix;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -91,13 +94,16 @@ class DashboardController extends Controller
             if ($activeRole === 'all_roles') {
                 $hasOperationalRoles = $user->hasAnyRole([
                     'guru', 'wali_kelas', 'bk', 'koordinator_bk', 'guru_bk',
-                    'wakasek_kesiswaan', 'kesiswaan', 'wakasek_kurikulum', 'wakasek_humas', 'wakasek_sarpras',
-                    'kepala_sekolah', 'tu', 'staff', 'tenaga_administrasi', 'kepala_administrasi',
+                    'wakasek_kesiswaan', 'kesiswaan', 'wakasek_kurikulum', 'kurikulum',
+                    'wakasek_humas', 'humas', 'wakasek_sarpras', 'sarpras',
+                    'kepala_sekolah', 'kepala_laboratorium', 'koordinator_keagamaan',
+                    'tu', 'staff', 'tenaga_administrasi', 'kepala_administrasi',
                     'ta_kesiswaan', 'ta_kepegawaian', 'ta_persuratan', 'ta_sarpras',
                     'bendahara_bosp', 'bendahara_bopd', 'bendahara_gaji', 'bendahara',
+                    'operator', 'operator_dapodik',
                     'pembina_ekstra', 'guru_piket', 'tu_piket', 'petugas_piket',
                     'kepala_perpustakaan', 'pengelola_perpustakaan', 'pustakawan',
-                    'orang_tua', 'siswa',
+                    'adm_web', 'orang_tua', 'siswa',
                 ]);
 
                 if (! $hasOperationalRoles && $isSuperOrAdmin) {
@@ -369,6 +375,7 @@ class DashboardController extends Controller
 
         $schedule = AttendanceService::getScheduleForDay(Carbon::now('Asia/Jakarta'));
         $lmsLibraryData = $this->getLmsLibraryDashboardData($user);
+        $featureSummary = $this->getSisma1leFeatureSummary($user, $student?->class_id, $student);
 
         return view('dashboards.student', compact(
             'student',
@@ -390,7 +397,8 @@ class DashboardController extends Controller
             'studentExtracurriculars',
             'todayExtraAttendances',
             'schedule',
-            'lmsLibraryData'
+            'lmsLibraryData',
+            'featureSummary'
         ));
     }
 
@@ -404,60 +412,24 @@ class DashboardController extends Controller
         $teacher = $user->teacher;
         $today = Carbon::today('Asia/Jakarta')->toDateString();
 
-        $roleLabels = [
-            'super_admin' => 'Super Administrator',
-            'admin' => 'Administrator',
-            'kepala_sekolah' => 'Kepala Sekolah',
-            'wakasek_kurikulum' => 'Wakasek Kurikulum',
-            'wakasek_kesiswaan' => 'Wakasek Kesiswaan',
-            'wakasek_sarpras' => 'Wakasek Sarpras & BMD',
-            'wakasek_humas' => 'Wakasek Humas & Kemitraan',
-            'guru' => 'Tenaga Pendidik (Guru Mapel)',
-            'wali_kelas' => 'Wali Kelas',
-            'koordinator_bk' => 'Koordinator Bimbingan Konseling',
-            'guru_bk' => 'Guru BK',
-            'bk' => 'Bimbingan Konseling',
-            'kepala_perpustakaan' => 'Kepala Perpustakaan',
-            'pengelola_perpustakaan' => 'Pengelola Perpustakaan',
-            'pustakawan' => 'Pustakawan',
-            'kepala_administrasi' => 'Kepala Tata Usaha',
-            'tu' => 'Staf Tata Usaha',
-            'staff' => 'Tenaga Kependidikan',
-            'tenaga_administrasi' => 'Tenaga Administrasi',
-            'ta_kesiswaan' => 'Adm. Kesiswaan',
-            'ta_kepegawaian' => 'Adm. Kepegawaian',
-            'ta_persuratan' => 'Adm. Persuratan',
-            'ta_sarpras' => 'Adm. Sarpras',
-            'bendahara_bosp' => 'Bendahara BOSP',
-            'bendahara_bopd' => 'Bendahara BOPD',
-            'bendahara_gaji' => 'Bendahara Gaji',
-            'bendahara' => 'Bendahara Sekolah',
-            'pembina_ekstra' => 'Pembina Ekstrakurikuler',
-            'guru_piket' => 'Guru Piket',
-            'tu_piket' => 'TU Piket',
-            'petugas_piket' => 'Petugas Piket',
-            'orang_tua' => 'Orang Tua Siswa',
-            'siswa' => 'Siswa',
-        ];
-
         $allUserRoles = $user->all_roles;
         if (empty($allUserRoles)) {
             $allUserRoles = [$user->role];
         }
 
-        $activeRoleNames = array_map(fn ($r) => $roleLabels[$r] ?? ucfirst(str_replace('_', ' ', (string) $r)), $allUserRoles);
+        $activeRoleNames = array_map(fn ($r) => RolePermissionMatrix::getRoleTitle((string) $r, $user), $allUserRoles);
 
         // Guru Mapel data
         $activeSessions = collect();
         $todayPresentCount = 0;
         $pendingAchievements = 0;
         $pendingViolations = 0;
-        if ($user->hasRole('guru') || $user->role === 'guru') {
+        if ($user->hasAnyRole(['guru', 'wakasek_kurikulum', 'kurikulum', 'kepala_sekolah'])) {
             $activeSessions = AttendanceSession::with('schoolClass')
-                ->where('date', $today)
+                ->whereDate('date', $today)
                 ->orderByDesc('start_time')
                 ->get();
-            $todayPresentCount = Attendance::where('date', $today)
+            $todayPresentCount = Attendance::whereDate('date', $today)
                 ->whereIn('status', ['HADIR', 'TERLAMBAT'])
                 ->count();
             $pendingAchievements = Achievement::where('status', 'MENUNGGU_VERIFIKASI')->count();
@@ -527,7 +499,7 @@ class DashboardController extends Controller
         // Wakasek Kesiswaan Data
         $totalEarlyLeavesToday = 0;
         $totalSchoolPassesToday = 0;
-        if ($user->hasAnyRole(['wakasek_kesiswaan', 'kesiswaan'])) {
+        if ($user->hasAnyRole(['wakasek_kesiswaan', 'kesiswaan', 'guru_piket', 'tu_piket', 'petugas_piket'])) {
             if (Schema::hasTable('early_leave_requests')) {
                 $totalEarlyLeavesToday = EarlyLeaveRequest::whereDate('date', $today)->count();
             }
@@ -536,9 +508,49 @@ class DashboardController extends Controller
             }
         }
 
+        // Role-group capability flags for Combined Multi-Role Dashboard
+        $multiRoleFlags = [
+            'is_kepsek_or_admin' => $user->hasAnyRole(['kepala_sekolah', 'super_admin', 'admin']),
+            'is_kurikulum' => $user->hasAnyRole(['wakasek_kurikulum', 'kurikulum']),
+            'is_kesiswaan' => $user->hasAnyRole(['wakasek_kesiswaan', 'kesiswaan']),
+            'is_humas' => $user->hasAnyRole(['wakasek_humas', 'humas']),
+            'is_sarpras' => $user->hasAnyRole(['wakasek_sarpras', 'sarpras', 'kepala_laboratorium']),
+            'is_bk' => $user->hasAnyRole(['bk', 'koordinator_bk', 'guru_bk']),
+            'is_library' => $user->hasAnyRole(['kepala_perpustakaan', 'pengelola_perpustakaan', 'pustakawan']),
+            'is_keagamaan' => $user->hasRole('koordinator_keagamaan'),
+            'is_ekstra' => $user->hasRole('pembina_ekstra'),
+            'is_piket' => $user->hasAnyRole(['guru_piket', 'tu_piket', 'petugas_piket']),
+            'is_tu' => $user->canAccessTuModule(),
+            'is_adm_web' => $user->canAccessInActiveRole('website_content'),
+        ];
+
+        $teacherExtracurriculars = collect();
+        if ($multiRoleFlags['is_ekstra'] && $teacher && Schema::hasTable('extracurriculars')) {
+            $teacherExtracurriculars = Extracurricular::where('is_active', true)
+                ->where(function ($q) use ($teacher) {
+                    $q->where('teacher_id', $teacher->id)
+                        ->orWhereHas('teachers', fn ($tq) => $tq->where('teachers.id', $teacher->id));
+                })
+                ->get();
+        }
+
+        $sarprasSummary = [
+            'devices_total' => 0,
+            'devices_active' => 0,
+            'scans_today' => 0,
+        ];
+        if ($multiRoleFlags['is_sarpras'] && Schema::hasTable('attendance_devices')) {
+            $sarprasSummary['devices_total'] = AttendanceDevice::count();
+            $sarprasSummary['devices_active'] = AttendanceDevice::where('is_active', true)->count();
+            $sarprasSummary['scans_today'] = AttendanceRfidLog::whereDate('scanned_at', $today)->count()
+                + AttendanceQrLog::whereDate('scanned_at', $today)->count()
+                + AttendanceSelfie::whereDate('created_at', $today)->count();
+        }
+
         $worshipTahfidzSummary = $this->getWorshipTahfidzDashboardData($class?->id ?? null, null);
         $lmsLibraryData = $this->getLmsLibraryDashboardData($user);
         $schoolAgendasData = $this->getTodayAgendasAndActivitiesData();
+        $featureSummary = $this->getSisma1leFeatureSummary($user, $class?->id);
 
         return view('dashboards.combined_multi_role', array_merge(compact(
             'user',
@@ -563,9 +575,13 @@ class DashboardController extends Controller
             'bkCasesCount',
             'totalEarlyLeavesToday',
             'totalSchoolPassesToday',
+            'multiRoleFlags',
+            'teacherExtracurriculars',
+            'sarprasSummary',
             'worshipTahfidzSummary',
             'lmsLibraryData',
-            'schoolAgendasData'
+            'schoolAgendasData',
+            'featureSummary'
         ), $analytics));
     }
 
@@ -580,7 +596,7 @@ class DashboardController extends Controller
 
         // Sesi presensi aktif hari ini oleh guru ini
         $activeSessions = AttendanceSession::with('schoolClass')
-            ->where('date', $today)
+            ->whereDate('date', $today)
             ->orderByDesc('start_time')
             ->get();
 
@@ -594,8 +610,9 @@ class DashboardController extends Controller
             ->count();
 
         $worshipTahfidzSummary = $this->getWorshipTahfidzDashboardData(null, null);
-        $lmsLibraryData = $this->getLmsLibraryDashboardData(Auth::user());
+        $lmsLibraryData = $this->getLmsLibraryDashboardData($user);
         $schoolAgendasData = $this->getTodayAgendasAndActivitiesData();
+        $featureSummary = $this->getSisma1leFeatureSummary($user);
 
         return view('dashboards.teacher', compact(
             'teacher',
@@ -605,7 +622,8 @@ class DashboardController extends Controller
             'todayPresentCount',
             'worshipTahfidzSummary',
             'lmsLibraryData',
-            'schoolAgendasData'
+            'schoolAgendasData',
+            'featureSummary'
         ));
     }
 
@@ -666,8 +684,9 @@ class DashboardController extends Controller
 
         $analytics = $this->getDashboardAnalytics($class ? $class->id : -1);
         $worshipTahfidzSummary = $this->getWorshipTahfidzDashboardData($class?->id, null);
-        $lmsLibraryData = $this->getLmsLibraryDashboardData(Auth::user());
+        $lmsLibraryData = $this->getLmsLibraryDashboardData($user);
         $schoolAgendasData = $this->getTodayAgendasAndActivitiesData();
+        $featureSummary = $this->getSisma1leFeatureSummary($user, $class?->id);
 
         return view('dashboards.homeroom', array_merge(compact(
             'today',
@@ -684,7 +703,8 @@ class DashboardController extends Controller
             'needGuidanceStudents',
             'worshipTahfidzSummary',
             'lmsLibraryData',
-            'schoolAgendasData'
+            'schoolAgendasData',
+            'featureSummary'
         ), $analytics));
     }
 
@@ -777,6 +797,7 @@ class DashboardController extends Controller
 
         $analytics = $this->getDashboardAnalytics(null);
         $schoolAgendasData = $this->getTodayAgendasAndActivitiesData();
+        $featureSummary = $this->getSisma1leFeatureSummary(Auth::user());
 
         return view('dashboards.counselor', array_merge(compact(
             'totalStudents',
@@ -794,7 +815,8 @@ class DashboardController extends Controller
             'completedHabitsCount',
             'habitCompletionRate',
             'worshipTahfidzSummary',
-            'schoolAgendasData'
+            'schoolAgendasData',
+            'featureSummary'
         ), $analytics));
     }
 
@@ -1218,6 +1240,7 @@ class DashboardController extends Controller
         $analytics = $this->getDashboardAnalytics(null);
         $lmsLibraryData = $this->getLmsLibraryDashboardData(Auth::user());
         $schoolAgendasData = $this->getTodayAgendasAndActivitiesData();
+        $featureSummary = $this->getSisma1leFeatureSummary(Auth::user());
 
         return view('dashboards.kesiswaan', array_merge(compact(
             'totalStudents',
@@ -1230,7 +1253,8 @@ class DashboardController extends Controller
             'totalViolationPoints',
             'highRiskStudents',
             'lmsLibraryData',
-            'schoolAgendasData'
+            'schoolAgendasData',
+            'featureSummary'
         ), $analytics));
     }
 
@@ -1281,6 +1305,7 @@ class DashboardController extends Controller
         $analytics = $this->getDashboardAnalytics(null);
         $lmsLibraryData = $this->getLmsLibraryDashboardData(Auth::user());
         $schoolAgendasData = $this->getTodayAgendasAndActivitiesData();
+        $featureSummary = $this->getSisma1leFeatureSummary(Auth::user());
 
         return view('dashboards.wakasek_kurikulum', array_merge(compact(
             'totalStudents',
@@ -1294,7 +1319,8 @@ class DashboardController extends Controller
             'recentTahfidz',
             'classes',
             'lmsLibraryData',
-            'schoolAgendasData'
+            'schoolAgendasData',
+            'featureSummary'
         ), $analytics));
     }
 
@@ -1342,6 +1368,8 @@ class DashboardController extends Controller
         $attendanceRateToday = $totalStudents > 0 ? round((($presentToday + $lateToday) / $totalStudents) * 100, 1) : 0;
 
         $analytics = $this->getDashboardAnalytics(null);
+        $schoolAgendasData = $this->getTodayAgendasAndActivitiesData();
+        $featureSummary = $this->getSisma1leFeatureSummary(Auth::user());
 
         return view('dashboards.wakasek_humas', array_merge(compact(
             'totalStudents',
@@ -1352,7 +1380,9 @@ class DashboardController extends Controller
             'topAchievers',
             'presentToday',
             'lateToday',
-            'attendanceRateToday'
+            'attendanceRateToday',
+            'schoolAgendasData',
+            'featureSummary'
         ), $analytics));
     }
 
@@ -1391,6 +1421,8 @@ class DashboardController extends Controller
         $extracurricularsCount = Extracurricular::where('is_active', true)->count();
 
         $analytics = $this->getDashboardAnalytics(null);
+        $schoolAgendasData = $this->getTodayAgendasAndActivitiesData();
+        $featureSummary = $this->getSisma1leFeatureSummary(Auth::user());
 
         return view('dashboards.wakasek_sarpras', array_merge(compact(
             'totalStudents',
@@ -1405,7 +1437,9 @@ class DashboardController extends Controller
             'lateToday',
             'attendanceRateToday',
             'location',
-            'extracurricularsCount'
+            'extracurricularsCount',
+            'schoolAgendasData',
+            'featureSummary'
         ), $analytics));
     }
 
@@ -1638,6 +1672,8 @@ class DashboardController extends Controller
             'all_worship_records' => $periodWorshipAttendances,
         ];
 
+        $featureSummary = $this->getSisma1leFeatureSummary($user, $student?->class_id, $student);
+
         return view('dashboards.parent', compact(
             'parentProfile',
             'student',
@@ -1663,7 +1699,8 @@ class DashboardController extends Controller
             'attMonth',
             'attYear',
             'attStartDate',
-            'attEndDate'
+            'attEndDate',
+            'featureSummary'
         ));
     }
 
@@ -1738,6 +1775,7 @@ class DashboardController extends Controller
         $worshipTahfidzSummary = $this->getWorshipTahfidzDashboardData(null, null);
         $lmsLibraryData = $this->getLmsLibraryDashboardData(Auth::user());
         $schoolAgendasData = $this->getTodayAgendasAndActivitiesData();
+        $featureSummary = $this->getSisma1leFeatureSummary(Auth::user());
 
         return view('dashboards.admin', array_merge(compact(
             'stats',
@@ -1749,7 +1787,8 @@ class DashboardController extends Controller
             'recentAudits',
             'worshipTahfidzSummary',
             'lmsLibraryData',
-            'schoolAgendasData'
+            'schoolAgendasData',
+            'featureSummary'
         ), $analytics));
     }
 
@@ -2225,6 +2264,14 @@ class DashboardController extends Controller
                 'user_upcoming_quizzes' => collect(),
                 'teacher_pending_grading_count' => 0,
                 'recent_materials' => collect(),
+                'journals_month' => 0,
+                'my_journals_month' => 0,
+                'reflections_count' => 0,
+                'reflections_avg' => 0.0,
+                'my_reflections_count' => 0,
+                'my_reflections_avg' => 0.0,
+                'cbt_total' => 0,
+                'cbt_active' => 0,
             ],
             'library' => [
                 'total_books' => 0,
@@ -2250,7 +2297,44 @@ class DashboardController extends Controller
                     ->take(3)
                     ->get();
 
-                if ($user && $user->role === 'siswa' && $user->student) {
+                $monthStart = Carbon::today('Asia/Jakarta')->startOfMonth()->toDateString();
+                $todayDate = Carbon::today('Asia/Jakarta')->toDateString();
+
+                if (Schema::hasTable('teaching_journals')) {
+                    $data['lms']['journals_month'] = TeachingJournal::whereDate('date', '>=', $monthStart)
+                        ->whereDate('date', '<=', $todayDate)
+                        ->count();
+                    if ($user && $user->teacher) {
+                        $data['lms']['my_journals_month'] = TeachingJournal::where('teacher_id', $user->teacher->id)
+                            ->whereDate('date', '>=', $monthStart)
+                            ->whereDate('date', '<=', $todayDate)
+                            ->count();
+                    }
+                }
+
+                if (Schema::hasTable('cbt_exams')) {
+                    $data['lms']['cbt_total'] = CbtExam::count();
+                    $data['lms']['cbt_active'] = CbtExam::whereIn('status', ['published', 'active'])->count();
+                }
+
+                if (Schema::hasTable('lms_course_teacher_reflections')) {
+                    $allRef = LmsCourseTeacherReflection::all(['clarity_rating', 'interaction_rating', 'mastery_rating', 'feedback_rating']);
+                    $data['lms']['reflections_count'] = $allRef->count();
+                    if ($allRef->count() > 0) {
+                        $data['lms']['reflections_avg'] = round((float) $allRef->avg(fn ($r) => $r->averageRating()), 1);
+                    }
+                    if ($user && $user->teacher) {
+                        $myCourseIdsForRef = CourseClass::where('teacher_id', $user->teacher->id)->pluck('id');
+                        $myRefs = LmsCourseTeacherReflection::whereIn('course_class_id', $myCourseIdsForRef)
+                            ->get(['clarity_rating', 'interaction_rating', 'mastery_rating', 'feedback_rating']);
+                        $data['lms']['my_reflections_count'] = $myRefs->count();
+                        if ($myRefs->count() > 0) {
+                            $data['lms']['my_reflections_avg'] = round((float) $myRefs->avg(fn ($r) => $r->averageRating()), 1);
+                        }
+                    }
+                }
+
+                if ($user && $user->hasRole('siswa') && ! $user->hasAnyRole(['guru', 'admin', 'super_admin', 'kepala_sekolah', 'wakasek_kurikulum']) && $user->student) {
                     $classId = $user->student->class_id;
                     $courseClassIds = CourseClass::where('class_id', $classId)->pluck('id');
                     $submittedAssignmentIds = LmsAssignmentSubmission::where('student_id', $user->student->id)->pluck('assignment_id');
@@ -2271,7 +2355,7 @@ class DashboardController extends Controller
                         ->orderByDesc('created_at')
                         ->take(3)
                         ->get();
-                } elseif ($user && in_array($user->role, ['guru', 'wali_kelas', 'wakasek_kurikulum', 'admin', 'super_admin'])) {
+                } elseif ($user && $user->hasAnyRole(['guru', 'wali_kelas', 'wakasek_kurikulum', 'kurikulum', 'admin', 'super_admin', 'kepala_sekolah'])) {
                     if ($user->teacher) {
                         $myCourseClassIds = CourseClass::where('teacher_id', $user->teacher->id)->pluck('id');
                         $myAssignmentIds = LmsAssignment::whereIn('course_class_id', $myCourseClassIds)->pluck('id');
@@ -2348,5 +2432,199 @@ class DashboardController extends Controller
         }
 
         return $data;
+    }
+
+    /**
+     * Ringkasan fitur terbaru SIS-SMA1LE untuk seluruh peran tunggal maupun multi-peran:
+     * Tadarus Al-Qur'an, Jurnal Mengajar LMS GPS, Refleksi Siswa atas Guru, CBT, E-Voting, Konten Web, dan TU/Sarpras.
+     *
+     * @return array<string, mixed>
+     */
+    protected function getSisma1leFeatureSummary(?User $user = null, ?int $classId = null, ?Student $focusStudent = null): array
+    {
+        $user = $user ?? Auth::user();
+        $today = Carbon::today('Asia/Jakarta');
+        $todayDate = $today->toDateString();
+        $monthStart = $today->copy()->startOfMonth()->toDateString();
+
+        $tadarusTargetUserId = $focusStudent?->user_id ?? $user?->id;
+
+        $tadarus = [
+            'personal_today_ayahs' => 0,
+            'personal_month_ayahs' => 0,
+            'personal_month_sessions' => 0,
+            'personal_recent' => collect(),
+            'school_today_ayahs' => 0,
+            'school_today_sessions' => 0,
+            'school_month_ayahs' => 0,
+            'school_month_sessions' => 0,
+            'siswa_today_ayahs' => 0,
+            'siswa_month_ayahs' => 0,
+            'flagged_count' => 0,
+            'class_today_students' => 0,
+            'class_month_ayahs' => 0,
+            'group_counts' => [],
+        ];
+
+        if (Schema::hasTable('quran_tadarus_logs')) {
+            $validStatuses = QuranTadarusLog::countedStatuses();
+
+            $tadarus['school_today_sessions'] = QuranTadarusLog::whereDate('reading_date', $todayDate)
+                ->whereIn('verification_status', $validStatuses)
+                ->count();
+            $tadarus['school_today_ayahs'] = (int) QuranTadarusLog::whereDate('reading_date', $todayDate)
+                ->whereIn('verification_status', $validStatuses)
+                ->sum('total_ayahs');
+            $tadarus['school_month_sessions'] = QuranTadarusLog::whereDate('reading_date', '>=', $monthStart)
+                ->whereDate('reading_date', '<=', $todayDate)
+                ->whereIn('verification_status', $validStatuses)
+                ->count();
+            $tadarus['school_month_ayahs'] = (int) QuranTadarusLog::whereDate('reading_date', '>=', $monthStart)
+                ->whereDate('reading_date', '<=', $todayDate)
+                ->whereIn('verification_status', $validStatuses)
+                ->sum('total_ayahs');
+            $tadarus['siswa_today_ayahs'] = (int) QuranTadarusLog::where('participant_group', QuranTadarusLog::GROUP_SISWA)
+                ->whereDate('reading_date', $todayDate)
+                ->whereIn('verification_status', $validStatuses)
+                ->sum('total_ayahs');
+            $tadarus['siswa_month_ayahs'] = (int) QuranTadarusLog::where('participant_group', QuranTadarusLog::GROUP_SISWA)
+                ->whereDate('reading_date', '>=', $monthStart)
+                ->whereDate('reading_date', '<=', $todayDate)
+                ->whereIn('verification_status', $validStatuses)
+                ->sum('total_ayahs');
+            $tadarus['flagged_count'] = QuranTadarusLog::whereIn('verification_status', [
+                QuranTadarusLog::STATUS_FLAGGED,
+                QuranTadarusLog::STATUS_PENDING_MANUAL,
+            ])->count();
+
+            foreach (QuranTadarusLog::participantGroupLabels() as $groupKey => $groupLabel) {
+                $tadarus['group_counts'][] = [
+                    'key' => $groupKey,
+                    'label' => $groupLabel,
+                    'sessions' => QuranTadarusLog::where('participant_group', $groupKey)
+                        ->whereDate('reading_date', '>=', $monthStart)
+                        ->whereDate('reading_date', '<=', $todayDate)
+                        ->whereIn('verification_status', $validStatuses)
+                        ->count(),
+                    'ayahs' => (int) QuranTadarusLog::where('participant_group', $groupKey)
+                        ->whereDate('reading_date', '>=', $monthStart)
+                        ->whereDate('reading_date', '<=', $todayDate)
+                        ->whereIn('verification_status', $validStatuses)
+                        ->sum('total_ayahs'),
+                ];
+            }
+
+            if ($tadarusTargetUserId) {
+                $tadarus['personal_today_ayahs'] = (int) QuranTadarusLog::where('user_id', $tadarusTargetUserId)
+                    ->whereDate('reading_date', $todayDate)
+                    ->whereIn('verification_status', $validStatuses)
+                    ->sum('total_ayahs');
+                $tadarus['personal_month_ayahs'] = (int) QuranTadarusLog::where('user_id', $tadarusTargetUserId)
+                    ->whereDate('reading_date', '>=', $monthStart)
+                    ->whereDate('reading_date', '<=', $todayDate)
+                    ->whereIn('verification_status', $validStatuses)
+                    ->sum('total_ayahs');
+                $tadarus['personal_month_sessions'] = QuranTadarusLog::where('user_id', $tadarusTargetUserId)
+                    ->whereDate('reading_date', '>=', $monthStart)
+                    ->whereDate('reading_date', '<=', $todayDate)
+                    ->whereIn('verification_status', $validStatuses)
+                    ->count();
+                $tadarus['personal_recent'] = QuranTadarusLog::where('user_id', $tadarusTargetUserId)
+                    ->orderByDesc('reading_date')
+                    ->orderByDesc('id')
+                    ->take(5)
+                    ->get();
+            }
+
+            if ($classId) {
+                $tadarus['class_today_students'] = QuranTadarusLog::where('school_class_id', $classId)
+                    ->whereDate('reading_date', $todayDate)
+                    ->whereIn('verification_status', $validStatuses)
+                    ->distinct('user_id')
+                    ->count('user_id');
+                $tadarus['class_month_ayahs'] = (int) QuranTadarusLog::where('school_class_id', $classId)
+                    ->whereDate('reading_date', '>=', $monthStart)
+                    ->whereDate('reading_date', '<=', $todayDate)
+                    ->whereIn('verification_status', $validStatuses)
+                    ->sum('total_ayahs');
+            }
+        }
+
+        $hasJournalLat = Schema::hasTable('teaching_journals') && Schema::hasColumn('teaching_journals', 'latitude');
+        $reflectionsCount = 0;
+        $reflectionsAvg = 0.0;
+        $myReflectionsCount = 0;
+        $myReflectionsAvg = 0.0;
+        $mySubmittedReflections = 0;
+
+        if (Schema::hasTable('lms_course_teacher_reflections')) {
+            $allRefs = LmsCourseTeacherReflection::all(['clarity_rating', 'interaction_rating', 'mastery_rating', 'feedback_rating']);
+            $reflectionsCount = $allRefs->count();
+            if ($reflectionsCount > 0) {
+                $reflectionsAvg = round((float) $allRefs->avg(fn ($r) => $r->averageRating()), 1);
+            }
+            if ($user?->teacher) {
+                $myCourseIds = CourseClass::where('teacher_id', $user->teacher->id)->pluck('id');
+                $myRefs = LmsCourseTeacherReflection::whereIn('course_class_id', $myCourseIds)
+                    ->get(['clarity_rating', 'interaction_rating', 'mastery_rating', 'feedback_rating']);
+                $myReflectionsCount = $myRefs->count();
+                if ($myReflectionsCount > 0) {
+                    $myReflectionsAvg = round((float) $myRefs->avg(fn ($r) => $r->averageRating()), 1);
+                }
+            }
+            if ($user?->student) {
+                $mySubmittedReflections = LmsCourseTeacherReflection::where('student_id', $user->student->id)->count();
+            }
+        }
+
+        $lms = [
+            'journals_today' => Schema::hasTable('teaching_journals') ? TeachingJournal::whereDate('date', $todayDate)->count() : 0,
+            'journals_month' => Schema::hasTable('teaching_journals')
+                ? TeachingJournal::whereDate('date', '>=', $monthStart)->whereDate('date', '<=', $todayDate)->count()
+                : 0,
+            'journals_verified' => Schema::hasTable('teaching_journals')
+                ? TeachingJournal::whereDate('date', '>=', $monthStart)->whereDate('date', '<=', $todayDate)->where('is_verified_by_kurikulum', true)->count()
+                : 0,
+            'journals_gps' => $hasJournalLat ? TeachingJournal::whereDate('date', '>=', $monthStart)->whereNotNull('latitude')->count() : 0,
+            'my_journals_month' => ($user?->teacher && Schema::hasTable('teaching_journals'))
+                ? TeachingJournal::where('teacher_id', $user->teacher->id)->whereDate('date', '>=', $monthStart)->whereDate('date', '<=', $todayDate)->count()
+                : 0,
+            'reflections_count' => $reflectionsCount,
+            'reflections_avg' => $reflectionsAvg,
+            'my_reflections_count' => $myReflectionsCount,
+            'my_reflections_avg' => $myReflectionsAvg,
+            'my_submitted_reflections' => $mySubmittedReflections,
+            'cbt_total' => Schema::hasTable('cbt_exams') ? CbtExam::count() : 0,
+            'cbt_active' => Schema::hasTable('cbt_exams') ? CbtExam::whereIn('status', ['published', 'active'])->count() : 0,
+            'rapor_scores_count' => Schema::hasTable('kurnas_course_scores') ? KurnasCourseScore::count() : 0,
+        ];
+
+        $websiteTabs = $user ? $user->allowedWebsiteContentTabs() : [];
+        $websiteScopeLabel = match (true) {
+            count($websiteTabs) >= 9 => 'Kendali Penuh (9 Fitur)',
+            in_array('agendas', $websiteTabs, true) => 'Berita & Agenda',
+            in_array('news', $websiteTabs, true) => 'Berita Sekolah',
+            default => 'Tidak Ada Akses',
+        };
+
+        $modules = [
+            'active_elections' => Schema::hasTable('elections') ? Election::where('status', Election::STATUS_ACTIVE)->count() : 0,
+            'total_elections' => Schema::hasTable('elections') ? Election::count() : 0,
+            'scholarships_total' => Schema::hasTable('student_scholarships') ? StudentScholarship::count() : 0,
+            'guests_today' => Schema::hasTable('guests') ? Guest::whereDate('created_at', $todayDate)->count() : 0,
+            'guests_month' => Schema::hasTable('guests') ? Guest::whereDate('created_at', '>=', $monthStart)->count() : 0,
+            'pending_complaints' => class_exists(Complaint::class) ? Complaint::countPendingSafe() : 0,
+            'assets_total' => Schema::hasTable('assets') ? Asset::count() : 0,
+            'assets_good' => Schema::hasTable('assets') ? Asset::where('condition', 'Baik')->count() : 0,
+            'incoming_month' => Schema::hasTable('incoming_letters') ? IncomingLetter::whereDate('received_date', '>=', $monthStart)->count() : 0,
+            'dispositions_pending' => Schema::hasTable('dispositions') ? Disposition::whereNull('completed_at')->count() : 0,
+            'leaves_pending' => Schema::hasTable('employee_leaves') ? EmployeeLeave::where('status', 'pending')->count() : 0,
+            'budgets_approved' => Schema::hasTable('budgets') ? Budget::where('is_approved', true)->count() : 0,
+            'cash_verified' => Schema::hasTable('cash_transactions') ? CashTransaction::where('is_verified', true)->count() : 0,
+            'website_tabs' => $websiteTabs,
+            'website_scope_label' => $websiteScopeLabel,
+        ];
+
+        return compact('tadarus', 'lms', 'modules');
     }
 }

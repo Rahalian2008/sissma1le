@@ -154,33 +154,33 @@
                                 <option value="admin" {{ $quickSwitchCurrent === 'admin' ? 'selected' : '' }}>Admin</option>
                                 <option value="kepala_sekolah" {{ $quickSwitchCurrent === 'kepala_sekolah' ? 'selected' : '' }}>Kepala Sekolah</option>
                                 <option value="pengawas_pembina" {{ $quickSwitchCurrent === 'pengawas_pembina' ? 'selected' : '' }}>Pengawas Pembina (Supervisi)</option>
-                                <option value="wakasek_kurikulum" {{ Auth::user()->role === 'wakasek_kurikulum' ? 'selected' : '' }}>Wakasek Kurikulum</option>
-                                <option value="wakasek_kesiswaan" {{ Auth::user()->role === 'wakasek_kesiswaan' ? 'selected' : '' }}>Wakasek Kesiswaan</option>
-                                <option value="wakasek_humas" {{ Auth::user()->role === 'wakasek_humas' ? 'selected' : '' }}>Wakasek Humas</option>
-                                <option value="wakasek_sarpras" {{ Auth::user()->role === 'wakasek_sarpras' ? 'selected' : '' }}>Wakasek Sarpras</option>
-                                <option value="kepala_laboratorium" {{ Auth::user()->role === 'kepala_laboratorium' ? 'selected' : '' }}>Kepala Laboratorium</option>
-                                <option value="kepala_perpustakaan" {{ Auth::user()->role === 'kepala_perpustakaan' ? 'selected' : '' }}>Kepala Perpustakaan</option>
-                                <option value="pengelola_perpustakaan" {{ Auth::user()->role === 'pengelola_perpustakaan' ? 'selected' : '' }}>Pengelola Perpustakaan</option>
-                                <option value="koordinator_bk" {{ Auth::user()->role === 'koordinator_bk' ? 'selected' : '' }}>Koordinator BP/BK</option>
-                                <option value="koordinator_keagamaan" {{ Auth::user()->role === 'koordinator_keagamaan' ? 'selected' : '' }}>Koordinator Keagamaan</option>
-                                <option value="wali_kelas" {{ Auth::user()->role === 'wali_kelas' ? 'selected' : '' }}>Wali Kelas</option>
-                                <option value="bk" {{ Auth::user()->role === 'bk' ? 'selected' : '' }}>Guru BK</option>
-                                <option value="guru_piket" {{ Auth::user()->role === 'guru_piket' ? 'selected' : '' }}>Guru Piket</option>
-                                <option value="pembina_ekstra" {{ Auth::user()->role === 'pembina_ekstra' ? 'selected' : '' }}>Pembina Ekstrakurikuler</option>
-                                <option value="kepala_administrasi" {{ Auth::user()->role === 'kepala_administrasi' ? 'selected' : '' }}>Kepala Urusan Tata Usaha</option>
-                                <option value="bendahara_bosp" {{ Auth::user()->role === 'bendahara_bosp' ? 'selected' : '' }}>Bendahara BOSP</option>
-                                <option value="bendahara_bopd" {{ Auth::user()->role === 'bendahara_bopd' ? 'selected' : '' }}>Bendahara BOPD</option>
-                                <option value="bendahara_gaji" {{ Auth::user()->role === 'bendahara_gaji' ? 'selected' : '' }}>Bendahara Gaji</option>
-                                <option value="operator_dapodik" {{ Auth::user()->role === 'operator_dapodik' ? 'selected' : '' }}>Operator Dapodik</option>
-                                <option value="ta_kesiswaan" {{ Auth::user()->role === 'ta_kesiswaan' ? 'selected' : '' }}>Adm. Urusan Kesiswaan</option>
-                                <option value="ta_kepegawaian" {{ Auth::user()->role === 'ta_kepegawaian' ? 'selected' : '' }}>Adm. Urusan Kepegawaian</option>
-                                <option value="ta_sarpras" {{ Auth::user()->role === 'ta_sarpras' ? 'selected' : '' }}>Adm. Urusan Sarpras</option>
-                                <option value="ta_persuratan" {{ Auth::user()->role === 'ta_persuratan' ? 'selected' : '' }}>Adm. Urusan Persuratan</option>
-                                <option value="tu_piket" {{ Auth::user()->role === 'tu_piket' ? 'selected' : '' }}>Petugas TU Piket</option>
-                                <option value="guru" {{ Auth::user()->role === 'guru' ? 'selected' : '' }}>Guru Mata Pelajaran</option>
-                                <option value="staff" {{ Auth::user()->role === 'staff' ? 'selected' : '' }}>Tenaga Kependidikan (Staf TU)</option>
-                                <option value="siswa" {{ Auth::user()->role === 'siswa' ? 'selected' : '' }}>Siswa</option>
-                                <option value="orang_tua" {{ Auth::user()->role === 'orang_tua' ? 'selected' : '' }}>Orang Tua</option>
+                                <option value="wakasek_kurikulum" {{ $quickSwitchCurrent === 'wakasek_kurikulum' ? 'selected' : '' }}>Wakasek Kurikulum</option>
+                                <option value="wakasek_kesiswaan" {{ $quickSwitchCurrent === 'wakasek_kesiswaan' ? 'selected' : '' }}>Wakasek Kesiswaan</option>
+                                <option value="wakasek_humas" {{ $quickSwitchCurrent === 'wakasek_humas' ? 'selected' : '' }}>Wakasek Humas</option>
+                                <option value="wakasek_sarpras" {{ $quickSwitchCurrent === 'wakasek_sarpras' ? 'selected' : '' }}>Wakasek Sarpras</option>
+                                <option value="kepala_laboratorium" {{ $quickSwitchCurrent === 'kepala_laboratorium' ? 'selected' : '' }}>Kepala Laboratorium</option>
+                                <option value="kepala_perpustakaan" {{ $quickSwitchCurrent === 'kepala_perpustakaan' ? 'selected' : '' }}>Kepala Perpustakaan</option>
+                                <option value="pengelola_perpustakaan" {{ $quickSwitchCurrent === 'pengelola_perpustakaan' ? 'selected' : '' }}>Pengelola Perpustakaan</option>
+                                <option value="koordinator_bk" {{ $quickSwitchCurrent === 'koordinator_bk' ? 'selected' : '' }}>Koordinator BP/BK</option>
+                                <option value="koordinator_keagamaan" {{ $quickSwitchCurrent === 'koordinator_keagamaan' ? 'selected' : '' }}>Koordinator Keagamaan</option>
+                                <option value="wali_kelas" {{ $quickSwitchCurrent === 'wali_kelas' ? 'selected' : '' }}>Wali Kelas</option>
+                                <option value="bk" {{ $quickSwitchCurrent === 'bk' ? 'selected' : '' }}>Guru BK</option>
+                                <option value="guru_piket" {{ $quickSwitchCurrent === 'guru_piket' ? 'selected' : '' }}>Guru Piket</option>
+                                <option value="pembina_ekstra" {{ $quickSwitchCurrent === 'pembina_ekstra' ? 'selected' : '' }}>Pembina Ekstrakurikuler</option>
+                                <option value="kepala_administrasi" {{ $quickSwitchCurrent === 'kepala_administrasi' ? 'selected' : '' }}>Kepala Urusan Tata Usaha</option>
+                                <option value="bendahara_bosp" {{ $quickSwitchCurrent === 'bendahara_bosp' ? 'selected' : '' }}>Bendahara BOSP</option>
+                                <option value="bendahara_bopd" {{ $quickSwitchCurrent === 'bendahara_bopd' ? 'selected' : '' }}>Bendahara BOPD</option>
+                                <option value="bendahara_gaji" {{ $quickSwitchCurrent === 'bendahara_gaji' ? 'selected' : '' }}>Bendahara Gaji</option>
+                                <option value="operator_dapodik" {{ $quickSwitchCurrent === 'operator_dapodik' ? 'selected' : '' }}>Operator Dapodik</option>
+                                <option value="ta_kesiswaan" {{ $quickSwitchCurrent === 'ta_kesiswaan' ? 'selected' : '' }}>Adm. Urusan Kesiswaan</option>
+                                <option value="ta_kepegawaian" {{ $quickSwitchCurrent === 'ta_kepegawaian' ? 'selected' : '' }}>Adm. Urusan Kepegawaian</option>
+                                <option value="ta_sarpras" {{ $quickSwitchCurrent === 'ta_sarpras' ? 'selected' : '' }}>Adm. Urusan Sarpras</option>
+                                <option value="ta_persuratan" {{ $quickSwitchCurrent === 'ta_persuratan' ? 'selected' : '' }}>Adm. Urusan Persuratan</option>
+                                <option value="tu_piket" {{ $quickSwitchCurrent === 'tu_piket' ? 'selected' : '' }}>Petugas TU Piket</option>
+                                <option value="guru" {{ $quickSwitchCurrent === 'guru' ? 'selected' : '' }}>Guru Mata Pelajaran</option>
+                                <option value="staff" {{ $quickSwitchCurrent === 'staff' ? 'selected' : '' }}>Tenaga Kependidikan (Staf TU)</option>
+                                <option value="siswa" {{ $quickSwitchCurrent === 'siswa' ? 'selected' : '' }}>Siswa</option>
+                                <option value="orang_tua" {{ $quickSwitchCurrent === 'orang_tua' ? 'selected' : '' }}>Orang Tua</option>
                             </select>
                         </form>
                     @elseif($currUser && count($activeRoles) > 1)
@@ -503,12 +503,20 @@
 
                         <!-- LMS Pembelajaran -->
                         @if($canNav('lms'))
-                        <a href="{{ route('lms.index') }}" data-tooltip="LMS Pembelajaran" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('lms.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                        <a href="{{ route('lms.index') }}" data-tooltip="LMS Pembelajaran" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ (request()->routeIs('lms.*') && ! request()->routeIs('lms.journals.*')) ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
                             <svg class="w-4 h-4 shrink-0 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
                             </svg>
                             <span class="sidebar-label">LMS Pembelajaran</span>
                         </a>
+                        @if(! $isStudentUser)
+                        <a href="{{ route('lms.journals.index') }}" data-tooltip="Jurnal Mengajar LMS" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('lms.journals.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <svg class="w-4 h-4 shrink-0 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                            <span class="sidebar-label">Jurnal Mengajar LMS</span>
+                        </a>
+                        @endif
                         @endif
 
                         <!-- Rapor Kurnas -->
@@ -845,33 +853,33 @@
                                     <option value="admin" {{ $topQuickCurrent === 'admin' ? 'selected' : '' }}>Admin</option>
                                     <option value="kepala_sekolah" {{ $topQuickCurrent === 'kepala_sekolah' ? 'selected' : '' }}>Kepala Sekolah</option>
                                     <option value="pengawas_pembina" {{ $topQuickCurrent === 'pengawas_pembina' ? 'selected' : '' }}>Pengawas Pembina</option>
-                                    <option value="wakasek_kurikulum" {{ $topUser->role === 'wakasek_kurikulum' ? 'selected' : '' }}>Wakasek Kurikulum</option>
-                                    <option value="wakasek_kesiswaan" {{ $topUser->role === 'wakasek_kesiswaan' ? 'selected' : '' }}>Wakasek Kesiswaan</option>
-                                    <option value="wakasek_humas" {{ $topUser->role === 'wakasek_humas' ? 'selected' : '' }}>Wakasek Humas</option>
-                                    <option value="wakasek_sarpras" {{ $topUser->role === 'wakasek_sarpras' ? 'selected' : '' }}>Wakasek Sarpras</option>
-                                    <option value="kepala_laboratorium" {{ $topUser->role === 'kepala_laboratorium' ? 'selected' : '' }}>Kepala Laboratorium</option>
-                                    <option value="kepala_perpustakaan" {{ $topUser->role === 'kepala_perpustakaan' ? 'selected' : '' }}>Kepala Perpustakaan</option>
-                                    <option value="pengelola_perpustakaan" {{ $topUser->role === 'pengelola_perpustakaan' ? 'selected' : '' }}>Pengelola Perpustakaan</option>
-                                    <option value="koordinator_bk" {{ $topUser->role === 'koordinator_bk' ? 'selected' : '' }}>Koordinator BP/BK</option>
-                                    <option value="koordinator_keagamaan" {{ $topUser->role === 'koordinator_keagamaan' ? 'selected' : '' }}>Koord. Keagamaan</option>
-                                    <option value="wali_kelas" {{ $topUser->role === 'wali_kelas' ? 'selected' : '' }}>Wali Kelas</option>
-                                    <option value="bk" {{ $topUser->role === 'bk' ? 'selected' : '' }}>Guru BK</option>
-                                    <option value="guru_piket" {{ $topUser->role === 'guru_piket' ? 'selected' : '' }}>Guru Piket</option>
-                                    <option value="pembina_ekstra" {{ $topUser->role === 'pembina_ekstra' ? 'selected' : '' }}>Pembina Ekstra</option>
-                                    <option value="kepala_administrasi" {{ $topUser->role === 'kepala_administrasi' ? 'selected' : '' }}>Kepala TU</option>
-                                    <option value="bendahara_bosp" {{ $topUser->role === 'bendahara_bosp' ? 'selected' : '' }}>Bendahara BOSP</option>
-                                    <option value="bendahara_bopd" {{ $topUser->role === 'bendahara_bopd' ? 'selected' : '' }}>Bendahara BOPD</option>
-                                    <option value="bendahara_gaji" {{ $topUser->role === 'bendahara_gaji' ? 'selected' : '' }}>Bendahara Gaji</option>
-                                    <option value="operator_dapodik" {{ $topUser->role === 'operator_dapodik' ? 'selected' : '' }}>Operator Dapodik</option>
-                                    <option value="ta_kesiswaan" {{ $topUser->role === 'ta_kesiswaan' ? 'selected' : '' }}>Adm. Kesiswaan</option>
-                                    <option value="ta_kepegawaian" {{ $topUser->role === 'ta_kepegawaian' ? 'selected' : '' }}>Adm. Kepegawaian</option>
-                                    <option value="ta_sarpras" {{ $topUser->role === 'ta_sarpras' ? 'selected' : '' }}>Adm. Sarpras</option>
-                                    <option value="ta_persuratan" {{ $topUser->role === 'ta_persuratan' ? 'selected' : '' }}>Adm. Persuratan</option>
-                                    <option value="tu_piket" {{ $topUser->role === 'tu_piket' ? 'selected' : '' }}>TU Piket</option>
-                                    <option value="guru" {{ $topUser->role === 'guru' ? 'selected' : '' }}>Guru Mapel</option>
-                                    <option value="staff" {{ $topUser->role === 'staff' ? 'selected' : '' }}>Staf TU</option>
-                                    <option value="siswa" {{ $topUser->role === 'siswa' ? 'selected' : '' }}>Siswa</option>
-                                    <option value="orang_tua" {{ $topUser->role === 'orang_tua' ? 'selected' : '' }}>Orang Tua</option>
+                                    <option value="wakasek_kurikulum" {{ $topQuickCurrent === 'wakasek_kurikulum' ? 'selected' : '' }}>Wakasek Kurikulum</option>
+                                    <option value="wakasek_kesiswaan" {{ $topQuickCurrent === 'wakasek_kesiswaan' ? 'selected' : '' }}>Wakasek Kesiswaan</option>
+                                    <option value="wakasek_humas" {{ $topQuickCurrent === 'wakasek_humas' ? 'selected' : '' }}>Wakasek Humas</option>
+                                    <option value="wakasek_sarpras" {{ $topQuickCurrent === 'wakasek_sarpras' ? 'selected' : '' }}>Wakasek Sarpras</option>
+                                    <option value="kepala_laboratorium" {{ $topQuickCurrent === 'kepala_laboratorium' ? 'selected' : '' }}>Kepala Laboratorium</option>
+                                    <option value="kepala_perpustakaan" {{ $topQuickCurrent === 'kepala_perpustakaan' ? 'selected' : '' }}>Kepala Perpustakaan</option>
+                                    <option value="pengelola_perpustakaan" {{ $topQuickCurrent === 'pengelola_perpustakaan' ? 'selected' : '' }}>Pengelola Perpustakaan</option>
+                                    <option value="koordinator_bk" {{ $topQuickCurrent === 'koordinator_bk' ? 'selected' : '' }}>Koordinator BP/BK</option>
+                                    <option value="koordinator_keagamaan" {{ $topQuickCurrent === 'koordinator_keagamaan' ? 'selected' : '' }}>Koord. Keagamaan</option>
+                                    <option value="wali_kelas" {{ $topQuickCurrent === 'wali_kelas' ? 'selected' : '' }}>Wali Kelas</option>
+                                    <option value="bk" {{ $topQuickCurrent === 'bk' ? 'selected' : '' }}>Guru BK</option>
+                                    <option value="guru_piket" {{ $topQuickCurrent === 'guru_piket' ? 'selected' : '' }}>Guru Piket</option>
+                                    <option value="pembina_ekstra" {{ $topQuickCurrent === 'pembina_ekstra' ? 'selected' : '' }}>Pembina Ekstra</option>
+                                    <option value="kepala_administrasi" {{ $topQuickCurrent === 'kepala_administrasi' ? 'selected' : '' }}>Kepala TU</option>
+                                    <option value="bendahara_bosp" {{ $topQuickCurrent === 'bendahara_bosp' ? 'selected' : '' }}>Bendahara BOSP</option>
+                                    <option value="bendahara_bopd" {{ $topQuickCurrent === 'bendahara_bopd' ? 'selected' : '' }}>Bendahara BOPD</option>
+                                    <option value="bendahara_gaji" {{ $topQuickCurrent === 'bendahara_gaji' ? 'selected' : '' }}>Bendahara Gaji</option>
+                                    <option value="operator_dapodik" {{ $topQuickCurrent === 'operator_dapodik' ? 'selected' : '' }}>Operator Dapodik</option>
+                                    <option value="ta_kesiswaan" {{ $topQuickCurrent === 'ta_kesiswaan' ? 'selected' : '' }}>Adm. Kesiswaan</option>
+                                    <option value="ta_kepegawaian" {{ $topQuickCurrent === 'ta_kepegawaian' ? 'selected' : '' }}>Adm. Kepegawaian</option>
+                                    <option value="ta_sarpras" {{ $topQuickCurrent === 'ta_sarpras' ? 'selected' : '' }}>Adm. Sarpras</option>
+                                    <option value="ta_persuratan" {{ $topQuickCurrent === 'ta_persuratan' ? 'selected' : '' }}>Adm. Persuratan</option>
+                                    <option value="tu_piket" {{ $topQuickCurrent === 'tu_piket' ? 'selected' : '' }}>TU Piket</option>
+                                    <option value="guru" {{ $topQuickCurrent === 'guru' ? 'selected' : '' }}>Guru Mapel</option>
+                                    <option value="staff" {{ $topQuickCurrent === 'staff' ? 'selected' : '' }}>Staf TU</option>
+                                    <option value="siswa" {{ $topQuickCurrent === 'siswa' ? 'selected' : '' }}>Siswa</option>
+                                    <option value="orang_tua" {{ $topQuickCurrent === 'orang_tua' ? 'selected' : '' }}>Orang Tua</option>
                                 </select>
                             </form>
                         </div>
@@ -1150,33 +1158,33 @@
                         <option value="admin" {{ $mobileQuickCurrent === 'admin' ? 'selected' : '' }}>Admin</option>
                         <option value="kepala_sekolah" {{ $mobileQuickCurrent === 'kepala_sekolah' ? 'selected' : '' }}>Kepala Sekolah</option>
                         <option value="pengawas_pembina" {{ $mobileQuickCurrent === 'pengawas_pembina' ? 'selected' : '' }}>Pengawas Pembina (Supervisi)</option>
-                        <option value="wakasek_kurikulum" {{ Auth::user()->role === 'wakasek_kurikulum' ? 'selected' : '' }}>Wakasek Kurikulum</option>
-                        <option value="wakasek_kesiswaan" {{ Auth::user()->role === 'wakasek_kesiswaan' ? 'selected' : '' }}>Wakasek Kesiswaan</option>
-                        <option value="wakasek_humas" {{ Auth::user()->role === 'wakasek_humas' ? 'selected' : '' }}>Wakasek Humas</option>
-                        <option value="wakasek_sarpras" {{ Auth::user()->role === 'wakasek_sarpras' ? 'selected' : '' }}>Wakasek Sarpras</option>
-                        <option value="kepala_laboratorium" {{ Auth::user()->role === 'kepala_laboratorium' ? 'selected' : '' }}>Kepala Laboratorium</option>
-                        <option value="kepala_perpustakaan" {{ Auth::user()->role === 'kepala_perpustakaan' ? 'selected' : '' }}>Kepala Perpustakaan</option>
-                        <option value="pengelola_perpustakaan" {{ Auth::user()->role === 'pengelola_perpustakaan' ? 'selected' : '' }}>Pengelola Perpustakaan</option>
-                        <option value="koordinator_bk" {{ Auth::user()->role === 'koordinator_bk' ? 'selected' : '' }}>Koordinator BP/BK</option>
-                        <option value="koordinator_keagamaan" {{ Auth::user()->role === 'koordinator_keagamaan' ? 'selected' : '' }}>Koordinator Keagamaan</option>
-                        <option value="wali_kelas" {{ Auth::user()->role === 'wali_kelas' ? 'selected' : '' }}>Wali Kelas</option>
-                        <option value="bk" {{ Auth::user()->role === 'bk' ? 'selected' : '' }}>Guru BK</option>
-                        <option value="guru_piket" {{ Auth::user()->role === 'guru_piket' ? 'selected' : '' }}>Guru Piket</option>
-                        <option value="pembina_ekstra" {{ Auth::user()->role === 'pembina_ekstra' ? 'selected' : '' }}>Pembina Ekstrakurikuler</option>
-                        <option value="kepala_administrasi" {{ Auth::user()->role === 'kepala_administrasi' ? 'selected' : '' }}>Kepala Urusan Tata Usaha</option>
-                        <option value="bendahara_bosp" {{ Auth::user()->role === 'bendahara_bosp' ? 'selected' : '' }}>Bendahara BOSP</option>
-                        <option value="bendahara_bopd" {{ Auth::user()->role === 'bendahara_bopd' ? 'selected' : '' }}>Bendahara BOPD</option>
-                        <option value="bendahara_gaji" {{ Auth::user()->role === 'bendahara_gaji' ? 'selected' : '' }}>Bendahara Gaji</option>
-                        <option value="operator_dapodik" {{ Auth::user()->role === 'operator_dapodik' ? 'selected' : '' }}>Operator Dapodik</option>
-                        <option value="ta_kesiswaan" {{ Auth::user()->role === 'ta_kesiswaan' ? 'selected' : '' }}>Adm. Urusan Kesiswaan</option>
-                        <option value="ta_kepegawaian" {{ Auth::user()->role === 'ta_kepegawaian' ? 'selected' : '' }}>Adm. Urusan Kepegawaian</option>
-                        <option value="ta_sarpras" {{ Auth::user()->role === 'ta_sarpras' ? 'selected' : '' }}>Adm. Urusan Sarpras</option>
-                        <option value="ta_persuratan" {{ Auth::user()->role === 'ta_persuratan' ? 'selected' : '' }}>Adm. Urusan Persuratan</option>
-                        <option value="tu_piket" {{ Auth::user()->role === 'tu_piket' ? 'selected' : '' }}>Petugas TU Piket</option>
-                        <option value="guru" {{ Auth::user()->role === 'guru' ? 'selected' : '' }}>Guru Mata Pelajaran</option>
-                        <option value="staff" {{ Auth::user()->role === 'staff' ? 'selected' : '' }}>Tenaga Kependidikan (Staf TU)</option>
-                        <option value="siswa" {{ Auth::user()->role === 'siswa' ? 'selected' : '' }}>Siswa</option>
-                        <option value="orang_tua" {{ Auth::user()->role === 'orang_tua' ? 'selected' : '' }}>Orang Tua</option>
+                        <option value="wakasek_kurikulum" {{ $mobileQuickCurrent === 'wakasek_kurikulum' ? 'selected' : '' }}>Wakasek Kurikulum</option>
+                        <option value="wakasek_kesiswaan" {{ $mobileQuickCurrent === 'wakasek_kesiswaan' ? 'selected' : '' }}>Wakasek Kesiswaan</option>
+                        <option value="wakasek_humas" {{ $mobileQuickCurrent === 'wakasek_humas' ? 'selected' : '' }}>Wakasek Humas</option>
+                        <option value="wakasek_sarpras" {{ $mobileQuickCurrent === 'wakasek_sarpras' ? 'selected' : '' }}>Wakasek Sarpras</option>
+                        <option value="kepala_laboratorium" {{ $mobileQuickCurrent === 'kepala_laboratorium' ? 'selected' : '' }}>Kepala Laboratorium</option>
+                        <option value="kepala_perpustakaan" {{ $mobileQuickCurrent === 'kepala_perpustakaan' ? 'selected' : '' }}>Kepala Perpustakaan</option>
+                        <option value="pengelola_perpustakaan" {{ $mobileQuickCurrent === 'pengelola_perpustakaan' ? 'selected' : '' }}>Pengelola Perpustakaan</option>
+                        <option value="koordinator_bk" {{ $mobileQuickCurrent === 'koordinator_bk' ? 'selected' : '' }}>Koordinator BP/BK</option>
+                        <option value="koordinator_keagamaan" {{ $mobileQuickCurrent === 'koordinator_keagamaan' ? 'selected' : '' }}>Koordinator Keagamaan</option>
+                        <option value="wali_kelas" {{ $mobileQuickCurrent === 'wali_kelas' ? 'selected' : '' }}>Wali Kelas</option>
+                        <option value="bk" {{ $mobileQuickCurrent === 'bk' ? 'selected' : '' }}>Guru BK</option>
+                        <option value="guru_piket" {{ $mobileQuickCurrent === 'guru_piket' ? 'selected' : '' }}>Guru Piket</option>
+                        <option value="pembina_ekstra" {{ $mobileQuickCurrent === 'pembina_ekstra' ? 'selected' : '' }}>Pembina Ekstrakurikuler</option>
+                        <option value="kepala_administrasi" {{ $mobileQuickCurrent === 'kepala_administrasi' ? 'selected' : '' }}>Kepala Urusan Tata Usaha</option>
+                        <option value="bendahara_bosp" {{ $mobileQuickCurrent === 'bendahara_bosp' ? 'selected' : '' }}>Bendahara BOSP</option>
+                        <option value="bendahara_bopd" {{ $mobileQuickCurrent === 'bendahara_bopd' ? 'selected' : '' }}>Bendahara BOPD</option>
+                        <option value="bendahara_gaji" {{ $mobileQuickCurrent === 'bendahara_gaji' ? 'selected' : '' }}>Bendahara Gaji</option>
+                        <option value="operator_dapodik" {{ $mobileQuickCurrent === 'operator_dapodik' ? 'selected' : '' }}>Operator Dapodik</option>
+                        <option value="ta_kesiswaan" {{ $mobileQuickCurrent === 'ta_kesiswaan' ? 'selected' : '' }}>Adm. Urusan Kesiswaan</option>
+                        <option value="ta_kepegawaian" {{ $mobileQuickCurrent === 'ta_kepegawaian' ? 'selected' : '' }}>Adm. Urusan Kepegawaian</option>
+                        <option value="ta_sarpras" {{ $mobileQuickCurrent === 'ta_sarpras' ? 'selected' : '' }}>Adm. Urusan Sarpras</option>
+                        <option value="ta_persuratan" {{ $mobileQuickCurrent === 'ta_persuratan' ? 'selected' : '' }}>Adm. Urusan Persuratan</option>
+                        <option value="tu_piket" {{ $mobileQuickCurrent === 'tu_piket' ? 'selected' : '' }}>Petugas TU Piket</option>
+                        <option value="guru" {{ $mobileQuickCurrent === 'guru' ? 'selected' : '' }}>Guru Mata Pelajaran</option>
+                        <option value="staff" {{ $mobileQuickCurrent === 'staff' ? 'selected' : '' }}>Tenaga Kependidikan (Staf TU)</option>
+                        <option value="siswa" {{ $mobileQuickCurrent === 'siswa' ? 'selected' : '' }}>Siswa</option>
+                        <option value="orang_tua" {{ $mobileQuickCurrent === 'orang_tua' ? 'selected' : '' }}>Orang Tua</option>
                     </select>
                 </form>
             @elseif(count($activeRoles) > 1)
@@ -1439,12 +1447,20 @@
 
                         @if($canNav('lms'))
                         <!-- LMS Pembelajaran -->
-                        <a href="{{ route('lms.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('lms.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                        <a href="{{ route('lms.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ (request()->routeIs('lms.*') && ! request()->routeIs('lms.journals.*')) ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
                             <svg class="w-4 h-4 shrink-0 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
                             </svg>
                             <span>LMS Pembelajaran</span>
                         </a>
+                        @if(! $isStudentUser)
+                        <a href="{{ route('lms.journals.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('lms.journals.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <svg class="w-4 h-4 shrink-0 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                            <span>Jurnal Mengajar LMS</span>
+                        </a>
+                        @endif
                         @endif
 
                         @if($canNav('rapor_kurnas'))

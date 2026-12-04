@@ -17,8 +17,63 @@
         </div>
         <h1 class="text-xl sm:text-3xl font-black text-white mt-2">Wakasek Bid. Humas</h1>
         <p class="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-            Pusat komunikasi eksternal sekolah: monitoring komunikasi orang tua, publikasi capaian prestasi siswa (R1-R10), serta penguatan citra positif SMAN 1 Lengkong.
+            Pusat komunikasi eksternal sekolah: kelola konten website (berita &amp; agenda), buku tamu SIKATAS, kanal pengaduan publik, portal orang tua, dan publikasi prestasi siswa.
         </p>
+    </div>
+
+    <!-- Menu Cepat Wakasek Humas -->
+    @include('dashboards.partials.staff_quick_actions')
+
+    <!-- Layanan Publik & Publikasi Terbaru Humas -->
+    @php
+        $hmMod = $featureSummary['modules'] ?? [];
+        $hmTadarus = $featureSummary['tadarus'] ?? [];
+    @endphp
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-sky-200/80 dark:border-sky-800/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <span class="text-[10px] font-black uppercase text-sky-600 dark:text-sky-400">Kelola Konten Website</span>
+                <div class="text-base font-extrabold text-slate-900 dark:text-white mt-1">{{ $hmMod['website_scope_label'] ?? 'Berita & Agenda' }}</div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Terbitkan berita sekolah, warta prestasi &amp; agenda resmi ke web</p>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <a href="{{ route('master.website_content') }}" class="font-bold text-sky-600 dark:text-sky-400 hover:underline">Kelola Konten →</a>
+                <a href="{{ route('website.home') }}" target="_blank" class="font-semibold text-slate-500 hover:underline">Lihat Web</a>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-pink-200/80 dark:border-pink-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <span class="text-[10px] font-black uppercase text-pink-600 dark:text-pink-400">Buku Tamu SIKATAS</span>
+                <div class="text-2xl font-black text-pink-600 dark:text-pink-400 mt-1 tabular-num">{{ $hmMod['guests_today'] ?? 0 }} <span class="text-xs font-semibold text-slate-400">tamu hari ini</span></div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Total bulan ini: {{ $hmMod['guests_month'] ?? 0 }} kunjungan kedinasan &amp; wali</p>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <a href="{{ route('guests.index') }}" class="font-bold text-pink-600 dark:text-pink-400 hover:underline">Daftar Tamu →</a>
+                <a href="{{ route('guests.kiosk') }}" target="_blank" class="font-semibold text-slate-500 hover:underline">Kios Tamu</a>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-rose-200/80 dark:border-rose-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <span class="text-[10px] font-black uppercase text-rose-600 dark:text-rose-400">Kanal Pengaduan Publik</span>
+                <div class="text-2xl font-black text-rose-600 dark:text-rose-400 mt-1 tabular-num">{{ $hmMod['pending_complaints'] ?? 0 }} <span class="text-xs font-semibold text-slate-400">menunggu</span></div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Disposisi aspirasi &amp; pengaduan orang tua/masyarakat</p>
+            </div>
+            <a href="{{ route('complaints.admin.index') }}" class="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline pt-2 border-t border-slate-100 dark:border-slate-800">Tindak Lanjut Aduan →</a>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <span class="text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400">Portal Ortu &amp; Tadarus</span>
+                <div class="text-lg font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-num">{{ number_format($hmTadarus['school_month_ayahs'] ?? 0) }} <span class="text-xs font-semibold text-slate-400">ayat bln ini</span></div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Portal Orang Tua tanpa login kini dilengkapi laporan Tadarus anak</p>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <a href="{{ route('parent.portal') }}" target="_blank" class="font-bold text-emerald-600 dark:text-emerald-400 hover:underline">Portal Ortu →</a>
+                <a href="{{ route('quran.tadarus.ranking') }}" class="font-semibold text-slate-500 hover:underline">Ranking</a>
+            </div>
+        </div>
     </div>
 
     <!-- Key Metrics Grid -->
@@ -174,5 +229,8 @@
             @endforelse
         </div>
     </div>
+
+    <!-- Agenda & Kegiatan Sekolah Terupdate -->
+    @include('dashboards.partials.school_agendas_summary')
 </div>
 @endsection

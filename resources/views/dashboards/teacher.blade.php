@@ -15,6 +15,71 @@
 
     <!-- Menu Cepat Guru & Pembina -->
     @include('dashboards.partials.staff_quick_actions')
+
+    <!-- Ruang Kerja Digital Guru Terbaru SIS-SMA1LE -->
+    @php
+        $tTadarus = $featureSummary['tadarus'] ?? [];
+        $tLms = $featureSummary['lms'] ?? [];
+        $tMod = $featureSummary['modules'] ?? [];
+    @endphp
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-5">
+        <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-indigo-200/80 dark:border-indigo-900/60 shadow-xs flex flex-col justify-between gap-3">
+            <div>
+                <div class="flex items-center justify-between">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">LMS &amp; GPS</span>
+                    <span class="text-base">🧭</span>
+                </div>
+                <h3 class="text-sm font-extrabold text-slate-900 dark:text-white mt-2">Jurnal Mengajar LMS Terkunci Jadwal</h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Isi jurnal pembelajaran langsung di dalam LMS sesuai jadwal mengajar &amp; radius GPS sekolah.</p>
+                <div class="text-lg font-black text-indigo-600 dark:text-indigo-400 mt-2 tabular-num">
+                    {{ $tLms['my_journals_month'] ?? 0 }} <span class="text-[11px] font-semibold text-slate-400">jurnal Anda bulan ini</span>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <a href="{{ route('lms.journals.index') }}" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">Isi Jurnal LMS →</a>
+                <a href="{{ route('cbt.index') }}" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition">Ujian CBT</a>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-cyan-200/80 dark:border-cyan-900/60 shadow-xs flex flex-col justify-between gap-3">
+            <div>
+                <div class="flex items-center justify-between">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300">UMPAN BALIK</span>
+                    <span class="text-base">💬</span>
+                </div>
+                <h3 class="text-sm font-extrabold text-slate-900 dark:text-white mt-2">Refleksi &amp; Penilaian Siswa atas Guru</h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Siswa memberikan ulasan pemahaman pembelajaran secara langsung pada kelas LMS Anda.</p>
+                <div class="text-lg font-black text-cyan-600 dark:text-cyan-400 mt-2 tabular-num">
+                    {{ $tLms['my_reflections_count'] ?? 0 }} <span class="text-[11px] font-semibold text-slate-400">ulasan • rata-rata {{ number_format($tLms['my_reflections_avg'] ?? 0, 1) }}/5</span>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <a href="{{ route('lms.index') }}" class="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition">Lihat Refleksi di LMS →</a>
+                <a href="{{ route('rapor_kurnas.index') }}" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition">Rapor Kurnas</a>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-emerald-200/80 dark:border-emerald-900/60 shadow-xs flex flex-col justify-between gap-3">
+            <div>
+                <div class="flex items-center justify-between">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">TADARUS &amp; WEB</span>
+                    <span class="text-base">🕌</span>
+                </div>
+                <h3 class="text-sm font-extrabold text-slate-900 dark:text-white mt-2">Tadarus Al-Qur'an &amp; Berita Web</h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Capaian ayat sah Anda bulan ini serta publikasi berita resmi sekolah.</p>
+                <div class="text-lg font-black text-emerald-600 dark:text-emerald-400 mt-2 tabular-num">
+                    {{ number_format($tTadarus['personal_month_ayahs'] ?? 0) }} <span class="text-[11px] font-semibold text-slate-400">ayat bln ini ({{ $tTadarus['personal_today_ayahs'] ?? 0 }} hari ini)</span>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <a href="{{ route('quran.tadarus.index') }}" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">Tadarus Saya</a>
+                <a href="{{ route('quran.tadarus.ranking') }}" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition">Ranking</a>
+                @if(Auth::user()->canAccessInActiveRole('website_content'))
+                    <a href="{{ route('master.website_content') }}" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">Berita Web</a>
+                @endif
+            </div>
+        </div>
+    </div>
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-6">
         <div class="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs">
             <div class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">Siswa Hadir Hari Ini</div>
@@ -80,11 +145,11 @@
     <!-- Ringkasan LMS Pembelajaran & Perpustakaan Digital Guru -->
     @include('dashboards.partials.lms_library_summary')
 
+    <!-- Agenda KBM & Kalender Sekolah Terupdate -->
+    @include('dashboards.partials.school_agendas_summary')
+
     <!-- Ringkasan Ibadah Bersama & Tahfidz Al-Qur'an (Khusus Koordinator Keagamaan) -->
     @if(Auth::user()->hasRole('koordinator_keagamaan'))
-        <!-- AGENDA & KEGIATAN SEKOLAH TERUPDATE -->
-        @include('dashboards.partials.school_agendas_summary')
-
         @include('dashboards.partials.worship_tahfidz_summary')
     @endif
 </div>

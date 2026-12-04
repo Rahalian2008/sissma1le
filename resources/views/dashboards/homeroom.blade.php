@@ -82,6 +82,81 @@
         </div>
     @endif
 
+    <!-- Monitoring Terbaru Wali Kelas: Tadarus, LMS/Rapor Kurnas & Konten Web -->
+    @php
+        $hTadarus = $featureSummary['tadarus'] ?? [];
+        $hLms = $featureSummary['lms'] ?? [];
+        $hMod = $featureSummary['modules'] ?? [];
+    @endphp
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-300">Tadarus Kelas Binaan</span>
+                    <span>🕌</span>
+                </div>
+                <div class="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-num">
+                    {{ $hTadarus['class_today_students'] ?? 0 }}/{{ $totalStudents ?? 0 }} <span class="text-[11px] font-semibold text-slate-400">siswa hari ini</span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{{ number_format($hTadarus['class_month_ayahs'] ?? 0) }} ayat terverifikasi bulan ini</p>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+                <a href="{{ route('quran.tadarus.report') }}" class="font-bold text-emerald-600 dark:text-emerald-400 hover:underline">Audit Kelas →</a>
+                <a href="{{ route('quran.tadarus.ranking') }}" class="font-semibold text-slate-500 dark:text-slate-400 hover:underline">Ranking</a>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-black uppercase text-indigo-700 dark:text-indigo-300">LMS &amp; Jurnal GPS</span>
+                    <span>🧭</span>
+                </div>
+                <div class="text-xl font-black text-indigo-600 dark:text-indigo-400 mt-1 tabular-num">
+                    {{ $hLms['my_journals_month'] ?? 0 }} <span class="text-[11px] font-semibold text-slate-400">jurnal Anda</span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Input jurnal di LMS terkunci jadwal &amp; GPS sekolah</p>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+                <a href="{{ route('lms.journals.index') }}" class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Jurnal Mengajar →</a>
+                <a href="{{ route('rapor_kurnas.index') }}" class="font-semibold text-slate-500 dark:text-slate-400 hover:underline">Rapor Kurnas</a>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-cyan-200/80 dark:border-cyan-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-black uppercase text-cyan-700 dark:text-cyan-300">Refleksi &amp; Orang Tua</span>
+                    <span>👨‍👩‍👧</span>
+                </div>
+                <div class="text-xl font-black text-cyan-600 dark:text-cyan-400 mt-1 tabular-num">
+                    {{ $hLms['reflections_count'] ?? 0 }} <span class="text-[11px] font-semibold text-slate-400">refleksi LMS</span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Portal Orang Tua kini menampilkan laporan tadarus anak</p>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+                <a href="{{ route('reports.index', ['class_id' => $class->id ?? null]) }}" class="font-bold text-cyan-600 dark:text-cyan-400 hover:underline">Laporan Kelas →</a>
+                <a href="{{ route('parent.portal') }}" target="_blank" class="font-semibold text-slate-500 dark:text-slate-400 hover:underline">Portal Ortu</a>
+            </div>
+        </div>
+
+        @if(Auth::user()->canAccessInActiveRole('website_content'))
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-sky-200/80 dark:border-sky-800/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-black uppercase text-sky-700 dark:text-sky-300">Kelola Konten Web</span>
+                    <span>🌐</span>
+                </div>
+                <div class="text-sm font-extrabold text-slate-900 dark:text-white mt-1">{{ $hMod['website_scope_label'] ?? 'Berita Sekolah' }}</div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Publikasikan prestasi &amp; kegiatan positif kelas Anda ke website sekolah</p>
+            </div>
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+                <a href="{{ route('master.website_content') }}" class="font-bold text-sky-600 dark:text-sky-400 hover:underline">Buat Berita Web →</a>
+            </div>
+        </div>
+        @endif
+    </div>
+
     <!-- Papan Peringkat Presensi Kelas Binaan -->
     @include('dashboards.partials.attendance_rankings')
 

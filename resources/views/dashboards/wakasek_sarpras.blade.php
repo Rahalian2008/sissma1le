@@ -17,8 +17,63 @@
         </div>
         <h1 class="text-xl sm:text-3xl font-black text-white mt-2">Wakasek Bid. Sarpras</h1>
         <p class="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-            Supervisi sarana dan teknologi presensi: pemantauan mesin IoT RFID, Scanner QR Code gerbang, geofence radius sekolah, dan fasilitas pendukung kegiatan siswa.
+            Supervisi sarana dan teknologi presensi: mesin IoT RFID, Scanner QR Code, geofence radius sekolah, inventaris BMD KIB/KIR, dan publikasi konten sarpras.
         </p>
+    </div>
+
+    <!-- Menu Cepat Wakasek Sarpras -->
+    @include('dashboards.partials.staff_quick_actions')
+
+    <!-- Inventaris BMD, Bel Sekolah, Konten Web & Tadarus -->
+    @php
+        $spMod = $featureSummary['modules'] ?? [];
+        $spTadarus = $featureSummary['tadarus'] ?? [];
+    @endphp
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-teal-200/80 dark:border-teal-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <span class="text-[10px] font-black uppercase text-teal-600 dark:text-teal-400">Aset BMD KIB &amp; KIR</span>
+                <div class="text-2xl font-black text-teal-600 dark:text-teal-400 mt-1 tabular-num">{{ $spMod['assets_total'] ?? 0 }} <span class="text-xs font-semibold text-slate-400">item</span></div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Kondisi baik: {{ $spMod['assets_good'] ?? 0 }} aset &amp; ruang KIB-KIR</p>
+            </div>
+            <div class="flex gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <a href="{{ route('tu.sarpras.index') }}" class="font-bold text-teal-600 dark:text-teal-400 hover:underline">Modul Sarpras TU →</a>
+                <a href="{{ route('sarpras.assets.index') }}" class="font-semibold text-slate-500 hover:underline">KIB/KIR</a>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-amber-200/80 dark:border-amber-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <span class="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400">Bel Sekolah &amp; Perangkat</span>
+                <div class="text-base font-extrabold text-slate-900 dark:text-white mt-1">Otomasi Bel &amp; IoT</div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Jadwal bel sekolah otomatis, mesin RFID/QR &amp; display TV</p>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <a href="{{ route('school_bell.index') }}" class="font-bold text-amber-600 dark:text-amber-400 hover:underline">Kelola Bel →</a>
+                <a href="{{ route('attendance.rfid.config') }}" class="font-semibold text-slate-500 hover:underline">Mesin IoT</a>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-sky-200/80 dark:border-sky-800/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <span class="text-[10px] font-black uppercase text-sky-600 dark:text-sky-400">Kelola Konten Website</span>
+                <div class="text-base font-extrabold text-slate-900 dark:text-white mt-1">{{ $spMod['website_scope_label'] ?? 'Berita & Agenda' }}</div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Publikasi berita sarana prasarana &amp; agenda sekolah</p>
+            </div>
+            <a href="{{ route('master.website_content') }}" class="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline pt-2 border-t border-slate-100 dark:border-slate-800">Buat Berita &amp; Agenda →</a>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <span class="text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400">Tadarus Al-Qur'an</span>
+                <div class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-num">{{ number_format($spTadarus['personal_month_ayahs'] ?? 0) }} <span class="text-xs font-semibold text-slate-400">ayat Anda</span></div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Program Tadarus Al-Qur'an terverifikasi warga sekolah</p>
+            </div>
+            <div class="flex gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <a href="{{ route('quran.tadarus.index') }}" class="font-bold text-emerald-600 dark:text-emerald-400 hover:underline">Tadarus Saya →</a>
+                <a href="{{ route('quran.tadarus.ranking') }}" class="font-semibold text-slate-500 hover:underline">Ranking</a>
+            </div>
+        </div>
     </div>
 
     <!-- Key Metrics Grid -->
@@ -182,5 +237,8 @@
             </div>
         </div>
     </div>
+
+    <!-- Agenda & Kegiatan Sekolah Terupdate -->
+    @include('dashboards.partials.school_agendas_summary')
 </div>
 @endsection

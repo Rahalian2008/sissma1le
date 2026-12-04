@@ -2,10 +2,10 @@
     $lms = $lmsLibraryData['lms'] ?? [];
     $lib = $lmsLibraryData['library'] ?? [];
     $navUser = Auth::user();
-    $isStudent = $navUser && ($navUser->role === 'siswa' || in_array('siswa', $navUser->all_roles));
-    $isTeacher = $navUser && ($navUser->role === 'guru' || in_array('guru', $navUser->all_roles));
+    $isStudent = $navUser && $navUser->hasRole('siswa') && ! $navUser->hasAnyRole(['guru', 'admin', 'super_admin', 'kepala_sekolah', 'wakasek_kurikulum']);
+    $isTeacher = $navUser && $navUser->hasAnyRole(['guru', 'wali_kelas', 'wakasek_kurikulum', 'kurikulum', 'admin', 'super_admin', 'kepala_sekolah']);
     $canManageLib = $navUser && $navUser->canManageLibrary();
-    $canManageKurikulum = $navUser && $navUser->hasAnyRole(['admin', 'super_admin', 'wakasek_kurikulum', 'kurikulum']);
+    $canManageKurikulum = $navUser && $navUser->hasAnyRole(['admin', 'super_admin', 'wakasek_kurikulum', 'kurikulum', 'kepala_sekolah']);
 @endphp
 
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 mt-6">
@@ -30,7 +30,7 @@
                             <h3 class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">LMS Pembelajaran</h3>
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-cyan-100 dark:bg-cyan-950/80 text-cyan-700 dark:text-cyan-300 border border-cyan-300 dark:border-cyan-800">E-Learning</span>
                         </div>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Modul digital, penugasan siswa, ujian CBT & presensi mapel</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Modul digital, tugas, refleksi siswa atas guru, CBT &amp; jurnal mengajar GPS</p>
                     </div>
                 </div>
 
@@ -107,17 +107,29 @@
                     </a>
                 </div>
             @else
-                <!-- Default Info / Highlight Materi Terbaru -->
-                <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800 text-xs flex items-center justify-between gap-3 mt-2">
+                <!-- Default Info / Highlight Fitur LMS Terbaru -->
+                <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-2">
                     <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="text-base">🚀</span>
-                        <div class="truncate">
-                            <span class="font-bold text-slate-800 dark:text-slate-200">KBM Daring SMAN 1 Lengkong</span>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Akses modul, penugasan terstruktur, dan CBT terstandar kurikulum nasional.</p>
+                        <span class="text-base shrink-0">🧭</span>
+                        <div class="min-w-0">
+                            <span class="font-bold text-slate-800 dark:text-slate-200 block truncate">
+                                @if($isStudent)
+                                    KBM Daring &amp; Refleksi Pembelajaran Guru
+                                @else
+                                    Jurnal Mengajar LMS GPS ({{ $lms['journals_month'] ?? 0 }} bln ini) &amp; Refleksi Siswa ({{ $lms['reflections_avg'] ?? 0 }}/5)
+                                @endif
+                            </span>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                @if($isStudent)
+                                    Baca materi, kerjakan tugas/CBT, dan beri refleksi pemahaman pada tiap mata pelajaran.
+                                @else
+                                    Pengisian jurnal mengajar terkunci sesuai jadwal &amp; radius GPS sekolah; siswa menilai pembelajaran langsung.
+                                @endif
+                            </p>
                         </div>
                     </div>
-                    <a href="{{ route('lms.index') }}" class="px-3 py-1.5 rounded-xl bg-slate-800 dark:bg-slate-700 hover:bg-slate-700 text-white font-semibold text-xs shrink-0 transition">
-                        Buka Ruang Belajar
+                    <a href="{{ route($isStudent ? 'lms.index' : 'lms.journals.index') }}" class="px-3 py-1.5 rounded-xl bg-slate-800 dark:bg-slate-700 hover:bg-slate-700 text-white font-semibold text-xs shrink-0 transition text-center">
+                        {{ $isStudent ? 'Buka Ruang Belajar' : 'Jurnal GPS' }}
                     </a>
                 </div>
             @endif
@@ -129,6 +141,18 @@
                 <span>🎓</span>
                 <span>Ruang Kelas Mapel</span>
             </a>
+            @if(! $isStudent && Route::has('lms.journals.index'))
+                <a href="{{ route('lms.journals.index') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-xs transition">
+                    <span>🧭</span>
+                    <span>Jurnal Mengajar GPS</span>
+                </a>
+            @endif
+            @if(Route::has('cbt.index'))
+                <a href="{{ route('cbt.index') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-xs transition">
+                    <span>📝</span>
+                    <span>Ujian CBT</span>
+                </a>
+            @endif
             <a href="{{ route('rapor_kurnas.index') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-xs transition">
                 <span>📊</span>
                 <span>Rapor Kurnas</span>
@@ -163,7 +187,7 @@
                             <h3 class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">Perpustakaan Digital & Fisik</h3>
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">Pustaka</span>
                         </div>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Katalog koleksi, E-Book Flip 3D interaktif & sirkulasi mandiri</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Klasifikasi DDC 000 (Karya Umum, Ilmu Komputer &amp; Informasi)–900, E-Book Flip 3D &amp; sirkulasi</p>
                     </div>
                 </div>
 

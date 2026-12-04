@@ -1,12 +1,20 @@
 @php
     $currentUser = Auth::user();
+    $canAccess = fn (string $key): bool => $currentUser ? $currentUser->canAccessInActiveRole($key) : false;
     $canApproveLeaves = $currentUser && (
         $currentUser->hasAnyRole(['admin', 'super_admin', 'wali_kelas'])
         || in_array($currentUser->role, ['admin', 'super_admin', 'wali_kelas'], true)
     );
-    $isPembinaEkstra = $currentUser && $currentUser->hasRole('pembina_ekstra');
-    $canSeeKiosk = $currentUser && ! ($currentUser->hasRole('siswa', 'sekretaris_kelas', 'wali_kelas', 'koordinator_keagamaan') && ! $currentUser->hasRole('admin', 'super_admin'));
-    $isAdmin = $currentUser && $currentUser->hasRole('admin', 'super_admin');
+    $isPembinaEkstra = $canAccess('extracurricular') && $currentUser->hasRole('pembina_ekstra');
+    $canSeeKiosk = $currentUser && ! ($currentUser->hasAnyRole(['siswa', 'sekretaris_kelas', 'wali_kelas', 'koordinator_keagamaan']) && ! $currentUser->hasAnyRole(['admin', 'super_admin']));
+    $isAdmin = $canAccess('master_data');
+    $webTabs = $currentUser ? $currentUser->allowedWebsiteContentTabs() : [];
+    $webScopeBadge = match (true) {
+        count($webTabs) >= 9 => 'PENUH (9 TAB)',
+        in_array('agendas', $webTabs, true) => 'BERITA & AGENDA',
+        in_array('news', $webTabs, true) => 'BERITA',
+        default => 'WEB',
+    };
 
     $leavePendingCount = 0;
     $leaveApprovedCount = 0;
@@ -88,7 +96,7 @@
                     Pusat Navigasi & Aksi Operasional
                 </h3>
                 <p class="text-[10.5px] sm:text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-                    Akses terpadu seluruh modul: Kurikulum, Kesiswaan, BK, dan Perpustakaan.
+                    Akses terpadu modul terbaru SIS-SMA1LE sesuai peran aktif: Kurikulum, LMS &amp; Jurnal GPS, CBT, Kesiswaan, E-Voting, BK, Pustaka DDC, Tadarus, dan Konten Web.
                 </p>
             </div>
         </div>
@@ -100,6 +108,7 @@
     <!-- Modular Operational Grid (Adaptive: 2 cols on mobile, 3 on tablet, 4 on laptop/desktop, 5 on wide 2k) -->
     <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-2.5 sm:gap-4">
         <!-- ================= KURIKULUM: LMS PEMBELAJARAN ================= -->
+        @if($canAccess('lms'))
         <a href="{{ route('lms.index') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-cyan-50/40 dark:bg-cyan-950/20 border border-cyan-200/80 dark:border-cyan-900/60 hover:border-cyan-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
             <div>
                 <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
@@ -117,17 +126,73 @@
                         LMS Pembelajaran
                     </h4>
                     <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 line-clamp-1 sm:line-clamp-2">
-                        Ruang kelas digital, materi & ujian CBT
+                        Materi, tugas, jurnal GPS &amp; refleksi siswa
                     </p>
                 </div>
             </div>
             <div class="mt-2.5 sm:mt-3 pt-2 sm:pt-2.5 border-t border-cyan-200/60 dark:border-cyan-900/40 flex items-center justify-between text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">
-                <span class="font-semibold text-cyan-600 dark:text-cyan-400 truncate">KBM & Modul</span>
+                <span class="font-semibold text-cyan-600 dark:text-cyan-400 truncate">KBM &amp; Modul</span>
                 <span class="font-bold text-cyan-600 dark:text-cyan-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Buka LMS →</span>
             </div>
         </a>
 
+        <!-- ================= KURIKULUM: JURNAL MENGAJAR LMS (GPS & JADWAL) ================= -->
+        <a href="{{ route('lms.journals.index') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-indigo-50/40 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-900/60 hover:border-indigo-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
+            <div>
+                <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
+                    <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-base sm:text-lg group-hover:scale-110 transition shrink-0">
+                        🧭
+                    </div>
+                    <span class="px-1.5 sm:px-2 py-0.5 rounded-full text-[8.5px] sm:text-[10px] font-extrabold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300 shrink-0 whitespace-nowrap">
+                        JADWAL &amp; GPS
+                    </span>
+                </div>
+                <div>
+                    <h4 class="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition truncate">
+                        Jurnal Mengajar LMS
+                    </h4>
+                    <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 line-clamp-1 sm:line-clamp-2">
+                        Terkunci jam mengajar &amp; geofence sekolah
+                    </p>
+                </div>
+            </div>
+            <div class="mt-2.5 sm:mt-3 pt-2 sm:pt-2.5 border-t border-indigo-200/60 dark:border-indigo-900/40 flex items-center justify-between text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">
+                <span class="font-semibold text-indigo-600 dark:text-indigo-400 truncate">Presensi &amp; Topik</span>
+                <span class="font-bold text-indigo-600 dark:text-indigo-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Isi Jurnal →</span>
+            </div>
+        </a>
+        @endif
+
+        <!-- ================= KURIKULUM: UJIAN ONLINE (CBT) ================= -->
+        @if($canAccess('cbt'))
+        <a href="{{ route('cbt.index') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-amber-50/40 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/60 hover:border-amber-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
+            <div>
+                <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
+                    <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-base sm:text-lg group-hover:scale-110 transition shrink-0">
+                        📝
+                    </div>
+                    <span class="px-1.5 sm:px-2 py-0.5 rounded-full text-[8.5px] sm:text-[10px] font-extrabold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 shrink-0 whitespace-nowrap">
+                        ASESMEN CBT
+                    </span>
+                </div>
+                <div>
+                    <h4 class="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition truncate">
+                        Ujian Online (CBT)
+                    </h4>
+                    <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 line-clamp-1 sm:line-clamp-2">
+                        Bank soal, paket ujian &amp; evaluasi sekolah
+                    </p>
+                </div>
+            </div>
+            <div class="mt-2.5 sm:mt-3 pt-2 sm:pt-2.5 border-t border-amber-200/60 dark:border-amber-900/40 flex items-center justify-between text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">
+                <span class="font-semibold text-amber-600 dark:text-amber-400 truncate">Ujian Daring</span>
+                <span class="font-bold text-amber-600 dark:text-amber-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Buka CBT →</span>
+            </div>
+        </a>
+        @endif
+
         <!-- ================= KURIKULUM: RAPOR KURNAS SMA ================= -->
+        @if($canAccess('rapor_kurnas'))
         <a href="{{ route('rapor_kurnas.index') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/60 hover:border-emerald-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
             <div>
                 <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
@@ -145,7 +210,7 @@
                         Rapor Kurnas
                     </h4>
                     <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 line-clamp-1 sm:line-clamp-2">
-                        e-Rapor SMA 2025: tujuan & cetak rapor
+                        e-Rapor SMA 2025: tujuan &amp; cetak rapor
                     </p>
                 </div>
             </div>
@@ -154,8 +219,10 @@
                 <span class="font-bold text-emerald-600 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Kelola →</span>
             </div>
         </a>
+        @endif
 
         <!-- ================= KESISWAAN: PRESENSI SISWA ================= -->
+        @if($canAccess('attendance'))
         <a href="{{ route('attendance.index') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-teal-50/40 dark:bg-teal-950/20 border border-teal-200/80 dark:border-teal-900/60 hover:border-teal-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
             <div>
                 <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
@@ -182,6 +249,7 @@
                 <span class="font-bold text-teal-600 dark:text-teal-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Buka →</span>
             </div>
         </a>
+        @endif
 
         <!-- ================= KESISWAAN: APPROVE IZIN (JIKA MEMILIKI HAK) ================= -->
         @if($canApproveLeaves)
@@ -224,6 +292,7 @@
         @endif
 
         <!-- ================= KESISWAAN: TATA TERTIB SISWA ================= -->
+        @if($canAccess('discipline'))
         <a href="{{ route('violations.index') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-amber-50/40 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/60 hover:border-amber-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
             <div>
                 <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
@@ -250,8 +319,10 @@
                 <span class="font-bold text-amber-600 dark:text-amber-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Kelola →</span>
             </div>
         </a>
+        @endif
 
         <!-- ================= KESISWAAN: HAFALAN AL-QUR'AN ================= -->
+        @if($canAccess('tahfidz'))
         <a href="{{ route('tahfidz.index') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/60 hover:border-emerald-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
             <div>
                 <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
@@ -278,8 +349,10 @@
                 <span class="font-bold text-emerald-600 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Buka →</span>
             </div>
         </a>
+        @endif
 
         <!-- ================= KESISWAAN: 7 KAIH ================= -->
+        @if($canAccess('habits'))
         <a href="{{ route('habits.journal') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-teal-50/40 dark:bg-teal-950/20 border border-teal-200/80 dark:border-teal-900/60 hover:border-teal-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
             <div>
                 <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
@@ -306,8 +379,10 @@
                 <span class="font-bold text-teal-600 dark:text-teal-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Jurnal →</span>
             </div>
         </a>
+        @endif
 
         <!-- ================= KESISWAAN: SPMB BARU & TKA ================= -->
+        @if($canAccess('spmb'))
         <a href="{{ route('spmb.index') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-amber-50/40 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/60 hover:border-amber-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
             <div>
                 <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
@@ -334,8 +409,10 @@
                 <span class="font-bold text-amber-600 dark:text-amber-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Kelola →</span>
             </div>
         </a>
+        @endif
 
         <!-- ================= KESISWAAN: PEMILIHAN OSIS, MPK & EKSKUL ================= -->
+        @if($canAccess('elections'))
         <a href="{{ route('elections.index') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-teal-50/50 dark:bg-teal-950/25 border border-teal-200/80 dark:border-teal-900/60 hover:border-teal-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
             <div>
                 <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
@@ -362,8 +439,10 @@
                 <span class="font-bold text-teal-600 dark:text-teal-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Buka →</span>
             </div>
         </a>
+        @endif
 
         <!-- ================= BIMBINGAN KONSELING 360° ================= -->
+        @if($canAccess('bk'))
         <a href="{{ route('bk.dashboard') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-pink-50/40 dark:bg-pink-950/20 border border-pink-200/80 dark:border-pink-900/60 hover:border-pink-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
             <div>
                 <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
@@ -390,8 +469,10 @@
                 <span class="font-bold text-pink-600 dark:text-pink-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Buka BK →</span>
             </div>
         </a>
+        @endif
 
         <!-- ================= PERPUSTAKAAN: PERPUSTAKAAN DIGITAL & FISIK ================= -->
+        @if($canAccess('library'))
         <a href="{{ route('library.index') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-amber-50/40 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/60 hover:border-amber-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
             <div>
                 <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
@@ -409,7 +490,7 @@
                         Perpustakaan
                     </h4>
                     <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 line-clamp-1 sm:line-clamp-2">
-                        Koleksi e-reader 3D & sirkulasi
+                        Koleksi DDC 000–900, e-reader 3D &amp; sirkulasi
                     </p>
                 </div>
             </div>
@@ -418,9 +499,10 @@
                 <span class="font-bold text-amber-600 dark:text-amber-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Masuk →</span>
             </div>
         </a>
+        @endif
 
         <!-- ================= ADM. KETATAUSAHAAN (KHUSUS TENAGA KEPENDIDIKAN / TU) ================= -->
-        @if(auth()->user()?->canAccessTuModule())
+        @if($canAccess('tu') && auth()->user()?->canAccessTuModule())
         <a href="{{ route('tu.dashboard') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-purple-50/40 dark:bg-purple-950/20 border border-purple-200/80 dark:border-purple-900/60 hover:border-purple-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
             <div>
                 <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
@@ -553,7 +635,7 @@
                         Tadarus Al-Qur'an
                     </h4>
                     <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 line-clamp-1 sm:line-clamp-2">
-                        Bacaan terverifikasi & catatan harian GTK/Siswa
+                        Bacaan terverifikasi, ranking Guru/TU/Siswa
                     </p>
                 </div>
             </div>
@@ -562,6 +644,68 @@
                 <span class="font-bold text-emerald-600 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Buka →</span>
             </div>
         </a>
+
+        <!-- ================= KELOLA KONTEN WEB (GRANULAR SESUAI ROLE) ================= -->
+        @if($canAccess('website_content'))
+        <a href="{{ route('master.website_content') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-sky-50/50 dark:bg-sky-950/20 border border-sky-200/80 dark:border-sky-800/60 hover:border-sky-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
+            <div>
+                <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
+                    <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold text-base sm:text-lg group-hover:scale-110 transition shrink-0">
+                        🌐
+                    </div>
+                    <span class="px-1.5 sm:px-2 py-0.5 rounded-full text-[8.5px] sm:text-[10px] font-extrabold bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 shrink-0 whitespace-nowrap">
+                        {{ $webScopeBadge }}
+                    </span>
+                </div>
+                <div>
+                    <h4 class="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition truncate">
+                        Kelola Konten Web
+                    </h4>
+                    <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 line-clamp-1 sm:line-clamp-2">
+                        @if(count($webTabs) >= 9)
+                            Kendali penuh berita, agenda, hero &amp; profil
+                        @elseif(in_array('agendas', $webTabs, true))
+                            Buat berita sekolah &amp; agenda kegiatan
+                        @else
+                            Publikasi berita &amp; informasi sekolah
+                        @endif
+                    </p>
+                </div>
+            </div>
+            <div class="mt-2.5 sm:mt-3 pt-2 sm:pt-2.5 border-t border-sky-200/60 dark:border-sky-900/40 flex items-center justify-between text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">
+                <span class="font-semibold text-sky-600 dark:text-sky-400 truncate">Portal Web</span>
+                <span class="font-bold text-sky-600 dark:text-sky-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Kelola →</span>
+            </div>
+        </a>
+        @endif
+
+        <!-- ================= SUPERVISI 6 BIDANG (KEPALA SEKOLAH & ADMIN) ================= -->
+        @if($canAccess('pengawas_reports'))
+        <a href="{{ route('pengawas.kesiswaan') }}" class="group p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 hover:border-cyan-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
+            <div>
+                <div class="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
+                    <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 flex items-center justify-center font-bold text-base sm:text-lg group-hover:scale-110 transition shrink-0">
+                        📊
+                    </div>
+                    <span class="px-1.5 sm:px-2 py-0.5 rounded-full text-[8.5px] sm:text-[10px] font-extrabold bg-cyan-100 text-cyan-800 dark:bg-cyan-900/60 dark:text-cyan-300 shrink-0 whitespace-nowrap">
+                        SUPERVISI
+                    </span>
+                </div>
+                <div>
+                    <h4 class="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition truncate">
+                        Supervisi 6 Bidang
+                    </h4>
+                    <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 line-clamp-1 sm:line-clamp-2">
+                        Pantau Kesiswaan, LMS/CBT/Rapor, BK, Pustaka, Tadarus &amp; TU
+                    </p>
+                </div>
+            </div>
+            <div class="mt-2.5 sm:mt-3 pt-2 sm:pt-2.5 border-t border-slate-200/60 dark:border-slate-700 flex items-center justify-between text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">
+                <span class="font-semibold text-cyan-600 dark:text-cyan-400 truncate">Monitoring</span>
+                <span class="font-bold text-cyan-600 dark:text-cyan-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">Pantau →</span>
+            </div>
+        </a>
+        @endif
 
         <!-- ================= PEMBINA EKSTRAKURIKULER ================= -->
         @if($isPembinaEkstra)

@@ -96,11 +96,13 @@ test('kiosk controller provides scholarship data and renders slide 14 beasiswa a
 
     $indexRes = $this->get(route('kiosk.index'));
     $indexRes->assertStatus(200);
-    $indexRes->assertSee('id="slide-14"', false);
+    $indexRes->assertSee('id="slide-10"', false);
+    $indexRes->assertSee('11. Tadarus', false);
     $indexRes->assertSee('id="slide-15"', false);
-    $indexRes->assertSee('15. Beasiswa', false);
-    $indexRes->assertSee('16. Tamu', false);
-    $indexRes->assertSee('const TOTAL_SLIDES = 16;', false);
+    $indexRes->assertSee('id="slide-16"', false);
+    $indexRes->assertSee('16. Beasiswa', false);
+    $indexRes->assertSee('17. Tamu', false);
+    $indexRes->assertSee('const TOTAL_SLIDES = 17;', false);
 });
 
 test('website content agenda supports countdown and feeds dynamic countdown into kiosk tv', function () {

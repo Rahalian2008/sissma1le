@@ -20,6 +20,7 @@ use App\Models\LibraryBook;
 use App\Models\LibraryLoan;
 use App\Models\LibraryVisitor;
 use App\Models\PicketSchedule;
+use App\Models\QuranTadarusLog;
 use App\Models\QuranTahfidzRecord;
 use App\Models\SchoolClass;
 use App\Models\SchoolExitPermit;
@@ -327,6 +328,131 @@ class KioskController extends Controller
                 'date' => Carbon::parse($t->deposit_date)->translatedFormat('d M'),
                 'time' => substr($t->deposit_time ?? $t->created_at->format('H:i:s'), 0, 5),
             ]);
+
+        // Setoran Hafalan Terbaru (lintas hari agar ticker selalu aktif berjalan ke atas seperti Prestasi)
+        $latestTahfidzFeed = QuranTahfidzRecord::with(['student.schoolClass'])
+            ->orderByDesc('deposit_date')
+            ->orderByDesc('id')
+            ->limit(20)
+            ->get()
+            ->map(fn ($t) => [
+                'name' => $t->student?->name ?? 'Siswa',
+                'class' => $t->schoolClass?->name ?? $t->student?->schoolClass?->name ?? '-',
+                'surah' => $t->surah_name.($t->ayat_range ? " ({$t->ayat_range})" : ''),
+                'grade' => $t->overall_grade,
+                'kelancaran' => $t->kelancaran ?? 'Baik',
+                'tajwid' => $t->tajwid ?? 'Baik',
+                'date' => Carbon::parse($t->deposit_date)->translatedFormat('d M Y'),
+                'time' => substr($t->deposit_time ?? $t->created_at->format('H:i:s'), 0, 5),
+            ]);
+
+        // 6b. Tadarus Al-Qur'an Terverifikasi — Ranking Dewan Guru, Staf TU & Siswa
+        $tadarusKiosk = [
+            'month_label' => $now->translatedFormat('F Y'),
+            'today_ayahs' => 0,
+            'today_sessions' => 0,
+            'month_ayahs' => 0,
+            'month_sessions' => 0,
+            'group_totals' => [
+                'guru' => ['participants' => 0, 'ayahs' => 0],
+                'tu' => ['participants' => 0, 'ayahs' => 0],
+                'siswa' => ['participants' => 0, 'ayahs' => 0],
+                'kepala_sekolah' => ['participants' => 0, 'ayahs' => 0],
+            ],
+            'rankings' => [
+                'guru' => [],
+                'tu' => [],
+                'siswa' => [],
+            ],
+        ];
+
+        if (Schema::hasTable('quran_tadarus_logs')) {
+            $monthStart = $now->copy()->startOfMonth()->toDateString();
+            $validTadarusStatuses = QuranTadarusLog::countedStatuses();
+
+            $tadarusKiosk['today_sessions'] = QuranTadarusLog::whereDate('reading_date', $today)
+                ->whereIn('verification_status', $validTadarusStatuses)
+                ->count();
+            $tadarusKiosk['today_ayahs'] = (int) QuranTadarusLog::whereDate('reading_date', $today)
+                ->whereIn('verification_status', $validTadarusStatuses)
+                ->sum('total_ayahs');
+
+            $monthLogs = QuranTadarusLog::with(['user.student.schoolClass', 'user.teacher', 'user.employee', 'schoolClass'])
+                ->whereDate('reading_date', '>=', $monthStart)
+                ->whereDate('reading_date', '<=', $today)
+                ->whereIn('verification_status', $validTadarusStatuses)
+                ->get();
+
+            $tadarusKiosk['month_sessions'] = $monthLogs->count();
+            $tadarusKiosk['month_ayahs'] = (int) $monthLogs->sum('total_ayahs');
+
+            foreach (['guru', 'tu', 'siswa', 'kepala_sekolah'] as $grpKey) {
+                $grpLogs = $monthLogs->where('participant_group', $grpKey);
+                $tadarusKiosk['group_totals'][$grpKey] = [
+                    'participants' => $grpLogs->pluck('user_id')->unique()->count(),
+                    'ayahs' => (int) $grpLogs->sum('total_ayahs'),
+                ];
+            }
+
+            foreach ([QuranTadarusLog::GROUP_GURU => 'guru', QuranTadarusLog::GROUP_TU => 'tu', QuranTadarusLog::GROUP_SISWA => 'siswa'] as $grpConst => $grpOutKey) {
+                $groupedUsers = $monthLogs->where('participant_group', $grpConst)->groupBy('user_id');
+                $rows = collect();
+
+                foreach ($groupedUsers as $userLogs) {
+                    /** @var QuranTadarusLog $firstLog */
+                    $firstLog = $userLogs->first();
+                    $u = $firstLog->user;
+                    if (! $u) {
+                        continue;
+                    }
+
+                    $displayName = $u->getOfficialName();
+                    if ($displayName === '' || $displayName === 'Petugas') {
+                        $displayName = $u->name;
+                    }
+
+                    $className = $firstLog->schoolClass?->name ?? $u->student?->schoolClass?->name;
+                    $subtitle = match ($grpConst) {
+                        QuranTadarusLog::GROUP_SISWA => $className ? "Kelas {$className}" : 'Peserta Didik',
+                        QuranTadarusLog::GROUP_GURU => $u->teacher?->title ?: 'Dewan Guru',
+                        default => $u->employee?->position ?: 'Staf Tata Usaha',
+                    };
+
+                    $rows->push([
+                        'name' => $displayName,
+                        'subtitle' => $subtitle,
+                        'total_ayahs' => (int) $userLogs->sum('total_ayahs'),
+                        'sessions_count' => $userLogs->count(),
+                        'surahs_count' => $userLogs->pluck('surah_number')->unique()->count(),
+                        'active_seconds' => (int) $userLogs->sum('active_seconds'),
+                        'avg_validity' => (int) round($userLogs->avg('validity_score')),
+                    ]);
+                }
+
+                $tadarusKiosk['rankings'][$grpOutKey] = $rows
+                    ->sort(function (array $a, array $b): int {
+                        if ($b['total_ayahs'] !== $a['total_ayahs']) {
+                            return $b['total_ayahs'] <=> $a['total_ayahs'];
+                        }
+                        if ($b['active_seconds'] !== $a['active_seconds']) {
+                            return $b['active_seconds'] <=> $a['active_seconds'];
+                        }
+
+                        return $b['avg_validity'] <=> $a['avg_validity'];
+                    })
+                    ->take(8)
+                    ->values()
+                    ->map(fn (array $item, int $idx) => [
+                        'rank' => $idx + 1,
+                        'name' => $item['name'],
+                        'subtitle' => $item['subtitle'],
+                        'total_ayahs' => $item['total_ayahs'],
+                        'sessions_count' => $item['sessions_count'],
+                        'surahs_count' => $item['surahs_count'],
+                    ])
+                    ->all();
+            }
+        }
 
         // Ranking Terbaik Tahfidz Juz 30 per Jenjang Kelas (X, XI, XII)
         $tahfidzRankings = [];
@@ -1798,6 +1924,10 @@ class KioskController extends Controller
             $tickers[] = 'Agenda Terdekat: '.$agendas[0]['title'].' ('.$agendas[0]['date'].')';
         }
 
+        if ($tadarusKiosk['month_ayahs'] > 0) {
+            $tickers[] = 'Tadarus Al-Qur\'an Terverifikasi Bulan '.$tadarusKiosk['month_label'].': '.number_format($tadarusKiosk['month_ayahs']).' ayat terbaca oleh Dewan Guru, Staf TU, dan Siswa.';
+        }
+
         return [
             'school' => [
                 'name' => $schoolProfile['name'],
@@ -1863,8 +1993,10 @@ class KioskController extends Controller
                 'total_today' => $tahfidzTodayCount,
                 'passed_today' => $tahfidzPassedCount,
                 'recent' => $recentTahfidz,
+                'feed' => $latestTahfidzFeed,
                 'rankings' => $tahfidzRankings,
             ],
+            'tadarus' => $tadarusKiosk,
             'ranking' => $ranking,
             'recent_achievements' => $recentAchievements,
             'picket' => [

@@ -45,19 +45,37 @@
             <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 text-xs">
                 @php
                     $roleList = [
-                        ['key' => 'super_admin', 'name' => 'Super Admin', 'desc' => 'Rh Aseng (SENKS)'],
-                        ['key' => 'admin', 'name' => 'Admin Sekolah', 'desc' => 'Tata Usaha & Ops'],
-                        ['key' => 'kepala_sekolah', 'name' => 'Kepala Sekolah', 'desc' => 'Monitoring & Kebijakan'],
-                        ['key' => 'wakasek_kesiswaan', 'name' => 'Wakasek Kesiswaan', 'desc' => 'Tata Tertib, Ekskul, R1-R10'],
-                        ['key' => 'wakasek_kurikulum', 'name' => 'Wakasek Kurikulum', 'desc' => 'KBM, Rapor AI, Tahfidz'],
-                        ['key' => 'wakasek_humas', 'name' => 'Wakasek Humas', 'desc' => 'Publikasi & Kemitraan'],
-                        ['key' => 'wakasek_sarpras', 'name' => 'Wakasek Sarpras', 'desc' => 'RFID, QR, Geofence, Aset'],
-                        ['key' => 'kepala_administrasi', 'name' => 'Kepala Administrasi', 'desc' => 'Kepala Tata Usaha'],
-                        ['key' => 'tenaga_administrasi', 'name' => 'Tenaga Administrasi', 'desc' => 'Staff Tata Usaha'],
-                        ['key' => 'guru', 'name' => 'Guru Mapel', 'desc' => 'Presensi KBM & QR'],
-                        ['key' => 'wali_kelas', 'name' => 'Wali Kelas', 'desc' => 'Verifikasi & Approval'],
-                        ['key' => 'siswa', 'name' => 'Siswa', 'desc' => 'Presensi & Karakter'],
-                        ['key' => 'orang_tua', 'name' => 'Orang Tua', 'desc' => 'Pantauan Anak'],
+                        ['key' => 'super_admin', 'name' => 'Super Admin', 'desc' => 'Kendali Sistem Penuh'],
+                        ['key' => 'admin', 'name' => 'Admin Sekolah', 'desc' => 'Tata Usaha & Operasional'],
+                        ['key' => 'kepala_sekolah', 'name' => 'Kepala Sekolah', 'desc' => 'Kontroling & Supervisi 6 Bidang'],
+                        ['key' => 'pengawas_pembina', 'name' => 'Pengawas Pembina', 'desc' => 'Supervisi Eksternal Read-Only'],
+                        ['key' => 'wakasek_kurikulum', 'name' => 'Wakasek Kurikulum', 'desc' => 'LMS, Jurnal GPS, CBT & Rapor'],
+                        ['key' => 'wakasek_kesiswaan', 'name' => 'Wakasek Kesiswaan', 'desc' => 'Tatib, Ekskul, E-Voting & Beasiswa'],
+                        ['key' => 'wakasek_humas', 'name' => 'Wakasek Humas', 'desc' => 'Konten Web, Tamu, Ortu & Prestasi'],
+                        ['key' => 'wakasek_sarpras', 'name' => 'Wakasek Sarpras', 'desc' => 'RFID, QR, Geofence & Aset BMD'],
+                        ['key' => 'kepala_laboratorium', 'name' => 'Kepala Laboratorium', 'desc' => 'Pengelolaan Lab & Inventaris'],
+                        ['key' => 'koordinator_bk', 'name' => 'Koordinator BP/BK', 'desc' => 'Koordinasi 8 Pilar Konseling'],
+                        ['key' => 'bk', 'name' => 'Guru BK / Konselor', 'desc' => 'Curhat Online, AKPD & Kasus'],
+                        ['key' => 'koordinator_keagamaan', 'name' => 'Koord. Keagamaan', 'desc' => 'Tadarus Qur\'an, Ibadah & Tahfidz'],
+                        ['key' => 'kepala_perpustakaan', 'name' => 'Kepala Perpustakaan', 'desc' => 'Pustaka DDC 000–900 & E-Book 3D'],
+                        ['key' => 'pengelola_perpustakaan', 'name' => 'Pengelola Pustaka', 'desc' => 'Sirkulasi & Buku Tamu'],
+                        ['key' => 'guru_piket', 'name' => 'Guru Piket', 'desc' => 'Piket Harian & Izin Gerbang'],
+                        ['key' => 'pembina_ekstra', 'name' => 'Pembina Ekskul', 'desc' => 'Presensi & Pembinaan Ekskul'],
+                        ['key' => 'wali_kelas', 'name' => 'Wali Kelas', 'desc' => 'Verifikasi & Binaan Kelas'],
+                        ['key' => 'guru', 'name' => 'Guru Mapel', 'desc' => 'LMS, Jurnal GPS, Rapor & Berita'],
+                        ['key' => 'kepala_administrasi', 'name' => 'Kepala Tata Usaha', 'desc' => '5 Modul TU & Disposisi'],
+                        ['key' => 'bendahara_bosp', 'name' => 'Bendahara BOSP', 'desc' => 'Keuangan BKU & SPJ BOSP'],
+                        ['key' => 'bendahara_bopd', 'name' => 'Bendahara BOPD', 'desc' => 'Keuangan BKU & SPJ BOPD'],
+                        ['key' => 'bendahara_gaji', 'name' => 'Bendahara Gaji', 'desc' => 'Administrasi Gaji PTK'],
+                        ['key' => 'operator_dapodik', 'name' => 'Operator Dapodik', 'desc' => 'Sinkronisasi Data & Akun'],
+                        ['key' => 'ta_kesiswaan', 'name' => 'Adm. Kesiswaan TU', 'desc' => 'Mutasi, Ijazah & Legalisir'],
+                        ['key' => 'ta_kepegawaian', 'name' => 'Adm. Kepegawaian TU', 'desc' => 'DUK, KGB, KP & Cuti PTK'],
+                        ['key' => 'ta_persuratan', 'name' => 'Adm. Persuratan TU', 'desc' => 'Surat Masuk/Keluar & Arsip'],
+                        ['key' => 'ta_sarpras', 'name' => 'Adm. Sarpras TU', 'desc' => 'SIPD e-BMD KIB/KIR & Gudang'],
+                        ['key' => 'tu_piket', 'name' => 'Petugas TU Piket', 'desc' => 'Piket Resepsionis & Tamu'],
+                        ['key' => 'tenaga_administrasi', 'name' => 'Staf Tata Usaha', 'desc' => 'Layanan TU, Tadarus & Berita'],
+                        ['key' => 'siswa', 'name' => 'Siswa', 'desc' => 'LMS, CBT, Tadarus & E-Voting'],
+                        ['key' => 'orang_tua', 'name' => 'Orang Tua', 'desc' => 'Pantauan Anak & Tadarus'],
                     ];
                 @endphp
 
@@ -129,7 +147,81 @@
             <div class="text-2xl font-black {{ $stats['pending_verifications'] > 0 ? 'text-amber-500' : 'text-slate-900 dark:text-white' }} mt-1 tabular-num">
                 {{ $stats['pending_verifications'] }} Berkas
             </div>
-            <span class="text-[11px] text-slate-400 mt-1.5 block">Presensi & Tata Tertib</span>
+            <span class="text-[11px] text-slate-400 mt-1.5 block">Presensi &amp; Tata Tertib</span>
+        </div>
+    </div>
+
+    <!-- Pemantauan Ekosistem Terbaru SIS-SMA1LE -->
+    @php
+        $aTadarus = $featureSummary['tadarus'] ?? [];
+        $aLms = $featureSummary['lms'] ?? [];
+        $aMod = $featureSummary['modules'] ?? [];
+    @endphp
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <div class="flex items-center justify-between text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-300">
+                    <span>Tadarus Al-Qur'an</span>
+                    <span>🕌</span>
+                </div>
+                <div class="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-num">
+                    {{ number_format($aTadarus['month_ayahs'] ?? $aTadarus['school_month_ayahs'] ?? 0) }} <span class="text-[11px] font-semibold text-slate-400">ayat sah bln ini</span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Hari ini: {{ number_format($aTadarus['school_today_ayahs'] ?? 0) }} ayat • Audit: {{ $aTadarus['flagged_count'] ?? 0 }}</p>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+                <a href="{{ route('quran.tadarus.report') }}" class="font-bold text-emerald-600 dark:text-emerald-400 hover:underline">Audit &amp; Laporan →</a>
+                <a href="{{ route('quran.tadarus.ranking') }}" class="font-semibold text-slate-500 dark:text-slate-400 hover:underline">Ranking</a>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <div class="flex items-center justify-between text-[10px] font-black uppercase text-indigo-700 dark:text-indigo-300">
+                    <span>LMS GPS, Refleksi &amp; CBT</span>
+                    <span>🧭</span>
+                </div>
+                <div class="text-xl font-black text-indigo-600 dark:text-indigo-400 mt-1 tabular-num">
+                    {{ $aLms['journals_month'] ?? 0 }} <span class="text-[11px] font-semibold text-slate-400">jurnal GPS • {{ $aLms['reflections_count'] ?? 0 }} refleksi</span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">CBT aktif: {{ $aLms['cbt_active'] ?? 0 }}/{{ $aLms['cbt_total'] ?? 0 }} • Refleksi siswa: {{ number_format($aLms['reflections_avg'] ?? 0, 1) }}/5</p>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+                <a href="{{ route('lms.journals.index') }}" class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Jurnal GPS →</a>
+                <a href="{{ route('pengawas.kurikulum.lms') }}" class="font-semibold text-slate-500 dark:text-slate-400 hover:underline">Supervisi LMS</a>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-teal-200/80 dark:border-teal-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <div class="flex items-center justify-between text-[10px] font-black uppercase text-teal-700 dark:text-teal-300">
+                    <span>E-Voting &amp; Supervisi</span>
+                    <span>🗳️</span>
+                </div>
+                <div class="text-xl font-black text-teal-600 dark:text-teal-400 mt-1 tabular-num">
+                    {{ $aMod['active_elections'] ?? 0 }}/{{ $aMod['total_elections'] ?? 0 }} <span class="text-[11px] font-semibold text-slate-400">pemilihan aktif</span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Pantau E-Voting OSIS/MPK, 6 Bidang Pengawas &amp; Portal Ortu</p>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+                <a href="{{ route('elections.index') }}" class="font-bold text-teal-600 dark:text-teal-400 hover:underline">E-Voting →</a>
+                <a href="{{ route('pengawas.kesiswaan') }}" class="font-semibold text-slate-500 dark:text-slate-400 hover:underline">Supervisi</a>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-sky-200/80 dark:border-sky-800/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <div class="flex items-center justify-between text-[10px] font-black uppercase text-sky-700 dark:text-sky-300">
+                    <span>Konten Web &amp; Portal Ortu</span>
+                    <span>🌐</span>
+                </div>
+                <div class="text-sm font-extrabold text-slate-900 dark:text-white mt-1">{{ $aMod['website_scope_label'] ?? 'Kendali Penuh (9 Fitur)' }}</div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Kelola web publik serta akses cepat Portal Orang Tua &amp; Tadarus anak</p>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+                <a href="{{ route('master.website_content') }}" class="font-bold text-sky-600 dark:text-sky-400 hover:underline">Konten Web →</a>
+                <a href="{{ route('parent.portal') }}" target="_blank" class="font-semibold text-slate-500 dark:text-slate-400 hover:underline">Portal Ortu</a>
+            </div>
         </div>
     </div>
 

@@ -43,6 +43,55 @@
         </div>
     </div>
 
+    <!-- Modul Unggulan Kesiswaan Terbaru SIS-SMA1LE -->
+    @php
+        $ksMod = $featureSummary['modules'] ?? [];
+        $ksTadarus = $featureSummary['tadarus'] ?? [];
+    @endphp
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-teal-200/80 dark:border-teal-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <span class="text-[10px] font-black uppercase text-teal-600 dark:text-teal-400">E-Voting OSIS, MPK &amp; Ekskul</span>
+                <div class="text-2xl font-black text-teal-600 dark:text-teal-400 mt-1 tabular-num">{{ $ksMod['active_elections'] ?? 0 }}/{{ $ksMod['total_elections'] ?? 0 }}</div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Pemilihan ketua OSIS/MPK/Ekskul berbasis TPS digital</p>
+            </div>
+            <a href="{{ route('elections.index') }}" class="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline pt-2 border-t border-slate-100 dark:border-slate-800">Kelola E-Voting →</a>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <span class="text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400">Tadarus Al-Qur'an Siswa</span>
+                <div class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-num">{{ number_format($ksTadarus['siswa_month_ayahs'] ?? 0) }} <span class="text-xs font-semibold text-slate-400">ayat bln ini</span></div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Hari ini: {{ number_format($ksTadarus['siswa_today_ayahs'] ?? 0) }} ayat terverifikasi</p>
+            </div>
+            <div class="flex gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <a href="{{ route('quran.tadarus.report') }}" class="font-bold text-emerald-600 dark:text-emerald-400 hover:underline">Laporan Tadarus →</a>
+                <a href="{{ route('quran.tadarus.ranking') }}" class="font-semibold text-slate-500 hover:underline">Ranking</a>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-amber-200/80 dark:border-amber-900/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <span class="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400">Beasiswa PIP / KETM &amp; Izin</span>
+                <div class="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1 tabular-num">{{ $ksMod['scholarships_total'] ?? 0 }} <span class="text-xs font-semibold text-slate-400">penerima</span></div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Data usulan, SK, pencairan &amp; izin pulang cepat siswa</p>
+            </div>
+            <div class="flex gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <a href="{{ route('students.scholarships.index') }}" class="font-bold text-amber-600 dark:text-amber-400 hover:underline">Beasiswa →</a>
+                <a href="{{ route('attendance.leaves.index') }}" class="font-semibold text-slate-500 hover:underline">Perizinan</a>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-sky-200/80 dark:border-sky-800/60 shadow-xs flex flex-col justify-between gap-2">
+            <div>
+                <span class="text-[10px] font-black uppercase text-sky-600 dark:text-sky-400">Kelola Konten Web</span>
+                <div class="text-sm font-extrabold text-slate-900 dark:text-white mt-1">{{ $ksMod['website_scope_label'] ?? 'Berita & Agenda' }}</div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Publikasi warta prestasi &amp; agenda kegiatan kesiswaan</p>
+            </div>
+            <a href="{{ route('master.website_content') }}" class="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline pt-2 border-t border-slate-100 dark:border-slate-800">Buat Berita &amp; Agenda →</a>
+        </div>
+    </div>
+
     <!-- High Risk Guidance Students List -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
         <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
