@@ -372,7 +372,7 @@
                                 <span class="w-2 h-2 rounded-full bg-teal-400"></span>
                                 Layanan Akademik & Pengembangan Diri
                             </span>
-                            <span class="text-[10px] text-slate-500 font-medium hidden sm:inline">Tahfidz, Rapor Kurnas, Psikotes, Pustaka & KBM</span>
+                            <span class="text-[10px] text-slate-500 font-medium hidden sm:inline">Tahfidz, Tadarus Al-Qur'an, Rapor Kurnas, Psikotes, Pustaka & KBM</span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <!-- Tab 5: Ibadah & Tahfidz (Fitur Tambahan Baru) -->
@@ -381,6 +381,14 @@
                                 class="px-3.5 py-2 rounded-xl text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-2 border cursor-pointer">
                                 <span>🕌 Ibadah & Tahfidz</span>
                                 <span class="px-2 py-0.5 rounded-full text-[10px] bg-white/20 text-white font-bold">{{ $completedSurahsCount ?? 0 }}/{{ $targetSurahsCount ?? 37 }}</span>
+                            </button>
+
+                            <!-- Tab 5b: Laporan Tadarus Al-Qur'an Siswa -->
+                            <button type="button" @click="tab = 'tadarus'" onclick="switchPortalTab('tadarus')" data-portal-tab-btn="tadarus"
+                                :class="tab === 'tadarus' ? 'bg-emerald-600 text-white font-extrabold shadow-md shadow-emerald-600/30 border-transparent' : 'bg-slate-800/80 text-slate-300 hover:text-white font-medium border-slate-700/60 hover:bg-slate-800'"
+                                class="px-3.5 py-2 rounded-xl text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-2 border cursor-pointer">
+                                <span>📖 Tadarus Al-Qur'an</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] bg-white/20 text-white font-bold">{{ number_format($tadarusStats['total_ayahs'] ?? 0) }} Ayat</span>
                             </button>
 
                             <!-- Tab 6: Rapor Kurnas (Fitur Tambahan Baru) -->
@@ -696,6 +704,120 @@
                         @else
                             <div class="p-6 text-center text-slate-400 text-xs bg-slate-950/40 rounded-2xl border border-slate-800">
                                 Belum ada catatan setoran tahfidz hafalan Al-Qur'an ananda.
+                            </div>
+                        @endif
+                    </div>
+                </div>
+
+                <!-- Tab 5b: Laporan Tadarus Al-Qur'an Siswa -->
+                <div x-show="tab === 'tadarus'" data-portal-tab-content="tadarus" x-cloak class="mt-5 space-y-4">
+                    <div class="p-4 rounded-2xl bg-emerald-950/40 border border-emerald-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase tracking-wider">
+                                Program Tadarus Terverifikasi
+                            </span>
+                            <h4 class="text-sm font-extrabold text-white mt-1">Laporan Tadarus Al-Qur'an Ananda</h4>
+                            <p class="text-xs text-slate-400">Pantauan bacaan Al-Qur'an harian, periode ({{ $periodLabel }}), beserta rincian surat & ayat yang dibaca.</p>
+                        </div>
+                        <div class="text-right shrink-0">
+                            @if(!empty($tadarusStats['today_done']))
+                                <span class="px-3 py-1 rounded-xl text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                    ✓ Sudah Tadarus Hari Ini ({{ $tadarusStats['today_ayahs'] }} Ayat)
+                                </span>
+                            @else
+                                <span class="px-3 py-1 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                    Belum Ada Tadarus Sah Hari Ini
+                                </span>
+                            @endif
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div class="p-3.5 bg-slate-950/60 border border-slate-800 rounded-2xl">
+                            <div class="text-[11px] font-bold text-emerald-400">Hari Ini</div>
+                            <div class="text-xl font-black text-white mt-1">{{ number_format($tadarusStats['today_ayahs'] ?? 0) }} Ayat</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">{{ !empty($tadarusStats['today_done']) ? 'Tercatat sah hari ini' : 'Menunggu setoran bacaan' }}</div>
+                        </div>
+                        <div class="p-3.5 bg-slate-950/60 border border-slate-800 rounded-2xl">
+                            <div class="text-[11px] font-bold text-teal-400">Periode Terpilih</div>
+                            <div class="text-xl font-black text-white mt-1">{{ number_format($tadarusStats['period_ayahs'] ?? 0) }} Ayat</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">{{ $tadarusStats['period_sessions'] ?? 0 }} sesi terverifikasi</div>
+                        </div>
+                        <div class="p-3.5 bg-slate-950/60 border border-slate-800 rounded-2xl">
+                            <div class="text-[11px] font-bold text-cyan-400">Total Akumulasi</div>
+                            <div class="text-xl font-black text-white mt-1">{{ number_format($tadarusStats['total_ayahs'] ?? 0) }} Ayat</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">{{ $tadarusStats['total_sessions'] ?? 0 }} sesi • {{ $tadarusStats['distinct_surahs'] ?? 0 }} surat</div>
+                        </div>
+                        <div class="p-3.5 bg-slate-950/60 border border-slate-800 rounded-2xl">
+                            <div class="text-[11px] font-bold text-amber-400">Konsistensi & Posisi</div>
+                            <div class="text-xl font-black text-white mt-1">{{ $tadarusStats['active_days'] ?? 0 }} Hari</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5 truncate">
+                                @if(!empty($tadarusStats['latest_log']))
+                                    Terakhir: {{ $tadarusStats['latest_log']->surah_name }} ({{ $tadarusStats['latest_log']->ayah_start }}-{{ $tadarusStats['latest_log']->ayah_end }})
+                                @else
+                                    Belum ada riwayat
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+
+                    @if(($tadarusStats['pending_or_flagged'] ?? 0) > 0)
+                        <div class="p-3 rounded-2xl bg-amber-950/40 border border-amber-500/30 text-xs text-amber-200">
+                            Terdapat <strong>{{ $tadarusStats['pending_or_flagged'] }}</strong> catatan bacaan tadarus yang masih menunggu verifikasi manual atau tinjauan guru pembimbing.
+                        </div>
+                    @endif
+
+                    <div>
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Riwayat Bacaan Tadarus Al-Qur'an Terbaru</h4>
+                        @if(!empty($tadarusLogs) && $tadarusLogs->isNotEmpty())
+                            <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                                @foreach($tadarusLogs as $tLog)
+                                    @php
+                                        $tStatus = $tLog->verification_status;
+                                        $isValidStatus = in_array($tStatus, \App\Models\QuranTadarusLog::countedStatuses(), true);
+                                        $tBadgeClass = $isValidStatus
+                                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                                            : (in_array($tStatus, [\App\Models\QuranTadarusLog::STATUS_FLAGGED, \App\Models\QuranTadarusLog::STATUS_REJECTED], true)
+                                                ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                                                : 'bg-amber-500/20 text-amber-300 border-amber-500/30');
+                                        $durationMin = floor(((int) $tLog->active_seconds) / 60);
+                                        $durationSec = ((int) $tLog->active_seconds) % 60;
+                                    @endphp
+                                    <div class="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                                        <div class="space-y-0.5">
+                                            <div class="font-bold text-white flex flex-wrap items-center gap-2">
+                                                <span>QS. {{ $tLog->surah_name }} (No. {{ $tLog->surah_number }} • Juz {{ $tLog->juz_number }})</span>
+                                                <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px]">
+                                                    {{ $tLog->reading_mode === \App\Models\QuranTadarusLog::MODE_CETAK ? 'Mushaf Cetak' : 'Mushaf Digital' }}
+                                                </span>
+                                            </div>
+                                            <div class="text-[11px] text-slate-400">
+                                                Ayat <strong>{{ $tLog->ayah_start }} – {{ $tLog->ayah_end }}</strong> ({{ $tLog->total_ayahs }} ayat)
+                                                @if((int) $tLog->active_seconds > 0)
+                                                    • Durasi: {{ $durationMin }}m {{ $durationSec }}d
+                                                @endif
+                                                @if($tLog->witness_name)
+                                                    • Saksi: {{ $tLog->witness_name }}
+                                                @endif
+                                            </div>
+                                            @if($tLog->reflection_note)
+                                                <div class="text-[11px] text-slate-300 italic">"{{ $tLog->reflection_note }}"</div>
+                                            @endif
+                                        </div>
+                                        <div class="text-left sm:text-right shrink-0">
+                                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border {{ $tBadgeClass }}">
+                                                {{ $tadarusStatusLabels[$tStatus] ?? strtoupper((string) $tStatus) }}
+                                            </span>
+                                            <div class="text-[10px] text-slate-400 mt-1">
+                                                {{ $tLog->reading_date ? $tLog->reading_date->translatedFormat('d M Y') : '-' }}
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @else
+                            <div class="p-6 text-center text-slate-400 text-xs bg-slate-950/40 rounded-2xl border border-slate-800">
+                                Belum ada catatan tadarus Al-Qur'an ananda pada sistem.
                             </div>
                         @endif
                     </div>
@@ -1074,6 +1196,7 @@
                 'achievements': 'bg-amber-600',
                 'violations': 'bg-rose-600',
                 'worship': 'bg-teal-600',
+                'tadarus': 'bg-emerald-600',
                 'kurnas': 'bg-violet-600',
                 'counseling': 'bg-fuchsia-600',
                 'library': 'bg-yellow-600',

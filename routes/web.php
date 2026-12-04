@@ -36,8 +36,10 @@ use App\Http\Controllers\HabitController;
 use App\Http\Controllers\KioskController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\LmsController;
+use App\Http\Controllers\LmsStudentReflectionController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PengawasMonitoringController;
 use App\Http\Controllers\PortfolioController;
 use App\Http\Controllers\PublicElectionController;
 use App\Http\Controllers\PublicPortalController;
@@ -629,6 +631,18 @@ Route::middleware('auth')->group(function () {
     // Shortcut Audit Log Aktivitas untuk Admin Dashboard
     Route::get('/admin/audit-logs/activity-report', [ReportController::class, 'userActivityReport'])->name('admin.user_activity');
 
+    // Pusat Monitoring Pengawas Pembina (Eksternal Read-Only: Kesiswaan, Kurikulum [Ujian/LMS/Rapor], BK, Perpustakaan, Tadarus, Ketatausahaan)
+    Route::prefix('pengawas')->name('pengawas.')->middleware('role:pengawas_pembina,super_admin,admin,kepala_sekolah')->group(function () {
+        Route::get('/kesiswaan', [PengawasMonitoringController::class, 'kesiswaan'])->name('kesiswaan');
+        Route::get('/kurikulum/ujian', [PengawasMonitoringController::class, 'kurikulumUjian'])->name('kurikulum.ujian');
+        Route::get('/kurikulum/lms', [PengawasMonitoringController::class, 'kurikulumLms'])->name('kurikulum.lms');
+        Route::get('/kurikulum/rapor', [PengawasMonitoringController::class, 'kurikulumRapor'])->name('kurikulum.rapor');
+        Route::get('/bimbingan-konseling', [PengawasMonitoringController::class, 'bk'])->name('bk');
+        Route::get('/perpustakaan', [PengawasMonitoringController::class, 'perpustakaan'])->name('perpustakaan');
+        Route::get('/tadarus-alquran', [PengawasMonitoringController::class, 'tadarus'])->name('tadarus');
+        Route::get('/ketatausahaan', [PengawasMonitoringController::class, 'ketatausahaan'])->name('tu');
+    });
+
     // Master Data Terpadu (Admin, Operator Dapodik, Kepala Urusan TU, Kepala Sekolah)
     Route::prefix('master')->name('master.')->middleware('role:admin,super_admin,operator_dapodik,operator,kepala_administrasi,kepala_sekolah')->group(function () {
         // Identitas Sekolah Lengkap
@@ -873,6 +887,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/courses/{courseClass}/zoom/{meeting}/toggle-status', [LmsController::class, 'toggleZoomMeetingStatus'])->name('zoom.toggle_status');
         Route::get('/courses/{courseClass}/zoom/{meeting}/join', [LmsController::class, 'joinZoomMeeting'])->name('zoom.join');
         Route::delete('/courses/{courseClass}/zoom/{meeting}', [LmsController::class, 'destroyZoomMeeting'])->name('zoom.destroy');
+
+        // Refleksi & Penilaian Siswa terhadap Guru pada Mata Pelajaran LMS
+        Route::post('/courses/{courseClass}/student-reflections', [LmsStudentReflectionController::class, 'store'])->name('student_reflections.store');
+        Route::post('/courses/{courseClass}/student-reflections/{reflection}/respond', [LmsStudentReflectionController::class, 'respond'])->name('student_reflections.respond');
+        Route::delete('/courses/{courseClass}/student-reflections/{reflection}', [LmsStudentReflectionController::class, 'destroy'])->name('student_reflections.destroy');
 
         // Fitur Keamanan Integritas Pembelajaran Siswa (Anti-Minimize, Anti-Tab Switch, Buka Blokir Guru & Admin, Toggle On/Off)
         Route::post('/courses/{courseClass}/security/violation', [LmsController::class, 'recordSecurityViolation'])->name('security.violation');

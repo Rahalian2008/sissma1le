@@ -199,6 +199,12 @@
             <span class="px-1.5 py-0.5 rounded-full text-[10px] {{ $activeTab === 'zoom' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300' }}">{{ $zoomMeetings->count() }}</span>
         </a>
 
+        <a href="{{ route('lms.course', ['courseClass' => $courseClass->id, 'tab' => 'refleksi_guru']) }}" class="flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition shrink-0 {{ $activeTab === 'refleksi_guru' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+            <span>💬</span>
+            <span>Refleksi &amp; Nilai Guru</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] {{ $activeTab === 'refleksi_guru' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300' }}">{{ $courseTeacherReflections->count() }}</span>
+        </a>
+
         @if($canManage)
         <a href="{{ route('lms.journals.index', ['course_class_id' => $courseClass->id]) }}" class="flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition shrink-0 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
             <span>📖</span>
@@ -218,13 +224,9 @@
                 </div>
                 @if($canManage)
                     <div class="flex items-center gap-2">
-                        <button type="button" onclick="openModalTab('modal-add-material', 'ai')" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs transition flex items-center gap-1.5 shadow-sm">
-                            <span>✨ Generate Modul Interaktif AI</span>
-                            <span class="text-[9.5px] bg-white/20 px-1.5 py-0.5 rounded-full font-black uppercase tracking-wider">Permendikdasmen 13/2025</span>
-                        </button>
-                        <button type="button" onclick="openModalTab('modal-add-material', 'manual')" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs transition flex items-center gap-1.5">
+                        <button type="button" onclick="openModalTab('modal-add-material', 'manual')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition flex items-center gap-1.5 shadow-sm">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                            <span>Unggah Manual</span>
+                            <span>Tambah Materi</span>
                         </button>
                     </div>
                 @endif
@@ -405,13 +407,9 @@
                 </div>
                 @if($canManage)
                     <div class="flex items-center gap-2">
-                        <button type="button" onclick="openModalTab('modal-add-assignment', 'ai')" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-xs transition flex items-center gap-1.5 shadow-sm">
-                            <span>✨ Generate Tugas & PR AI</span>
-                            <span class="text-[9.5px] bg-white/20 px-1.5 py-0.5 rounded-full font-black uppercase tracking-wider">Permendikdasmen 13/2025</span>
-                        </button>
-                        <button type="button" onclick="openModalTab('modal-add-assignment', 'manual')" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs transition flex items-center gap-1.5">
+                        <button type="button" onclick="openModalTab('modal-add-assignment', 'manual')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition flex items-center gap-1.5 shadow-sm">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                            <span>Buat Manual</span>
+                            <span>Buat Tugas & PR</span>
                         </button>
                     </div>
                 @endif
@@ -568,13 +566,9 @@
                 </div>
                 @if($canManage)
                     <div class="flex items-center gap-2">
-                        <button type="button" onclick="openModalTab('modal-add-quiz', 'ai')" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs transition flex items-center gap-1.5 shadow-sm">
-                            <span>✨ Generate Paket CBT AI</span>
-                            <span class="text-[9.5px] bg-white/20 px-1.5 py-0.5 rounded-full font-black uppercase tracking-wider">Permendikdasmen 13/2025</span>
-                        </button>
-                        <button type="button" onclick="openModalTab('modal-add-quiz', 'manual')" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs transition flex items-center gap-1.5">
+                        <button type="button" onclick="openModalTab('modal-add-quiz', 'manual')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition flex items-center gap-1.5 shadow-sm">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                            <span>Buat Manual</span>
+                            <span>Buat Asesmen CBT</span>
                         </button>
                     </div>
                 @endif
@@ -1589,10 +1583,15 @@
             @endif
         </div>
     @endif
+
+    <!-- TAB 7: REFLEKSI & PENILAIAN SISWA TERHADAP GURU -->
+    @if($activeTab === 'refleksi_guru')
+        @include('lms.partials.student_teacher_reflection_tab')
+    @endif
 </div>
 
 <!-- ======================================================== -->
-<!-- MODAL: UNGGAH / GENERATE MATERI PEMBELAJARAN (GURU / ADMIN) -->
+<!-- MODAL: UNGGAH MATERI PEMBELAJARAN (GURU / ADMIN)         -->
 <!-- ======================================================== -->
 @if($canManage)
 <div id="modal-add-material" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs hidden">
@@ -1600,113 +1599,13 @@
         <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Kelola Materi Pembelajaran</h3>
-                <p class="text-xs text-slate-500">Pilih generate modul interaktif AI atau unggah berkas manual</p>
+                <p class="text-xs text-slate-500">Unggah dokumen modul, tautan video, atau ringkasan materi kelas</p>
             </div>
             <button onclick="document.getElementById('modal-add-material').classList.add('hidden')" class="text-slate-400 hover:text-white">✕</button>
         </div>
 
-        <!-- Mode Switcher Tabs -->
-        <div class="flex items-center gap-2 mt-4 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/80">
-            <button type="button" onclick="switchModalMode('modal-add-material', 'ai')" class="btn-tab-ai flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-indigo-600 text-white shadow-xs">
-                <span>✨ Generate AI Interaktif</span>
-                <span class="text-[9px] bg-white/20 px-1.5 py-0.2 rounded-full font-black">13/2025</span>
-            </button>
-            <button type="button" onclick="switchModalMode('modal-add-material', 'manual')" class="btn-tab-manual flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                <span>Unggah Manual (File/Video)</span>
-            </button>
-        </div>
-
-        <!-- SUB-TAB 1: AI GENERATOR (PERMENDIKDASMEN NO. 13 TAHUN 2025) -->
-        <div class="modal-mode-ai mt-4 space-y-4">
-            <div class="p-3.5 rounded-2xl bg-cyan-50/60 dark:bg-cyan-950/30 border border-cyan-200/60 dark:border-cyan-800/60 text-xs text-cyan-900 dark:text-cyan-200 space-y-1">
-                <div class="font-black flex items-center gap-1.5">
-                    <span>📜 Standar Permendikdasmen No. 13 Tahun 2025:</span>
-                </div>
-                <p class="leading-relaxed text-[11px] text-cyan-800 dark:text-cyan-300">
-                    Modul disusun otomatis dengan <strong>Penjelasan Terperinci, akurat, sesuai & Lengkap</strong> (bukan sekadar rangkuman), <strong>Analogi Dunia Nyata</strong> yang mudah dipahami, Capaian Pembelajaran (CP), Tujuan Pembelajaran (TP), Kartu Konsep Interaktif (Flashcards), Cek Pemahaman Instan, Studi Kasus, dan Glosarium.
-                </p>
-            </div>
-
-            <form action="{{ route('lms.materials.ai_generate', $courseClass->id) }}" method="POST" enctype="multipart/form-data" class="space-y-3.5">
-                @csrf
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Target Fase Kurikulum Nasional *</label>
-                        <select name="target_fase" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                            <option value="Fase E (Kelas X SMA)" {{ str_contains($courseClass->schoolClass->name, 'X-') || str_contains($courseClass->schoolClass->name, '10') ? 'selected' : '' }}>Fase E (Kelas X SMA)</option>
-                            <option value="Fase F (Kelas XI - XII SMA)" {{ !str_contains($courseClass->schoolClass->name, 'X-') && !str_contains($courseClass->schoolClass->name, '10') ? 'selected' : '' }}>Fase F (Kelas XI - XII SMA)</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Elemen *</label>
-                        <input type="text" name="elemen" required placeholder="Contoh: Pemahaman Fisika / Menyimak / Geometri" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Materi Pembelajaran *</label>
-                    <input type="text" name="materi" id="mat_ai_materi" required oninput="document.getElementById('mat_ai_topic_alias').value = this.value" placeholder="Contoh: Dinamika Gerak Lurus dan Penerapan Hukum Newton" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                    <input type="hidden" name="topic" id="mat_ai_topic_alias">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Capaian Pembelajaran (CP) *</label>
-                    <textarea name="capaian_pembelajaran" rows="2" required placeholder="Tuliskan Capaian Pembelajaran (CP) yang menjadi acuan modul ini..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"></textarea>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Tujuan Pembelajaran (TP) *</label>
-                    <textarea name="tujuan_pembelajaran" rows="2" required placeholder="Tuliskan Tujuan Pembelajaran (TP) terukur yang ingin dicapai peserta didik..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"></textarea>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Alur Tujuan Pembelajaran (ATP) *</label>
-                    <textarea name="alur_tujuan_pembelajaran" rows="2" required placeholder="Tuliskan tahapan atau Alur Tujuan Pembelajaran (ATP) modul ini..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"></textarea>
-                </div>
-
-                <!-- TIPE KONTEN: CUKUP RANGKUMAN & ARTIKEL TEKS INTERAKTIF -->
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Tipe Konten Pembelajaran</label>
-                    <input type="hidden" name="content_type" value="text">
-                    <div class="flex items-center gap-2.5 p-3 rounded-2xl bg-cyan-50/80 dark:bg-cyan-950/40 border border-cyan-200 dark:border-cyan-800/70 text-cyan-950 dark:text-cyan-200 text-xs">
-                        <span class="text-base">📰</span>
-                        <div class="flex-1">
-                            <div class="font-bold flex items-center gap-2">
-                                <span>Rangkuman & Artikel Teks Interaktif</span>
-                                <span class="text-[9px] px-2 py-0.5 rounded-full bg-cyan-200/70 dark:bg-cyan-800/60 font-black text-cyan-900 dark:text-cyan-100">Baku Kurikulum Nasional</span>
-                            </div>
-                            <p class="text-[10px] text-cyan-800 dark:text-cyan-300 mt-0.5">AI wajib mengenerate modul lengkap berbasis teks interaktif, analogi kontekstual, flashcards konsep, serta uji pemahaman yang berakar langsung pada form kurikulum di atas.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Deskripsi / Petunjuk Singkat -->
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Deskripsi Singkat / Arahan Guru (Opsional)</label>
-                    <textarea name="description" rows="2" placeholder="Tuliskan petunjuk belajar atau instruksi khusus untuk siswa..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2 text-slate-900 dark:text-white"></textarea>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Waktu Dimulai (Mulai Dapat Diakses Siswa)</label>
-                    <input type="datetime-local" name="start_time" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                    <p class="text-[10px] text-slate-400 mt-1">Kosongkan jika ingin langsung dapat dibuka saat ini juga. Sekalipun waktu telah lewat, materi tetap tampil dan dapat diakses siswa.</p>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <input type="checkbox" id="mat_auto_publish" name="auto_publish" value="1" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                    <label for="mat_auto_publish" class="text-xs text-slate-600 dark:text-slate-400 cursor-pointer">Langsung publikasikan ke siswa kelas ini</label>
-                </div>
-                <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                    <button type="button" onclick="document.getElementById('modal-add-material').classList.add('hidden')" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700">Batal</button>
-                    <button type="submit" class="px-4 py-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-xl text-xs font-bold shadow-sm transition">
-                        🚀 Generate Modul Interaktif Terperinci
-                    </button>
-                </div>
-            </form>
-        </div>
-
-        <!-- SUB-TAB 2: UNGGAH MANUAL (MODEL LAMA DIPERTAHANKAN) -->
-        <div class="modal-mode-manual mt-4 space-y-3.5 hidden">
+        <!-- FORM UNGGAH MATERI -->
+        <div class="modal-mode-manual mt-4 space-y-3.5">
             <form action="{{ route('lms.materials.store', $courseClass->id) }}" method="POST" enctype="multipart/form-data" class="space-y-3.5">
                 @csrf
                 <div>
@@ -1764,167 +1663,20 @@
 </div>
 
 <!-- ======================================================== -->
-<!-- MODAL: BUAT / GENERATE TUGAS & PR (GURU / ADMIN) -->
+<!-- MODAL: BUAT TUGAS & PR (GURU / ADMIN)                     -->
 <!-- ======================================================== -->
 <div id="modal-add-assignment" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs hidden">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-xl w-full max-h-[92vh] overflow-y-auto shadow-2xl">
         <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Kelola Penugasan & PR</h3>
-                <p class="text-xs text-slate-500">Generate tugas & rubrik KKTP via AI atau susun tugas manual</p>
+                <p class="text-xs text-slate-500">Susun penugasan & PR siswa beserta ketentuan pengumpulan</p>
             </div>
             <button onclick="document.getElementById('modal-add-assignment').classList.add('hidden')" class="text-slate-400 hover:text-white">✕</button>
         </div>
 
-        <!-- Mode Switcher Tabs -->
-        <div class="flex items-center gap-2 mt-4 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/80">
-            <button type="button" onclick="switchModalMode('modal-add-assignment', 'ai')" class="btn-tab-ai flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-indigo-600 text-white shadow-xs">
-                <span>✨ Generate AI Tugas & PR</span>
-                <span class="text-[9px] bg-white/20 px-1.5 py-0.2 rounded-full font-black">13/2025</span>
-            </button>
-            <button type="button" onclick="switchModalMode('modal-add-assignment', 'manual')" class="btn-tab-manual flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                <span>Buat Tugas Manual</span>
-            </button>
-        </div>
-
-        <!-- SUB-TAB 1: AI GENERATOR TUGAS & PR (PERMENDIKDASMEN NO. 13 TAHUN 2025) -->
-        <div class="modal-mode-ai mt-4 space-y-4">
-            <div class="p-3.5 rounded-2xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 space-y-1">
-                <div class="font-black flex items-center gap-1.5">
-                    <span>📜 Rubrik KKTP Kurikulum Nasional:</span>
-                </div>
-                <p class="leading-relaxed text-[11px] text-amber-800 dark:text-amber-300">
-                    Instruksi tugas dirancang dengan kriteria ketercapaian tujuan pembelajaran (KKTP) dalam 4 tingkatan standar: Baru Berkembang (<70), Layak (70-79), Cakap (80-89), dan Mahir (90-100).
-                </p>
-            </div>
-
-            <form action="{{ route('lms.assignments.ai_generate', $courseClass->id) }}" method="POST" class="space-y-3.5">
-                @csrf
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Target Fase Kurikulum Nasional *</label>
-                        <select name="target_fase" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                            <option value="Fase E (Kelas X SMA)" {{ str_contains($courseClass->schoolClass->name, 'X-') || str_contains($courseClass->schoolClass->name, '10') ? 'selected' : '' }}>Fase E (Kelas X SMA)</option>
-                            <option value="Fase F (Kelas XI - XII SMA)" {{ !str_contains($courseClass->schoolClass->name, 'X-') && !str_contains($courseClass->schoolClass->name, '10') ? 'selected' : '' }}>Fase F (Kelas XI - XII SMA)</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Elemen *</label>
-                        <input type="text" name="elemen" required placeholder="Contoh: Pemahaman Fisika / Menulis Teks Rekon / Geometri" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Materi Penugasan *</label>
-                    <input type="text" name="materi" id="assign_ai_materi" required oninput="document.getElementById('assign_ai_topic_alias').value = this.value" placeholder="Contoh: Analisis Kinematika Gerak Lurus & Penerapan Hukum Gravitasi" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                    <input type="hidden" name="topic" id="assign_ai_topic_alias">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Capaian Pembelajaran (CP) *</label>
-                    <textarea name="capaian_pembelajaran" rows="2" required placeholder="Tuliskan Capaian Pembelajaran (CP) penugasan / PR ini..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"></textarea>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Tujuan Pembelajaran (TP) *</label>
-                    <textarea name="tujuan_pembelajaran" rows="2" required placeholder="Tuliskan Tujuan Pembelajaran (TP) yang diukur pada penugasan / PR ini..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"></textarea>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Alur Tujuan Pembelajaran (ATP) *</label>
-                    <textarea name="alur_tujuan_pembelajaran" rows="2" required placeholder="Tuliskan tahapan atau Alur Tujuan Pembelajaran (ATP) terkait..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"></textarea>
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Bentuk / Jenis Penugasan *</label>
-                    <select name="task_type" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                        <option value="tugas_autentik">Tugas Pembelajaran Autentik Bermakna</option>
-                        <option value="pr_mandiri" selected>Tugas & Pekerjaan Rumah (PR) Mandiri Terstruktur</option>
-                        <option value="studi_kasus">Penugasan Analisis Studi Kasus Kontekstual</option>
-                        <option value="proyek_mini">Penugasan Proyek Mini Berbasis Masalah (PBL)</option>
-                    </select>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Waktu Dimulai (Dapat Dibuka Siswa)</label>
-                        <input type="datetime-local" name="start_time" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                        <p class="text-[10px] text-slate-400 mt-1">Kosongkan jika langsung dapat dibuka.</p>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Batas Waktu Pengumpulan (Deadline) *</label>
-                        <input type="datetime-local" name="due_date" value="{{ now()->addDays(7)->format('Y-m-d\T23:59') }}" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                        <p class="text-[10px] text-slate-400 mt-1">Tugas tetap tampil & dapat diakses walau waktu lewat.</p>
-                    </div>
-                </div>
-
-                <!-- Ketentuan Format Jawaban Siswa (AI) -->
-                <div class="space-y-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                        Format Pengumpulan Jawaban Siswa *
-                    </label>
-                    <div class="grid grid-cols-3 gap-2">
-                        <label class="cursor-pointer border rounded-xl p-2.5 flex flex-col items-center text-center gap-1 transition bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-indigo-400">
-                            <input type="radio" name="submission_type" value="text" onchange="toggleAssignmentFileTypeSettings('ai', this.value)" class="text-indigo-600 focus:ring-indigo-500">
-                            <span class="text-xs font-bold text-slate-800 dark:text-slate-200">📝 Teks Langsung</span>
-                            <span class="text-[9px] text-slate-400">Ketik jawaban esai</span>
-                        </label>
-                        <label class="cursor-pointer border rounded-xl p-2.5 flex flex-col items-center text-center gap-1 transition bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-indigo-400">
-                            <input type="radio" name="submission_type" value="file" onchange="toggleAssignmentFileTypeSettings('ai', this.value)" class="text-indigo-600 focus:ring-indigo-500">
-                            <span class="text-xs font-bold text-slate-800 dark:text-slate-200">📁 Unggah Berkas</span>
-                            <span class="text-[9px] text-slate-400">Wajib upload file</span>
-                        </label>
-                        <label class="cursor-pointer border rounded-xl p-2.5 flex flex-col items-center text-center gap-1 transition bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-indigo-400">
-                            <input type="radio" name="submission_type" value="both" checked onchange="toggleAssignmentFileTypeSettings('ai', this.value)" class="text-indigo-600 focus:ring-indigo-500">
-                            <span class="text-xs font-bold text-slate-800 dark:text-slate-200">📑 Teks & Berkas</span>
-                            <span class="text-[9px] text-slate-400">Fleksibel / Keduanya</span>
-                        </label>
-                    </div>
-
-                    <!-- Ketentuan Format Berkas (PDF, PPT, Gambar) -->
-                    <div id="ai_file_types_wrapper" class="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1.5">
-                        <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                            Ketentuan Bentuk Berkas yang Boleh Diunggah Siswa:
-                        </label>
-                        <div class="grid grid-cols-3 gap-2">
-                            <label class="flex items-center gap-2 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer">
-                                <input type="checkbox" name="allowed_file_types[]" value="pdf" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                <div class="text-[11px]">
-                                    <div class="font-bold text-slate-800 dark:text-slate-200">Dokumen PDF</div>
-                                    <div class="text-[9px] text-slate-400">.pdf</div>
-                                </div>
-                            </label>
-                            <label class="flex items-center gap-2 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer">
-                                <input type="checkbox" name="allowed_file_types[]" value="ppt" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                <div class="text-[11px]">
-                                    <div class="font-bold text-slate-800 dark:text-slate-200">Presentasi PPT</div>
-                                    <div class="text-[9px] text-slate-400">.ppt, .pptx</div>
-                                </div>
-                            </label>
-                            <label class="flex items-center gap-2 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer">
-                                <input type="checkbox" name="allowed_file_types[]" value="image" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                <div class="text-[11px]">
-                                    <div class="font-bold text-slate-800 dark:text-slate-200">Foto / Gambar</div>
-                                    <div class="text-[9px] text-slate-400">.jpg, .png, .webp</div>
-                                </div>
-                            </label>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <input type="checkbox" id="asg_auto_publish" name="auto_publish" value="1" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                    <label for="asg_auto_publish" class="text-xs text-slate-600 dark:text-slate-400 cursor-pointer">Langsung publikasikan penugasan ke siswa</label>
-                </div>
-                <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                    <button type="button" onclick="document.getElementById('modal-add-assignment').classList.add('hidden')" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700">Batal</button>
-                    <button type="submit" class="px-4 py-2 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white rounded-xl text-xs font-bold shadow-sm transition">
-                        🚀 Generate Penugasan & KKTP
-                    </button>
-                </div>
-            </form>
-        </div>
-
-        <!-- SUB-TAB 2: BUAT MANUAL (MODEL LAMA DIPERTAHANKAN) -->
-        <div class="modal-mode-manual mt-4 space-y-3.5 hidden">
+        <!-- FORM TUGAS MANUAL -->
+        <div class="modal-mode-manual mt-4 space-y-3.5">
             <form action="{{ route('lms.assignments.store', $courseClass->id) }}" method="POST" enctype="multipart/form-data" class="space-y-3.5">
                 @csrf
                 <div>
@@ -2267,273 +2019,20 @@
 </div>
 
 <!-- ======================================================== -->
-<!-- MODAL: BUAT / GENERATE ASESMEN CBT (GURU / ADMIN) -->
+<!-- MODAL: BUAT ASESMEN CBT (GURU / ADMIN)                   -->
 <!-- ======================================================== -->
 <div id="modal-add-quiz" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs hidden">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-xl w-full max-h-[92vh] overflow-y-auto shadow-2xl">
         <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Kelola Asesmen CBT Daring</h3>
-                <p class="text-xs text-slate-500">Generate paket ujian & butir soal HOTS otomatis atau susun manual</p>
+                <p class="text-xs text-slate-500">Susun paket asesmen & komposisi butir soal secara manual</p>
             </div>
             <button onclick="document.getElementById('modal-add-quiz').classList.add('hidden')" class="text-slate-400 hover:text-white">✕</button>
         </div>
 
-        <!-- Mode Switcher Tabs -->
-        <div class="flex items-center gap-2 mt-4 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/80">
-            <button type="button" onclick="switchModalMode('modal-add-quiz', 'ai')" class="btn-tab-ai flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-indigo-600 text-white shadow-xs">
-                <span>✨ Generate Paket CBT AI</span>
-                <span class="text-[9px] bg-white/20 px-1.5 py-0.2 rounded-full font-black">13/2025</span>
-            </button>
-            <button type="button" onclick="switchModalMode('modal-add-quiz', 'manual')" class="btn-tab-manual flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                <span>Buat Asesmen Manual</span>
-            </button>
-        </div>
-
-        <!-- SUB-TAB 1: AI GENERATOR ASESMEN CBT (PERMENDIKDASMEN NO. 13 TAHUN 2025) -->
-        <div class="modal-mode-ai mt-4 space-y-4">
-            <div class="p-3.5 rounded-2xl bg-purple-50/60 dark:bg-purple-950/30 border border-purple-200/60 dark:border-purple-800/60 text-xs text-purple-900 dark:text-purple-200 space-y-1">
-                <div class="font-black flex items-center gap-1.5">
-                    <span>📜 Standar Asesmen Digital Permendikdasmen No. 13 Tahun 2025:</span>
-                </div>
-                <p class="leading-relaxed text-[11px] text-purple-800 dark:text-purple-300">
-                    AI langsung menyusun paket CBT beserta butir soal standar AKM / HOTS level C3–C5 hingga 50 butir soal. Anda dapat mengombinasikan berbagai bentuk soal (Pilihan Ganda, PG Kompleks, Benar/Salah, Menjodohkan, dan Isian Singkat) yang otomatis dapat diturunkan ke dokumen <strong>Kisi-Kisi</strong> dan <strong>Kartu Soal</strong> resmi.
-                </p>
-            </div>
-
-            <form action="{{ route('lms.quizzes.ai_generate', $courseClass->id) }}" method="POST" id="form-ai-generate-cbt" class="space-y-3.5">
-                @csrf
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Target Fase Kurikulum Nasional *</label>
-                        <select name="target_fase" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                            <option value="Fase E (Kelas X SMA)" {{ str_contains($courseClass->schoolClass->name, 'X-') || str_contains($courseClass->schoolClass->name, '10') ? 'selected' : '' }}>Fase E (Kelas X SMA)</option>
-                            <option value="Fase F (Kelas XI - XII SMA)" {{ !str_contains($courseClass->schoolClass->name, 'X-') && !str_contains($courseClass->schoolClass->name, '10') ? 'selected' : '' }}>Fase F (Kelas XI - XII SMA)</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Elemen *</label>
-                        <input type="text" name="elemen" required placeholder="Contoh: Pemahaman Fisika / Keterampilan Proses" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Materi Asesmen & CBT *</label>
-                    <input type="text" name="materi" id="cbt_ai_materi" required oninput="document.getElementById('cbt_ai_topic_alias').value = this.value" placeholder="Contoh: Kinematika Gerak Lurus & Penerapan Hukum Gravitasi Newton" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                    <input type="hidden" name="topic" id="cbt_ai_topic_alias">
-                    <p class="mt-1 text-[11px] text-slate-500">Soal HOTS akan dikonstruksi secara proporsional menguji materi pokok di atas.</p>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Capaian Pembelajaran (CP) *</label>
-                    <textarea name="capaian_pembelajaran" rows="2" required placeholder="Tuliskan Capaian Pembelajaran (CP) yang diujikan dalam CBT ini..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"></textarea>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Tujuan Pembelajaran (TP) *</label>
-                    <textarea name="tujuan_pembelajaran" rows="2" required placeholder="Tuliskan Tujuan Pembelajaran (TP) yang menjadi sasaran indikator butir soal..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"></textarea>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Alur Tujuan Pembelajaran (ATP) *</label>
-                    <textarea name="alur_tujuan_pembelajaran" rows="2" required placeholder="Tuliskan Alur Tujuan Pembelajaran (ATP) asesmen ini..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"></textarea>
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Jenis Asesmen *</label>
-                        <select name="quiz_type" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                            <option value="formatif">Asesmen Formatif (Kuis Cek Penguasaan)</option>
-                            <option value="sumatif_materi" selected>Asesmen Sumatif (Lingkup Materi / UH)</option>
-                            <option value="sts">Sumatif Tengah Semester (STS)</option>
-                            <option value="sas">Sumatif Akhir Semester (SAS)</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Target Total Butir Soal (Maks. 50) *</label>
-                        <div class="flex items-center gap-2">
-                            <select id="cbt_preset_count" onchange="applyCbtPresetCount(this.value)" class="w-2/3 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                                <option value="5" selected>5 Butir Soal</option>
-                                <option value="10">10 Butir Soal</option>
-                                <option value="15">15 Butir Soal</option>
-                                <option value="20">20 Butir Soal</option>
-                                <option value="25">25 Butir Soal</option>
-                                <option value="30">30 Butir Soal</option>
-                                <option value="40">40 Butir Soal</option>
-                                <option value="50">50 Butir Soal</option>
-                                <option value="custom">Kustom Angka...</option>
-                            </select>
-                            <input type="number" id="cbt_target_total" name="question_count" value="5" min="1" max="50" oninput="onCustomCbtTargetChange(this.value)" class="w-1/3 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-center font-bold text-slate-900 dark:text-white">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- KOMPOSISI 5 BENTUK SOAL (MULTIPLE TYPES SELECTION) -->
-                <div class="p-3.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 rounded-2xl space-y-3">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <span class="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                                <span>🎯 Komposisi Bentuk Soal (Multi-Tipe)</span>
-                            </span>
-                            <p class="text-[11px] text-slate-500">Centang bentuk soal yang diinginkan & atur jumlah butir masing-masing</p>
-                        </div>
-                        <div class="flex items-center gap-1.5">
-                            <button type="button" onclick="distributeEvenlyCbt()" class="px-2 py-1 text-[10px] font-bold bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 rounded-lg border border-indigo-200 dark:border-indigo-700/60 hover:bg-indigo-100 transition">
-                                Bagi Rata
-                            </button>
-                            <button type="button" onclick="resetToSingleChoiceCbt()" class="px-2 py-1 text-[10px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-200 transition">
-                                Hanya PG
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="space-y-2 text-xs">
-                        <!-- 1. Pilihan Ganda -->
-                        <div class="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700/60">
-                            <div class="flex items-center gap-2">
-                                <input type="checkbox" id="chk_mc" onchange="toggleCbtType('mc')" checked class="cbt-type-chk rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                <label for="chk_mc" class="cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
-                                    Pilihan Ganda (PG)
-                                    <span class="text-[10px] text-slate-400 font-normal ml-1">Opsi A–E, 1 Kunci</span>
-                                </label>
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-[11px] text-slate-400">Butir:</span>
-                                <input type="number" id="count_mc" name="count_multiple_choice" value="5" min="0" max="50" oninput="recalcCbtTotal()" class="cbt-type-input w-16 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-center font-bold text-slate-900 dark:text-white">
-                            </div>
-                        </div>
-
-                        <!-- 2. Pilihan Ganda Kompleks -->
-                        <div class="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700/60">
-                            <div class="flex items-center gap-2">
-                                <input type="checkbox" id="chk_cmc" onchange="toggleCbtType('cmc')" class="cbt-type-chk rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                <label for="chk_cmc" class="cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
-                                    Pilihan Ganda Kompleks (PGK)
-                                    <span class="text-[10px] text-slate-400 font-normal ml-1">Multi-Pernyataan Benar</span>
-                                </label>
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-[11px] text-slate-400">Butir:</span>
-                                <input type="number" id="count_cmc" name="count_complex_multiple_choice" value="0" min="0" max="50" oninput="recalcCbtTotal()" class="cbt-type-input w-16 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-center font-bold text-slate-900 dark:text-white" disabled>
-                            </div>
-                        </div>
-
-                        <!-- 3. Benar / Salah -->
-                        <div class="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700/60">
-                            <div class="flex items-center gap-2">
-                                <input type="checkbox" id="chk_tf" onchange="toggleCbtType('tf')" class="cbt-type-chk rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                <label for="chk_tf" class="cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
-                                    Benar / Salah (B-S)
-                                    <span class="text-[10px] text-slate-400 font-normal ml-1">Analisis Validitas Konsep</span>
-                                </label>
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-[11px] text-slate-400">Butir:</span>
-                                <input type="number" id="count_tf" name="count_true_false" value="0" min="0" max="50" oninput="recalcCbtTotal()" class="cbt-type-input w-16 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-center font-bold text-slate-900 dark:text-white" disabled>
-                            </div>
-                        </div>
-
-                        <!-- 4. Menjodohkan -->
-                        <div class="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700/60">
-                            <div class="flex items-center gap-2">
-                                <input type="checkbox" id="chk_match" onchange="toggleCbtType('match')" class="cbt-type-chk rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                <label for="chk_match" class="cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
-                                    Menjodohkan (Matching)
-                                    <span class="text-[10px] text-slate-400 font-normal ml-1">Premis vs Pasangan Opsi</span>
-                                </label>
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-[11px] text-slate-400">Butir:</span>
-                                <input type="number" id="count_match" name="count_matching" value="0" min="0" max="50" oninput="recalcCbtTotal()" class="cbt-type-input w-16 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-center font-bold text-slate-900 dark:text-white" disabled>
-                            </div>
-                        </div>
-
-                        <!-- 5. Isian Singkat -->
-                        <div class="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700/60">
-                            <div class="flex items-center gap-2">
-                                <input type="checkbox" id="chk_sa" onchange="toggleCbtType('sa')" class="cbt-type-chk rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                <label for="chk_sa" class="cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
-                                    Isian Singkat
-                                    <span class="text-[10px] text-slate-400 font-normal ml-1">Istilah / Definisi Kunci</span>
-                                </label>
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-[11px] text-slate-400">Butir:</span>
-                                <input type="number" id="count_sa" name="count_short_answer" value="0" min="0" max="50" oninput="recalcCbtTotal()" class="cbt-type-input w-16 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-center font-bold text-slate-900 dark:text-white" disabled>
-                            </div>
-                        </div>
-
-                        <!-- 6. Uraian / Esai -->
-                        <div class="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700/60">
-                            <div class="flex items-center gap-2">
-                                <input type="checkbox" id="chk_essay" onchange="toggleCbtType('essay')" class="cbt-type-chk rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                <label for="chk_essay" class="cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
-                                    Uraian / Esai (HOTS)
-                                    <span class="text-[10px] text-slate-400 font-normal ml-1">Penalaran & Sintesis Analitis</span>
-                                </label>
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-[11px] text-slate-400">Butir:</span>
-                                <input type="number" id="count_essay" name="count_essay" value="0" min="0" max="50" oninput="recalcCbtTotal()" class="cbt-type-input w-16 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-center font-bold text-slate-900 dark:text-white" disabled>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Total Realtime Indicator -->
-                    <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-xs">
-                        <span class="text-slate-600 dark:text-slate-400 font-medium">Akumulasi Butir Soal Terpilih:</span>
-                        <div class="flex items-center gap-1.5">
-                            <span id="cbt_live_total" class="px-2.5 py-0.5 rounded-full font-black text-xs bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
-                                5 / 50 Butir
-                            </span>
-                        </div>
-                    </div>
-                    <div id="cbt_warning_limit" class="text-[11px] text-rose-500 font-semibold hidden">
-                        ⚠️ Total butir soal melebihi batas maksimal 50 butir! Silakan kurangi jumlah butir soal.
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Durasi Pengerjaan (Menit) *</label>
-                        <input type="number" name="duration_minutes" value="60" min="10" max="180" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">KKTP Kelulusan</label>
-                        <input type="number" value="{{ $courseClass->subject->kkm ?? 75 }}" disabled class="w-full text-xs bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-500">
-                    </div>
-                </div>
-
-                <!-- Jadwal Mulai & Batas Selesai Ujian -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Jadwal Mulai Ujian (Opsional)</label>
-                        <input type="datetime-local" name="start_time" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Batas Selesai Ujian (Opsional)</label>
-                        <input type="datetime-local" name="end_time" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <input type="checkbox" id="ai_quiz_random" name="is_randomized" value="1" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                    <label for="ai_quiz_random" class="text-xs text-slate-600 dark:text-slate-400 cursor-pointer">Acak urutan soal otomatis saat dikerjakan siswa</label>
-                </div>
-                <div class="flex items-center gap-2">
-                    <input type="checkbox" id="ai_quiz_publish" name="auto_publish" value="1" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                    <label for="ai_quiz_publish" class="text-xs text-slate-600 dark:text-slate-400 cursor-pointer">Langsung publikasikan asesmen ini ke siswa kelas</label>
-                </div>
-                <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                    <button type="button" onclick="document.getElementById('modal-add-quiz').classList.add('hidden')" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700">Batal</button>
-                    <button type="submit" id="btn-submit-cbt-ai" class="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold shadow-sm transition">
-                        🚀 Generate Paket CBT & Soal HOTS
-                    </button>
-                </div>
-            </form>
-        </div>
-
-        <!-- SUB-TAB 2: BUAT MANUAL (MODEL LAMA DIPERTAHANKAN) -->
-        <div class="modal-mode-manual mt-4 space-y-3.5 hidden">
+        <!-- FORM BUAT ASESMEN CBT MANUAL -->
+        <div class="modal-mode-manual mt-4 space-y-3.5">
             <form action="{{ route('lms.quizzes.store', $courseClass->id) }}" method="POST" class="space-y-3.5">
                 @csrf
                 <div>
@@ -4120,5 +3619,15 @@ document.addEventListener('DOMContentLoaded', function() {
 @endif
 
 @include('lms.partials.rich_editor_modals')
+
+<script>
+    function appendStudentReflectionStarter(text) {
+        const textarea = document.getElementById('student-reflection-textarea');
+        if (!textarea) return;
+        const current = textarea.value.trim();
+        textarea.value = current ? `${current}\n${text}` : text;
+        textarea.focus();
+    }
+</script>
 
 @endsection

@@ -223,9 +223,9 @@ class RolePermissionMatrix
     {
         $active = $activeRole ?? session('active_role') ?? $user->active_role;
 
-        // 0. Mode Pengawas Pembina (Eksternal Read-Only): hanya boleh mengakses dashboard, laporan supervisi, dan Al-Qur'an
+        // 0. Mode Pengawas Pembina (Eksternal Read-Only): hanya boleh mengakses dashboard, monitoring pengawas, laporan supervisi, dan Al-Qur'an
         if ($active === 'pengawas_pembina') {
-            return in_array($menuKey, ['dashboard', 'quran', 'pengawas_reports'], true);
+            return in_array($menuKey, ['dashboard', 'quran', 'pengawas_reports', 'pengawas_monitoring'], true);
         }
 
         $map = self::getModuleRoleMap();

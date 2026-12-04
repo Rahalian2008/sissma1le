@@ -97,9 +97,6 @@
                 <a href="{{ route('lms.quizzes.kartu_soal', ['courseClass' => $courseClass->id, 'quiz' => $quiz->id]) }}" target="_blank" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 transition" title="Buka Dokumen Kartu Soal Per Butir Siap Cetak">
                     <span>🗂️ Kartu Soal</span>
                 </a>
-                <button type="button" onclick="document.getElementById('modal-ai-generate-questions').classList.remove('hidden')" class="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition">
-                    <span>✨ Generate Soal HOTS AI</span>
-                </button>
                 <button type="button" onclick="document.getElementById('modal-add-question-manual').classList.remove('hidden')" class="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     <span>+ Soal Manual</span>
@@ -158,9 +155,6 @@
                     <a href="{{ route('lms.quizzes.kartu_soal', ['courseClass' => $courseClass->id, 'quiz' => $quiz->id]) }}" target="_blank" class="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-700 transition flex items-center gap-1">
                         <span>🗂️ Dokumen Kartu Soal</span>
                     </a>
-                    <button type="button" onclick="document.getElementById('modal-ai-generate-questions').classList.remove('hidden')" class="px-3 py-1.5 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 rounded-xl text-xs font-bold hover:bg-purple-100 transition">
-                        ✨ Tambah Soal AI
-                    </button>
                     <button type="button" onclick="document.getElementById('modal-add-question-manual').classList.remove('hidden')" class="px-3 py-1.5 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-bold hover:bg-indigo-100 transition">
                         + Soal Manual
                     </button>
@@ -173,10 +167,10 @@
                         📝
                     </div>
                     <p class="text-sm font-bold text-slate-700 dark:text-slate-300">Belum ada butir soal pada asesmen ini.</p>
-                    <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">Gunakan fitur <strong>Generate Soal HOTS AI</strong> untuk membuat butir soal otomatis berstandar Permendikdasmen No. 13 Tahun 2025 atau input manual.</p>
+                    <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">Silakan tambahkan butir soal secara manual sesuai kisi-kisi dan Tujuan Pembelajaran yang ditetapkan.</p>
                     <div class="flex items-center justify-center gap-3 mt-4">
-                        <button type="button" onclick="document.getElementById('modal-ai-generate-questions').classList.remove('hidden')" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition">
-                            ✨ Generate Soal AI Sekarang
+                        <button type="button" onclick="document.getElementById('modal-add-question-manual').classList.remove('hidden')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition">
+                            + Tambah Soal Manual
                         </button>
                     </div>
                 </div>
@@ -413,113 +407,7 @@
         </div>
 
         <!-- ======================================================== -->
-        <!-- MODAL 1: GENERATE SOAL AI (PERMENDIKDASMEN NO. 13 TAHUN 2025) -->
-        <!-- ======================================================== -->
-        <div id="modal-ai-generate-questions" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs hidden">
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl">
-                <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-                    <div class="flex items-center gap-2">
-                        <span class="w-7 h-7 rounded-xl bg-purple-600 text-white flex items-center justify-center text-xs font-black">✨</span>
-                        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Generate Soal AI (Permendikdasmen 13/2025)</h3>
-                    </div>
-                    <button onclick="document.getElementById('modal-ai-generate-questions').classList.add('hidden')" class="text-slate-400 hover:text-white">✕</button>
-                </div>
-
-                <div class="mt-3 p-3.5 rounded-2xl bg-purple-50/60 dark:bg-purple-950/30 border border-purple-200/60 dark:border-purple-800/60 text-xs text-purple-900 dark:text-purple-200 space-y-1">
-                    <div class="font-black flex items-center gap-1.5">
-                        <span>📜 Standar Asesmen Kurikulum Nasional:</span>
-                    </div>
-                    <p class="leading-relaxed text-[11px] text-purple-800 dark:text-purple-300">
-                        Soal dirumuskan berstandar Asesmen Nasional (AKM/HOTS Level C3-C5), mencakup stimulus fenomena kontekstual, opsi pilihan ganda A s/d E dengan pengecoh logis, serta kunci jawaban dan pembahasan ilmiah.
-                    </p>
-                </div>
-
-                <form action="{{ route('lms.quizzes.questions.ai_generate', ['courseClass' => $courseClass->id, 'quiz' => $quiz->id]) }}" method="POST" class="mt-4 space-y-3.5">
-                    @csrf
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Target Fase Kurikulum Nasional *</label>
-                            <select name="target_fase" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                                <option value="Fase E (Kelas X SMA)" {{ str_contains($courseClass->schoolClass->name, 'X-') || str_contains($courseClass->schoolClass->name, '10') ? 'selected' : '' }}>Fase E (Kelas X SMA)</option>
-                                <option value="Fase F (Kelas XI - XII SMA)" {{ !str_contains($courseClass->schoolClass->name, 'X-') && !str_contains($courseClass->schoolClass->name, '10') ? 'selected' : '' }}>Fase F (Kelas XI - XII SMA)</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Elemen *</label>
-                            <input type="text" name="elemen" required placeholder="Contoh: Pemahaman Fisika / Keterampilan Proses" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Materi Asesmen & CBT *</label>
-                        <input type="text" name="materi" id="cbt_add_q_materi" value="{{ $quiz->topic ?: $quiz->title }}" required oninput="document.getElementById('cbt_add_q_topic_alias').value = this.value" placeholder="Contoh: Kinematika Gerak Lurus & Hukum Newton" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                        <input type="hidden" name="topic" id="cbt_add_q_topic_alias" value="{{ $quiz->topic ?: $quiz->title }}">
-                        <p class="text-[10px] text-slate-400 mt-1">AI akan merumuskan proporsi butir soal HOTS yang mencakup materi di atas.</p>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Capaian Pembelajaran (CP) *</label>
-                        <textarea name="capaian_pembelajaran" rows="2" required placeholder="Tuliskan Capaian Pembelajaran (CP) yang diujikan dalam butir soal ini..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"></textarea>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Tujuan Pembelajaran (TP) *</label>
-                        <textarea name="tujuan_pembelajaran" rows="2" required placeholder="Tuliskan Tujuan Pembelajaran (TP) yang menjadi sasaran indikator butir soal..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"></textarea>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Alur Tujuan Pembelajaran (ATP) *</label>
-                        <textarea name="alur_tujuan_pembelajaran" rows="2" required placeholder="Tuliskan tahapan Alur Tujuan Pembelajaran (ATP) yang diukur..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"></textarea>
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Bentuk Soal *</label>
-                            <select name="question_type" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                                <option value="all" selected>Semua Tipe (Campuran)</option>
-                                <option value="multiple_choice">Pilihan Ganda (PG)</option>
-                                <option value="complex_multiple_choice">Pilihan Ganda Kompleks (PGK)</option>
-                                <option value="true_false">Benar / Salah (B-S)</option>
-                                <option value="matching">Menjodohkan (Matching)</option>
-                                <option value="short_answer">Isian Singkat</option>
-                                <option value="essay">Uraian / Esai (HOTS)</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Jumlah Butir Soal (s/d 50) *</label>
-                            <select name="count" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                                <option value="3">3 Butir Soal</option>
-                                <option value="5" selected>5 Butir Soal (Rekomendasi)</option>
-                                <option value="10">10 Butir Soal</option>
-                                <option value="15">15 Butir Soal</option>
-                                <option value="20">20 Butir Soal</option>
-                                <option value="25">25 Butir Soal</option>
-                                <option value="30">30 Butir Soal</option>
-                                <option value="40">40 Butir Soal</option>
-                                <option value="50">50 Butir Soal</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Level Karakteristik Soal *</label>
-                        <select name="difficulty" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                            <option value="HOTS" selected>HOTS (Penalaran & Analisis C3-C5)</option>
-                            <option value="MOTS">MOTS (Penerapan Konsep C2-C3)</option>
-                            <option value="LOTS">LOTS (Pemahaman Konsep C1-C2)</option>
-                        </select>
-                    </div>
-
-                    <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                        <button type="button" onclick="document.getElementById('modal-ai-generate-questions').classList.add('hidden')" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700">Batal</button>
-                        <button type="submit" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
-                            🚀 Generate Soal Sekarang
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- ======================================================== -->
-        <!-- MODAL 2: TAMBAH BUTIR SOAL SECARA MANUAL (MULTI-TIPE)   -->
+        <!-- MODAL: TAMBAH BUTIR SOAL SECARA MANUAL (MULTI-TIPE)      -->
         <!-- ======================================================== -->
         <div id="modal-add-question-manual" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs hidden">
             <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-2xl w-full max-h-[92vh] overflow-y-auto shadow-2xl">

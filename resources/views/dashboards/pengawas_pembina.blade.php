@@ -119,6 +119,63 @@
         </div>
     </div>
 
+    {{-- PUSAT NAVIGASI 6 BIDANG MONITORING PENGAWAS PEMBINA --}}
+    <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+                <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                    <span>🧭</span> Panel Cepat Monitoring Seluruh Bidang Sekolah
+                </h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                    Pilih bidang pengawasan di bawah ini untuk memantau rincian laporan operasional secara langsung (Mode Read-Only).
+                </p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <a href="{{ route('pengawas.kesiswaan') }}" class="p-4 rounded-2xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/30 dark:hover:bg-slate-800 border border-indigo-200 dark:border-indigo-800 transition">
+                <div class="text-lg mb-1">🎓</div>
+                <div class="text-xs font-extrabold text-indigo-900 dark:text-indigo-200">1. Bidang Kesiswaan</div>
+                <div class="text-[11px] text-indigo-700 dark:text-indigo-300 mt-0.5">Presensi rombel, prestasi, tatib/SP, 7 KAIH, ekskul &amp; laporan cetak.</div>
+            </a>
+            <a href="{{ route('pengawas.kurikulum.ujian') }}" class="p-4 rounded-2xl bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/30 dark:hover:bg-slate-800 border border-purple-200 dark:border-purple-800 transition">
+                <div class="text-lg mb-1">📝</div>
+                <div class="text-xs font-extrabold text-purple-900 dark:text-purple-200">2a. Kurikulum: Ujian (CBT)</div>
+                <div class="text-[11px] text-purple-700 dark:text-purple-300 mt-0.5">Pantau paket ujian CBT, peserta, skor rerata &amp; keamanan ujian.</div>
+            </a>
+            <a href="{{ route('pengawas.kurikulum.lms') }}" class="p-4 rounded-2xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/30 dark:hover:bg-slate-800 border border-sky-200 dark:border-sky-800 transition">
+                <div class="text-lg mb-1">💻</div>
+                <div class="text-xs font-extrabold text-sky-900 dark:text-sky-200">2b. Kurikulum: LMS &amp; Mengajar</div>
+                <div class="text-[11px] text-sky-700 dark:text-sky-300 mt-0.5">Aktivitas LMS, jurnal guru GPS, modul ajar &amp; refleksi siswa.</div>
+            </a>
+            <a href="{{ route('pengawas.kurikulum.rapor') }}" class="p-4 rounded-2xl bg-violet-50 hover:bg-indigo-100 dark:bg-violet-950/30 dark:hover:bg-slate-800 border border-violet-200 dark:border-violet-800 transition">
+                <div class="text-lg mb-1">📜</div>
+                <div class="text-xs font-extrabold text-violet-800 dark:text-violet-300">2c. Kurikulum: Rapor Kurnas</div>
+                <div class="text-[11px] text-violet-700 dark:text-violet-300 mt-0.5">Progres input nilai mapel, wali kelas, P5 &amp; ketuntasan KKTP.</div>
+            </a>
+            <a href="{{ route('pengawas.bk') }}" class="p-4 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-slate-800 border border-rose-200 dark:border-rose-800 transition">
+                <div class="text-lg mb-1">🧭</div>
+                <div class="text-xs font-extrabold text-rose-900 dark:text-rose-200">3. Bimbingan Konseling (BK)</div>
+                <div class="text-[11px] text-rose-700 dark:text-rose-300 mt-0.5">Sesi konseling, home visit, panggilan ortu, psikotes &amp; AKPD.</div>
+            </a>
+            <a href="{{ route('pengawas.perpustakaan') }}" class="p-4 rounded-2xl bg-cyan-50 hover:bg-cyan-100 dark:bg-cyan-950/30 dark:hover:bg-slate-800 border border-cyan-200 dark:border-cyan-800 transition">
+                <div class="text-lg mb-1">📚</div>
+                <div class="text-xs font-extrabold text-cyan-900 dark:text-cyan-200">4. Perpustakaan &amp; Literasi</div>
+                <div class="text-[11px] text-cyan-700 dark:text-cyan-300 mt-0.5">Koleksi buku/e-book, tren pengunjung &amp; sirkulasi peminjaman.</div>
+            </a>
+            <a href="{{ route('pengawas.tadarus') }}" class="p-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/30 dark:hover:bg-slate-800 border border-emerald-200 dark:border-emerald-800 transition">
+                <div class="text-lg mb-1">🕌</div>
+                <div class="text-xs font-extrabold text-emerald-900 dark:text-emerald-200">5. Tadarus &amp; Tahfidz Qur'an</div>
+                <div class="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">Kepatuhan tadarus seluruh unsur, ranking rombel &amp; setoran tahfidz.</div>
+            </a>
+            <a href="{{ route('pengawas.tu') }}" class="p-4 rounded-2xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/30 dark:hover:bg-slate-800 border border-amber-200 dark:border-amber-800 transition">
+                <div class="text-lg mb-1">🏛️</div>
+                <div class="text-xs font-extrabold text-amber-900 dark:text-amber-200">6. Adm. Ketatausahaan (TU)</div>
+                <div class="text-[11px] text-amber-700 dark:text-amber-300 mt-0.5">PTK, persuratan, buku tamu, aset sarpras, gudang &amp; BKU keuangan.</div>
+            </a>
+        </div>
+    </div>
+
     {{-- GRID SUPERVISI 6 PILAR KEGIATAN SEKOLAH --}}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
 
@@ -176,6 +233,9 @@
             </div>
 
             <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
+                <a href="{{ route('pengawas.kesiswaan') }}" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+                    Buka Monitor Kesiswaan
+                </a>
                 <a href="{{ route('discipline.report') }}" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition">
                     Laporan Disiplin & Tatib
                 </a>
@@ -237,8 +297,17 @@
             </div>
 
             <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
+                <a href="{{ route('pengawas.kurikulum.ujian') }}" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition">
+                    Monitor Ujian
+                </a>
+                <a href="{{ route('pengawas.kurikulum.lms') }}" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-indigo-600 text-white text-xs font-bold transition">
+                    Monitor LMS
+                </a>
+                <a href="{{ route('pengawas.kurikulum.rapor') }}" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+                    Monitor Rapor
+                </a>
                 <a href="{{ route('reports.index') }}" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition">
-                    Buka Rekap Laporan Lengkap
+                    Buka Rekap Laporan
                 </a>
             </div>
         </div>
@@ -318,7 +387,7 @@
                             Perpustakaan, E-Voting OSIS/MPK & Agregat BK
                         </h2>
                     </div>
-                    <a href="{{ route('library.reports.visitors') }}" class="px-3 py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/60 dark:hover:bg-slate-800 text-violet-700 dark:text-violet-300 text-[11px] font-bold shrink-0 transition">
+                    <a href="{{ route('library.reports.visitors') }}" class="px-3 py-1.5 rounded-xl bg-violet-50 hover:bg-purple-100 dark:bg-violet-950/60 dark:hover:bg-slate-800 text-violet-700 dark:text-violet-300 text-[11px] font-bold shrink-0 transition">
                         Grafik Pengunjung &rarr;
                     </a>
                 </div>
@@ -362,6 +431,15 @@
             </div>
 
             <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
+                <a href="{{ route('pengawas.perpustakaan') }}" class="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold transition">
+                    Monitor Perpustakaan
+                </a>
+                <a href="{{ route('pengawas.bk') }}" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">
+                    Monitor BK
+                </a>
+                <a href="{{ route('pengawas.tu') }}" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">
+                    Monitor Ketatausahaan
+                </a>
                 <a href="{{ route('library.reports.index') }}" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition">
                     Inventaris Pustaka
                 </a>

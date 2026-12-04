@@ -18,7 +18,6 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
-use App\Services\LmsAiCurriculumService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -231,7 +230,7 @@ test('teacher can create quiz with or without start and end times', function () 
 test('subject attendance supports manual batch input and student selfie verification', function () {
     Storage::fake('public');
     $courseClass = CourseClass::first();
-    $teacherUser = User::where('role', 'guru')->first();
+    $teacherUser = $courseClass->teacher?->user ?? User::where('role', 'guru')->first();
     $studentUser = User::where('role', 'siswa')->first();
 
     // Teacher opens attendance session
@@ -291,7 +290,7 @@ test('gradebook computes averages and supports CSV export', function () {
 
 test('class discussion allows creating topics and replies', function () {
     $courseClass = CourseClass::first();
-    $teacherUser = User::where('role', 'guru')->first();
+    $teacherUser = $courseClass->teacher?->user ?? User::where('role', 'guru')->first();
     $studentUser = User::where('role', 'siswa')->first();
 
     // Teacher creates pinned discussion
@@ -525,78 +524,36 @@ test('admin can generate standard subjects according to Permendikdasmen 13/2025'
         ->and(Subject::count())->toBeGreaterThanOrEqual(26);
 });
 
-test('teacher can generate AI interactive material with content types matching manual upload based on Permendikdasmen 13/2025', function () {
+test('teacher cannot generate AI materials, assignments, or CBT assessments and instead uses manual endpoints', function () {
     Storage::fake('public');
     $courseClass = CourseClass::first();
-    $teacher = User::where('role', 'guru')->first();
+    $teacher = $courseClass->teacher?->user ?? User::where('role', 'guru')->first();
     $studentUser = User::where('role', 'siswa')->first();
 
-    // 1. Generate dengan content_type = video dan URL video
-    $videoRes = $this->actingAs($teacher)->post(route('lms.materials.ai_generate', $courseClass->id), [
+    // 1. Endpoint AI Generate ditolak (403)
+    $this->actingAs($teacher)->post(route('lms.materials.ai_generate', $courseClass->id), [
         'topic' => 'Hukum Kekekalan Energi dan Usaha',
-        'content_type' => 'video',
-        'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-        'target_fase' => 'Fase E (Kelas X SMA)',
-        'description' => 'Tonton video simulasi lalu pelajari kartu konsep dan selesaikan cek pemahaman instan.',
-        'auto_publish' => 1,
-    ]);
+    ])->assertStatus(403);
 
-    $videoRes->assertStatus(302);
-    $videoRes->assertSessionHas('success');
+    $this->actingAs($teacher)->post(route('lms.assignments.ai_generate', $courseClass->id), [
+        'topic' => 'Eksperimen Gerak Parabola',
+        'task_type' => 'pr_mandiri',
+    ])->assertStatus(403);
 
-    $videoMaterial = LmsMaterial::where('course_class_id', $courseClass->id)
-        ->where('topic', 'Hukum Kekekalan Energi dan Usaha')
-        ->latest('id')
-        ->first();
+    $this->actingAs($teacher)->post(route('lms.quizzes.ai_generate', $courseClass->id), [
+        'topic' => 'Kinematika Gerak Lurus',
+        'quiz_type' => 'sumatif_materi',
+        'duration_minutes' => 60,
+    ])->assertStatus(403);
 
-    expect($videoMaterial)->not->toBeNull()
-        ->and($videoMaterial->content_type)->toBe('video')
-        ->and($videoMaterial->external_url)->toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
-        ->and($videoMaterial->description)->toContain('Tonton video simulasi');
-
-    $content = json_decode($videoMaterial->content, true);
-    expect($content)->toBeArray()
-        ->and($content['capaian_pembelajaran'])->not->toBeEmpty()
-        ->and($content['tujuan_pembelajaran'])->toBeArray()
-        ->and($content['uraian_materi'])->toBeArray()->toHaveCount(3)
-        ->and($content['uraian_materi'][0]['subjudul'])->toContain('Fondasi Konseptual')
-        ->and($content['uraian_materi'][0]['subjudul'])->not->toContain('Sub-Bab')
-        ->and($content['uraian_materi'][0]['konten_lengkap'])->not->toBeEmpty()
-        ->and($content['uraian_materi'][0]['analogi'])->not->toBeEmpty()
-        ->and($content['uraian_materi'][0]['poin_kunci'])->toBeArray()
-        ->and($content['kartu_konsep'])->toBeArray()
-        ->and($content['cek_pemahaman'])->toBeArray();
-
-    // Mark previous materials as read so sequential progression allows opening this new material
-    foreach (LmsMaterial::where('course_class_id', $courseClass->id)->where('id', '<', $videoMaterial->id)->get() as $prevMat) {
-        LmsMaterialRead::firstOrCreate(['material_id' => $prevMat->id, 'student_id' => $studentUser->student->id], ['read_at' => now()]);
-    }
-
-    // Student views the interactive video material
-    $showRes = $this->actingAs($studentUser)->get(route('lms.materials.show', ['courseClass' => $courseClass->id, 'material' => $videoMaterial->id]));
-    $showRes->assertStatus(200);
-    $showRes->assertSee('Permendikdasmen No. 13 Tahun 2025');
-    $showRes->assertSee('Penjelasan & Uraian Materi Terperinci', false);
-    $showRes->assertSee('Fondasi Konseptual');
-    $showRes->assertDontSee('Sub-Bab 1');
-    $showRes->assertDontSee('Perbesar Gambar');
-    $showRes->assertDontSee('Keterangan Gambar:');
-    $showRes->assertSee('Analogi Sederhana (Mudah Dipahami)');
-    $showRes->assertSee('Poin Kunci Penguasaan');
-    $showRes->assertSee('Pemutar Video Pembelajaran Interaktif');
-    $showRes->assertSee('Kartu Konsep Interaktif (Flashcards)');
-    $showRes->assertSee('Cek Pemahaman Konsep (Interaktif)');
-    $showRes->assertSee('Capaian Pembelajaran (CP)');
-    $showRes->assertSee('Arahan Khusus Guru Pengampu');
-
-    // 2. Generate dengan content_type = document dan berkas lampiran
+    // 2. Guru tetap dapat mengunggah materi manual (video & dokumen)
     $fakePdf = UploadedFile::fake()->create('modul-suhu-kalor.pdf', 800, 'application/pdf');
-    $docRes = $this->actingAs($teacher)->post(route('lms.materials.ai_generate', $courseClass->id), [
+    $docRes = $this->actingAs($teacher)->post(route('lms.materials.store', $courseClass->id), [
+        'title' => 'Modul Termodinamika dan Kalor',
         'topic' => 'Termodinamika dan Kalor',
         'content_type' => 'document',
         'attachment' => $fakePdf,
-        'target_fase' => 'Fase F (Kelas XI - XII SMA)',
-        'auto_publish' => 1,
+        'description' => 'Pelajari modul PDF ini secara runtut.',
     ]);
 
     $docRes->assertStatus(302);
@@ -609,83 +566,12 @@ test('teacher can generate AI interactive material with content types matching m
         ->and($docMaterial->content_type)->toBe('document')
         ->and($docMaterial->file_path)->not->toBeNull();
 
-    // Mark previous material as read so sequential progression allows opening this document material
-    LmsMaterialRead::firstOrCreate(['material_id' => $videoMaterial->id, 'student_id' => $studentUser->student->id], ['read_at' => now()]);
-
-    $docShowRes = $this->actingAs($studentUser)->get(route('lms.materials.show', ['courseClass' => $courseClass->id, 'material' => $docMaterial->id]));
-    $docShowRes->assertStatus(200);
-    $docShowRes->assertSee('DOKUMEN MODUL');
-    $docShowRes->assertSee('Unduh Modul');
-
-    // 3. Verifikasi bank gambar objek nyata (buku, komputer, dll) tanpa ilustrasi
-    $bookImages = LmsAiCurriculumService::resolveEducationalImages('Bahasa Indonesia', 'Membaca Buku dan Telaah Pustaka');
-    expect($bookImages)->toHaveCount(3)
-        ->and($bookImages[0]['caption'])->toContain('Buku')
-        ->and($bookImages[0]['alt'])->toContain('buku')
-        ->and(strtolower($bookImages[0]['caption']))->not->toContain('ilustrasi');
-
-    $laptopImages = LmsAiCurriculumService::resolveEducationalImages('Informatika', 'Perangkat Komputer dan Laptop');
-    expect($laptopImages)->toHaveCount(3)
-        ->and($laptopImages[0]['caption'])->toContain('Komputer')
-        ->and(strtolower($laptopImages[0]['caption']))->not->toContain('ilustrasi');
+    LmsMaterialRead::firstOrCreate(['material_id' => $docMaterial->id, 'student_id' => $studentUser->student->id], ['read_at' => now()]);
 });
 
-test('teacher can generate AI assignment and PR mandiri with KKTP rubrics based on Permendikdasmen 13/2025', function () {
+test('teacher can manage CBT questions manually and AI question generator endpoint is disabled', function () {
     $courseClass = CourseClass::first();
-    $teacher = User::where('role', 'guru')->first();
-
-    $response = $this->actingAs($teacher)->post(route('lms.assignments.ai_generate', $courseClass->id), [
-        'topic' => 'Eksperimen Gerak Parabola',
-        'task_type' => 'pr_mandiri',
-        'due_date' => now()->addDays(5)->format('Y-m-d H:i:s'),
-        'auto_publish' => 1,
-    ]);
-
-    $response->assertStatus(302);
-    $response->assertSessionHas('success');
-
-    $assignment = LmsAssignment::where('course_class_id', $courseClass->id)
-        ->latest('id')
-        ->first();
-
-    expect($assignment)->not->toBeNull()
-        ->and($assignment->title)->toContain('Eksperimen Gerak Parabola')
-        ->and($assignment->instructions)->toContain('KKTP')
-        ->and($assignment->max_score)->toBe(100);
-});
-
-test('teacher can generate AI CBT assessment package with HOTS questions based on Permendikdasmen 13/2025', function () {
-    $courseClass = CourseClass::first();
-    $teacher = User::where('role', 'guru')->first();
-
-    $response = $this->actingAs($teacher)->post(route('lms.quizzes.ai_generate', $courseClass->id), [
-        'topic' => 'Kinematika Gerak Lurus',
-        'quiz_type' => 'sumatif_materi',
-        'duration_minutes' => 60,
-        'question_count' => 5,
-        'auto_publish' => 1,
-    ]);
-
-    $response->assertStatus(302);
-    $response->assertSessionHas('success');
-
-    $quiz = LmsQuiz::where('course_class_id', $courseClass->id)
-        ->where('title', 'like', '%Kinematika Gerak Lurus%')
-        ->latest()
-        ->first();
-
-    expect($quiz)->not->toBeNull()
-        ->and($quiz->duration_minutes)->toBe(60)
-        ->and($quiz->questions()->count())->toBe(5);
-
-    $firstQuestion = $quiz->questions()->first();
-    expect($firstQuestion->options)->toBeArray()
-        ->and($firstQuestion->correct_answer)->toBeIn(['A', 'B', 'C', 'D', 'E']);
-});
-
-test('teacher can manage CBT questions manually and generate additional AI questions according to Permendikdasmen 13/2025', function () {
-    $courseClass = CourseClass::first();
-    $teacher = User::where('role', 'guru')->first();
+    $teacher = $courseClass->teacher?->user ?? User::where('role', 'guru')->first();
 
     $quiz = LmsQuiz::create([
         'course_class_id' => $courseClass->id,
@@ -717,101 +603,66 @@ test('teacher can manage CBT questions manually and generate additional AI quest
         ->and($manualQ->correct_answer)->toBe('A')
         ->and($manualQ->pembahasan ?? $manualQ->question_text)->toContain('Newton');
 
-    // 2. Generate tambahan butir soal AI HOTS
-    $genRes = $this->actingAs($teacher)->post(route('lms.quizzes.questions.ai_generate', ['courseClass' => $courseClass->id, 'quiz' => $quiz->id]), [
+    // 2. Endpoint AI generate soal ditolak (403)
+    $this->actingAs($teacher)->post(route('lms.quizzes.questions.ai_generate', ['courseClass' => $courseClass->id, 'quiz' => $quiz->id]), [
         'topic' => 'Dinamika Partikel dan Gaya',
         'count' => 3,
         'difficulty' => 'HOTS',
-    ]);
+    ])->assertStatus(403);
 
-    $genRes->assertStatus(302);
-    $genRes->assertSessionHas('success');
+    expect($quiz->questions()->count())->toBe(1);
 
-    expect($quiz->questions()->count())->toBe(4);
-
-    // 3. Hapus soal
+    // 3. Hapus soal manual
     $delRes = $this->actingAs($teacher)->delete(route('lms.quizzes.questions.destroy', ['courseClass' => $courseClass->id, 'quiz' => $quiz->id, 'question' => $manualQ->id]));
     $delRes->assertStatus(302);
     $delRes->assertSessionHas('success');
 
-    expect($quiz->questions()->count())->toBe(3)
+    expect($quiz->questions()->count())->toBe(0)
         ->and(LmsQuizQuestion::find($manualQ->id))->toBeNull();
 });
 
-test('teacher can generate multi-type CBT questions up to 50 items and export Kisi-Kisi and Kartu Soal documents', function () {
+test('teacher can create CBT manually, export Kisi-Kisi and Kartu Soal documents, and student can submit quiz', function () {
     $courseClass = CourseClass::first();
     $teacher = User::where('role', 'guru')->first();
 
-    // 1. Generate CBT with custom multi-type composition (Total 20 items: 5 PG, 5 PGK, 5 B/S, 5 Isian)
-    $genRes = $this->actingAs($teacher)->post(route('lms.quizzes.ai_generate', $courseClass->id), [
+    $quiz = LmsQuiz::create([
+        'course_class_id' => $courseClass->id,
+        'title' => 'Asesmen Termodinamika & Hukum Gas Ideal',
         'topic' => 'Termodinamika & Hukum Gas Ideal',
         'quiz_type' => 'sumatif_materi',
         'duration_minutes' => 90,
-        'count_multiple_choice' => 5,
-        'count_complex_multiple_choice' => 5,
-        'count_true_false' => 5,
-        'count_short_answer' => 5,
-        'count_matching' => 0,
-        'is_randomized' => 1,
-        'auto_publish' => 1,
+        'passing_score' => 75,
+        'is_published' => true,
+        'instructions' => 'Kerjakan dengan jujur sesuai Capaian Pembelajaran (CP).',
     ]);
 
-    $genRes->assertStatus(302);
-    $genRes->assertSessionHas('success');
-
-    $quiz = LmsQuiz::where('course_class_id', $courseClass->id)
-        ->where('title', 'like', '%Termodinamika%')
-        ->latest()
-        ->first();
-
-    expect($quiz)->not->toBeNull()
-        ->and($quiz->questions()->count())->toBe(20);
-
-    // Verify question types are stored properly
-    $types = $quiz->questions()->pluck('question_type')->unique()->toArray();
-    expect($types)->toContain('multiple_choice')
-        ->and($types)->toContain('complex_multiple_choice')
-        ->and($types)->toContain('true_false')
-        ->and($types)->toContain('short_answer');
-
-    // Verify metadata for Permendikdasmen 13/2025
-    $sampleQ = $quiz->questions()->first();
-    expect($sampleQ->indikator_soal)->not->toBeNull()
-        ->and($sampleQ->level_kognitif)->not->toBeNull()
-        ->and($sampleQ->materi_pokok)->not->toBeNull()
-        ->and($sampleQ->pembahasan)->not->toBeNull();
+    $pgQ = LmsQuizQuestion::create([
+        'quiz_id' => $quiz->id,
+        'question_type' => 'multiple_choice',
+        'question_text' => 'Hukum I Termodinamika menyatakan kekekalan energi.',
+        'options' => ['A' => 'Benar', 'B' => 'Salah', 'C' => 'Netral', 'D' => 'Tidak pasti', 'E' => 'Semua salah'],
+        'correct_answer' => 'A',
+        'score_weight' => 10,
+        'indikator_soal' => 'Menjelaskan Hukum I Termodinamika',
+        'level_kognitif' => 'L2',
+        'materi_pokok' => 'Termodinamika',
+        'pembahasan' => 'Energi tidak dapat diciptakan atau dimusnahkan.',
+    ]);
 
     // 2. Akses Dokumen Kisi-Kisi Soal
     $kisiRes = $this->actingAs($teacher)->get(route('lms.quizzes.kisi_kisi', ['courseClass' => $courseClass->id, 'quiz' => $quiz->id]));
     $kisiRes->assertStatus(200);
     $kisiRes->assertSee('KISI-KISI PENULISAN SOAL ASESMEN PEMBELAJARAN');
-    $kisiRes->assertSee('Permendikdasmen No. 13 Tahun 2025');
-    $kisiRes->assertSee('Capaian Pembelajaran (CP)');
     $kisiRes->assertSee('Indikator Soal');
-    $kisiRes->assertSee('Level Kognitif');
 
     // 3. Akses Dokumen Kartu Soal
     $kartuRes = $this->actingAs($teacher)->get(route('lms.quizzes.kartu_soal', ['courseClass' => $courseClass->id, 'quiz' => $quiz->id]));
     $kartuRes->assertStatus(200);
     $kartuRes->assertSee('KARTU SOAL ASESMEN PEMBELAJARAN');
-    $kartuRes->assertSee('Kunci Jawaban / Pedoman Penskoran:');
     $kartuRes->assertSee('Pembahasan Ilmiah');
 
-    // 4. Test student evaluation across different question types
+    // 4. Test student submission
     $studentUser = User::where('role', 'siswa')->first();
-    $pgQ = $quiz->questions()->where('question_type', 'multiple_choice')->first();
-    $tfQ = $quiz->questions()->where('question_type', 'true_false')->first();
-    $cmcQ = $quiz->questions()->where('question_type', 'complex_multiple_choice')->first();
-    $saQ = $quiz->questions()->where('question_type', 'short_answer')->first();
-
-    $answers = [
-        $pgQ->id => $pgQ->correct_answer,
-        $tfQ->id => $tfQ->correct_answer,
-        $cmcQ->id => json_decode($cmcQ->correct_answer, true) ?: [$cmcQ->correct_answer],
-        $saQ->id => $saQ->correct_answer,
-    ];
-
-    // Mark earlier quizzes as completed so sequential progression unlocks this quiz
     foreach (LmsQuiz::where('course_class_id', $courseClass->id)->where('id', '<', $quiz->id)->get() as $prevQuiz) {
         LmsQuizAttempt::firstOrCreate(
             ['quiz_id' => $prevQuiz->id, 'student_id' => $studentUser->student->id],
@@ -820,7 +671,7 @@ test('teacher can generate multi-type CBT questions up to 50 items and export Ki
     }
 
     $submitRes = $this->actingAs($studentUser)->post(route('lms.quizzes.submit', ['courseClass' => $courseClass->id, 'quiz' => $quiz->id]), [
-        'answers' => $answers,
+        'answers' => [$pgQ->id => 'A'],
     ]);
 
     $submitRes->assertStatus(302);
@@ -856,18 +707,20 @@ test('teacher can configure assignment submission types and allowed file formats
         ->and($assignment->allowed_file_types)->toBe(['pdf', 'ppt'])
         ->and($assignment->allowed_mimes_rule)->toBe('pdf,ppt,pptx');
 
-    // 2. Guru membuat tugas melalui AI Generator dengan format Hanya Teks
-    $resAi = $this->actingAs($teacher)->post(route('lms.assignments.ai_generate', $courseClass->id), [
-        'topic' => 'Refleksi Filosofi Hukum Termodinamika',
-        'task_type' => 'pr_mandiri',
+    // 2. Guru membuat tugas manual kedua dengan format Hanya Teks
+    $resText = $this->actingAs($teacher)->post(route('lms.assignments.store', $courseClass->id), [
+        'title' => 'Refleksi Filosofi Hukum Termodinamika',
+        'description' => 'Tuliskan analisis esai secara langsung.',
+        'due_date' => now()->addDays(5)->format('Y-m-d H:i:s'),
+        'max_score' => 100,
         'submission_type' => 'text',
     ]);
 
-    $resAi->assertStatus(302);
-    $assignmentAi = LmsAssignment::where('topic', 'Refleksi Filosofi Hukum Termodinamika')->first();
-    expect($assignmentAi)->not->toBeNull()
-        ->and($assignmentAi->submission_type)->toBe('text')
-        ->and($assignmentAi->allowed_file_types)->toBeNull();
+    $resText->assertStatus(302);
+    $assignmentText = LmsAssignment::where('title', 'Refleksi Filosofi Hukum Termodinamika')->first();
+    expect($assignmentText)->not->toBeNull()
+        ->and($assignmentText->submission_type)->toBe('text')
+        ->and($assignmentText->allowed_file_types)->toBeNull();
 });
 
 test('assignment validation strictly enforces text or allowed file types for student submissions', function () {

@@ -15,6 +15,7 @@ use App\Models\KurnasCocurricularScore;
 use App\Models\KurnasCourseScore;
 use App\Models\KurnasHomeroomRecord;
 use App\Models\LibraryLoan;
+use App\Models\QuranTadarusLog;
 use App\Models\QuranTahfidzRecord;
 use App\Models\SchoolSetting;
 use App\Models\Student;
@@ -24,6 +25,7 @@ use App\Services\AiStudentAnalysisService;
 use App\Services\AttendanceService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class PublicPortalController extends Controller
@@ -89,6 +91,20 @@ class PublicPortalController extends Controller
         $tahfidzProgressPct = 0.0;
         $gradeSurahsWithStatus = collect();
         $allStudentTahfidzRecords = collect();
+        $tadarusLogs = collect();
+        $tadarusStatusLabels = QuranTadarusLog::verificationStatusLabels();
+        $tadarusStats = [
+            'today_ayahs' => 0,
+            'today_done' => false,
+            'period_sessions' => 0,
+            'period_ayahs' => 0,
+            'total_sessions' => 0,
+            'total_ayahs' => 0,
+            'active_days' => 0,
+            'distinct_surahs' => 0,
+            'pending_or_flagged' => 0,
+            'latest_log' => null,
+        ];
 
         $overallRank = 1;
         $totalStudentsCount = 0;
@@ -362,6 +378,42 @@ class PublicPortalController extends Controller
                 $worshipTahfidzSummary = app(DashboardController::class)->getWorshipTahfidzDashboardData(null, $student->id);
                 $today = Carbon::today('Asia/Jakarta')->toDateString();
 
+                // Laporan Tadarus Al-Qur'an Siswa (Harian, Periode & Keseluruhan)
+                if ($student->user_id && Schema::hasTable('quran_tadarus_logs')) {
+                    $validTadarusStatuses = QuranTadarusLog::countedStatuses();
+                    $allStudentTadarus = QuranTadarusLog::where('user_id', $student->user_id)
+                        ->orderByDesc('reading_date')
+                        ->orderByDesc('id')
+                        ->get();
+
+                    $tadarusLogs = $allStudentTadarus->take(30)->values();
+                    $countedTadarus = $allStudentTadarus->whereIn('verification_status', $validTadarusStatuses);
+                    $periodCountedTadarus = $countedTadarus->filter(function ($log) use ($startDate, $endDate) {
+                        $dateStr = $log->reading_date?->toDateString();
+
+                        return $dateStr !== null && $dateStr >= $startDate && $dateStr <= $endDate;
+                    });
+                    $todayTadarusAyahs = (int) $countedTadarus
+                        ->filter(fn ($log) => $log->reading_date?->toDateString() === $today)
+                        ->sum('total_ayahs');
+
+                    $tadarusStats = [
+                        'today_ayahs' => $todayTadarusAyahs,
+                        'today_done' => $todayTadarusAyahs > 0,
+                        'period_sessions' => $periodCountedTadarus->count(),
+                        'period_ayahs' => (int) $periodCountedTadarus->sum('total_ayahs'),
+                        'total_sessions' => $countedTadarus->count(),
+                        'total_ayahs' => (int) $countedTadarus->sum('total_ayahs'),
+                        'active_days' => $countedTadarus->pluck('reading_date')->filter()->map(fn ($d) => $d->toDateString())->unique()->count(),
+                        'distinct_surahs' => $countedTadarus->pluck('surah_number')->unique()->count(),
+                        'pending_or_flagged' => $allStudentTadarus->whereIn('verification_status', [
+                            QuranTadarusLog::STATUS_PENDING_MANUAL,
+                            QuranTadarusLog::STATUS_FLAGGED,
+                        ])->count(),
+                        'latest_log' => $countedTadarus->first() ?? $allStudentTadarus->first(),
+                    ];
+                }
+
                 // Presensi Hari Ini
                 $todayAttendance = Attendance::where('student_id', $student->id)
                     ->where('date', $today)
@@ -591,6 +643,9 @@ class PublicPortalController extends Controller
             'gradeSurahsWithStatus',
             'gradeSurahs',
             'allStudentTahfidzRecords',
+            'tadarusLogs',
+            'tadarusStats',
+            'tadarusStatusLabels',
             'todayAttendance',
             'recentAttendances',
             'attendanceStats',

@@ -328,6 +328,11 @@ class CourseClass extends Model
         return $this->hasMany(LmsZoomMeeting::class)->orderByDesc('start_time');
     }
 
+    public function teacherReflections(): HasMany
+    {
+        return $this->hasMany(LmsCourseTeacherReflection::class)->orderByDesc('reflection_date')->orderByDesc('id');
+    }
+
     /**
      * Hitung progres penyelesaian materi & tugas untuk siswa tertentu
      *

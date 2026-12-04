@@ -9,6 +9,7 @@ use App\Models\LearningObjective;
 use App\Models\LessonPlan;
 use App\Models\LmsAssignment;
 use App\Models\LmsAssignmentSubmission;
+use App\Models\LmsCourseTeacherReflection;
 use App\Models\LmsDiscussion;
 use App\Models\LmsMaterial;
 use App\Models\LmsMaterialRead;
@@ -26,7 +27,6 @@ use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeachingJournal;
 use App\Services\CurriculumPlanService;
-use App\Services\LmsAiCurriculumService;
 use App\Services\LmsProgressionService;
 use App\Services\LmsQuranAyahService;
 use Carbon\Carbon;
@@ -309,6 +309,62 @@ class LmsController extends Controller
         // Data Pelanggaran & Blokir Keamanan Siswa (Anti-Kecurangan)
         $activeSecurityBlocks = $canManage ? $courseClass->securityBlocks()->where('is_blocked', true)->with('student.schoolClass')->latest()->get() : collect();
 
+        // 10. Refleksi & Penilaian Siswa terhadap Guru Mata Pelajaran
+        $courseTeacherReflections = collect();
+        $reflectionAnalytics = [
+            'count' => 0,
+            'avg_overall' => 0.0,
+            'avg_clarity' => 0.0,
+            'avg_interaction' => 0.0,
+            'avg_mastery' => 0.0,
+            'avg_feedback' => 0.0,
+            'understanding_counts' => [
+                'SANGAT_PAHAM' => 0,
+                'PAHAM' => 0,
+                'CUKUP_PAHAM' => 0,
+                'PERLU_PENDALAMAN' => 0,
+            ],
+        ];
+        if (Schema::hasTable('lms_course_teacher_reflections')) {
+            $allClassReflections = LmsCourseTeacherReflection::where('course_class_id', $courseClass->id)
+                ->with(['student', 'responder'])
+                ->orderByDesc('reflection_date')
+                ->orderByDesc('id')
+                ->get();
+
+            $reflectionCount = $allClassReflections->count();
+            if ($reflectionCount > 0) {
+                $avgClarity = round((float) $allClassReflections->avg('clarity_rating'), 1);
+                $avgInteraction = round((float) $allClassReflections->avg('interaction_rating'), 1);
+                $avgMastery = round((float) $allClassReflections->avg('mastery_rating'), 1);
+                $avgFeedback = round((float) $allClassReflections->avg('feedback_rating'), 1);
+                $reflectionAnalytics = [
+                    'count' => $reflectionCount,
+                    'avg_overall' => round(($avgClarity + $avgInteraction + $avgMastery + $avgFeedback) / 4, 1),
+                    'avg_clarity' => $avgClarity,
+                    'avg_interaction' => $avgInteraction,
+                    'avg_mastery' => $avgMastery,
+                    'avg_feedback' => $avgFeedback,
+                    'understanding_counts' => [
+                        'SANGAT_PAHAM' => $allClassReflections->where('understanding_level', 'SANGAT_PAHAM')->count(),
+                        'PAHAM' => $allClassReflections->where('understanding_level', 'PAHAM')->count(),
+                        'CUKUP_PAHAM' => $allClassReflections->where('understanding_level', 'CUKUP_PAHAM')->count(),
+                        'PERLU_PENDALAMAN' => $allClassReflections->where('understanding_level', 'PERLU_PENDALAMAN')->count(),
+                    ],
+                ];
+            }
+
+            $courseTeacherReflections = $canManage
+                ? $allClassReflections
+                : ($student ? $allClassReflections->where('student_id', $student->id)->values() : collect());
+        }
+
+        $courseTopics = $rawMaterials->pluck('topic')
+            ->merge($teachingJournals->pluck('topic'))
+            ->filter()
+            ->unique()
+            ->values();
+
         return view('lms.course', compact(
             'courseClass',
             'materials',
@@ -332,7 +388,10 @@ class LmsController extends Controller
             'objectives',
             'lessonPlans',
             'teachingJournals',
-            'activeSecurityBlocks'
+            'activeSecurityBlocks',
+            'courseTeacherReflections',
+            'reflectionAnalytics',
+            'courseTopics'
         ));
     }
 
@@ -2804,77 +2863,7 @@ class LmsController extends Controller
     {
         $this->authorizeCourseManagement($courseClass);
 
-        $validated = $request->validate([
-            'materi' => 'nullable|string|max:255',
-            'topic' => 'nullable|string|max:255',
-            'elemen' => 'nullable|string|max:255',
-            'capaian_pembelajaran' => 'nullable|string|max:2000',
-            'tujuan_pembelajaran' => 'nullable|string|max:2000',
-            'alur_tujuan_pembelajaran' => 'nullable|string|max:2000',
-            'target_fase' => 'nullable|string|max:100',
-            'content_type' => 'nullable|in:document,video,link,text',
-            'video_url' => 'nullable|string|max:500',
-            'attachment' => 'nullable|file|mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip,rar,mp4|max:51200',
-            'description' => 'nullable|string',
-            'start_time' => 'nullable|date',
-            'auto_publish' => 'nullable|boolean',
-        ]);
-
-        $materi = trim((string) ($validated['materi'] ?? $validated['topic'] ?? ''));
-        if (empty($materi)) {
-            $materi = 'Materi Pembelajaran '.$courseClass->subject->name;
-        }
-
-        // Tipe Konten disederhanakan: Rangkuman & Artikel Teks Interaktif (default text)
-        $contentType = $validated['content_type'] ?? 'text';
-
-        $filePath = null;
-        $fileSize = null;
-        $fileName = null;
-        if ($request->hasFile('attachment')) {
-            $file = $request->file('attachment');
-            $filePath = $file->store('lms/materials', 'public');
-            $fileSize = $file->getSize();
-            $fileName = $file->getClientOriginalName();
-        }
-
-        $interactiveData = LmsAiCurriculumService::generateInteractiveMaterial(
-            $courseClass,
-            $materi,
-            $validated['target_fase'] ?? null,
-            $contentType,
-            $validated['video_url'] ?? null,
-            $validated['description'] ?? null,
-            $validated['elemen'] ?? null,
-            $validated['capaian_pembelajaran'] ?? null,
-            $validated['tujuan_pembelajaran'] ?? null,
-            $validated['alur_tujuan_pembelajaran'] ?? null
-        );
-
-        $material = LmsMaterial::create([
-            'course_class_id' => $courseClass->id,
-            'title' => $interactiveData['title'] ?? ('Modul Interaktif: '.$materi),
-            'topic' => $materi,
-            'type' => $contentType,
-            'content' => json_encode($interactiveData, JSON_UNESCAPED_UNICODE),
-            'external_url' => $validated['video_url'] ?? null,
-            'file_path' => $filePath,
-            'file_name' => $fileName,
-            'file_size' => $fileSize,
-            'start_time' => $request->filled('start_time') ? Carbon::parse($request->input('start_time')) : now(),
-            'is_published' => $request->has('auto_publish') ? (bool) $request->input('auto_publish') : true,
-        ]);
-
-        AuditLog::log('LMS_AI_MATERIAL_GENERATED', 'LmsMaterial', $material->id, null, [
-            'course' => $courseClass->subject->name,
-            'topic' => $materi,
-            'type' => $contentType,
-            'elemen' => $validated['elemen'] ?? null,
-            'standard' => 'Permendikdasmen No. 13 Tahun 2025',
-        ]);
-
-        return redirect()->route('lms.materials.show', ['courseClass' => $courseClass->id, 'material' => $material->id])
-            ->with('success', "✨ Materi Pembelajaran Interaktif '{$material->title}' berbasis Permendikdasmen No. 13 Tahun 2025 berhasil digenerate!");
+        abort(403, 'Fitur Generate AI pada Materi Pembelajaran LMS telah dinonaktifkan. Silakan unggah atau susun materi secara manual.');
     }
 
     /**
@@ -2884,80 +2873,7 @@ class LmsController extends Controller
     {
         $this->authorizeCourseManagement($courseClass);
 
-        $validated = $request->validate([
-            'materi' => 'nullable|string|max:255',
-            'topic' => 'nullable|string|max:255',
-            'elemen' => 'nullable|string|max:255',
-            'capaian_pembelajaran' => 'nullable|string|max:2000',
-            'tujuan_pembelajaran' => 'nullable|string|max:2000',
-            'alur_tujuan_pembelajaran' => 'nullable|string|max:2000',
-            'target_fase' => 'nullable|string|max:100',
-            'task_type' => 'required|in:tugas_autentik,pr_mandiri,studi_kasus,proyek_mini',
-            'start_time' => 'nullable|date',
-            'due_date' => 'nullable|date',
-            'submission_type' => 'nullable|in:text,file,both',
-            'allowed_file_types' => 'nullable|array',
-            'allowed_file_types.*' => 'string|in:pdf,ppt,image',
-            'auto_publish' => 'nullable|boolean',
-        ]);
-
-        $materi = trim((string) ($validated['materi'] ?? $validated['topic'] ?? ''));
-        if (empty($materi)) {
-            $materi = 'Penugasan '.$courseClass->subject->name;
-        }
-
-        $submissionType = $validated['submission_type'] ?? 'both';
-        $allowedFileTypes = null;
-        if ($submissionType !== 'text') {
-            $allowedFileTypes = ! empty($validated['allowed_file_types'])
-                ? array_values(array_intersect($validated['allowed_file_types'], ['pdf', 'ppt', 'image']))
-                : ['pdf', 'ppt', 'image'];
-        }
-
-        $assignmentData = LmsAiCurriculumService::generateAssignment(
-            $courseClass,
-            $materi,
-            $validated['task_type'],
-            $validated['elemen'] ?? null,
-            $validated['capaian_pembelajaran'] ?? null,
-            $validated['tujuan_pembelajaran'] ?? null,
-            $validated['alur_tujuan_pembelajaran'] ?? null,
-            $validated['target_fase'] ?? null
-        );
-
-        $dueDate = ! empty($validated['due_date'])
-            ? Carbon::parse($validated['due_date'])
-            : now()->addDays(7)->setTime(23, 59);
-
-        $startTime = ! empty($validated['start_time'])
-            ? Carbon::parse($validated['start_time'])
-            : now();
-
-        $assignment = LmsAssignment::create([
-            'course_class_id' => $courseClass->id,
-            'title' => $assignmentData['title'] ?? ('Tugas: '.$materi),
-            'topic' => $materi,
-            'instructions' => $assignmentData['formatted_text'] ?? $assignmentData['instructions'],
-            'start_time' => $startTime,
-            'due_date' => $dueDate,
-            'max_score' => $assignmentData['max_score'] ?? 100,
-            'submission_type' => $submissionType,
-            'allowed_file_types' => $allowedFileTypes,
-            'allow_late' => true,
-            'is_published' => $request->has('auto_publish') ? (bool) $request->input('auto_publish') : true,
-        ]);
-
-        AuditLog::log('LMS_AI_ASSIGNMENT_GENERATED', 'LmsAssignment', $assignment->id, null, [
-            'course' => $courseClass->subject->name,
-            'task_type' => $validated['task_type'],
-            'submission_type' => $assignment->submission_type,
-            'allowed_file_types' => $assignment->allowed_file_types,
-            'elemen' => $validated['elemen'] ?? null,
-            'standard' => 'Permendikdasmen No. 13 Tahun 2025',
-        ]);
-
-        return redirect()->route('lms.assignments.show', ['courseClass' => $courseClass->id, 'assignment' => $assignment->id])
-            ->with('success', "✨ Penugasan/PR '{$assignment->title}' berbasis Permendikdasmen No. 13 Tahun 2025 dengan rubrik KKTP berhasil dibuat!");
+        abort(403, 'Fitur Generate AI pada Tugas & PR LMS telah dinonaktifkan. Silakan buat tugas secara manual.');
     }
 
     /**
@@ -2967,123 +2883,7 @@ class LmsController extends Controller
     {
         $this->authorizeCourseManagement($courseClass);
 
-        $validated = $request->validate([
-            'materi' => 'nullable|string|max:500',
-            'topic' => 'nullable|string|max:1000',
-            'topics' => 'nullable|array',
-            'elemen' => 'nullable|string|max:255',
-            'capaian_pembelajaran' => 'nullable|string|max:2000',
-            'tujuan_pembelajaran' => 'nullable|string|max:2000',
-            'alur_tujuan_pembelajaran' => 'nullable|string|max:2000',
-            'target_fase' => 'nullable|string|max:100',
-            'quiz_type' => 'required|in:formatif,sumatif_materi,sts,sas',
-            'duration_minutes' => 'required|integer|min:10|max:180',
-            'question_count' => 'nullable|integer|min:1|max:50',
-            'count_multiple_choice' => 'nullable|integer|min:0|max:50',
-            'count_complex_multiple_choice' => 'nullable|integer|min:0|max:50',
-            'count_true_false' => 'nullable|integer|min:0|max:50',
-            'count_matching' => 'nullable|integer|min:0|max:50',
-            'count_short_answer' => 'nullable|integer|min:0|max:50',
-            'count_essay' => 'nullable|integer|min:0|max:50',
-            'question_types' => 'nullable|array',
-            'question_types.*' => 'string|in:multiple_choice,complex_multiple_choice,true_false,matching,short_answer,essay',
-            'start_time' => 'nullable|date',
-            'end_time' => 'nullable|date|after_or_equal:start_time',
-            'is_randomized' => 'nullable|boolean',
-            'auto_publish' => 'nullable|boolean',
-        ]);
-
-        $topicsInput = $request->input('topics');
-        if (is_array($topicsInput) && count($topicsInput) > 0) {
-            $topicClean = implode(', ', array_filter(array_map('trim', $topicsInput)));
-        } else {
-            $rawTopic = trim((string) ($request->input('materi') ?: $request->input('topic') ?: ''));
-            // Support newline or semicolon separated topics
-            $lines = preg_split('/[\r\n;]+/', $rawTopic);
-            $lines = array_filter(array_map('trim', $lines));
-            $topicClean = count($lines) > 1 ? implode(', ', $lines) : $rawTopic;
-        }
-        if (empty($topicClean)) {
-            $topicClean = 'Materi '.$courseClass->subject->name;
-        }
-
-        $composition = [
-            'multiple_choice' => (int) $request->input('count_multiple_choice', 0),
-            'complex_multiple_choice' => (int) $request->input('count_complex_multiple_choice', 0),
-            'true_false' => (int) $request->input('count_true_false', 0),
-            'matching' => (int) $request->input('count_matching', 0),
-            'short_answer' => (int) $request->input('count_short_answer', 0),
-            'essay' => (int) $request->input('count_essay', 0),
-        ];
-
-        $sumCustom = array_sum($composition);
-        if ($sumCustom > 0) {
-            $questionTarget = min(50, $sumCustom);
-        } else {
-            $questionTarget = min(50, max(1, (int) ($validated['question_count'] ?? 5)));
-            $selectedTypes = $request->input('question_types', ['multiple_choice']);
-            if (is_array($selectedTypes) && count($selectedTypes) > 0) {
-                $each = intdiv($questionTarget, count($selectedTypes));
-                $rem = $questionTarget % count($selectedTypes);
-                $composition = [];
-                foreach ($selectedTypes as $idx => $t) {
-                    $composition[$t] = $each + ($idx < $rem ? 1 : 0);
-                }
-            } else {
-                $composition = $questionTarget;
-            }
-        }
-
-        $cbtHeader = LmsAiCurriculumService::generateCbtHeader(
-            $courseClass,
-            $topicClean,
-            $validated['quiz_type'],
-            (int) $validated['duration_minutes'],
-            $validated['elemen'] ?? null,
-            $validated['capaian_pembelajaran'] ?? null,
-            $validated['tujuan_pembelajaran'] ?? null,
-            $validated['alur_tujuan_pembelajaran'] ?? null,
-            $validated['target_fase'] ?? null
-        );
-
-        $quiz = LmsQuiz::create([
-            'course_class_id' => $courseClass->id,
-            'title' => $cbtHeader['title'],
-            'topic' => $topicClean,
-            'quiz_type' => $validated['quiz_type'],
-            'description' => $cbtHeader['instructions'],
-            'instructions' => $cbtHeader['instructions'],
-            'duration_minutes' => (int) $validated['duration_minutes'],
-            'passing_score' => $cbtHeader['passing_score'],
-            'start_time' => ! empty($validated['start_time']) ? Carbon::parse($validated['start_time']) : null,
-            'end_time' => ! empty($validated['end_time']) ? Carbon::parse($validated['end_time']) : null,
-            'is_randomized' => $request->has('is_randomized'),
-            'is_published' => $request->has('auto_publish') ? (bool) $request->input('auto_publish') : true,
-        ]);
-
-        // Generate butir soal HOTS standar Permendikdasmen No. 13 Tahun 2025
-        $questions = LmsAiCurriculumService::generateQuestionsForQuiz(
-            $quiz,
-            $topicClean,
-            $composition,
-            'HOTS',
-            $validated['elemen'] ?? null,
-            $validated['capaian_pembelajaran'] ?? null,
-            $validated['tujuan_pembelajaran'] ?? null,
-            $validated['alur_tujuan_pembelajaran'] ?? null,
-            $validated['target_fase'] ?? null
-        );
-
-        AuditLog::log('LMS_AI_CBT_GENERATED', 'LmsQuiz', $quiz->id, null, [
-            'course' => $courseClass->subject->name,
-            'quiz_type' => $validated['quiz_type'],
-            'questions_count' => count($questions),
-            'elemen' => $validated['elemen'] ?? null,
-            'standard' => 'Permendikdasmen No. 13 Tahun 2025',
-        ]);
-
-        return redirect()->route('lms.quizzes.show', ['courseClass' => $courseClass->id, 'quiz' => $quiz->id])
-            ->with('success', "✨ Asesmen CBT '{$quiz->title}' beserta ".count($questions).' butir soal HOTS standar Permendikdasmen No. 13 Tahun 2025 berhasil digenerate!');
+        abort(403, 'Fitur Generate AI pada Asesmen & CBT LMS telah dinonaktifkan. Silakan buat paket asesmen secara manual.');
     }
 
     /**
@@ -3335,39 +3135,7 @@ class LmsController extends Controller
     {
         $this->authorizeCourseManagement($courseClass);
 
-        $validated = $request->validate([
-            'materi' => 'nullable|string|max:500',
-            'topic' => 'nullable|string|max:500',
-            'elemen' => 'nullable|string|max:255',
-            'capaian_pembelajaran' => 'nullable|string|max:2000',
-            'tujuan_pembelajaran' => 'nullable|string|max:2000',
-            'alur_tujuan_pembelajaran' => 'nullable|string|max:2000',
-            'target_fase' => 'nullable|string|max:100',
-            'count' => 'required|integer|min:1|max:50',
-            'difficulty' => 'nullable|string|in:HOTS,LOTS,MOTS',
-            'question_type' => 'nullable|string|in:all,multiple_choice,complex_multiple_choice,true_false,matching,short_answer,essay',
-        ]);
-
-        $topic = trim((string) ($validated['materi'] ?? $validated['topic'] ?? $quiz->topic ?? $quiz->title));
-        $count = (int) $validated['count'];
-        $difficulty = $validated['difficulty'] ?: 'HOTS';
-        $qType = $validated['question_type'] ?? 'all';
-
-        $composition = ($qType !== 'all') ? [$qType => $count] : $count;
-
-        $generated = LmsAiCurriculumService::generateQuestionsForQuiz(
-            $quiz,
-            $topic,
-            $composition,
-            $difficulty,
-            $validated['elemen'] ?? null,
-            $validated['capaian_pembelajaran'] ?? null,
-            $validated['tujuan_pembelajaran'] ?? null,
-            $validated['alur_tujuan_pembelajaran'] ?? null,
-            $validated['target_fase'] ?? null
-        );
-
-        return back()->with('success', '✨ Berhasil menambahkan '.count($generated)." butir soal {$difficulty} (Permendikdasmen No. 13 Tahun 2025) ke asesmen ini!");
+        abort(403, 'Fitur Generate Soal AI pada Asesmen & CBT LMS telah dinonaktifkan. Silakan tambah butir soal secara manual.');
     }
 
     /**
