@@ -37,9 +37,12 @@ class LibraryController extends Controller
      */
     public static function ensureDefaultCategories(): void
     {
+        $ddc000Name = 'Karya Umum, Ilmu Komputer dan Informasi';
+        $ddc000Desc = 'Karya umum, ilmu komputer, sistem informasi, ensiklopedia, jurnalisme, dan pustaka umum.';
+
         if (LibraryCategory::count() === 0) {
             $categories = [
-                ['ddc_code' => '000', 'name' => 'Karya Umum, Komputer & Informasi', 'description' => 'Ilmu komputer, sistem informasi, ensiklopedia, dan pustaka umum.', 'color' => 'cyan', 'icon' => 'cpu'],
+                ['ddc_code' => '000', 'name' => $ddc000Name, 'description' => $ddc000Desc, 'color' => 'cyan', 'icon' => 'cpu'],
                 ['ddc_code' => '100', 'name' => 'Filsafat & Psikologi', 'description' => 'Filsafat hidup, psikologi perkembangan remaja, etika, dan logika.', 'color' => 'purple', 'icon' => 'brain'],
                 ['ddc_code' => '200', 'name' => 'Agama & Budi Pekerti', 'description' => 'Pendidikan agama Islam, akhlak terpuji, fiqih, dan teologi.', 'color' => 'emerald', 'icon' => 'book-heart'],
                 ['ddc_code' => '300', 'name' => 'Ilmu Sosial, Politik & Hukum', 'description' => 'Sosiologi, ekonomi, pendidikan, kewarganegaraan, dan hukum.', 'color' => 'blue', 'icon' => 'users'],
@@ -54,7 +57,21 @@ class LibraryController extends Controller
             foreach ($categories as $cat) {
                 LibraryCategory::updateOrCreate(['ddc_code' => $cat['ddc_code']], $cat);
             }
+
+            return;
         }
+
+        LibraryCategory::where('ddc_code', '000')
+            ->whereIn('name', [
+                'Informatika & Literasi Digital',
+                'Informatika dan Literasi Digital',
+                'Karya Umum, Komputer & Informasi',
+                'Karya Umum & Komputer',
+            ])
+            ->update([
+                'name' => $ddc000Name,
+                'description' => $ddc000Desc,
+            ]);
     }
 
     /**

@@ -1197,7 +1197,7 @@ class KioskController extends Controller
 
         // 16b. DDC (Dewey Decimal Classification) 10 Kelas Standar
         $ddcClasses = [
-            '000' => ['code' => '000', 'name' => 'Karya Umum & Komputer', 'count' => 0, 'icon' => '💻', 'color' => 'slate'],
+            '000' => ['code' => '000', 'name' => 'Karya Umum, Ilmu Komputer dan Informasi', 'count' => 0, 'icon' => '💻', 'color' => 'slate'],
             '100' => ['code' => '100', 'name' => 'Filsafat & Psikologi', 'count' => 0, 'icon' => '🧠', 'color' => 'purple'],
             '200' => ['code' => '200', 'name' => 'Agama & Keislaman', 'count' => 0, 'icon' => '🕌', 'color' => 'emerald'],
             '300' => ['code' => '300', 'name' => 'Ilmu-Ilmu Sosial', 'count' => 0, 'icon' => '🏛️', 'color' => 'blue'],

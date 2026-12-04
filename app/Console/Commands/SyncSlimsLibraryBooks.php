@@ -587,7 +587,7 @@ class SyncSlimsLibraryBooks extends Command
         if ($class !== '' && $class !== 'NONE' && is_numeric(substr($class, 0, 1))) {
             $firstDigit = substr($class, 0, 1);
             $ddcMapping = [
-                '0' => 1,  // Informatika & Literasi Digital
+                '0' => 1,  // Karya Umum, Ilmu Komputer dan Informasi
                 '1' => 2,  // Filsafat & Pengembangan Diri
                 '2' => 3,  // Agama & Budi Pekerti
                 '3' => 4,  // Ilmu Sosial & Kewarganegaraan

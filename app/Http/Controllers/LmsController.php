@@ -57,7 +57,7 @@ class LmsController extends Controller
         $teacher = $user->teacher;
         $isStudent = $user->isStudent();
         $isTeacher = $user->isTeacher() && ! $isStudent;
-        $isAdminOrKurikulum = $user->isAdmin() || $user->isWakasekKurikulum() || $user->isSuperAdmin();
+        $isAdminOrKurikulum = $user->isAdmin() || $user->isWakasekKurikulum() || $user->isSuperAdmin() || $user->isKepalaSekolah();
 
         $activeYear = AcademicYear::where('is_active', true)->first() ?? AcademicYear::first();
         $classes = SchoolClass::orderBy('name')->get();
@@ -354,9 +354,12 @@ class LmsController extends Controller
                 ];
             }
 
-            $courseTeacherReflections = $canManage
+            $canViewTeacherReflections = $canManage || $user->isKepalaSekolah();
+            $courseTeacherReflections = $canViewTeacherReflections
                 ? $allClassReflections
                 : ($student ? $allClassReflections->where('student_id', $student->id)->values() : collect());
+        } else {
+            $canViewTeacherReflections = $canManage || $user->isKepalaSekolah();
         }
 
         $courseTopics = $rawMaterials->pluck('topic')
@@ -391,6 +394,7 @@ class LmsController extends Controller
             'activeSecurityBlocks',
             'courseTeacherReflections',
             'reflectionAnalytics',
+            'canViewTeacherReflections',
             'courseTopics'
         ));
     }
@@ -2447,7 +2451,7 @@ class LmsController extends Controller
         $user = Auth::user();
         $isStudent = $user->isStudent();
         $isTeacher = $user->isTeacher() && ! $isStudent;
-        $isAdminOrKurikulum = $user->isAdmin() || $user->isWakasekKurikulum() || $user->isSuperAdmin();
+        $isAdminOrKurikulum = $user->isAdmin() || $user->isWakasekKurikulum() || $user->isSuperAdmin() || $user->isKepalaSekolah();
 
         if (! $isAdminOrKurikulum && ! $isTeacher) {
             abort(403, 'Akses terbatas untuk Guru dan Administrator.');
@@ -2573,7 +2577,7 @@ class LmsController extends Controller
         $user = Auth::user();
         $isStudent = $user->isStudent();
         $isTeacher = $user->isTeacher() && ! $isStudent;
-        $isAdminOrKurikulum = $user->isAdmin() || $user->isWakasekKurikulum() || $user->isSuperAdmin();
+        $isAdminOrKurikulum = $user->isAdmin() || $user->isWakasekKurikulum() || $user->isSuperAdmin() || $user->isKepalaSekolah();
 
         if (! $isAdminOrKurikulum && ! $isTeacher) {
             return back()->with('error', 'Hanya guru dan administrator yang dapat melakukan alokasi penugasan kelas.');
@@ -2688,7 +2692,7 @@ class LmsController extends Controller
         $user = Auth::user();
         $isStudent = $user->isStudent();
         $isTeacher = $user->isTeacher() && ! $isStudent;
-        $isAdminOrKurikulum = $user->isAdmin() || $user->isWakasekKurikulum() || $user->isSuperAdmin();
+        $isAdminOrKurikulum = $user->isAdmin() || $user->isWakasekKurikulum() || $user->isSuperAdmin() || $user->isKepalaSekolah();
 
         $currentTeacher = $user->teacher
             ?? Teacher::where('user_id', $user->id)->first()
@@ -3203,7 +3207,7 @@ class LmsController extends Controller
         if (! $user) {
             abort(401);
         }
-        if ($user->isAdmin() || $user->isWakasekKurikulum() || $user->isSuperAdmin()) {
+        if ($user->isAdmin() || $user->isWakasekKurikulum() || $user->isSuperAdmin() || $user->isKepalaSekolah()) {
             return;
         }
         if ($user->teacher && $user->teacher->id === $courseClass->teacher_id) {

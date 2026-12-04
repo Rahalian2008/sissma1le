@@ -16,25 +16,31 @@
             </span>
         </div>
         <h1 class="text-xl sm:text-3xl font-black text-white mt-2">Kepala SMAN 1 Lengkong</h1>
-        <p class="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-            Pusat supervisi dan kendali mutu sekolah: pemantauan terpadu 8 agenda inti (Presensi Utama, Tata Tertib, Shalat Dzuhur, Shalat Dhuha, Keputrian, Ekstrakurikuler, Tahfidz Juz 30, dan 7 KAIH) secara real-time.
+        <p class="text-xs text-slate-300 mt-1 max-w-3xl leading-relaxed">
+            Pusat Kontroling &amp; Pengawasan Eksekutif Terpadu SIS-SMA1LE: memantau 8 pilar karakter &amp; ibadah, Tadarus Al-Qur'an seluruh unsur, LMS Pembelajaran (Jurnal Mengajar GPS &amp; Refleksi Siswa terhadap Guru), Ujian CBT, Rapor Kurnas, BK, Perpustakaan DDC Standar Perpusnas, Ketatausahaan/BMD, Kelola Konten Web, dan Portal Orang Tua secara real-time.
         </p>
     </div>
 
     <!-- Notice Bar Fungsi Kontroling Khusus Kepala Sekolah -->
-    <div class="p-4 rounded-2xl bg-gradient-to-r from-indigo-950/40 via-slate-900/60 to-cyan-950/40 border border-indigo-500/30 text-indigo-200 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+    <div class="p-4 rounded-2xl bg-gradient-to-r from-indigo-950/40 via-slate-900/60 to-cyan-950/40 border border-indigo-500/30 text-indigo-200 text-xs flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 shadow-xs">
         <div class="flex items-center gap-3">
             <div class="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center shrink-0 font-bold text-base border border-indigo-500/30">
                 🛡️
             </div>
             <div>
-                <span class="font-extrabold text-white uppercase tracking-wide">Fungsi Pengawasan & Kontroling Terpadu:</span>
-                <span class="text-slate-300 block sm:inline"> Akses kendali eksekutif penuh ke seluruh lini operasional: Administrasi TU, Kurikulum/LMS, Kesiswaan, Keuangan BKU, Sarana BMD, dan Pos Keamanan.</span>
+                <span class="font-extrabold text-white uppercase tracking-wide">Fungsi Pengawasan &amp; Kontroling Terpadu:</span>
+                <span class="text-slate-300 block sm:inline"> Akses kendali eksekutif penuh ke seluruh 6 bidang operasional: Kesiswaan, Kurikulum (Ujian CBT, LMS, Rapor), BK, Perpustakaan, Tadarus/Tahfidz, Ketatausahaan/BMD, serta Publikasi Konten Website Sekolah.</span>
             </div>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
             <span class="px-2.5 py-1 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 font-mono text-[11px]">
-                Total Siswa: <strong class="text-white">{{ $totalStudents }}</strong>
+                Siswa: <strong class="text-white">{{ $totalStudents }}</strong>
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-800/80 border border-slate-700 text-cyan-300 font-mono text-[11px]">
+                PTK: <strong class="text-white">{{ ($tuExecutiveStats['teachers_active'] ?? 0) + ($tuExecutiveStats['tendik_active'] ?? 0) }}</strong>
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 font-mono text-[11px]">
+                Tadarus Bln Ini: <strong class="text-white">{{ number_format($tadarusStats['month_ayahs'] ?? 0) }} ayat</strong>
             </span>
             <span class="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/30 text-rose-300 font-mono text-[11px]">
                 Kasus SP: <strong class="text-rose-200">{{ $criticalGuidanceStudents->count() }}</strong>
@@ -101,20 +107,20 @@
                         Supervisi Pembelajaran &amp; LMS
                     </h3>
                     <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">
-                        Pantau realisasi Jurnal Mengajar Guru, materi &amp; tugas siswa di LMS, serta pelaksanaan Asesmen CBT.
+                        Pantau Jurnal Mengajar LMS terkunci jadwal &amp; GPS ({{ $curriculumExecutiveStats['journals_month'] ?? 0 }} bln ini), refleksi siswa atas guru ({{ $curriculumExecutiveStats['reflections_count'] ?? 0 }}), CBT &amp; Rapor Kurnas.
                     </p>
                 </div>
                 <div class="pt-3 mt-3 border-t border-white/5 space-y-1.5">
-                    <a href="{{ route('students.learning-agendas.index') }}" class="w-full py-2 px-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl flex items-center justify-between transition shadow-xs">
-                        <span>Buku Jurnal KBM Kelas</span>
+                    <a href="{{ route('pengawas.kurikulum.lms') }}" class="w-full py-2 px-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl flex items-center justify-between transition shadow-xs">
+                        <span>Supervisi LMS, Jurnal &amp; Refleksi</span>
                         <span>&rarr;</span>
                     </a>
                     <div class="grid grid-cols-2 gap-1.5 text-[10.5px]">
                         <a href="{{ route('lms.index') }}" class="py-1 px-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-center truncate">
-                            💻 LMS Guru
+                            💻 Ruang LMS
                         </a>
-                        <a href="{{ route('cbt.index') }}" class="py-1 px-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-center truncate">
-                            📝 Ujian CBT
+                        <a href="{{ route('lms.journals.index') }}" class="py-1 px-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-center truncate">
+                            🧭 Jurnal GPS
                         </a>
                     </div>
                 </div>
@@ -187,6 +193,182 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- FITUR TERBARU SIS-SMA1LE & PANEL SUPERVISI LINTAS 6 BIDANG -->
+    <div class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+                <h2 class="text-sm sm:text-base font-black text-slate-800 dark:text-white flex items-center gap-2">
+                    <span>✨</span> Ekosistem Fitur Terbaru &amp; Monitoring Lintas 6 Bidang
+                </h2>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                    Pembaruan terpadu untuk Kepala Sekolah: Tadarus Al-Qur'an seluruh unsur, Jurnal Mengajar GPS &amp; Refleksi Siswa di LMS, Kelola Konten Web penuh, Portal Orang Tua, dan Supervisi 6 Bidang.
+                </p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <!-- Spotlight 1: Tadarus Al-Qur'an Terverifikasi & Ranking Piagam -->
+            <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-emerald-200 dark:border-emerald-800/60 shadow-xs flex flex-col justify-between space-y-4">
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                            Program Spiritual Terverifikasi
+                        </span>
+                        <span class="text-lg">🕌</span>
+                    </div>
+                    <h3 class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">Tadarus Al-Qur'an, Audit &amp; Piagam</h3>
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/40">
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Hari Ini</div>
+                            <div class="text-base font-black text-emerald-700 dark:text-emerald-300">{{ number_format($tadarusStats['today_ayahs'] ?? 0) }}</div>
+                            <div class="text-[10px] text-slate-400">ayat ({{ $tadarusStats['today_sessions'] ?? 0 }} sesi)</div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Bulan Ini</div>
+                            <div class="text-base font-black text-slate-900 dark:text-white">{{ number_format($tadarusStats['month_ayahs'] ?? 0) }}</div>
+                            <div class="text-[10px] text-slate-400">ayat sah</div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/40">
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Antrean Audit</div>
+                            <div class="text-base font-black text-amber-700 dark:text-amber-300">{{ number_format($tadarusStats['flagged_count'] ?? 0) }}</div>
+                            <div class="text-[10px] text-slate-400">perlu tinjau</div>
+                        </div>
+                    </div>
+                    @if(!empty($tadarusStats['group_counts']))
+                        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                            @foreach($tadarusStats['group_counts'] as $gc)
+                                <div class="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between">
+                                    <span class="truncate text-slate-600 dark:text-slate-300">{{ $gc['label'] }}</span>
+                                    <strong class="text-emerald-600 dark:text-emerald-400 shrink-0 ml-1">{{ number_format($gc['ayahs']) }}</strong>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+                <div class="flex flex-wrap gap-1.5 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] font-bold">
+                    <a href="{{ route('quran.tadarus.index') }}" class="flex-1 text-center px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition">Tadarus Saya</a>
+                    <a href="{{ route('quran.tadarus.report') }}" class="flex-1 text-center px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition">Audit Pimpinan</a>
+                    <a href="{{ route('quran.tadarus.ranking') }}" class="flex-1 text-center px-2.5 py-2 rounded-xl bg-amber-100 dark:bg-amber-950/60 hover:bg-amber-200 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 transition">Ranking &amp; Piagam</a>
+                </div>
+            </div>
+
+            <!-- Spotlight 2: Mutu Mengajar LMS (Jurnal GPS & Refleksi Siswa terhadap Guru) -->
+            <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-indigo-200 dark:border-indigo-800/60 shadow-xs flex flex-col justify-between space-y-4">
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                            Mutu Pembelajaran &amp; Kurikulum
+                        </span>
+                        <span class="text-lg">🎓</span>
+                    </div>
+                    <h3 class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">Jurnal Mengajar GPS, Refleksi Siswa &amp; CBT</h3>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/40">
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Jurnal Mengajar LMS</div>
+                            <div class="text-base font-black text-indigo-700 dark:text-indigo-300">{{ number_format($curriculumExecutiveStats['journals_month'] ?? 0) }} <span class="text-[10px] font-semibold">bln ini</span></div>
+                            <div class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">{{ $curriculumExecutiveStats['journals_gps'] ?? 0 }} GPS Sekolah • {{ $curriculumExecutiveStats['journals_verified'] ?? 0 }} Terverifikasi</div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-cyan-50/70 dark:bg-cyan-950/30 border border-cyan-200/70 dark:border-cyan-800/40">
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Refleksi Siswa atas Guru</div>
+                            <div class="text-base font-black text-cyan-700 dark:text-cyan-300">{{ number_format($curriculumExecutiveStats['reflections_count'] ?? 0) }} <span class="text-[10px] font-semibold">masukan</span></div>
+                            <div class="text-[10px] text-amber-600 dark:text-amber-400 font-bold">Skor Rata-rata: ⭐ {{ number_format($curriculumExecutiveStats['reflections_avg'] ?? 0, 1) }} / 5.0</div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
+                        <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                            <div class="font-black text-slate-900 dark:text-white">{{ $curriculumExecutiveStats['total_courses'] ?? 0 }}</div>
+                            <div class="text-[10px] text-slate-400">Kelas LMS</div>
+                        </div>
+                        <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                            <div class="font-black text-slate-900 dark:text-white">{{ $curriculumExecutiveStats['cbt_active'] ?? 0 }}/{{ $curriculumExecutiveStats['cbt_total'] ?? 0 }}</div>
+                            <div class="text-[10px] text-slate-400">Ujian CBT Aktif</div>
+                        </div>
+                        <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                            <div class="font-black text-slate-900 dark:text-white">{{ number_format($curriculumExecutiveStats['rapor_scores_count'] ?? 0) }}</div>
+                            <div class="text-[10px] text-slate-400">Nilai Rapor</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-1.5 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] font-bold">
+                    <a href="{{ route('pengawas.kurikulum.lms') }}" class="flex-1 text-center px-2.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition">Monitor LMS &amp; Refleksi</a>
+                    <a href="{{ route('pengawas.kurikulum.ujian') }}" class="flex-1 text-center px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition">Monitor CBT</a>
+                    <a href="{{ route('pengawas.kurikulum.rapor') }}" class="flex-1 text-center px-2.5 py-2 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 hover:bg-emerald-200 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 transition">Monitor Rapor</a>
+                </div>
+            </div>
+
+            <!-- Spotlight 3: Konten Web Penuh, Portal Orang Tua, Demokrasi & Ketatausahaan -->
+            <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-sky-200 dark:border-sky-800/60 shadow-xs flex flex-col justify-between space-y-4">
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                            Publikasi, Layanan &amp; Administrasi TU
+                        </span>
+                        <span class="text-lg">🌐</span>
+                    </div>
+                    <h3 class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">Konten Web Penuh, Portal Ortu &amp; TU</h3>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                        Kepala Sekolah memegang otoritas penuh seluruh 9 tab <strong>Kelola Konten Web</strong> (Berita, Agenda, Hero, Running Text, Sambutan, Visi Misi, Galeri, Fasilitas, Staf). Portal Orang Tua tanpa login kini juga memuat laporan <strong>Tadarus Al-Qur'an siswa</strong>.
+                    </p>
+                    <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
+                        <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                            <div class="font-black text-amber-600 dark:text-amber-400">{{ $tuExecutiveStats['dispositions_pending'] ?? 0 }}</div>
+                            <div class="text-[10px] text-slate-400">Disposisi Aktif</div>
+                        </div>
+                        <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                            <div class="font-black text-sky-600 dark:text-sky-400">{{ $tuExecutiveStats['guests_today'] ?? 0 }}</div>
+                            <div class="text-[10px] text-slate-400">Tamu Hari Ini</div>
+                        </div>
+                        <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                            <div class="font-black text-teal-600 dark:text-teal-400">{{ $bkElectionStats['active_elections'] ?? 0 }} / {{ $bkElectionStats['total_elections'] ?? 0 }}</div>
+                            <div class="text-[10px] text-slate-400">E-Voting Aktif</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-1.5 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] font-bold">
+                    <a href="{{ route('master.website_content') }}" class="flex-1 text-center px-2.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white transition">Kelola Konten Web</a>
+                    <a href="{{ route('parent.portal') }}" target="_blank" class="flex-1 text-center px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition">Portal Ortu</a>
+                    <a href="{{ route('elections.index') }}" class="flex-1 text-center px-2.5 py-2 rounded-xl bg-teal-100 dark:bg-teal-950/60 hover:bg-teal-200 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-300 transition">E-Voting</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bar Navigasi Cepat Supervisi 6 Bidang -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+            <a href="{{ route('pengawas.kesiswaan') }}" class="p-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-slate-800 border border-indigo-200 dark:border-indigo-800 text-center transition">
+                <div class="text-base">👥</div>
+                <div class="text-[11px] font-extrabold text-indigo-800 dark:text-indigo-200 mt-1 truncate">Kesiswaan</div>
+            </a>
+            <a href="{{ route('pengawas.kurikulum.ujian') }}" class="p-3 rounded-2xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-slate-800 border border-amber-200 dark:border-amber-800 text-center transition">
+                <div class="text-base">📝</div>
+                <div class="text-[11px] font-extrabold text-amber-800 dark:text-amber-200 mt-1 truncate">Ujian CBT</div>
+            </a>
+            <a href="{{ route('pengawas.kurikulum.lms') }}" class="p-3 rounded-2xl bg-cyan-50 hover:bg-cyan-100 dark:bg-cyan-950/40 dark:hover:bg-slate-800 border border-cyan-200 dark:border-cyan-800 text-center transition">
+                <div class="text-base">💻</div>
+                <div class="text-[11px] font-extrabold text-cyan-800 dark:text-cyan-200 mt-1 truncate">LMS &amp; Refleksi</div>
+            </a>
+            <a href="{{ route('pengawas.kurikulum.rapor') }}" class="p-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-slate-800 border border-emerald-200 dark:border-emerald-800 text-center transition">
+                <div class="text-base">📊</div>
+                <div class="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-200 mt-1 truncate">Rapor Kurnas</div>
+            </a>
+            <a href="{{ route('pengawas.bk') }}" class="p-3 rounded-2xl bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/40 dark:hover:bg-slate-800 border border-teal-200 dark:border-teal-800 text-center transition">
+                <div class="text-base">🧭</div>
+                <div class="text-[11px] font-extrabold text-teal-800 dark:text-teal-200 mt-1 truncate">Layanan BK ({{ $bkElectionStats['counseling_month'] ?? 0 }})</div>
+            </a>
+            <a href="{{ route('pengawas.perpustakaan') }}" class="p-3 rounded-2xl bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/40 dark:hover:bg-slate-800 border border-purple-200 dark:border-purple-800 text-center transition">
+                <div class="text-base">📚</div>
+                <div class="text-[11px] font-extrabold text-purple-800 dark:text-purple-200 mt-1 truncate">Perpustakaan</div>
+            </a>
+            <a href="{{ route('pengawas.tadarus') }}" class="p-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-slate-800 border border-emerald-200 dark:border-emerald-800 text-center transition">
+                <div class="text-base">🕌</div>
+                <div class="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-200 mt-1 truncate">Tadarus Qur'an</div>
+            </a>
+            <a href="{{ route('pengawas.tu') }}" class="p-3 rounded-2xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 dark:hover:bg-slate-800 border border-sky-200 dark:border-sky-800 text-center transition">
+                <div class="text-base">🏛️</div>
+                <div class="text-[11px] font-extrabold text-sky-800 dark:text-sky-200 mt-1 truncate">Ketatausahaan</div>
+            </a>
         </div>
     </div>
 
@@ -794,7 +976,37 @@
             <!-- 15. Tadarus Terverifikasi Sekolah -->
             <a href="{{ route('quran.tadarus.report') }}" class="p-3 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 rounded-2xl text-emerald-200 font-black transition flex flex-col items-center justify-center gap-1.5 hover:scale-[1.02] shadow-md shadow-emerald-900/30">
                 <span class="text-lg">🕌</span>
-                <span class="truncate w-full">Tadarus Sekolah</span>
+                <span class="truncate w-full">Audit Tadarus Sekolah</span>
+            </a>
+
+            <!-- 16. Ranking & Piagam Tadarus -->
+            <a href="{{ route('quran.tadarus.ranking') }}" class="p-3 bg-amber-950/80 hover:bg-amber-900 border border-amber-500/40 rounded-2xl text-amber-200 font-black transition flex flex-col items-center justify-center gap-1.5 hover:scale-[1.02] shadow-md shadow-amber-900/30">
+                <span class="text-lg">🏆</span>
+                <span class="truncate w-full">Ranking &amp; Piagam Tadarus</span>
+            </a>
+
+            <!-- 17. Supervisi LMS, Jurnal GPS & Refleksi -->
+            <a href="{{ route('pengawas.kurikulum.lms') }}" class="p-3 bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-500/40 rounded-2xl text-indigo-200 font-black transition flex flex-col items-center justify-center gap-1.5 hover:scale-[1.02] shadow-md shadow-indigo-900/30">
+                <span class="text-lg">🧭</span>
+                <span class="truncate w-full">Jurnal GPS &amp; Refleksi</span>
+            </a>
+
+            <!-- 18. Kelola Konten Web (Full) -->
+            <a href="{{ route('master.website_content') }}" class="p-3 bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/40 rounded-2xl text-cyan-200 font-black transition flex flex-col items-center justify-center gap-1.5 hover:scale-[1.02] shadow-md shadow-cyan-900/30">
+                <span class="text-lg">🌐</span>
+                <span class="truncate w-full">Kelola Konten Web</span>
+            </a>
+
+            <!-- 19. Monitoring Ujian CBT -->
+            <a href="{{ route('pengawas.kurikulum.ujian') }}" class="p-3 bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 rounded-2xl text-slate-200 font-black transition flex flex-col items-center justify-center gap-1.5 hover:scale-[1.02] shadow-xs">
+                <span class="text-lg">📝</span>
+                <span class="truncate w-full">Monitoring Ujian CBT</span>
+            </a>
+
+            <!-- 20. Monitoring BK -->
+            <a href="{{ route('pengawas.bk') }}" class="p-3 bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 rounded-2xl text-slate-200 font-black transition flex flex-col items-center justify-center gap-1.5 hover:scale-[1.02] shadow-xs">
+                <span class="text-lg">💬</span>
+                <span class="truncate w-full">Monitoring Layanan BK</span>
             </a>
         </div>
     </div>

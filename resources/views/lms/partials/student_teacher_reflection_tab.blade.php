@@ -183,7 +183,11 @@
         </div>
     @endif
 
-    @if($canManage && ($reflectionAnalytics['count'] ?? 0) > 0)
+    @php
+        $canSeeAllReflections = $canManage || ($canViewTeacherReflections ?? false);
+    @endphp
+
+    @if($canSeeAllReflections && ($reflectionAnalytics['count'] ?? 0) > 0)
         <!-- ANALITIK PERSEPSI SISWA UNTUK GURU & KURIKULUM -->
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xs space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -240,7 +244,7 @@
     <div class="space-y-4">
         <div class="flex items-center justify-between">
             <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-                {{ $canManage ? 'Daftar Uraian Refleksi & Masukan Siswa' : 'Riwayat Refleksi Saya pada Mata Pelajaran Ini' }}
+                {{ $canSeeAllReflections ? 'Daftar Uraian Refleksi & Masukan Siswa' : 'Riwayat Refleksi Saya pada Mata Pelajaran Ini' }}
             </h3>
             <span class="text-xs font-bold text-slate-500">{{ $courseTeacherReflections->count() }} catatan</span>
         </div>
@@ -256,7 +260,7 @@
                 @foreach($courseTeacherReflections as $item)
                     @php
                         $isPrivilegedViewer = Auth::check() && Auth::user()->hasAnyRole(['super_admin', 'admin']);
-                        $displayAuthor = ($item->is_anonymous && $canManage && ! $isPrivilegedViewer)
+                        $displayAuthor = ($item->is_anonymous && $canSeeAllReflections && ! $isPrivilegedViewer)
                             ? 'Siswa Kelas (Anonim)'
                             : ($item->student->name ?? 'Siswa');
                         $avgScore = $item->averageRating();
@@ -326,7 +330,7 @@
                                 </div>
                                 <p class="mt-1">{{ $item->teacher_response }}</p>
                             </div>
-                        @elseif($canManage)
+                        @elseif($canSeeAllReflections)
                             <form method="POST" action="{{ route('lms.student_reflections.respond', ['courseClass' => $courseClass->id, 'reflection' => $item->id]) }}" class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                                 @csrf
                                 <input type="text" name="teacher_response" required placeholder="Tulis tanggapan / komitmen tindak lanjut untuk siswa..." class="flex-1 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">

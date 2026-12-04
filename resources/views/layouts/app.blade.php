@@ -234,6 +234,7 @@
                     $isKurikulumActive = request()->routeIs('lms.*')
                         || request()->routeIs('cbt.*')
                         || request()->routeIs('rapor_kurnas.*');
+                    $isSupervisiActive = request()->routeIs('pengawas.*');
                     $isBkActive = request()->routeIs('bk.*');
                     $isTuActive = request()->routeIs('tu.*')
                         || request()->routeIs('adm_tu.*')
@@ -594,6 +595,49 @@
                         <span class="sidebar-label font-bold">Bel Sekolah</span>
                     </div>
                 </a>
+                @endif
+
+                {{-- Supervisi Eksekutif Lintas 6 Bidang (Kepala Sekolah, Admin & Super Admin) --}}
+                @if($canNav('pengawas_reports') && ! $isPengawasUser)
+                <div>
+                    <button type="button" onclick="toggleSidebarMenu('supervisi-menu-desktop', 'supervisi-chevron-desktop')" data-tooltip="Supervisi 6 Bidang" class="sidebar-accordion-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ $isSupervisiActive ? 'text-cyan-300 bg-cyan-500/10' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }} cursor-pointer">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <svg class="w-4.5 h-4.5 shrink-0 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                            <span class="sidebar-label font-bold">Supervisi 6 Bidang</span>
+                        </div>
+                        <svg id="supervisi-chevron-desktop" class="sidebar-chevron w-4 h-4 text-slate-400 transition-transform duration-200 {{ $isSupervisiActive ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+                    <div id="supervisi-menu-desktop" class="sidebar-accordion-menu {{ $isSupervisiActive ? '' : 'hidden' }} pl-3 pr-1 py-1 space-y-1 border-l-2 border-cyan-500/30 ml-4 mt-0.5">
+                        <a href="{{ route('pengawas.kesiswaan') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kesiswaan') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>👥</span><span class="sidebar-label truncate">Kesiswaan</span>
+                        </a>
+                        <a href="{{ route('pengawas.kurikulum.ujian') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.ujian') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>📝</span><span class="sidebar-label truncate">Kurikulum: Ujian CBT</span>
+                        </a>
+                        <a href="{{ route('pengawas.kurikulum.lms') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.lms') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>💻</span><span class="sidebar-label truncate">Kurikulum: LMS &amp; Refleksi</span>
+                        </a>
+                        <a href="{{ route('pengawas.kurikulum.rapor') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.rapor') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>📊</span><span class="sidebar-label truncate">Kurikulum: Rapor Kurnas</span>
+                        </a>
+                        <a href="{{ route('pengawas.bk') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.bk') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>🧭</span><span class="sidebar-label truncate">Bimbingan Konseling</span>
+                        </a>
+                        <a href="{{ route('pengawas.perpustakaan') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.perpustakaan') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>📚</span><span class="sidebar-label truncate">Perpustakaan DDC</span>
+                        </a>
+                        <a href="{{ route('pengawas.tadarus') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.tadarus') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>🕌</span><span class="sidebar-label truncate">Tadarus &amp; Tahfidz</span>
+                        </a>
+                        <a href="{{ route('pengawas.tu') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.tu') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>🏛️</span><span class="sidebar-label truncate">Ketatausahaan (TU)</span>
+                        </a>
+                    </div>
+                </div>
                 @endif
 
                 {{-- 8. Layanan Pengaduan & Aspirasi Publik (Khusus Kepsek & Wakasek) --}}
@@ -1487,6 +1531,49 @@
                         <span class="font-bold">Bel Sekolah</span>
                     </div>
                 </a>
+                @endif
+
+                {{-- Supervisi Eksekutif Lintas 6 Bidang Mobile (Kepala Sekolah, Admin & Super Admin) --}}
+                @if($canNav('pengawas_reports') && ! $isPengawasUser)
+                <div>
+                    <button type="button" onclick="toggleSidebarMenu('supervisi-menu-mobile', 'supervisi-chevron-mobile')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ $isSupervisiActive ? 'text-cyan-300 bg-cyan-500/10' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }} cursor-pointer">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <svg class="w-4.5 h-4.5 shrink-0 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                            <span class="font-bold">Supervisi 6 Bidang</span>
+                        </div>
+                        <svg id="supervisi-chevron-mobile" class="w-4 h-4 text-slate-400 transition-transform duration-200 {{ $isSupervisiActive ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+                    <div id="supervisi-menu-mobile" class="{{ $isSupervisiActive ? '' : 'hidden' }} pl-3 pr-1 py-1 space-y-1 border-l-2 border-cyan-500/30 ml-4 mt-0.5">
+                        <a href="{{ route('pengawas.kesiswaan') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kesiswaan') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>👥</span><span>Kesiswaan</span>
+                        </a>
+                        <a href="{{ route('pengawas.kurikulum.ujian') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.ujian') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>📝</span><span>Kurikulum: Ujian CBT</span>
+                        </a>
+                        <a href="{{ route('pengawas.kurikulum.lms') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.lms') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>💻</span><span>Kurikulum: LMS &amp; Refleksi</span>
+                        </a>
+                        <a href="{{ route('pengawas.kurikulum.rapor') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.rapor') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>📊</span><span>Kurikulum: Rapor Kurnas</span>
+                        </a>
+                        <a href="{{ route('pengawas.bk') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.bk') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>🧭</span><span>Bimbingan Konseling</span>
+                        </a>
+                        <a href="{{ route('pengawas.perpustakaan') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.perpustakaan') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>📚</span><span>Perpustakaan DDC</span>
+                        </a>
+                        <a href="{{ route('pengawas.tadarus') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.tadarus') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>🕌</span><span>Tadarus &amp; Tahfidz</span>
+                        </a>
+                        <a href="{{ route('pengawas.tu') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.tu') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>🏛️</span><span>Ketatausahaan (TU)</span>
+                        </a>
+                    </div>
+                </div>
                 @endif
 
                 {{-- 8. Layanan Pengaduan & Aspirasi Publik Mobile (Khusus Kepsek & Wakasek) --}}

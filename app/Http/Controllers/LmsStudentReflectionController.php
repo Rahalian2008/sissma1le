@@ -81,6 +81,7 @@ class LmsStudentReflectionController extends Controller
         $canRespond = $user->isAdmin()
             || $user->isWakasekKurikulum()
             || $user->isSuperAdmin()
+            || $user->isKepalaSekolah()
             || ($user->teacher && (int) $user->teacher->id === (int) $courseClass->teacher_id);
 
         if (! $canRespond) {

@@ -19,7 +19,7 @@ class LibrarySeeder extends Seeder
     {
         // 1. Kategori DDC (Dewey Decimal Classification) Standar Perpusnas
         $categories = [
-            ['ddc_code' => '000', 'name' => 'Karya Umum, Komputer & Informasi', 'description' => 'Ilmu komputer, sistem informasi, ensiklopedia, dan pustaka umum.', 'color' => 'cyan', 'icon' => 'cpu'],
+            ['ddc_code' => '000', 'name' => 'Karya Umum, Ilmu Komputer dan Informasi', 'description' => 'Karya umum, ilmu komputer, sistem informasi, ensiklopedia, jurnalisme, dan pustaka umum.', 'color' => 'cyan', 'icon' => 'cpu'],
             ['ddc_code' => '100', 'name' => 'Filsafat & Psikologi', 'description' => 'Filsafat hidup, psikologi perkembangan remaja, etika, dan logika.', 'color' => 'purple', 'icon' => 'brain'],
             ['ddc_code' => '200', 'name' => 'Agama & Budi Pekerti', 'description' => 'Pendidikan agama Islam, akhlak terpuji, fiqih, dan teologi.', 'color' => 'emerald', 'icon' => 'book-heart'],
             ['ddc_code' => '300', 'name' => 'Ilmu Sosial, Politik & Hukum', 'description' => 'Sosiologi, ekonomi, pendidikan, kewarganegaraan, dan hukum.', 'color' => 'blue', 'icon' => 'users'],

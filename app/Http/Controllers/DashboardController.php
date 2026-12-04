@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AcademicSupervision;
 use App\Models\AcademicYear;
 use App\Models\Achievement;
+use App\Models\Asset;
 use App\Models\Attendance;
 use App\Models\AttendanceDevice;
 use App\Models\AttendanceLocation;
@@ -14,17 +15,24 @@ use App\Models\AttendanceSelfie;
 use App\Models\AttendanceSession;
 use App\Models\AuditLog;
 use App\Models\BkCounselingSession;
+use App\Models\Budget;
+use App\Models\CashTransaction;
 use App\Models\CbtExam;
 use App\Models\ClassLearningAgenda;
 use App\Models\CourseClass;
+use App\Models\Disposition;
 use App\Models\EarlyLeaveRequest;
 use App\Models\Election;
 use App\Models\Employee;
+use App\Models\EmployeeLeave;
 use App\Models\Extracurricular;
 use App\Models\ExtracurricularAttendance;
+use App\Models\Guest;
 use App\Models\GuidanceRecord;
 use App\Models\Habit;
 use App\Models\HabitDailyLog;
+use App\Models\IncomingLetter;
+use App\Models\KurnasCourseScore;
 use App\Models\LessonPlan;
 use App\Models\LibraryBook;
 use App\Models\LibraryLoan;
@@ -32,6 +40,7 @@ use App\Models\LibraryMember;
 use App\Models\LibraryVisitor;
 use App\Models\LmsAssignment;
 use App\Models\LmsAssignmentSubmission;
+use App\Models\LmsCourseTeacherReflection;
 use App\Models\LmsMaterial;
 use App\Models\LmsQuiz;
 use App\Models\Notification;
@@ -790,11 +799,126 @@ class DashboardController extends Controller
     }
 
     /**
-     * Dashboard Kepala Sekolah (Monitoring & Pengawasan Eksekutif)
+     * Dashboard Kepala Sekolah (Monitoring & Pengawasan Eksekutif Terpadu SIS-SMA1LE)
      */
     public function principalDashboard(): View
     {
-        return view('dashboards.principal', $this->buildPrincipalCoreMetrics());
+        $core = $this->buildPrincipalCoreMetrics();
+        $today = Carbon::today('Asia/Jakarta');
+        $todayDate = $today->toDateString();
+        $monthStart = $today->copy()->startOfMonth()->toDateString();
+
+        $tadarusStats = [
+            'today_sessions' => 0,
+            'today_ayahs' => 0,
+            'month_sessions' => 0,
+            'month_ayahs' => 0,
+            'flagged_count' => 0,
+            'group_counts' => [],
+        ];
+        if (Schema::hasTable('quran_tadarus_logs')) {
+            $validStatuses = QuranTadarusLog::countedStatuses();
+            $groupLabels = QuranTadarusLog::participantGroupLabels();
+            $groupCounts = [];
+            foreach ($groupLabels as $groupKey => $groupLabel) {
+                $groupCounts[] = [
+                    'key' => $groupKey,
+                    'label' => $groupLabel,
+                    'sessions' => QuranTadarusLog::where('participant_group', $groupKey)
+                        ->whereDate('reading_date', '>=', $monthStart)
+                        ->whereDate('reading_date', '<=', $todayDate)
+                        ->whereIn('verification_status', $validStatuses)
+                        ->count(),
+                    'ayahs' => (int) QuranTadarusLog::where('participant_group', $groupKey)
+                        ->whereDate('reading_date', '>=', $monthStart)
+                        ->whereDate('reading_date', '<=', $todayDate)
+                        ->whereIn('verification_status', $validStatuses)
+                        ->sum('total_ayahs'),
+                ];
+            }
+
+            $tadarusStats = [
+                'today_sessions' => QuranTadarusLog::whereDate('reading_date', $todayDate)->whereIn('verification_status', $validStatuses)->count(),
+                'today_ayahs' => (int) QuranTadarusLog::whereDate('reading_date', $todayDate)->whereIn('verification_status', $validStatuses)->sum('total_ayahs'),
+                'month_sessions' => QuranTadarusLog::whereDate('reading_date', '>=', $monthStart)->whereDate('reading_date', '<=', $todayDate)->whereIn('verification_status', $validStatuses)->count(),
+                'month_ayahs' => (int) QuranTadarusLog::whereDate('reading_date', '>=', $monthStart)->whereDate('reading_date', '<=', $todayDate)->whereIn('verification_status', $validStatuses)->sum('total_ayahs'),
+                'flagged_count' => QuranTadarusLog::whereIn('verification_status', [QuranTadarusLog::STATUS_FLAGGED, QuranTadarusLog::STATUS_PENDING_MANUAL])->count(),
+                'group_counts' => $groupCounts,
+            ];
+        }
+
+        $hasJournalLat = Schema::hasTable('teaching_journals') && Schema::hasColumn('teaching_journals', 'latitude');
+        $hasReflectionsTable = Schema::hasTable('lms_course_teacher_reflections');
+        $reflectionsAvg = 0.0;
+        $reflectionsCount = 0;
+        if ($hasReflectionsTable) {
+            $allReflections = LmsCourseTeacherReflection::all(['clarity_rating', 'interaction_rating', 'mastery_rating', 'feedback_rating']);
+            $reflectionsCount = $allReflections->count();
+            if ($reflectionsCount > 0) {
+                $reflectionsAvg = round((float) $allReflections->avg(fn ($r) => $r->averageRating()), 1);
+            }
+        }
+
+        $curriculumExecutiveStats = [
+            'total_courses' => Schema::hasTable('course_classes') ? CourseClass::where('is_active', true)->count() : 0,
+            'journals_month' => Schema::hasTable('teaching_journals')
+                ? TeachingJournal::whereDate('date', '>=', $monthStart)->whereDate('date', '<=', $todayDate)->count()
+                : 0,
+            'journals_verified' => Schema::hasTable('teaching_journals')
+                ? TeachingJournal::whereDate('date', '>=', $monthStart)->whereDate('date', '<=', $todayDate)->where('is_verified_by_kurikulum', true)->count()
+                : 0,
+            'journals_gps' => $hasJournalLat
+                ? TeachingJournal::whereDate('date', '>=', $monthStart)->whereNotNull('latitude')->count()
+                : 0,
+            'cbt_total' => Schema::hasTable('cbt_exams') ? CbtExam::count() : 0,
+            'cbt_active' => Schema::hasTable('cbt_exams') ? CbtExam::whereIn('status', ['published', 'active'])->count() : 0,
+            'lesson_plans_approved' => Schema::hasTable('lesson_plans') ? LessonPlan::where('status', 'APPROVED')->count() : 0,
+            'supervisions_count' => Schema::hasTable('academic_supervisions') ? AcademicSupervision::count() : 0,
+            'supervisions_avg' => Schema::hasTable('academic_supervisions')
+                ? round((float) (AcademicSupervision::whereNotNull('final_score')->avg('final_score') ?? 0), 1)
+                : 0.0,
+            'reflections_count' => $reflectionsCount,
+            'reflections_avg' => $reflectionsAvg,
+            'rapor_scores_count' => Schema::hasTable('kurnas_course_scores') ? KurnasCourseScore::count() : 0,
+        ];
+
+        $teachersActive = Teacher::where('is_active', true)
+            ->where(fn ($q) => $q->where('employment_type', 'Guru')->orWhereNull('employment_type'))
+            ->count();
+        $tendikActive = Schema::hasTable('employees')
+            ? Employee::where('is_active', true)->where('employment_type', 'Tenaga Kependidikan')->count()
+            : 0;
+        if ($tendikActive === 0) {
+            $tendikActive = Teacher::where('is_active', true)->where('employment_type', 'Tenaga Kependidikan')->count();
+        }
+
+        $tuExecutiveStats = [
+            'teachers_active' => $teachersActive,
+            'tendik_active' => $tendikActive,
+            'leaves_pending' => Schema::hasTable('employee_leaves') ? EmployeeLeave::where('status', 'pending')->count() : 0,
+            'incoming_month' => Schema::hasTable('incoming_letters') ? IncomingLetter::whereDate('received_date', '>=', $monthStart)->count() : 0,
+            'dispositions_pending' => Schema::hasTable('dispositions') ? Disposition::whereNull('completed_at')->count() : 0,
+            'guests_today' => Schema::hasTable('guests') ? Guest::whereDate('check_in_at', $todayDate)->count() : 0,
+            'assets_total' => Schema::hasTable('assets') ? Asset::count() : 0,
+            'assets_good' => Schema::hasTable('assets') ? Asset::where('condition', 'Baik')->count() : 0,
+            'budgets_approved' => Schema::hasTable('budgets') ? Budget::where('is_approved', true)->count() : 0,
+            'cash_verified' => Schema::hasTable('cash_transactions') ? CashTransaction::where('is_verified', true)->count() : 0,
+        ];
+
+        $bkElectionStats = [
+            'counseling_month' => Schema::hasTable('bk_counseling_sessions')
+                ? BkCounselingSession::whereDate('date', '>=', $monthStart)->whereDate('date', '<=', $todayDate)->count()
+                : 0,
+            'active_elections' => Schema::hasTable('elections') ? Election::where('status', Election::STATUS_ACTIVE)->count() : 0,
+            'total_elections' => Schema::hasTable('elections') ? Election::count() : 0,
+        ];
+
+        return view('dashboards.principal', array_merge($core, compact(
+            'tadarusStats',
+            'curriculumExecutiveStats',
+            'tuExecutiveStats',
+            'bkElectionStats'
+        )));
     }
 
     /**
