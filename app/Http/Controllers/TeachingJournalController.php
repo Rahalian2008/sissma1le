@@ -77,6 +77,7 @@ class TeachingJournalController extends Controller
 
             $classScheduleMeta[$cls->id] = [
                 'id' => $cls->id,
+                'subject_id' => $cls->subject_id,
                 'subject_name' => $cls->subject->name ?? '-',
                 'class_name' => $cls->schoolClass->name ?? '-',
                 'has_explicit_schedule' => $hasExplicitSchedule,
@@ -90,6 +91,77 @@ class TeachingJournalController extends Controller
             ];
         }
 
+        // Daftar jurnal dari kelas lain yang dapat diimpor materinya oleh guru
+        $importableQuery = TeachingJournal::with(['courseClass.subject', 'courseClass.schoolClass', 'teacher'])
+            ->whereHas('courseClass');
+
+        if ($isTeacher && ! $isKurikulum && $teacher) {
+            $mySubjectIds = $myClasses->pluck('subject_id')->filter()->unique()->values()->all();
+            $importableQuery->where(function ($q) use ($teacher, $mySubjectIds) {
+                $q->where('teacher_id', $teacher->id);
+                if (! empty($mySubjectIds)) {
+                    $q->orWhereHas('courseClass', fn ($cq) => $cq->whereIn('subject_id', $mySubjectIds));
+                }
+            });
+        }
+
+        $importableJournalsPayload = $importableQuery
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get()
+            ->map(function (TeachingJournal $item): array {
+                return [
+                    'id' => $item->id,
+                    'course_class_id' => $item->course_class_id,
+                    'subject_id' => $item->courseClass?->subject_id,
+                    'subject_name' => $item->courseClass?->subject?->name ?? 'Mapel',
+                    'class_name' => $item->courseClass?->schoolClass?->name ?? 'Kelas',
+                    'teacher_name' => $item->teacher?->name ?? '-',
+                    'date_label' => $item->date?->translatedFormat('d M Y') ?? '-',
+                    'meeting_number' => $item->meeting_number,
+                    'topic' => $item->topic,
+                    'teaching_activities' => $item->teaching_activities,
+                    'learning_objective_id' => $item->learning_objective_id,
+                    'lesson_plan_id' => $item->lesson_plan_id,
+                    'learning_achievement_status' => $item->learning_achievement_status,
+                    'classroom_dynamics_notes' => $item->classroom_dynamics_notes ?? '',
+                    'follow_up_action' => $item->follow_up_action ?? '',
+                ];
+            })
+            ->values()
+            ->all();
+
+        $journalEditPayload = $journals->getCollection()
+            ->mapWithKeys(function (TeachingJournal $item): array {
+                $summary = is_array($item->student_attendance_summary) ? $item->student_attendance_summary : [];
+
+                return [
+                    $item->id => [
+                        'id' => $item->id,
+                        'update_url' => route('lms.journals.update', $item),
+                        'course_class_id' => $item->course_class_id,
+                        'subject_name' => $item->courseClass?->subject?->name ?? 'Mapel',
+                        'class_name' => $item->courseClass?->schoolClass?->name ?? 'Kelas',
+                        'date_label' => $item->date?->translatedFormat('l, d F Y') ?? '-',
+                        'time_slot' => $item->time_slot ?: '-',
+                        'meeting_number' => $item->meeting_number,
+                        'topic' => $item->topic,
+                        'teaching_activities' => $item->teaching_activities,
+                        'learning_objective_id' => $item->learning_objective_id,
+                        'lesson_plan_id' => $item->lesson_plan_id,
+                        'learning_achievement_status' => $item->learning_achievement_status,
+                        'classroom_dynamics_notes' => $item->classroom_dynamics_notes ?? '',
+                        'follow_up_action' => $item->follow_up_action ?? '',
+                        'hadir_count' => (int) ($summary['hadir'] ?? 0),
+                        'sakit_count' => (int) ($summary['sakit'] ?? 0),
+                        'izin_count' => (int) ($summary['izin'] ?? 0),
+                        'alfa_count' => (int) ($summary['alfa'] ?? 0),
+                    ],
+                ];
+            })
+            ->all();
+
         return view('lms.journals.index', compact(
             'journals',
             'myClasses',
@@ -100,6 +172,8 @@ class TeachingJournalController extends Controller
             'statusFilter',
             'geofenceConfig',
             'classScheduleMeta',
+            'importableJournalsPayload',
+            'journalEditPayload',
             'nowWib'
         ));
     }
@@ -111,19 +185,20 @@ class TeachingJournalController extends Controller
     {
         $validated = $request->validate([
             'course_class_id' => 'required|exists:course_classes,id',
+            'imported_from_journal_id' => 'nullable|exists:teaching_journals,id',
             'date' => 'nullable|date',
             'meeting_number' => 'required|integer|min:1',
             'time_slot' => 'nullable|string|max:100',
-            'topic' => 'required|string|max:255',
+            'topic' => 'required_without:imported_from_journal_id|nullable|string|max:255',
             'learning_objective_id' => 'nullable|exists:learning_objectives,id',
             'lesson_plan_id' => 'nullable|exists:lesson_plans,id',
             'subject_attendance_id' => 'nullable|exists:lms_subject_attendances,id',
-            'teaching_activities' => 'required|string',
+            'teaching_activities' => 'required_without:imported_from_journal_id|nullable|string',
             'hadir_count' => 'nullable|integer|min:0',
             'sakit_count' => 'nullable|integer|min:0',
             'izin_count' => 'nullable|integer|min:0',
             'alfa_count' => 'nullable|integer|min:0',
-            'learning_achievement_status' => 'required|in:TERCAPAI,SEBAGIAN_TERCAPAI,BELUM_TERCAPAI',
+            'learning_achievement_status' => 'required_without:imported_from_journal_id|nullable|in:TERCAPAI,SEBAGIAN_TERCAPAI,BELUM_TERCAPAI',
             'classroom_dynamics_notes' => 'nullable|string',
             'follow_up_action' => 'nullable|string',
             'latitude' => 'nullable|numeric|between:-90,90',
@@ -137,6 +212,35 @@ class TeachingJournalController extends Controller
             if (! $user->teacher || $courseClass->teacher_id !== $user->teacher->id) {
                 abort(403, 'Anda tidak memiliki hak akses mengajar pada kelas ini.');
             }
+        }
+
+        $importedFromJournal = null;
+        if (! empty($validated['imported_from_journal_id'])) {
+            $importedFromJournal = TeachingJournal::with('courseClass')->findOrFail($validated['imported_from_journal_id']);
+            $canImportSource = $user->hasAnyRole(['super_admin', 'admin', 'wakasek_kurikulum', 'kepala_sekolah'])
+                || ($user->teacher && (
+                    $importedFromJournal->teacher_id === $user->teacher->id
+                    || $importedFromJournal->courseClass?->subject_id === $courseClass->subject_id
+                ));
+            if (! $canImportSource) {
+                abort(403, 'Anda tidak berhak mengimpor jurnal dari kelas tersebut.');
+            }
+
+            $validated['topic'] = filled($validated['topic'] ?? null) ? $validated['topic'] : $importedFromJournal->topic;
+            $validated['teaching_activities'] = filled($validated['teaching_activities'] ?? null)
+                ? $validated['teaching_activities']
+                : $importedFromJournal->teaching_activities;
+            $validated['learning_achievement_status'] = $validated['learning_achievement_status']
+                ?? $importedFromJournal->learning_achievement_status
+                ?? 'TERCAPAI';
+            $validated['learning_objective_id'] = $validated['learning_objective_id'] ?? $importedFromJournal->learning_objective_id;
+            $validated['lesson_plan_id'] = $validated['lesson_plan_id'] ?? $importedFromJournal->lesson_plan_id;
+            $validated['classroom_dynamics_notes'] = $request->exists('classroom_dynamics_notes')
+                ? ($validated['classroom_dynamics_notes'] ?? null)
+                : $importedFromJournal->classroom_dynamics_notes;
+            $validated['follow_up_action'] = $request->exists('follow_up_action')
+                ? ($validated['follow_up_action'] ?? null)
+                : $importedFromJournal->follow_up_action;
         }
 
         $nowWib = Carbon::now('Asia/Jakarta');
@@ -242,6 +346,7 @@ class TeachingJournalController extends Controller
             'time_slot' => $journal->time_slot,
             'distance_meters' => $journal->distance_meters,
             'geofence_enabled' => $geofenceCheck['geofence_enabled'],
+            'imported_from_journal_id' => $importedFromJournal?->id,
         ]);
 
         $redirectRoute = $request->input('redirect_to_course')
@@ -249,6 +354,72 @@ class TeachingJournalController extends Controller
             : route('lms.journals.index');
 
         return redirect($redirectRoute)->with('success', "Jurnal mengajar pertemuan ke-{$journal->meeting_number} berhasil dicatat.");
+    }
+
+    /**
+     * Perbarui / Edit Jurnal Mengajar yang Telah Dibuat
+     */
+    public function update(Request $request, TeachingJournal $journal): RedirectResponse
+    {
+        $user = Auth::user();
+        if (! $user->hasAnyRole(['super_admin', 'admin', 'wakasek_kurikulum', 'kepala_sekolah'])) {
+            if (! $user->teacher || $journal->teacher_id !== $user->teacher->id) {
+                abort(403, 'Anda tidak berhak mengubah jurnal ini.');
+            }
+        }
+
+        $validated = $request->validate([
+            'meeting_number' => 'required|integer|min:1',
+            'topic' => 'required|string|max:255',
+            'learning_objective_id' => 'nullable|exists:learning_objectives,id',
+            'lesson_plan_id' => 'nullable|exists:lesson_plans,id',
+            'teaching_activities' => 'required|string',
+            'hadir_count' => 'nullable|integer|min:0',
+            'sakit_count' => 'nullable|integer|min:0',
+            'izin_count' => 'nullable|integer|min:0',
+            'alfa_count' => 'nullable|integer|min:0',
+            'learning_achievement_status' => 'required|in:TERCAPAI,SEBAGIAN_TERCAPAI,BELUM_TERCAPAI',
+            'classroom_dynamics_notes' => 'nullable|string',
+            'follow_up_action' => 'nullable|string',
+        ]);
+
+        $existingSummary = is_array($journal->student_attendance_summary) ? $journal->student_attendance_summary : [];
+        $attendanceSummary = [
+            'hadir' => (int) ($validated['hadir_count'] ?? ($existingSummary['hadir'] ?? 0)),
+            'sakit' => (int) ($validated['sakit_count'] ?? ($existingSummary['sakit'] ?? 0)),
+            'izin' => (int) ($validated['izin_count'] ?? ($existingSummary['izin'] ?? 0)),
+            'alfa' => (int) ($validated['alfa_count'] ?? ($existingSummary['alfa'] ?? 0)),
+        ];
+
+        $oldValues = [
+            'topic' => $journal->topic,
+            'meeting_number' => $journal->meeting_number,
+            'learning_achievement_status' => $journal->learning_achievement_status,
+        ];
+
+        $journal->update([
+            'meeting_number' => $validated['meeting_number'],
+            'learning_objective_id' => $validated['learning_objective_id'] ?? $journal->learning_objective_id,
+            'lesson_plan_id' => $validated['lesson_plan_id'] ?? $journal->lesson_plan_id,
+            'topic' => $validated['topic'],
+            'teaching_activities' => $validated['teaching_activities'],
+            'student_attendance_summary' => $attendanceSummary,
+            'learning_achievement_status' => $validated['learning_achievement_status'],
+            'classroom_dynamics_notes' => $validated['classroom_dynamics_notes'] ?? null,
+            'follow_up_action' => $validated['follow_up_action'] ?? null,
+        ]);
+
+        if (class_exists(ClassLearningAgenda::class)) {
+            ClassLearningAgenda::syncFromTeachingJournal($journal);
+        }
+
+        AuditLog::log('TEACHING_JOURNAL_UPDATED', 'TeachingJournal', $journal->id, $oldValues, [
+            'topic' => $journal->topic,
+            'meeting' => $journal->meeting_number,
+            'learning_achievement_status' => $journal->learning_achievement_status,
+        ]);
+
+        return back()->with('success', "Jurnal mengajar pertemuan ke-{$journal->meeting_number} berhasil diperbarui.");
     }
 
     /**

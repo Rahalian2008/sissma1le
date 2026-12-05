@@ -2683,7 +2683,9 @@ class LmsController extends Controller
 
         $validated = $request->validate([
             'subject_id' => 'required|exists:subjects,id',
-            'class_id' => 'required|exists:school_classes,id',
+            'class_id' => 'required_without:class_ids|nullable|exists:school_classes,id',
+            'class_ids' => 'required_without:class_id|nullable|array|min:1',
+            'class_ids.*' => 'exists:school_classes,id',
             'teacher_id' => 'required|exists:teachers,id',
             'academic_year_id' => 'required|exists:academic_years,id',
             'day_of_week' => 'nullable|string|max:100',
@@ -2697,6 +2699,17 @@ class LmsController extends Controller
             'schedule_ends' => 'nullable|array',
             'schedule_ends.*' => 'nullable|string',
         ]);
+
+        $targetClassIds = collect($validated['class_ids'] ?? [])
+            ->when(! empty($validated['class_id']), fn ($collection) => $collection->push((int) $validated['class_id']))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if (empty($targetClassIds)) {
+            return back()->withInput()->with('error', 'Silakan pilih minimal satu rombel / kelas belajar.');
+        }
 
         $schedules = [];
         $scheduleDays = $request->input('schedule_days');
@@ -2732,39 +2745,52 @@ class LmsController extends Controller
         $primaryStart = $schedules[0]['start_time'] ?? '07:30';
         $primaryEnd = $schedules[0]['end_time'] ?? '09:00';
 
-        $courseClass = CourseClass::updateOrCreate(
-            [
-                'subject_id' => $validated['subject_id'],
-                'class_id' => $validated['class_id'],
-                'academic_year_id' => $validated['academic_year_id'],
-            ],
-            [
-                'teacher_id' => $validated['teacher_id'],
-                'day_of_week' => $primaryDay,
-                'start_time' => $primaryStart,
-                'end_time' => $primaryEnd,
-                'schedules' => $schedules,
-                'description' => $validated['description'] ?? null,
-                'is_active' => true,
-            ]
-        );
+        $assignedClassNames = [];
+        foreach ($targetClassIds as $targetClassId) {
+            $courseClass = CourseClass::updateOrCreate(
+                [
+                    'subject_id' => $validated['subject_id'],
+                    'class_id' => $targetClassId,
+                    'academic_year_id' => $validated['academic_year_id'],
+                ],
+                [
+                    'teacher_id' => $validated['teacher_id'],
+                    'day_of_week' => $primaryDay,
+                    'start_time' => $primaryStart,
+                    'end_time' => $primaryEnd,
+                    'schedules' => $schedules,
+                    'description' => $validated['description'] ?? null,
+                    'is_active' => true,
+                ]
+            );
 
-        // Jika terdapat sesi presensi mapel dengan jadwal otomatis, sinkronkan langsung dengan jadwal pembelajaran baru
-        LmsSubjectAttendance::where('course_class_id', $courseClass->id)
-            ->where('is_recurring', true)
-            ->where(function ($q) {
-                $q->where('schedule_type', 'auto')->orWhereNull('schedule_type');
-            })
-            ->update([
-                'start_time' => $primaryStart,
-                'end_time' => $primaryEnd,
-                'recurring_days' => array_values(array_unique(array_column($schedules, 'day'))),
-                'recurring_schedules' => $schedules,
-            ]);
+            // Jika terdapat sesi presensi mapel dengan jadwal otomatis, sinkronkan langsung dengan jadwal pembelajaran baru
+            LmsSubjectAttendance::where('course_class_id', $courseClass->id)
+                ->where('is_recurring', true)
+                ->where(function ($q) {
+                    $q->where('schedule_type', 'auto')->orWhereNull('schedule_type');
+                })
+                ->update([
+                    'start_time' => $primaryStart,
+                    'end_time' => $primaryEnd,
+                    'recurring_days' => array_values(array_unique(array_column($schedules, 'day'))),
+                    'recurring_schedules' => $schedules,
+                ]);
+
+            $courseClass->loadMissing('schoolClass');
+            $assignedClassNames[] = $courseClass->schoolClass?->name ?? "Kelas #{$targetClassId}";
+        }
 
         $teacherName = $currentTeacher && ! $isAdminOrKurikulum ? $currentTeacher->name : (Teacher::find($validated['teacher_id'])?->name ?? 'Guru');
+        $classCount = count($assignedClassNames);
+        $classSummary = implode(', ', $assignedClassNames);
 
-        return back()->with('success', "Penugasan guru mapel ({$teacherName}) ke kelas pembelajaran berhasil disimpan!");
+        return back()->with(
+            'success',
+            $classCount === 1
+                ? "Penugasan guru mapel ({$teacherName}) ke kelas {$classSummary} berhasil disimpan!"
+                : "Penugasan guru mapel ({$teacherName}) ke {$classCount} kelas ({$classSummary}) berhasil disimpan!"
+        );
     }
 
     public function destroyCourseClass(CourseClass $courseClass): RedirectResponse

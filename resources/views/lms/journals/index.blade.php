@@ -296,7 +296,20 @@
                             @endif
                         </div>
 
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if($isTeacher || $isKurikulum)
+                                <button type="button" onclick="openImportJournalToNew({{ $jrn->id }})" class="px-3 py-1.5 rounded-xl bg-cyan-50 dark:bg-cyan-950/50 hover:bg-cyan-100 dark:hover:bg-cyan-900/60 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800 font-bold text-xs transition cursor-pointer">
+                                    📋 Impor ke Kelas Lain
+                                </button>
+                            @endif
+
+                            <!-- Edit (khusus pemilik / admin) -->
+                            @if($isKurikulum || (Auth::user()->teacher && Auth::user()->teacher->id === $jrn->teacher_id))
+                                <button type="button" onclick="openEditJournalModal({{ $jrn->id }})" class="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-bold text-xs transition cursor-pointer">
+                                    ✏️ Edit
+                                </button>
+                            @endif
+
                             <!-- Tombol Supervisi untuk Kurikulum / Admin -->
                             @if($isKurikulum && ! $jrn->is_verified_by_kurikulum)
                                 <form method="POST" action="{{ route('lms.journals.verify', $jrn) }}">
@@ -346,10 +359,11 @@
             @csrf
             <input type="hidden" name="latitude" id="journal-latitude" value="{{ old('latitude') }}">
             <input type="hidden" name="longitude" id="journal-longitude" value="{{ old('longitude') }}">
+            <input type="hidden" name="imported_from_journal_id" id="journal-imported-from-id" value="{{ old('imported_from_journal_id') }}">
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kelas & Mata Pelajaran *</label>
-                <select name="course_class_id" id="journal-course-class-id" onchange="updateJournalFormState()" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
+                <select name="course_class_id" id="journal-course-class-id" onchange="updateJournalFormState(); refreshImportSourceOptions();" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
                     <option value="">-- Pilih Kelas Pembelajaran --</option>
                     @foreach($myClasses as $cls)
                         <option value="{{ $cls->id }}" {{ old('course_class_id', $classFilter) == $cls->id ? 'selected' : '' }}>
@@ -357,6 +371,25 @@
                         </option>
                     @endforeach
                 </select>
+            </div>
+
+            <!-- Impor Isi Jurnal dari Kelas Lain -->
+            <div class="p-3.5 rounded-2xl border border-cyan-200 dark:border-cyan-800/80 bg-cyan-50/70 dark:bg-cyan-950/30 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-xs font-extrabold text-cyan-900 dark:text-cyan-200">
+                        📥 Impor Isi Jurnal dari Kelas Lain (Opsional)
+                    </div>
+                    <span class="text-[10px] font-semibold text-cyan-700 dark:text-cyan-300">Materi &amp; aktivitas tetap dapat diedit sebelum disimpan</span>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <select id="journal-import-source" class="flex-1 min-w-0 text-xs rounded-xl border border-cyan-300 dark:border-cyan-700 bg-white dark:bg-slate-900 px-3 py-2 text-slate-900 dark:text-white">
+                        <option value="">-- Pilih jurnal dari kelas lain untuk diimpor --</option>
+                    </select>
+                    <button type="button" onclick="applySelectedJournalImport('create')" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs shrink-0 transition cursor-pointer">
+                        Muat ke Form
+                    </button>
+                </div>
+                <div id="journal-import-feedback" class="hidden text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-xl px-3 py-1.5"></div>
             </div>
 
             <!-- Status Jadwal & Geolocation Real-time -->
@@ -381,7 +414,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pertemuan Ke- *</label>
-                    <input type="number" name="meeting_number" value="{{ old('meeting_number', 1) }}" min="1" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
+                    <input type="number" name="meeting_number" id="journal-meeting-number" value="{{ old('meeting_number', 1) }}" min="1" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Jam Mengajar Sesuai Jadwal</label>
@@ -391,13 +424,13 @@
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pokok Bahasan / Materi Pembelajaran *</label>
-                <input type="text" name="topic" value="{{ old('topic') }}" required placeholder="Contoh: Analisis Data dan Visualisasi Grafis" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
+                <input type="text" name="topic" id="journal-topic" value="{{ old('topic') }}" required placeholder="Contoh: Analisis Data dan Visualisasi Grafis" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
             </div>
 
             <!-- Uraian Aktivitas KBM -->
             <div>
                 <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Uraian Aktivitas Pembelajaran Terlaksana *</label>
-                <textarea name="teaching_activities" rows="3" required placeholder="Apersepsi pemantik, penyampaian materi, diskusi kelompok kerja lembar tugas, dan kesimpulan pembelajaran..." class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-slate-900 dark:text-white">{{ old('teaching_activities') }}</textarea>
+                <textarea name="teaching_activities" id="journal-teaching-activities" rows="3" required placeholder="Apersepsi pemantik, penyampaian materi, diskusi kelompok kerja lembar tugas, dan kesimpulan pembelajaran..." class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-slate-900 dark:text-white">{{ old('teaching_activities') }}</textarea>
             </div>
 
             <!-- Rekap Presensi Siswa -->
@@ -406,19 +439,19 @@
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <div>
                         <span class="text-[10px] text-emerald-600 font-bold block mb-0.5">Hadir</span>
-                        <input type="number" name="hadir_count" value="{{ old('hadir_count', 32) }}" min="0" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center text-slate-900 dark:text-white">
+                        <input type="number" name="hadir_count" id="journal-hadir-count" value="{{ old('hadir_count', 32) }}" min="0" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center text-slate-900 dark:text-white">
                     </div>
                     <div>
                         <span class="text-[10px] text-amber-600 font-bold block mb-0.5">Sakit</span>
-                        <input type="number" name="sakit_count" value="{{ old('sakit_count', 0) }}" min="0" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center text-slate-900 dark:text-white">
+                        <input type="number" name="sakit_count" id="journal-sakit-count" value="{{ old('sakit_count', 0) }}" min="0" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center text-slate-900 dark:text-white">
                     </div>
                     <div>
                         <span class="text-[10px] text-blue-600 font-bold block mb-0.5">Izin</span>
-                        <input type="number" name="izin_count" value="{{ old('izin_count', 0) }}" min="0" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center text-slate-900 dark:text-white">
+                        <input type="number" name="izin_count" id="journal-izin-count" value="{{ old('izin_count', 0) }}" min="0" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center text-slate-900 dark:text-white">
                     </div>
                     <div>
                         <span class="text-[10px] text-rose-600 font-bold block mb-0.5">Alfa</span>
-                        <input type="number" name="alfa_count" value="{{ old('alfa_count', 0) }}" min="0" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center text-slate-900 dark:text-white">
+                        <input type="number" name="alfa_count" id="journal-alfa-count" value="{{ old('alfa_count', 0) }}" min="0" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center text-slate-900 dark:text-white">
                     </div>
                 </div>
             </div>
@@ -445,11 +478,11 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Catatan Hambatan / Dinamika Kelas</label>
-                    <textarea name="classroom_dynamics_notes" rows="2" placeholder="Siswa antusias, beberapa membutuhkan penjelasan ulang konsep variabel..." class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-slate-900 dark:text-white">{{ old('classroom_dynamics_notes') }}</textarea>
+                    <textarea name="classroom_dynamics_notes" id="journal-dynamics-notes" rows="2" placeholder="Siswa antusias, beberapa membutuhkan penjelasan ulang konsep variabel..." class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-slate-900 dark:text-white">{{ old('classroom_dynamics_notes') }}</textarea>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Rencana Tindak Lanjut</label>
-                    <textarea name="follow_up_action" rows="2" placeholder="Praktik studi kasus lanjutan pada pertemuan berikutnya..." class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-slate-900 dark:text-white">{{ old('follow_up_action') }}</textarea>
+                    <textarea name="follow_up_action" id="journal-follow-up-action" rows="2" placeholder="Praktik studi kasus lanjutan pada pertemuan berikutnya..." class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-slate-900 dark:text-white">{{ old('follow_up_action') }}</textarea>
                 </div>
             </div>
 
@@ -465,9 +498,132 @@
     </div>
 </div>
 
+<!-- ========================================== -->
+<!-- MODAL: EDIT JURNAL MENGAJAR KBM            -->
+<!-- ========================================== -->
+<div id="modalEditJournal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-2xl w-full shadow-2xl max-h-[90dvh] my-auto flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between gap-3 px-5 sm:px-6 pt-5 pb-3.5 border-b border-slate-200 dark:border-slate-800 shrink-0">
+            <div class="min-w-0">
+                <h3 class="text-base font-black text-slate-900 dark:text-white">Edit Jurnal Mengajar Guru</h3>
+                <p id="edit-journal-subtitle" class="text-xs text-indigo-600 dark:text-indigo-400 font-semibold truncate">Perbarui topik, uraian KBM, atau rekap kehadiran.</p>
+            </div>
+            <button type="button" onclick="closeModal('modalEditJournal')" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xl font-bold shrink-0 cursor-pointer">&times;</button>
+        </div>
+
+        <form method="POST" id="form-edit-journal" class="flex flex-col flex-1 min-h-0 m-0">
+            @csrf
+            @method('PUT')
+            <div class="px-5 sm:px-6 py-4 overflow-y-auto flex-1 space-y-4">
+                <div class="p-3 rounded-2xl border border-cyan-200 dark:border-cyan-800/80 bg-cyan-50/70 dark:bg-cyan-950/30 space-y-2">
+                    <div class="text-xs font-extrabold text-cyan-900 dark:text-cyan-200">
+                        📥 Salin / Impor Materi dari Jurnal Kelas Lain (Opsional)
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <select id="edit-journal-import-source" class="flex-1 min-w-0 text-xs rounded-xl border border-cyan-300 dark:border-cyan-700 bg-white dark:bg-slate-900 px-3 py-2 text-slate-900 dark:text-white">
+                            <option value="">-- Pilih jurnal dari kelas lain --</option>
+                        </select>
+                        <button type="button" onclick="applySelectedJournalImport('edit')" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs shrink-0 transition cursor-pointer">
+                            Terapkan ke Edit
+                        </button>
+                    </div>
+                    <div id="edit-journal-import-feedback" class="hidden text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-xl px-3 py-1.5"></div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Tanggal KBM</label>
+                        <input type="text" id="edit-journal-date" readonly class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/70 px-3 py-2 text-slate-700 dark:text-slate-300 cursor-not-allowed">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pertemuan Ke- *</label>
+                        <input type="number" name="meeting_number" id="edit-journal-meeting-number" min="1" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Jam Mengajar</label>
+                        <input type="text" id="edit-journal-time-slot" readonly class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/70 px-3 py-2 text-slate-700 dark:text-slate-300 cursor-not-allowed">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pokok Bahasan / Materi Pembelajaran *</label>
+                    <input type="text" name="topic" id="edit-journal-topic" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Uraian Aktivitas Pembelajaran Terlaksana *</label>
+                    <textarea name="teaching_activities" id="edit-journal-teaching-activities" rows="3" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-slate-900 dark:text-white"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Rekapitulasi Kehadiran Siswa</label>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div>
+                            <span class="text-[10px] text-emerald-600 font-bold block mb-0.5">Hadir</span>
+                            <input type="number" name="hadir_count" id="edit-journal-hadir-count" min="0" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center text-slate-900 dark:text-white">
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-amber-600 font-bold block mb-0.5">Sakit</span>
+                            <input type="number" name="sakit_count" id="edit-journal-sakit-count" min="0" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center text-slate-900 dark:text-white">
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-blue-600 font-bold block mb-0.5">Izin</span>
+                            <input type="number" name="izin_count" id="edit-journal-izin-count" min="0" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center text-slate-900 dark:text-white">
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-rose-600 font-bold block mb-0.5">Alfa</span>
+                            <input type="number" name="alfa_count" id="edit-journal-alfa-count" min="0" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center text-slate-900 dark:text-white">
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Status Ketercapaian Tujuan Pembelajaran *</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <label class="p-2.5 rounded-xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 flex items-center gap-2 cursor-pointer font-bold text-xs">
+                            <input type="radio" name="learning_achievement_status" value="TERCAPAI" class="text-emerald-600">
+                            <span>Tercapai Penuh</span>
+                        </label>
+                        <label class="p-2.5 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 flex items-center gap-2 cursor-pointer font-bold text-xs">
+                            <input type="radio" name="learning_achievement_status" value="SEBAGIAN_TERCAPAI" class="text-amber-600">
+                            <span>Sebagian Tercapai</span>
+                        </label>
+                        <label class="p-2.5 rounded-xl border border-rose-300 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 flex items-center gap-2 cursor-pointer font-bold text-xs">
+                            <input type="radio" name="learning_achievement_status" value="BELUM_TERCAPAI" class="text-rose-600">
+                            <span>Belum Tercapai</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Catatan Hambatan / Dinamika Kelas</label>
+                        <textarea name="classroom_dynamics_notes" id="edit-journal-dynamics-notes" rows="2" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-slate-900 dark:text-white"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Rencana Tindak Lanjut</label>
+                        <textarea name="follow_up_action" id="edit-journal-follow-up-action" rows="2" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-slate-900 dark:text-white"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2 px-5 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
+                <button type="button" onclick="closeModal('modalEditJournal')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-200 cursor-pointer">
+                    Batal
+                </button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-md transition cursor-pointer">
+                    Simpan Perubahan Jurnal
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
     const journalClassMeta = @json($classScheduleMeta);
     const journalGeofenceConfig = @json($geofenceConfig);
+    const importableJournals = @json($importableJournalsPayload);
+    const editableJournalsMap = @json($journalEditPayload);
     const serverWibEpochMs = {{ $nowWib->getTimestampMs() }};
     const wibClockOffsetMs = serverWibEpochMs - Date.now();
     const indonesianDayKeys = {
@@ -661,11 +817,157 @@
         );
     }
 
-    function openJournalModal(preselectClassId = null) {
+    function refreshImportSourceOptions(selectId = 'journal-import-source', targetCourseClassId = null, preselectJournalId = null) {
+        const importSelect = document.getElementById(selectId);
+        if (!importSelect) {
+            return;
+        }
+
+        const chosenClassId = targetCourseClassId ?? (document.getElementById('journal-course-class-id')?.value || '');
+        const chosenMeta = chosenClassId ? journalClassMeta[chosenClassId] : null;
+        const chosenSubjectId = chosenMeta ? chosenMeta.subject_id : null;
+
+        const candidates = importableJournals
+            .filter((item) => !chosenClassId || String(item.course_class_id) !== String(chosenClassId))
+            .sort((a, b) => {
+                const aSameSubject = chosenSubjectId && String(a.subject_id) === String(chosenSubjectId) ? 0 : 1;
+                const bSameSubject = chosenSubjectId && String(b.subject_id) === String(chosenSubjectId) ? 0 : 1;
+                return aSameSubject - bSameSubject;
+            });
+
+        importSelect.innerHTML = '<option value="">-- Pilih jurnal dari kelas lain untuk diimpor --</option>';
+        candidates.forEach((item) => {
+            const opt = document.createElement('option');
+            opt.value = item.id;
+            const prefix = chosenSubjectId && String(item.subject_id) === String(chosenSubjectId) ? '⭐ ' : '';
+            opt.textContent = `${prefix}${item.subject_name} (${item.class_name}) • Pertemuan #${item.meeting_number} • ${item.date_label} — ${item.topic}`;
+            if (preselectJournalId && String(preselectJournalId) === String(item.id)) {
+                opt.selected = true;
+            }
+            importSelect.appendChild(opt);
+        });
+    }
+
+    function applySelectedJournalImport(mode = 'create', explicitJournalId = null) {
+        const isEdit = mode === 'edit';
+        const sourceId = explicitJournalId ?? document.getElementById(isEdit ? 'edit-journal-import-source' : 'journal-import-source')?.value;
+        const source = importableJournals.find((item) => String(item.id) === String(sourceId));
+        if (!source) {
+            return;
+        }
+
+        const prefix = isEdit ? 'edit-journal-' : 'journal-';
+        const formId = isEdit ? 'form-edit-journal' : 'form-create-journal';
+
+        if (!isEdit) {
+            const importedInput = document.getElementById('journal-imported-from-id');
+            if (importedInput) importedInput.value = source.id;
+        }
+
+        const meetingEl = document.getElementById(`${prefix}meeting-number`);
+        const topicEl = document.getElementById(`${prefix}topic`);
+        const activitiesEl = document.getElementById(`${prefix}teaching-activities`);
+        const dynamicsEl = document.getElementById(`${prefix}dynamics-notes`);
+        const followUpEl = document.getElementById(`${prefix}follow-up-action`);
+
+        if (meetingEl) meetingEl.value = source.meeting_number || 1;
+        if (topicEl) topicEl.value = source.topic || '';
+        if (activitiesEl) activitiesEl.value = source.teaching_activities || '';
+        if (dynamicsEl) dynamicsEl.value = source.classroom_dynamics_notes || '';
+        if (followUpEl) followUpEl.value = source.follow_up_action || '';
+
+        const statusValue = source.learning_achievement_status || 'TERCAPAI';
+        const formEl = document.getElementById(formId);
+        if (formEl) {
+            const radio = formEl.querySelector(`input[name="learning_achievement_status"][value="${statusValue}"]`);
+            if (radio) radio.checked = true;
+        }
+
+        const feedbackEl = document.getElementById(isEdit ? 'edit-journal-import-feedback' : 'journal-import-feedback');
+        if (feedbackEl) {
+            feedbackEl.textContent = `✓ Materi & aktivitas diimpor dari ${source.subject_name} (${source.class_name}) Pertemuan #${source.meeting_number}. Silakan edit kembali jika ada penyesuaian.`;
+            feedbackEl.classList.remove('hidden');
+        }
+    }
+
+    function openImportJournalToNew(sourceJournalId) {
+        openJournalModal(null, sourceJournalId);
+    }
+
+    function openEditJournalModal(journalId) {
+        const jrn = editableJournalsMap[journalId];
+        if (!jrn) {
+            return;
+        }
+
+        const formEl = document.getElementById('form-edit-journal');
+        if (formEl) {
+            formEl.action = jrn.update_url;
+        }
+
+        const subtitleEl = document.getElementById('edit-journal-subtitle');
+        if (subtitleEl) {
+            subtitleEl.textContent = `${jrn.subject_name} • ${jrn.class_name} (${jrn.date_label})`;
+        }
+
+        const setVal = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.value = val ?? '';
+        };
+
+        setVal('edit-journal-date', jrn.date_label);
+        setVal('edit-journal-time-slot', jrn.time_slot);
+        setVal('edit-journal-meeting-number', jrn.meeting_number || 1);
+        setVal('edit-journal-topic', jrn.topic);
+        setVal('edit-journal-teaching-activities', jrn.teaching_activities);
+        setVal('edit-journal-hadir-count', jrn.hadir_count ?? 0);
+        setVal('edit-journal-sakit-count', jrn.sakit_count ?? 0);
+        setVal('edit-journal-izin-count', jrn.izin_count ?? 0);
+        setVal('edit-journal-alfa-count', jrn.alfa_count ?? 0);
+        setVal('edit-journal-dynamics-notes', jrn.classroom_dynamics_notes);
+        setVal('edit-journal-follow-up-action', jrn.follow_up_action);
+
+        if (formEl) {
+            const radio = formEl.querySelector(`input[name="learning_achievement_status"][value="${jrn.learning_achievement_status || 'TERCAPAI'}"]`);
+            if (radio) radio.checked = true;
+        }
+
+        const editFeedback = document.getElementById('edit-journal-import-feedback');
+        if (editFeedback) editFeedback.classList.add('hidden');
+
+        refreshImportSourceOptions('edit-journal-import-source', jrn.course_class_id);
+        openModal('modalEditJournal');
+    }
+
+    function openJournalModal(preselectClassId = null, preselectImportJournalId = null) {
         const selectEl = document.getElementById('journal-course-class-id');
         if (selectEl && preselectClassId) {
             selectEl.value = String(preselectClassId);
+        } else if (selectEl && preselectImportJournalId) {
+            const source = importableJournals.find((item) => String(item.id) === String(preselectImportJournalId));
+            if (source) {
+                const candidateClass = Object.values(journalClassMeta).find((meta) =>
+                    String(meta.subject_id) === String(source.subject_id) && String(meta.id) !== String(source.course_class_id)
+                );
+                if (candidateClass) {
+                    selectEl.value = String(candidateClass.id);
+                }
+            }
         }
+
+        const feedbackEl = document.getElementById('journal-import-feedback');
+        if (feedbackEl) feedbackEl.classList.add('hidden');
+
+        const importedInput = document.getElementById('journal-imported-from-id');
+        if (importedInput && !preselectImportJournalId) {
+            importedInput.value = '';
+        }
+
+        refreshImportSourceOptions('journal-import-source', selectEl ? selectEl.value : null, preselectImportJournalId);
+        if (preselectImportJournalId) {
+            applySelectedJournalImport('create', preselectImportJournalId);
+        }
+
         openModal('modalCreateJournal');
         updateJournalFormState();
         refreshJournalGps();
@@ -681,6 +983,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+        refreshImportSourceOptions('journal-import-source');
         updateJournalFormState();
         setInterval(updateJournalFormState, 15000);
     });

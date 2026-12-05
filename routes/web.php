@@ -930,6 +930,7 @@ Route::middleware('auth')->group(function () {
         Route::prefix('journals')->name('journals.')->group(function () {
             Route::get('/', [TeachingJournalController::class, 'index'])->name('index');
             Route::post('/', [TeachingJournalController::class, 'store'])->name('store');
+            Route::put('/{journal}', [TeachingJournalController::class, 'update'])->name('update');
             Route::delete('/{journal}', [TeachingJournalController::class, 'destroy'])->name('destroy');
             Route::post('/{journal}/verify', [TeachingJournalController::class, 'verify'])->name('verify');
             Route::get('/print', [TeachingJournalController::class, 'print'])->name('print');

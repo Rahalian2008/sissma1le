@@ -480,23 +480,15 @@
             </div>
             <button type="button" onclick="document.getElementById('modal-add-course').classList.add('hidden')" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer">✕</button>
         </div>
-        <form action="{{ route('lms.master.course_classes.store') }}" method="POST" class="flex flex-col flex-1 min-h-0 m-0">
+        <form id="form-add-course" action="{{ route('lms.master.course_classes.store') }}" method="POST" onsubmit="return validateCourseClassesForm(event)" class="flex flex-col flex-1 min-h-0 m-0">
             @csrf
             <div class="px-5 sm:px-6 py-4 overflow-y-auto flex-1 space-y-4">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Mata Pelajaran *</label>
-                    <select id="modal_select_subject" name="subject_id" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white font-medium">
-                        @foreach($allSubjects as $s)
-                            <option value="{{ $s->id }}">{{ $s->name }} ({{ $s->code }}) — {{ $s->group }}</option>
-                        @endforeach
-                    </select>
-                </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Rombel / Kelas *</label>
-                        <select name="class_id" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white font-medium">
-                            @foreach($classes as $c)
-                                <option value="{{ $c->id }}">{{ $c->name }}</option>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Mata Pelajaran *</label>
+                        <select id="modal_select_subject" name="subject_id" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white font-medium">
+                            @foreach($allSubjects as $s)
+                                <option value="{{ $s->id }}">{{ $s->name }} ({{ $s->code }}) — {{ $s->group }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -508,6 +500,29 @@
                             @endforeach
                         </select>
                     </div>
+                </div>
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                            Pilih Rombel / Kelas (Bisa Pilih Lebih dari 1) *
+                        </label>
+                        <div class="flex items-center gap-2 text-[11px]">
+                            <span id="course-selected-class-count" class="px-2 py-0.5 rounded-full bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800 font-bold">0 kelas dipilih</span>
+                            <button type="button" onclick="toggleAllCourseClasses(true)" class="font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer">Pilih Semua</button>
+                            <span class="text-slate-300 dark:text-slate-700">|</span>
+                            <button type="button" onclick="toggleAllCourseClasses(false)" class="font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer">Batal</button>
+                        </div>
+                    </div>
+                    <input type="text" id="course-class-search" oninput="filterCourseClassesGrid()" placeholder="Cari rombel (misal: X Merdeka, XI, XII)..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 mb-2 text-slate-900 dark:text-white">
+                    <div id="course-classes-checkbox-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-44 overflow-y-auto p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+                        @foreach($classes as $c)
+                            <label class="course-class-option flex items-center gap-2 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-cyan-400 dark:hover:border-cyan-600 cursor-pointer transition text-xs" data-class-name="{{ strtolower($c->name) }}">
+                                <input type="checkbox" name="class_ids[]" value="{{ $c->id }}" onchange="updateCourseClassCount()" class="course-class-checkbox rounded border-slate-300 dark:border-slate-600 text-cyan-600 focus:ring-cyan-500 shrink-0">
+                                <span class="font-semibold text-slate-800 dark:text-slate-200 truncate" title="{{ $c->name }}">{{ $c->name }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                    <p id="course-class-validation-msg" class="hidden text-[11px] text-rose-600 dark:text-rose-400 font-bold mt-1">Pilih minimal 1 rombel / kelas belajar.</p>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Guru Pengampu *</label>
@@ -575,7 +590,7 @@
                             </div>
                         </div>
                     </div>
-                    <p class="text-[10px] text-slate-400 mt-1.5">Gunakan tombol <strong>+ Tambah Hari Lain</strong> jika mapel memiliki 2 atau lebih pertemuan dalam 1 minggu (contoh: Senin &amp; Selasa).</p>
+                    <p class="text-[10px] text-slate-400 mt-1.5">Gunakan tombol <strong>+ Tambah Hari Lain</strong> jika mapel memiliki 2 atau lebih pertemuan dalam 1 minggu. Jadwal ini berlaku sebagai jadwal awal untuk semua kelas yang dicentang (dan dapat disesuaikan per kelas lewat tombol Edit Kelas).</p>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Catatan / Deskripsi Kelas (Opsional)</label>
@@ -631,7 +646,61 @@ function selectSubjectForCourse(subjectId) {
     if (select) {
         select.value = subjectId;
     }
+    const searchInput = document.getElementById('course-class-search');
+    if (searchInput) {
+        searchInput.value = '';
+        filterCourseClassesGrid();
+    }
+    updateCourseClassCount();
     document.getElementById('modal-add-course').classList.remove('hidden');
+}
+
+function updateCourseClassCount() {
+    const checked = document.querySelectorAll('.course-class-checkbox:checked').length;
+    const badge = document.getElementById('course-selected-class-count');
+    const errMsg = document.getElementById('course-class-validation-msg');
+    if (badge) {
+        badge.textContent = checked + ' kelas dipilih';
+    }
+    if (errMsg && checked > 0) {
+        errMsg.classList.add('hidden');
+    }
+}
+
+function toggleAllCourseClasses(selectAll) {
+    const options = document.querySelectorAll('#course-classes-checkbox-grid .course-class-option');
+    options.forEach((opt) => {
+        if (opt.classList.contains('hidden')) {
+            return;
+        }
+        const cb = opt.querySelector('.course-class-checkbox');
+        if (cb) {
+            cb.checked = selectAll;
+        }
+    });
+    updateCourseClassCount();
+}
+
+function filterCourseClassesGrid() {
+    const term = (document.getElementById('course-class-search')?.value || '').trim().toLowerCase();
+    document.querySelectorAll('#course-classes-checkbox-grid .course-class-option').forEach((opt) => {
+        const name = opt.getAttribute('data-class-name') || '';
+        opt.classList.toggle('hidden', term !== '' && !name.includes(term));
+    });
+}
+
+function validateCourseClassesForm(event) {
+    const checked = document.querySelectorAll('.course-class-checkbox:checked').length;
+    if (checked === 0) {
+        event.preventDefault();
+        const errMsg = document.getElementById('course-class-validation-msg');
+        if (errMsg) {
+            errMsg.classList.remove('hidden');
+            errMsg.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        return false;
+    }
+    return true;
 }
 
 function openEditSubjectModal(subject) {
