@@ -11,6 +11,7 @@ use App\Services\AuditTrailService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class EmployeeController extends Controller
 {
@@ -298,5 +299,66 @@ class EmployeeController extends Controller
         AuditTrailService::log('delete', 'kepegawaian', "Menghapus data PTK: {$name}");
 
         return redirect()->route('employees.index')->with('success', 'Data pegawai PTK berhasil dihapus.');
+    }
+
+    public function leaves(): RedirectResponse
+    {
+        return redirect()->route('employees.kontrol-cuti.index');
+    }
+
+    public function print(): RedirectResponse
+    {
+        return redirect()->route('employees.buku-induk.print');
+    }
+
+    public function exportCsv(Request $request): StreamedResponse
+    {
+        $query = Employee::orderBy('name');
+
+        if ($type = $request->query('type')) {
+            $query->where('employment_type', $type);
+        }
+
+        if ($status = $request->query('status')) {
+            $query->where('employment_status', $status);
+        }
+
+        $employees = $query->get();
+
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="data-ptk-sma1le-'.date('Y-m-d').'.csv"',
+        ];
+
+        return response()->stream(function () use ($employees) {
+            $output = fopen('php://output', 'w');
+            fwrite($output, "\xEF\xBB\xBF");
+
+            fputcsv($output, [
+                'No', 'NIP', 'NUPTK', 'Nama Lengkap', 'L/P', 'Jenis PTK',
+                'Status Kepegawaian', 'Pangkat / Golongan', 'Jabatan',
+                'Mata Pelajaran', 'Pendidikan Terakhir', 'No. HP', 'Email',
+            ]);
+
+            foreach ($employees as $index => $emp) {
+                fputcsv($output, [
+                    $index + 1,
+                    $emp->nip ?? '-',
+                    $emp->nuptk ?? '-',
+                    $emp->formatted_name,
+                    $emp->gender ?? '-',
+                    $emp->employment_type ?? '-',
+                    $emp->employment_status ?? '-',
+                    $emp->rank_group ?? '-',
+                    $emp->position ?? '-',
+                    $emp->teaching_subject ?? '-',
+                    trim(($emp->education_level ?? '').' '.($emp->education_major ?? '')) ?: '-',
+                    $emp->phone ?? '-',
+                    $emp->email ?? '-',
+                ]);
+            }
+
+            fclose($output);
+        }, 200, $headers);
     }
 }

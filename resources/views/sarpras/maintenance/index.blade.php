@@ -66,7 +66,7 @@
                                 </span>
                             </td>
                             <td class="px-5 py-3.5 text-right">
-                                <form action="{{ route('sarpras.maintenance.status', $m) }}" method="POST" class="inline-flex items-center gap-1.5">
+                                <form action="{{ route('sarpras.maintenance.update-status', $m) }}" method="POST" class="inline-flex items-center gap-1.5">
                                     @csrf
                                     @method('PATCH')
                                     <select name="status" class="px-2 py-1 bg-slate-50 border border-slate-300 rounded-lg text-[11px]">

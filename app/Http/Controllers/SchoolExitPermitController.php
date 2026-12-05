@@ -7,6 +7,7 @@ use App\Models\SchoolClass;
 use App\Models\SchoolExitPermit;
 use App\Models\SchoolIdentity;
 use App\Models\Student;
+use App\Models\User;
 use App\Services\AuditTrailService;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;

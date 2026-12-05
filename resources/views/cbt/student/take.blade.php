@@ -39,8 +39,8 @@
           violationCount: {{ $session->violation_count ?? 0 }},
           questions: {{ Js::from($questions) }},
           initialAnswers: {{ Js::from($answers) }},
-          saveUrl: '{{ route('cbt.student.save-answer', $exam->id) }}',
-          violationUrl: '{{ route('cbt.student.violation', $exam->id) }}',
+          saveUrl: '{{ route('cbt.student.save_answer', $exam->id) }}',
+          violationUrl: '{{ route('cbt.student.report_violation', $exam->id) }}',
           finishUrl: '{{ route('cbt.student.finish', $exam->id) }}',
           csrfToken: '{{ csrf_token() }}'
       })"

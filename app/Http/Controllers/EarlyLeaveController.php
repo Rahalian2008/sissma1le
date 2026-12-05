@@ -8,6 +8,7 @@ use App\Models\PicketSchedule;
 use App\Models\SchoolClass;
 use App\Models\SchoolIdentity;
 use App\Models\Student;
+use App\Models\User;
 use App\Services\AuditTrailService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;

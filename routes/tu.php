@@ -183,8 +183,9 @@ Route::middleware([
         // Ekspedisi Surat
         Route::get('/expeditions', [LetterExpeditionController::class, 'index'])->name('expeditions.index');
         Route::post('/expeditions', [LetterExpeditionController::class, 'store'])->name('expeditions.store');
-        Route::put('/expeditions/{letterExpedition}', [LetterExpeditionController::class, 'update'])->name('expeditions.update');
-        Route::delete('/expeditions/{letterExpedition}', [LetterExpeditionController::class, 'destroy'])->name('expeditions.destroy');
+        Route::put('/expeditions/{expedition}', [LetterExpeditionController::class, 'update'])->name('expeditions.update');
+        Route::patch('/expeditions/{expedition}/receipt', [LetterExpeditionController::class, 'updateReceipt'])->name('expeditions.receipt');
+        Route::delete('/expeditions/{expedition}', [LetterExpeditionController::class, 'destroy'])->name('expeditions.destroy');
         Route::get('/expeditions/print', [LetterExpeditionController::class, 'print'])->name('expeditions.print');
 
         // Notula Rapat Dinas
@@ -310,8 +311,10 @@ Route::middleware([
 
         Route::get('/borrowings', [GoodsBorrowingController::class, 'index'])->name('borrowings.index');
         Route::post('/borrowings', [GoodsBorrowingController::class, 'store'])->name('borrowings.store');
-        Route::patch('/borrowings/{goodsBorrowing}/return', [GoodsBorrowingController::class, 'returnGood'])->name('borrowings.return');
-        Route::delete('/borrowings/{goodsBorrowing}', [GoodsBorrowingController::class, 'destroy'])->name('borrowings.destroy');
+        Route::put('/borrowings/{borrowing}', [GoodsBorrowingController::class, 'update'])->name('borrowings.update');
+        Route::patch('/borrowings/{borrowing}/return', [GoodsBorrowingController::class, 'returnItem'])->name('borrowings.return');
+        Route::delete('/borrowings/{borrowing}', [GoodsBorrowingController::class, 'destroy'])->name('borrowings.destroy');
+        Route::get('/borrowings/{borrowing}/print', [GoodsBorrowingController::class, 'print'])->name('borrowings.print');
 
         Route::get('/stock-opnames', [StockOpnameController::class, 'index'])->name('stock-opnames.index');
         Route::post('/stock-opnames', [StockOpnameController::class, 'store'])->name('stock-opnames.store');
@@ -384,11 +387,8 @@ Route::middleware([
         Route::delete('/kontrol-diklat/{history}', [EmployeeBookController::class, 'destroyDiklat'])->name('kontrol-diklat.destroy');
         Route::get('/kontrol-diklat/print', [EmployeeBookController::class, 'printKontrolDiklat'])->name('kontrol-diklat.print');
 
-        // Manajemen Cuti Pegawai
+        // Manajemen Cuti Pegawai (dialihkan ke Buku Kontrol Cuti)
         Route::get('/leaves', [EmployeeController::class, 'leaves'])->name('leaves.index');
-        Route::post('/leaves', [EmployeeController::class, 'storeLeave'])->name('leaves.store');
-        Route::patch('/leaves/{employeeLeave}/status', [EmployeeController::class, 'updateLeaveStatus'])->name('leaves.update-status');
-        Route::get('/leaves/{employeeLeave}/print', [EmployeeController::class, 'printLeave'])->name('leaves.print');
 
         // Riwayat Karir & Diklat
         Route::post('/{employee}/histories', [EmployeeController::class, 'storeHistory'])->name('histories.store');
@@ -409,7 +409,7 @@ Route::middleware([
     Route::put('/dso/{organizationStructure}', [DsoController::class, 'update'])->name('dso.update');
     Route::delete('/dso/{organizationStructure}', [DsoController::class, 'destroy'])->name('dso.destroy');
     Route::get('/dso/print', [DsoController::class, 'print'])->name('dso.print');
-    Route::resource('master-references', ReferenceItemController::class)->names('master.references');
+    Route::resource('master-references', ReferenceItemController::class)->only(['index', 'create', 'store', 'update', 'destroy'])->names('master.references');
 
     // 5. Keuangan Sekolah (Finance / Bendahara BOSP)
     Route::prefix('finance')->name('finance.')->group(function () {

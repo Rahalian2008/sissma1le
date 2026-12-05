@@ -16,9 +16,9 @@ use App\Models\Violation;
 use App\Services\ReportService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
@@ -112,7 +112,7 @@ class ReportController extends Controller
         return view('reports.print_student_dossier', compact('student', 'dossier', 'schoolName', 'schoolAddress', 'schoolCity'));
     }
 
-    public function exportCsv(Request $request): Response
+    public function exportCsv(Request $request): StreamedResponse
     {
         $type = $request->input('type', 'attendance');
         $filename = "laporan_{$type}_".date('Ymd_His').'.csv';

@@ -88,7 +88,7 @@
                                         Disetor ({{ $tx->deposit_date?->format('d/m/Y') }})
                                     </span>
                                 @else
-                                    <form action="{{ route('finance.taxes.status', $tx) }}" method="POST" class="inline-flex items-center gap-1">
+                                    <form action="{{ route('finance.taxes.update-status', $tx) }}" method="POST" class="inline-flex items-center gap-1">
                                         @csrf
                                         @method('PATCH')
                                         <input type="text" name="ntpn" placeholder="Isi NTPN..." required class="w-24 px-2 py-1 border border-slate-300 rounded text-[10px] font-mono">

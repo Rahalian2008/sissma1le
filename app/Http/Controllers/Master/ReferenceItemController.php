@@ -145,4 +145,9 @@ class ReferenceItemController extends Controller
 
         return back()->with('success', 'Data referensi berhasil dihapus.');
     }
+
+    public function create(): RedirectResponse
+    {
+        return redirect()->route('master.references.index');
+    }
 }

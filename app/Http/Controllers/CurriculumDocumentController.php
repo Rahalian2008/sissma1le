@@ -8,6 +8,7 @@ use App\Models\LearningOutcome;
 use App\Models\LessonPlan;
 use App\Models\QuestionBank;
 use App\Models\RemediationEnrichmentPlan;
+use App\Models\SchoolIdentity;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeacherReflection;
@@ -67,11 +68,13 @@ class CurriculumDocumentController extends Controller
         $teacher = $courseClass?->teacher ?? Auth::user()->teacher;
 
         // Ambil butir TP mapel
-        $objectives = LearningObjective::where('subject_id', $subject->id)
-            ->where('is_active', true)
-            ->orderBy('target_semester')
-            ->orderBy('tp_code')
-            ->get();
+        $objectives = $subject
+            ? LearningObjective::where('subject_id', $subject->id)
+                ->where('is_active', true)
+                ->orderBy('target_semester')
+                ->orderBy('tp_code')
+                ->get()
+            : collect();
 
         $ganjilObjectives = $objectives->where('target_semester', 'GANJIL');
         $genapObjectives = $objectives->where('target_semester', 'GENAP');
@@ -79,11 +82,13 @@ class CurriculumDocumentController extends Controller
         $ganjilHours = $ganjilObjectives->sum('hours_allocation');
         $genapHours = $genapObjectives->sum('hours_allocation');
         $totalHours = $objectives->sum('hours_allocation');
+        $school = SchoolIdentity::current();
 
         return view('lms.documents.print_prota', compact(
             'subject',
             'courseClass',
             'teacher',
+            'school',
             'ganjilObjectives',
             'genapObjectives',
             'ganjilHours',
@@ -104,11 +109,13 @@ class CurriculumDocumentController extends Controller
         $subject = $courseClass?->subject ?? Subject::first();
         $teacher = $courseClass?->teacher ?? Auth::user()->teacher;
 
-        $objectives = LearningObjective::where('subject_id', $subject->id)
-            ->where('is_active', true)
-            ->where('target_semester', $semester)
-            ->orderBy('tp_code')
-            ->get();
+        $objectives = $subject
+            ? LearningObjective::where('subject_id', $subject->id)
+                ->where('is_active', true)
+                ->where('target_semester', $semester)
+                ->orderBy('tp_code')
+                ->get()
+            : collect();
 
         $totalHours = $objectives->sum('hours_allocation');
 
@@ -116,11 +123,13 @@ class CurriculumDocumentController extends Controller
         $months = $semester === 'GANJIL'
             ? ['Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
             : ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni'];
+        $school = SchoolIdentity::current();
 
         return view('lms.documents.print_promes', compact(
             'subject',
             'courseClass',
             'teacher',
+            'school',
             'semester',
             'objectives',
             'totalHours',
@@ -140,25 +149,31 @@ class CurriculumDocumentController extends Controller
         $subject = $subjectId ? Subject::find($subjectId) : ($courseClass?->subject ?? Subject::first());
         $teacher = $courseClass?->teacher ?? Auth::user()->teacher;
 
-        $outcomes = LearningOutcome::where('subject_id', $subject->id)
-            ->where('is_active', true)
-            ->with(['objectives' => function ($q) {
-                $q->where('is_active', true)->orderBy('tp_code');
-            }])
-            ->get();
+        $outcomes = $subject
+            ? LearningOutcome::where('subject_id', $subject->id)
+                ->where('is_active', true)
+                ->with(['objectives' => function ($q) {
+                    $q->where('is_active', true)->orderBy('tp_code');
+                }])
+                ->get()
+            : collect();
 
-        $allObjectives = LearningObjective::where('subject_id', $subject->id)
-            ->where('is_active', true)
-            ->orderBy('target_semester')
-            ->orderBy('tp_code')
-            ->get();
+        $allObjectives = $subject
+            ? LearningObjective::where('subject_id', $subject->id)
+                ->where('is_active', true)
+                ->orderBy('target_semester')
+                ->orderBy('tp_code')
+                ->get()
+            : collect();
 
         $totalHours = $allObjectives->sum('hours_allocation');
+        $school = SchoolIdentity::current();
 
         return view('lms.documents.print_atp', compact(
             'subject',
             'courseClass',
             'teacher',
+            'school',
             'outcomes',
             'allObjectives',
             'totalHours'

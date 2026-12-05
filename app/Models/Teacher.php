@@ -62,6 +62,11 @@ class Teacher extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function courseClasses(): HasMany
+    {
+        return $this->hasMany(CourseClass::class);
+    }
+
     public function scopeActive($query)
     {
         return $query->where('is_active', true);

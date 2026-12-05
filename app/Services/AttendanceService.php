@@ -150,6 +150,16 @@ class AttendanceService
             6 => 'sabtu',
         ];
         $dayKey = $dayMap[$date->dayOfWeek] ?? 'senin';
+        $dayName = match ($dayKey) {
+            'senin' => 'Senin',
+            'selasa' => 'Selasa',
+            'rabu' => 'Rabu',
+            'kamis' => 'Kamis',
+            'jumat' => "Jum'at",
+            'sabtu' => 'Sabtu',
+            'minggu' => 'Minggu',
+            default => ucfirst($dayKey),
+        };
 
         // Check if date is a registered holiday
         $holiday = SchoolHoliday::getHoliday($date, $schoolClassId);
@@ -194,17 +204,6 @@ class AttendanceService
         $inLateCutoff = SchoolSetting::get("attendance_{$dayKey}_in_late_cutoff") ?: $legacyLate;
         $outStart = SchoolSetting::get("attendance_{$dayKey}_out_start") ?: $dayDefaults['out_start'];
         $outEnd = SchoolSetting::get("attendance_{$dayKey}_out_end") ?: $legacyEnd;
-
-        $dayName = match ($dayKey) {
-            'senin' => 'Senin',
-            'selasa' => 'Selasa',
-            'rabu' => 'Rabu',
-            'kamis' => 'Kamis',
-            'jumat' => "Jum'at",
-            'sabtu' => 'Sabtu',
-            'minggu' => 'Minggu',
-            default => ucfirst($dayKey),
-        };
 
         return [
             'day' => $dayKey,
