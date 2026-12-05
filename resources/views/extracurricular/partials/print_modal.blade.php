@@ -1,8 +1,8 @@
 <!-- Modal Cetak Laporan Presensi Resmi Ekstrakurikuler (A4 KOP Standar Dinas) -->
-<div id="printExtracurricularModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-100 dark:border-slate-800 animate-in fade-in zoom-in duration-200">
+<div id="printExtracurricularModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl max-w-lg w-full max-h-[90dvh] my-auto flex flex-col overflow-hidden border border-slate-100 dark:border-slate-800 animate-in fade-in zoom-in duration-200">
         <!-- Modal Header -->
-        <div class="bg-gradient-to-r from-slate-900 via-cyan-950 to-slate-900 p-6 text-white flex items-center justify-between">
+        <div class="bg-gradient-to-r from-slate-900 via-cyan-950 to-slate-900 p-5 sm:p-6 text-white flex items-center justify-between shrink-0">
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-2xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400 font-bold text-lg">
                     🖨️
@@ -12,13 +12,13 @@
                     <p class="text-xs text-slate-300">Format dokumen standar dinas ber-KOP resmi A4</p>
                 </div>
             </div>
-            <button type="button" onclick="closePrintExtracurricularModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer">
+            <button type="button" onclick="closePrintExtracurricularModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0">
                 ✕
             </button>
         </div>
 
         <!-- Form Filter Cetak -->
-        <form action="{{ route('extracurricular.print') }}" method="GET" target="_blank" class="p-6 space-y-4 text-xs">
+        <form action="{{ route('extracurricular.print') }}" method="GET" target="_blank" class="p-5 sm:p-6 space-y-4 text-xs overflow-y-auto flex-1">
             <!-- Pilihan Periode (Radio Tabs) -->
             <div>
                 <label class="block font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Pilih Jenis Periode</label>

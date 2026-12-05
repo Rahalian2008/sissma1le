@@ -332,8 +332,8 @@
 <!-- ========================================== -->
 <!-- MODAL: ISI JURNAL MENGAJAR KBM            -->
 <!-- ========================================== -->
-<div id="modalCreateJournal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-8">
+<div id="modalCreateJournal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-2xl w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto my-auto">
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
             <div>
                 <h3 class="text-base font-black text-slate-900 dark:text-white">Isi Jurnal Mengajar Harian</h3>
@@ -403,7 +403,7 @@
             <!-- Rekap Presensi Siswa -->
             <div>
                 <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Rekapitulasi Kehadiran Siswa Pertemuan Ini</label>
-                <div class="grid grid-cols-4 gap-2">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <div>
                         <span class="text-[10px] text-emerald-600 font-bold block mb-0.5">Hadir</span>
                         <input type="number" name="hadir_count" value="{{ old('hadir_count', 32) }}" min="0" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center text-slate-900 dark:text-white">
@@ -426,7 +426,7 @@
             <!-- Status Ketercapaian TP -->
             <div>
                 <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Status Ketercapaian Tujuan Pembelajaran *</label>
-                <div class="grid grid-cols-3 gap-2">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <label class="p-2.5 rounded-xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 flex items-center gap-2 cursor-pointer font-bold text-xs">
                         <input type="radio" name="learning_achievement_status" value="TERCAPAI" {{ old('learning_achievement_status', 'TERCAPAI') === 'TERCAPAI' ? 'checked' : '' }} class="text-emerald-600">
                         <span>Tercapai Penuh</span>

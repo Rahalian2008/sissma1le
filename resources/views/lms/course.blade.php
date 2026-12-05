@@ -1885,25 +1885,25 @@
                         }
                     @endphp
                     @foreach($defaultSchedules as $idx => $ds)
-                        <div class="attendance-schedule-row grid grid-cols-12 gap-2 items-center bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-700">
-                            <div class="col-span-5">
-                                <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Hari</label>
-                                <select name="attendance_days[]" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-1.5 text-slate-900 dark:text-white font-medium">
+                        <div class="attendance-schedule-row grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-200 dark:border-slate-700">
+                            <div class="sm:col-span-5 min-w-0">
+                                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Hari</label>
+                                <select name="attendance_days[]" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-slate-900 dark:text-white font-medium">
                                     @foreach(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as $h)
                                         <option value="{{ $h }}" {{ strcasecmp($ds['day'] ?? '', $h) === 0 ? 'selected' : '' }}>{{ $h }}</option>
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-span-3">
-                                <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Jam Mulai</label>
-                                <input type="time" name="attendance_starts[]" value="{{ $ds['start_time'] ?? '07:30' }}" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-1.5 text-slate-900 dark:text-white font-mono">
+                            <div class="sm:col-span-3 min-w-0">
+                                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Jam Mulai</label>
+                                <input type="time" name="attendance_starts[]" value="{{ $ds['start_time'] ?? '07:30' }}" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-slate-900 dark:text-white font-mono">
                             </div>
-                            <div class="col-span-3">
-                                <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Jam Selesai</label>
-                                <input type="time" name="attendance_ends[]" value="{{ $ds['end_time'] ?? '09:00' }}" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-1.5 text-slate-900 dark:text-white font-mono">
+                            <div class="sm:col-span-3 min-w-0">
+                                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Jam Selesai</label>
+                                <input type="time" name="attendance_ends[]" value="{{ $ds['end_time'] ?? '09:00' }}" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-slate-900 dark:text-white font-mono">
                             </div>
-                            <div class="col-span-1 pt-3.5 text-center">
-                                <button type="button" onclick="removeAttendanceScheduleRow(this)" class="text-slate-400 hover:text-rose-500 text-xs font-bold transition" title="Hapus hari">✕</button>
+                            <div class="sm:col-span-1 flex justify-end sm:justify-center pb-1">
+                                <button type="button" onclick="removeAttendanceScheduleRow(this)" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold transition cursor-pointer" title="Hapus hari">✕</button>
                             </div>
                         </div>
                     @endforeach
@@ -2454,8 +2454,8 @@
 <!-- ======================================================== -->
 <!-- MODAL: IMPOR PAKET LMS JSON -->
 <!-- ======================================================== -->
-<div id="modal-import-package-json" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs hidden">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+<div id="modal-import-package-json" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-slate-950/70 backdrop-blur-xs hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-lg w-full max-h-[90dvh] my-auto overflow-y-auto shadow-2xl">
         <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -3369,11 +3369,11 @@ function toggleAttendanceScheduleMode(mode) {
 function addAttendanceScheduleRow() {
     const container = document.getElementById('attendance-schedule-rows-container');
     const newRow = document.createElement('div');
-    newRow.className = 'attendance-schedule-row grid grid-cols-12 gap-2 items-center bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-700';
+    newRow.className = 'attendance-schedule-row grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-200 dark:border-slate-700';
     newRow.innerHTML = `
-        <div class="col-span-5">
-            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Hari</label>
-            <select name="attendance_days[]" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-1.5 text-slate-900 dark:text-white font-medium">
+        <div class="sm:col-span-5 min-w-0">
+            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Hari</label>
+            <select name="attendance_days[]" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-slate-900 dark:text-white font-medium">
                 <option value="Senin">Senin</option>
                 <option value="Selasa" selected>Selasa</option>
                 <option value="Rabu">Rabu</option>
@@ -3383,16 +3383,16 @@ function addAttendanceScheduleRow() {
                 <option value="Minggu">Minggu</option>
             </select>
         </div>
-        <div class="col-span-3">
-            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Jam Mulai</label>
-            <input type="time" name="attendance_starts[]" value="09:45" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-1.5 text-slate-900 dark:text-white font-mono">
+        <div class="sm:col-span-3 min-w-0">
+            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Jam Mulai</label>
+            <input type="time" name="attendance_starts[]" value="09:45" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-slate-900 dark:text-white font-mono">
         </div>
-        <div class="col-span-3">
-            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Jam Selesai</label>
-            <input type="time" name="attendance_ends[]" value="10:20" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-1.5 text-slate-900 dark:text-white font-mono">
+        <div class="sm:col-span-3 min-w-0">
+            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Jam Selesai</label>
+            <input type="time" name="attendance_ends[]" value="10:20" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-slate-900 dark:text-white font-mono">
         </div>
-        <div class="col-span-1 pt-3.5 text-center">
-            <button type="button" onclick="removeAttendanceScheduleRow(this)" class="text-slate-400 hover:text-rose-500 text-xs font-bold transition" title="Hapus hari">✕</button>
+        <div class="sm:col-span-1 flex justify-end sm:justify-center pb-1">
+            <button type="button" onclick="removeAttendanceScheduleRow(this)" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold transition cursor-pointer" title="Hapus hari">✕</button>
         </div>
     `;
     container.appendChild(newRow);
@@ -3520,8 +3520,8 @@ document.addEventListener('DOMContentLoaded', function() {
 <!-- ========================================== -->
 <!-- MODAL: EDIT KKTP GURU MAPEL               -->
 <!-- ========================================== -->
-<div id="modal-edit-kktp" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs hidden">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
+<div id="modal-edit-kktp" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-slate-950/70 backdrop-blur-xs hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full max-h-[90dvh] my-auto overflow-y-auto shadow-2xl space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Edit Target KKTP Mapel</h3>

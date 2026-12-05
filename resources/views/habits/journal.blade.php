@@ -376,8 +376,8 @@
 </div>
 
 <!-- Modal 1: Student Entry (Laksanakan / Isi Refleksi) -->
-<div id="modal-student-entry" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 text-xs">
+<div id="modal-student-entry" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full max-h-[90dvh] my-auto overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 text-xs">
         <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3.5 mb-4">
             <div>
                 <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300" id="entry-order-badge">

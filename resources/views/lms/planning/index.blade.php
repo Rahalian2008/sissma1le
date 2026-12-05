@@ -446,7 +446,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Tingkat Kelas & Semester *</label>
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <select name="grade_level" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
                             <option value="X">Kelas X (Fase E)</option>
                             <option value="XI">Kelas XI (Fase F)</option>
@@ -467,7 +467,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pertemuan & Alokasi *</label>
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input type="number" name="meeting_number" value="1" min="1" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white" title="Pertemuan Ke-">
                         <input type="number" name="time_allocation_minutes" value="90" min="30" max="240" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white" title="Alokasi (Menit)">
                     </div>
@@ -567,8 +567,8 @@
 <!-- ========================================== -->
 <!-- MODAL: TAMBAH TUJUAN PEMBELAJARAN (TP)    -->
 <!-- ========================================== -->
-<div id="modalCreateObjective" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-lg w-full p-6 shadow-2xl space-y-4">
+<div id="modalCreateObjective" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-lg w-full max-h-[90dvh] my-auto overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
             <div>
                 <h3 class="text-base font-black text-slate-900 dark:text-white">Tambah Tujuan Pembelajaran (TP)</h3>
@@ -588,7 +588,7 @@
                 </select>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kode TP *</label>
                     <input type="text" name="tp_code" id="tpFormCode" required placeholder="Misal: 10.1" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
@@ -615,7 +615,7 @@
                 <textarea name="description" id="tpFormDesc" rows="2" required placeholder="Peserta didik mampu memahami dan menerapkan..." class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-slate-900 dark:text-white"></textarea>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kompetensi (Kata Kerja Operasional)</label>
                     <input type="text" name="competency" id="tpFormCompetency" placeholder="Memahami, Menganalisis" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
@@ -641,8 +641,8 @@
 <!-- ========================================== -->
 <!-- MODAL: TAMBAH CAPAIAN PEMBELAJARAN (CP)   -->
 <!-- ========================================== -->
-<div id="modalCreateOutcome" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-lg w-full p-6 shadow-2xl space-y-4">
+<div id="modalCreateOutcome" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-lg w-full max-h-[90dvh] my-auto overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
             <div>
                 <h3 class="text-base font-black text-slate-900 dark:text-white">Tambah Capaian Pembelajaran (CP)</h3>
@@ -662,7 +662,7 @@
                 </select>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Fase *</label>
                     <select name="phase" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
@@ -680,7 +680,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kode CP</label>
                     <input type="text" name="code" placeholder="CP-INF-E" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
@@ -711,8 +711,8 @@
 <!-- ========================================== -->
 <!-- MODAL: AI ASISTEN TUJUAN PEMBELAJARAN (TP)-->
 <!-- ========================================== -->
-<div id="modalAiObjective" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-purple-500/30 max-w-xl w-full p-6 shadow-2xl space-y-4">
+<div id="modalAiObjective" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-purple-500/30 max-w-xl w-full max-h-[90dvh] my-auto overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
             <div class="flex items-center gap-2">
                 <span class="text-2xl">✨</span>
@@ -730,7 +730,7 @@
                 <input type="text" id="aiSubjectName" value="{{ $subjects->first()->name ?? 'Informatika' }}" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Tingkat Kelas</label>
                     <select id="aiGrade" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
@@ -768,8 +768,8 @@
 <!-- ========================================== -->
 <!-- MODAL: REVIEW / PENGESAHAN MODUL AJAR     -->
 <!-- ========================================== -->
-<div id="modalReviewPlan" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-6 shadow-2xl space-y-4">
+<div id="modalReviewPlan" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-lg w-full max-h-[90dvh] my-auto overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
             <div>
                 <h3 class="text-base font-black text-slate-900 dark:text-white">Verifikasi Modul Ajar KBM</h3>
@@ -782,7 +782,7 @@
             @csrf
             <div>
                 <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Keputusan Peninjauan *</label>
-                <div class="grid grid-cols-2 gap-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <label class="p-3 rounded-xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 flex items-center gap-2 cursor-pointer font-bold text-xs">
                         <input type="radio" name="action" value="APPROVE" checked class="text-emerald-600">
                         <span>Setujui (KBM)</span>

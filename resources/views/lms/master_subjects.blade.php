@@ -349,57 +349,58 @@
 <!-- ========================================================= -->
 <!-- MODAL: TAMBAH MATA PELAJARAN (PERMENDIKDASMEN 13/2025)     -->
 <!-- ========================================================= -->
-<div id="modal-add-subject" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs hidden">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-lg w-full shadow-2xl">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-            <div>
+<div id="modal-add-subject" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-slate-950/70 backdrop-blur-xs hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-lg w-full max-h-[90dvh] my-auto flex flex-col overflow-hidden shadow-2xl">
+        <div class="flex items-center justify-between gap-3 px-5 sm:px-6 pt-5 pb-3.5 border-b border-slate-200 dark:border-slate-800 shrink-0">
+            <div class="min-w-0">
                 <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Tambah Mata Pelajaran Baru</h3>
                 <p class="text-[11px] text-slate-500">Standar Kurikulum Nasional Permendikdasmen No. 13 Tahun 2025</p>
             </div>
-            <button onclick="document.getElementById('modal-add-subject').classList.add('hidden')" class="text-slate-400 hover:text-white">✕</button>
+            <button type="button" onclick="document.getElementById('modal-add-subject').classList.add('hidden')" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer">✕</button>
         </div>
 
-        <div class="mt-3 p-3 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/60 dark:border-indigo-800/60 text-[11px] text-indigo-900 dark:text-indigo-200 leading-relaxed">
-            <span class="font-bold">Ketentuan Permendikdasmen 13/2025:</span> Tidak ada lagi sekat peminatan kaku IPA/IPS. Kelompok mata pelajaran terdiri dari <strong>Mata Pelajaran Wajib (Umum)</strong>, <strong>Mata Pelajaran Pilihan</strong> (MIPA, IPS, Bahasa, Vokasi), dan <strong>Muatan Lokal</strong>.
-        </div>
-
-        <form action="{{ route('lms.master.subjects.store') }}" method="POST" class="mt-4 space-y-3.5">
+        <form action="{{ route('lms.master.subjects.store') }}" method="POST" class="flex flex-col flex-1 min-h-0 m-0">
             @csrf
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kode Mapel *</label>
-                <input type="text" name="code" required placeholder="Contoh: BIO-SMA atau MAT-SMA" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-            </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nama Mata Pelajaran *</label>
-                <input type="text" name="name" required placeholder="Contoh: Biologi, Sosiologi, atau Informatika" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kelompok Mapel *</label>
-                    <select name="group" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-medium">
-                        <option value="Mata Pelajaran Wajib">Mata Pelajaran Wajib (Umum)</option>
-                        <option value="Mata Pelajaran Pilihan">Mata Pelajaran Pilihan (MIPA, IPS, Bahasa, Vokasi)</option>
-                        <option value="Muatan Lokal">Muatan Lokal (Potensi Daerah)</option>
-                    </select>
+            <div class="px-5 sm:px-6 py-4 overflow-y-auto flex-1 space-y-3.5">
+                <div class="p-3 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/60 dark:border-indigo-800/60 text-[11px] text-indigo-900 dark:text-indigo-200 leading-relaxed">
+                    <span class="font-bold">Ketentuan Permendikdasmen 13/2025:</span> Tidak ada lagi sekat peminatan kaku IPA/IPS. Kelompok mata pelajaran terdiri dari <strong>Mata Pelajaran Wajib (Umum)</strong>, <strong>Mata Pelajaran Pilihan</strong> (MIPA, IPS, Bahasa, Vokasi), dan <strong>Muatan Lokal</strong>.
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Tingkat / Fase *</label>
-                    <select name="grade" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-medium">
-                        <option value="Semua Tingkat">Semua Tingkat (Fase E & F)</option>
-                        <option value="Fase E (Kelas X)">Fase E (Kelas X)</option>
-                        <option value="Fase F (Kelas XI)">Fase F (Kelas XI)</option>
-                        <option value="Fase F (Kelas XII)">Fase F (Kelas XII)</option>
-                        <option value="Fase F (Kelas XI-XII)">Fase F (Kelas XI-XII)</option>
-                    </select>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kode Mapel *</label>
+                    <input type="text" name="code" required placeholder="Contoh: BIO-SMA atau MAT-SMA" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nama Mata Pelajaran *</label>
+                    <input type="text" name="name" required placeholder="Contoh: Biologi, Sosiologi, atau Informatika" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kelompok Mapel *</label>
+                        <select name="group" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white font-medium">
+                            <option value="Mata Pelajaran Wajib">Mata Pelajaran Wajib (Umum)</option>
+                            <option value="Mata Pelajaran Pilihan">Mata Pelajaran Pilihan (MIPA, IPS, Bahasa, Vokasi)</option>
+                            <option value="Muatan Lokal">Muatan Lokal (Potensi Daerah)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Tingkat / Fase *</label>
+                        <select name="grade" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white font-medium">
+                            <option value="Semua Tingkat">Semua Tingkat (Fase E & F)</option>
+                            <option value="Fase E (Kelas X)">Fase E (Kelas X)</option>
+                            <option value="Fase F (Kelas XI)">Fase F (Kelas XI)</option>
+                            <option value="Fase F (Kelas XII)">Fase F (Kelas XII)</option>
+                            <option value="Fase F (Kelas XI-XII)">Fase F (Kelas XI-XII)</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kriteria Ketercapaian Tujuan Pembelajaran (KKTP) *</label>
+                    <input type="number" name="kkm" value="75" min="50" max="100" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white font-mono">
                 </div>
             </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kriteria Ketercapaian Tujuan Pembelajaran (KKTP) *</label>
-                <input type="number" name="kkm" value="75" min="50" max="100" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-mono">
-            </div>
-            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button type="button" onclick="document.getElementById('modal-add-subject').classList.add('hidden')" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700">Batal</button>
-                <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs">Simpan Mapel</button>
+            <div class="flex flex-wrap items-center justify-end gap-2 px-5 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
+                <button type="button" onclick="document.getElementById('modal-add-subject').classList.add('hidden')" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">Batal</button>
+                <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer">Simpan Mapel</button>
             </div>
         </form>
     </div>
@@ -408,54 +409,56 @@
 <!-- ========================================================= -->
 <!-- MODAL: EDIT MATA PELAJARAN                                -->
 <!-- ========================================================= -->
-<div id="modal-edit-subject" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs hidden">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-lg w-full shadow-2xl">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-            <div>
+<div id="modal-edit-subject" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-slate-950/70 backdrop-blur-xs hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-lg w-full max-h-[90dvh] my-auto flex flex-col overflow-hidden shadow-2xl">
+        <div class="flex items-center justify-between gap-3 px-5 sm:px-6 pt-5 pb-3.5 border-b border-slate-200 dark:border-slate-800 shrink-0">
+            <div class="min-w-0">
                 <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Edit Mata Pelajaran</h3>
                 <p class="text-[11px] text-slate-500">Sesuaikan dengan Permendikdasmen No. 13 Tahun 2025</p>
             </div>
-            <button onclick="document.getElementById('modal-edit-subject').classList.add('hidden')" class="text-slate-400 hover:text-white">✕</button>
+            <button type="button" onclick="document.getElementById('modal-edit-subject').classList.add('hidden')" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer">✕</button>
         </div>
 
-        <form id="form-edit-subject" method="POST" class="mt-4 space-y-3.5">
+        <form id="form-edit-subject" method="POST" class="flex flex-col flex-1 min-h-0 m-0">
             @csrf
             @method('PUT')
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kode Mapel *</label>
-                <input type="text" id="edit_code" name="code" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-mono">
-            </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nama Mata Pelajaran *</label>
-                <input type="text" id="edit_name" name="name" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="px-5 sm:px-6 py-4 overflow-y-auto flex-1 space-y-3.5">
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kelompok Mapel *</label>
-                    <select id="edit_group" name="group" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-medium">
-                        <option value="Mata Pelajaran Wajib">Mata Pelajaran Wajib (Umum)</option>
-                        <option value="Mata Pelajaran Pilihan">Mata Pelajaran Pilihan (MIPA, IPS, Bahasa, Vokasi)</option>
-                        <option value="Muatan Lokal">Muatan Lokal (Potensi Daerah)</option>
-                    </select>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kode Mapel *</label>
+                    <input type="text" id="edit_code" name="code" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white font-mono">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Tingkat / Fase *</label>
-                    <select id="edit_grade" name="grade" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-medium">
-                        <option value="Semua Tingkat">Semua Tingkat (Fase E & F)</option>
-                        <option value="Fase E (Kelas X)">Fase E (Kelas X)</option>
-                        <option value="Fase F (Kelas XI)">Fase F (Kelas XI)</option>
-                        <option value="Fase F (Kelas XII)">Fase F (Kelas XII)</option>
-                        <option value="Fase F (Kelas XI-XII)">Fase F (Kelas XI-XII)</option>
-                    </select>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nama Mata Pelajaran *</label>
+                    <input type="text" id="edit_name" name="name" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kelompok Mapel *</label>
+                        <select id="edit_group" name="group" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white font-medium">
+                            <option value="Mata Pelajaran Wajib">Mata Pelajaran Wajib (Umum)</option>
+                            <option value="Mata Pelajaran Pilihan">Mata Pelajaran Pilihan (MIPA, IPS, Bahasa, Vokasi)</option>
+                            <option value="Muatan Lokal">Muatan Lokal (Potensi Daerah)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Tingkat / Fase *</label>
+                        <select id="edit_grade" name="grade" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white font-medium">
+                            <option value="Semua Tingkat">Semua Tingkat (Fase E & F)</option>
+                            <option value="Fase E (Kelas X)">Fase E (Kelas X)</option>
+                            <option value="Fase F (Kelas XI)">Fase F (Kelas XI)</option>
+                            <option value="Fase F (Kelas XII)">Fase F (Kelas XII)</option>
+                            <option value="Fase F (Kelas XI-XII)">Fase F (Kelas XI-XII)</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kriteria Ketercapaian Tujuan Pembelajaran (KKTP) *</label>
+                    <input type="number" id="edit_kkm" name="kkm" min="50" max="100" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white font-mono">
                 </div>
             </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kriteria Ketercapaian Tujuan Pembelajaran (KKTP) *</label>
-                <input type="number" id="edit_kkm" name="kkm" min="50" max="100" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-mono">
-            </div>
-            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button type="button" onclick="document.getElementById('modal-edit-subject').classList.add('hidden')" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700">Batal</button>
-                <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs">Perbarui Mapel</button>
+            <div class="flex flex-wrap items-center justify-end gap-2 px-5 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
+                <button type="button" onclick="document.getElementById('modal-edit-subject').classList.add('hidden')" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">Batal</button>
+                <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer">Perbarui Mapel</button>
             </div>
         </form>
     </div>
@@ -464,10 +467,10 @@
 <!-- ========================================================= -->
 <!-- MODAL: PENUGASAN GURU KE KELAS (COURSE CLASSES)           -->
 <!-- ========================================================= -->
-<div id="modal-add-course" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs hidden">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-            <div>
+<div id="modal-add-course" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-slate-950/70 backdrop-blur-xs hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-xl w-full max-h-[90dvh] my-auto flex flex-col overflow-hidden shadow-2xl">
+        <div class="flex items-center justify-between gap-3 px-5 sm:px-6 pt-5 pb-3.5 border-b border-slate-200 dark:border-slate-800 shrink-0">
+            <div class="min-w-0">
                 <h3 class="text-base font-extrabold text-slate-900 dark:text-white">
                     {{ $isTeacher && !$isAdminOrKurikulum ? 'Tugaskan Diri ke Kelas Belajar' : 'Tugaskan Guru Pengampu ke Kelas' }}
                 </h3>
@@ -475,113 +478,116 @@
                     {{ $isTeacher && !$isAdminOrKurikulum ? 'Alokasikan mata pelajaran yang Anda ampu ke rombel siswa' : 'Alokasikan mapel ke rombel belajar siswa' }}
                 </p>
             </div>
-            <button onclick="document.getElementById('modal-add-course').classList.add('hidden')" class="text-slate-400 hover:text-white">✕</button>
+            <button type="button" onclick="document.getElementById('modal-add-course').classList.add('hidden')" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer">✕</button>
         </div>
-        <form action="{{ route('lms.master.course_classes.store') }}" method="POST" class="mt-4 space-y-3.5">
+        <form action="{{ route('lms.master.course_classes.store') }}" method="POST" class="flex flex-col flex-1 min-h-0 m-0">
             @csrf
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Mata Pelajaran *</label>
-                <select id="modal_select_subject" name="subject_id" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-medium">
-                    @foreach($allSubjects as $s)
-                        <option value="{{ $s->id }}">{{ $s->name }} ({{ $s->code }}) — {{ $s->group }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Rombel / Kelas *</label>
-                <select name="class_id" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-medium">
-                    @foreach($classes as $c)
-                        <option value="{{ $c->id }}">{{ $c->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Guru Pengampu *</label>
-                @if($isAdminOrKurikulum)
-                    <select name="teacher_id" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-medium">
-                        @foreach($teachers as $t)
-                            <option value="{{ $t->id }}" {{ ($currentTeacher && $currentTeacher->id == $t->id) ? 'selected' : '' }}>
-                                {{ $t->name }} (NIP: {{ $t->nip ?: '-' }})
-                            </option>
+            <div class="px-5 sm:px-6 py-4 overflow-y-auto flex-1 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Mata Pelajaran *</label>
+                    <select id="modal_select_subject" name="subject_id" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white font-medium">
+                        @foreach($allSubjects as $s)
+                            <option value="{{ $s->id }}">{{ $s->name }} ({{ $s->code }}) — {{ $s->group }}</option>
                         @endforeach
                     </select>
-                @elseif($currentTeacher)
-                    <input type="hidden" name="teacher_id" value="{{ $currentTeacher->id }}">
-                    <div class="flex items-center gap-3 p-3 rounded-xl bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-200 dark:border-cyan-800">
-                        <div class="w-8 h-8 rounded-lg bg-cyan-600 text-white font-black text-xs flex items-center justify-center shrink-0">
-                            {{ strtoupper(substr($currentTeacher->name, 0, 2)) }}
-                        </div>
-                        <div class="min-w-0">
-                            <div class="text-xs font-bold text-slate-900 dark:text-white truncate">{{ $currentTeacher->name }}</div>
-                            <div class="text-[11px] text-cyan-700 dark:text-cyan-300 font-mono">NIP: {{ $currentTeacher->nip ?: '-' }} • Anda (Guru Pengampu)</div>
-                        </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Rombel / Kelas *</label>
+                        <select name="class_id" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white font-medium">
+                            @foreach($classes as $c)
+                                <option value="{{ $c->id }}">{{ $c->name }}</option>
+                            @endforeach
+                        </select>
                     </div>
-                @else
-                    <select name="teacher_id" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-medium">
-                        @foreach($teachers as $t)
-                            <option value="{{ $t->id }}">{{ $t->name }} (NIP: {{ $t->nip ?: '-' }})</option>
-                        @endforeach
-                    </select>
-                @endif
-            </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Tahun Pelajaran *</label>
+                        <select name="academic_year_id" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white">
+                            @foreach($academicYears as $ay)
+                                <option value="{{ $ay->id }}" {{ $ay->is_active ? 'selected' : '' }}>{{ $ay->name }} {{ $ay->is_active ? '(Aktif)' : '' }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Guru Pengampu *</label>
+                    @if($isAdminOrKurikulum)
+                        <select name="teacher_id" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white font-medium">
+                            @foreach($teachers as $t)
+                                <option value="{{ $t->id }}" {{ ($currentTeacher && $currentTeacher->id == $t->id) ? 'selected' : '' }}>
+                                    {{ $t->name }} (NIP: {{ $t->nip ?: '-' }})
+                                </option>
+                            @endforeach
+                        </select>
+                    @elseif($currentTeacher)
+                        <input type="hidden" name="teacher_id" value="{{ $currentTeacher->id }}">
+                        <div class="flex items-center gap-3 p-3 rounded-xl bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-200 dark:border-cyan-800">
+                            <div class="w-8 h-8 rounded-lg bg-cyan-600 text-white font-black text-xs flex items-center justify-center shrink-0">
+                                {{ strtoupper(substr($currentTeacher->name, 0, 2)) }}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-xs font-bold text-slate-900 dark:text-white truncate">{{ $currentTeacher->name }}</div>
+                                <div class="text-[11px] text-cyan-700 dark:text-cyan-300 font-mono truncate">NIP: {{ $currentTeacher->nip ?: '-' }} • Anda (Guru Pengampu)</div>
+                            </div>
+                        </div>
+                    @else
+                        <select name="teacher_id" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white font-medium">
+                            @foreach($teachers as $t)
+                                <option value="{{ $t->id }}">{{ $t->name }} (NIP: {{ $t->nip ?: '-' }})</option>
+                            @endforeach
+                        </select>
+                    @endif
+                </div>
 
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Tahun Pelajaran *</label>
-                <select name="academic_year_id" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                    @foreach($academicYears as $ay)
-                        <option value="{{ $ay->id }}" {{ $ay->is_active ? 'selected' : '' }}>{{ $ay->name }} {{ $ay->is_active ? '(Aktif)' : '' }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <div class="flex items-center justify-between mb-1.5">
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                        Jadwal Pembelajaran (Bisa Lebih dari 1 Hari / Minggu) *
-                    </label>
-                    <button type="button" onclick="addCourseScheduleRow()" class="text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1">
-                        <span>+ Tambah Hari Lain</span>
-                    </button>
-                </div>
-                <div id="course-schedule-rows-container" class="space-y-2">
-                    <div class="course-schedule-row grid grid-cols-12 gap-2 items-center bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-700">
-                        <div class="col-span-5">
-                            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Hari</label>
-                            <select name="schedule_days[]" required class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-1.5 text-slate-900 dark:text-white font-medium">
-                                <option value="Senin">Senin</option>
-                                <option value="Selasa">Selasa</option>
-                                <option value="Rabu">Rabu</option>
-                                <option value="Kamis">Kamis</option>
-                                <option value="Jumat">Jumat</option>
-                                <option value="Sabtu">Sabtu</option>
-                                <option value="Minggu">Minggu</option>
-                            </select>
-                        </div>
-                        <div class="col-span-3">
-                            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Jam Mulai</label>
-                            <input type="time" name="schedule_starts[]" value="07:30" required class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-1.5 text-slate-900 dark:text-white font-mono">
-                        </div>
-                        <div class="col-span-3">
-                            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Jam Selesai</label>
-                            <input type="time" name="schedule_ends[]" value="09:00" required class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-1.5 text-slate-900 dark:text-white font-mono">
-                        </div>
-                        <div class="col-span-1 pt-3.5 text-center">
-                            <button type="button" onclick="removeCourseScheduleRow(this)" class="text-slate-400 hover:text-rose-500 text-xs font-bold transition" title="Hapus jadwal hari ini">✕</button>
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                            Jadwal Pembelajaran (Bisa Lebih dari 1 Hari / Minggu) *
+                        </label>
+                        <button type="button" onclick="addCourseScheduleRow()" class="text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1 shrink-0 cursor-pointer">
+                            <span>+ Tambah Hari Lain</span>
+                        </button>
+                    </div>
+                    <div id="course-schedule-rows-container" class="space-y-2.5">
+                        <div class="course-schedule-row grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-200 dark:border-slate-700">
+                            <div class="sm:col-span-5 min-w-0">
+                                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Hari</label>
+                                <select name="schedule_days[]" required class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-slate-900 dark:text-white font-medium">
+                                    <option value="Senin">Senin</option>
+                                    <option value="Selasa">Selasa</option>
+                                    <option value="Rabu">Rabu</option>
+                                    <option value="Kamis">Kamis</option>
+                                    <option value="Jumat">Jumat</option>
+                                    <option value="Sabtu">Sabtu</option>
+                                    <option value="Minggu">Minggu</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-3 min-w-0">
+                                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Jam Mulai</label>
+                                <input type="time" name="schedule_starts[]" value="07:30" required class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-slate-900 dark:text-white font-mono">
+                            </div>
+                            <div class="sm:col-span-3 min-w-0">
+                                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Jam Selesai</label>
+                                <input type="time" name="schedule_ends[]" value="09:00" required class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-slate-900 dark:text-white font-mono">
+                            </div>
+                            <div class="sm:col-span-1 flex justify-end sm:justify-center pb-1">
+                                <button type="button" onclick="removeCourseScheduleRow(this)" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold transition cursor-pointer" title="Hapus jadwal hari ini">✕</button>
+                            </div>
                         </div>
                     </div>
+                    <p class="text-[10px] text-slate-400 mt-1.5">Gunakan tombol <strong>+ Tambah Hari Lain</strong> jika mapel memiliki 2 atau lebih pertemuan dalam 1 minggu (contoh: Senin &amp; Selasa).</p>
                 </div>
-                <p class="text-[10px] text-slate-400 mt-1">Gunakan tombol <strong>+ Tambah Hari Lain</strong> jika mapel memiliki 2 atau lebih pertemuan dalam 1 minggu (contoh: Senin & Selasa).</p>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Catatan / Deskripsi Kelas (Opsional)</label>
+                    <input type="text" name="description" placeholder="Contoh: Pendalaman materi dan persiapan asesmen sumatif" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white">
+                </div>
             </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Catatan / Deskripsi Kelas (Opsional)</label>
-                <input type="text" name="description" placeholder="Contoh: Pendalaman materi dan persiapan asesmen sumatif" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-            </div>
-            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button type="button" onclick="document.getElementById('modal-add-course').classList.add('hidden')" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700">Batal</button>
-                <button type="submit" class="px-5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold shadow-xs">
+            <div class="flex flex-wrap items-center justify-end gap-2 px-5 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
+                <button type="button" onclick="document.getElementById('modal-add-course').classList.add('hidden')" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">Batal</button>
+                <button type="submit" class="px-5 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer">
                     {{ $isTeacher && !$isAdminOrKurikulum ? 'Simpan Penugasan Kelas Saya' : 'Simpan Penugasan Guru' }}
                 </button>
             </div>
-
         </form>
     </div>
 </div>
@@ -642,11 +648,11 @@ function openEditSubjectModal(subject) {
 function addCourseScheduleRow() {
     const container = document.getElementById('course-schedule-rows-container');
     const newRow = document.createElement('div');
-    newRow.className = 'course-schedule-row grid grid-cols-12 gap-2 items-center bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-700';
+    newRow.className = 'course-schedule-row grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-200 dark:border-slate-700';
     newRow.innerHTML = `
-        <div class="col-span-5">
-            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Hari</label>
-            <select name="schedule_days[]" required class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-1.5 text-slate-900 dark:text-white font-medium">
+        <div class="sm:col-span-5 min-w-0">
+            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Hari</label>
+            <select name="schedule_days[]" required class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-slate-900 dark:text-white font-medium">
                 <option value="Senin">Senin</option>
                 <option value="Selasa" selected>Selasa</option>
                 <option value="Rabu">Rabu</option>
@@ -656,16 +662,16 @@ function addCourseScheduleRow() {
                 <option value="Minggu">Minggu</option>
             </select>
         </div>
-        <div class="col-span-3">
-            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Jam Mulai</label>
-            <input type="time" name="schedule_starts[]" value="09:45" required class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-1.5 text-slate-900 dark:text-white font-mono">
+        <div class="sm:col-span-3 min-w-0">
+            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Jam Mulai</label>
+            <input type="time" name="schedule_starts[]" value="09:45" required class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-slate-900 dark:text-white font-mono">
         </div>
-        <div class="col-span-3">
-            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Jam Selesai</label>
-            <input type="time" name="schedule_ends[]" value="10:20" required class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-1.5 text-slate-900 dark:text-white font-mono">
+        <div class="sm:col-span-3 min-w-0">
+            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Jam Selesai</label>
+            <input type="time" name="schedule_ends[]" value="10:20" required class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-slate-900 dark:text-white font-mono">
         </div>
-        <div class="col-span-1 pt-3.5 text-center">
-            <button type="button" onclick="removeCourseScheduleRow(this)" class="text-slate-400 hover:text-rose-500 text-xs font-bold transition" title="Hapus jadwal hari ini">✕</button>
+        <div class="sm:col-span-1 flex justify-end sm:justify-center pb-1">
+            <button type="button" onclick="removeCourseScheduleRow(this)" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold transition cursor-pointer" title="Hapus jadwal hari ini">✕</button>
         </div>
     `;
     container.appendChild(newRow);

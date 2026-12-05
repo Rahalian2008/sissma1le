@@ -161,8 +161,8 @@
 </div>
 
 <!-- Modal Tambah Kelas -->
-<div id="addClassModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center hidden p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4">
+<div id="addClassModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center hidden p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 max-w-lg w-full max-h-[90dvh] my-auto overflow-y-auto shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4">
         <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
             <h3 class="font-black text-slate-800 dark:text-slate-100 text-sm">Tambah Rombel Kelas Baru</h3>
             <button onclick="document.getElementById('addClassModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer font-bold">✕</button>
@@ -174,7 +174,7 @@
                 <input type="text" name="name" required placeholder="Contoh: X-A, XI-IPA 1, XII-IPS"
                     class="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl outline-none focus:border-indigo-500 font-bold">
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Tingkat <span class="text-rose-500">*</span></label>
                     <select name="grade" required class="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl outline-none focus:border-indigo-500">
@@ -215,8 +215,8 @@
 </div>
 
 <!-- Modal Edit Kelas -->
-<div id="editClassModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center hidden p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4">
+<div id="editClassModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center hidden p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 max-w-lg w-full max-h-[90dvh] my-auto overflow-y-auto shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4">
         <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
             <h3 class="font-black text-slate-800 dark:text-slate-100 text-sm">Edit Data Rombel Kelas</h3>
             <button onclick="document.getElementById('editClassModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer font-bold">✕</button>
@@ -229,7 +229,7 @@
                 <input type="text" name="name" id="edit_name" required
                     class="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl outline-none focus:border-indigo-500 font-bold">
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Tingkat <span class="text-rose-500">*</span></label>
                     <select name="grade" id="edit_grade" required class="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl outline-none focus:border-indigo-500">

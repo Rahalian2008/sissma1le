@@ -168,8 +168,8 @@
 </div>
 
 <!-- Modal Tambah Anggota Manual -->
-<div id="new-member-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs hidden">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
+<div id="new-member-modal" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-slate-950/70 backdrop-blur-xs hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-lg w-full max-h-[90dvh] my-auto overflow-y-auto p-5 sm:p-6 shadow-2xl relative">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
             <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <span>👤 Entri Anggota Perpustakaan Manual</span>
@@ -199,7 +199,7 @@
                 <input type="text" name="identity_number" placeholder="Nomor KTP atau identitas resmi..." class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none text-slate-900 dark:text-white">
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nomor Telepon/WA</label>
                     <input type="text" name="phone" placeholder="08xxxxxxxxxx" class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none text-slate-900 dark:text-white">
@@ -228,8 +228,8 @@
 </div>
 
 <!-- Modal Edit Anggota Perpustakaan -->
-<div id="edit-member-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs hidden">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
+<div id="edit-member-modal" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-slate-950/70 backdrop-blur-xs hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-lg w-full max-h-[90dvh] my-auto overflow-y-auto p-5 sm:p-6 shadow-2xl relative">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
             <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <span>✏️ Edit Data Anggota Perpustakaan</span>
@@ -265,7 +265,7 @@
                 <input type="text" name="identity_number" id="edit-member-identity" placeholder="NISN, NIP, atau NIK KTP..." class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none text-slate-900 dark:text-white">
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">No. HP / WA</label>
                     <input type="text" name="phone" id="edit-member-phone" placeholder="08xxxxxxxxxx" class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none text-slate-900 dark:text-white">

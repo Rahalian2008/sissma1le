@@ -1089,11 +1089,11 @@ html, body {
     }
 }
 
-/* 11.4 Universal Modal Viewport Containment */
+/* 11.4 Universal Modal Viewport Containment & Flexible Sizing */
 .modal-viewport-safe {
     width: 100%;
     max-width: min(94vw, 36rem);
-    max-height: min(90vh, 52rem);
+    max-height: min(90dvh, 52rem);
     margin: auto;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -1111,6 +1111,55 @@ html, body {
     .modal-viewport-safe-xl {
         max-width: min(88vw, 72rem);
     }
+}
+
+/* Global safeguard across all centered/start Blade & Alpine modals so none ever clip off-screen */
+.fixed.inset-0.flex.items-center:not(.items-end):not([class*="lg:static"]),
+.fixed.inset-0.flex.items-start:not([class*="lg:static"]) {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 640px) {
+    .fixed.inset-0.flex.items-end.sm\:items-center:not([class*="lg:static"]) {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .fixed.inset-0.flex.items-end.sm\:items-center:not([class*="lg:static"]) > div:not(.fixed) {
+        margin-top: auto;
+        margin-bottom: auto;
+        max-height: calc(100dvh - 1.5rem);
+    }
+}
+
+.fixed.inset-0.flex.items-center:not(.items-end):not([class*="lg:static"]) > div:not(.fixed),
+.fixed.inset-0.flex.items-start:not([class*="lg:static"]) > div:not(.fixed) {
+    margin-top: auto;
+    margin-bottom: auto;
+    max-height: calc(100dvh - 1.5rem);
+    min-width: 0;
+}
+
+/* Dialog panels without a dedicated scrollable child body receive direct vertical scrolling */
+.fixed.inset-0.flex.items-center:not(.items-end):not([class*="lg:static"]) > div:not(.fixed):not(:has(> .overflow-y-auto, > form.overflow-y-auto, > form > .overflow-y-auto, > .overflow-auto, > form.overflow-auto, > form > .overflow-auto)),
+.fixed.inset-0.flex.items-start:not([class*="lg:static"]) > div:not(.fixed):not(:has(> .overflow-y-auto, > form.overflow-y-auto, > form > .overflow-y-auto, > .overflow-auto, > form.overflow-auto, > form > .overflow-auto)) {
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Prevent inputs, selects, textareas, and nested grids inside modals from forcing horizontal overflow */
+.fixed.inset-0.flex.items-center:not([class*="lg:static"]) > div:not(.fixed) :is(input, select, textarea),
+.fixed.inset-0.flex.items-start:not([class*="lg:static"]) > div:not(.fixed) :is(input, select, textarea) {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.fixed.inset-0.flex.items-center:not([class*="lg:static"]) > div:not(.fixed) .grid > *,
+.fixed.inset-0.flex.items-start:not([class*="lg:static"]) > div:not(.fixed) .grid > * {
+    min-width: 0;
 }
 
 /* 11.5 Smart TV, Android TV, Kiosk Display & Projector Engine */

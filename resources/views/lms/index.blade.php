@@ -480,67 +480,68 @@
 <!-- ========================================== -->
 <!-- MODAL: EDIT KELAS MAPEL & KKTP (LMS)        -->
 <!-- ========================================== -->
-<div id="modal-edit-course" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs hidden">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl space-y-4">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-            <div>
-                <h3 class="text-base font-extrabold text-slate-900 dark:text-white" id="edit-course-title">Edit Kelas & Jadwal Belajar</h3>
+<div id="modal-edit-course" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-slate-950/70 backdrop-blur-xs hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-xl w-full max-h-[90dvh] my-auto flex flex-col overflow-hidden shadow-2xl">
+        <div class="flex items-center justify-between gap-3 px-5 sm:px-6 pt-5 pb-3.5 border-b border-slate-200 dark:border-slate-800 shrink-0">
+            <div class="min-w-0">
+                <h3 class="text-base font-extrabold text-slate-900 dark:text-white truncate" id="edit-course-title">Edit Kelas & Jadwal Belajar</h3>
                 <p class="text-xs text-slate-500" id="edit-course-subtitle">Sesuaikan target KKTP, status aktif, dan waktu pembelajaran</p>
             </div>
-            <button type="button" onclick="closeEditCourseModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white text-lg">✕</button>
+            <button type="button" onclick="closeEditCourseModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition text-lg shrink-0 cursor-pointer">✕</button>
         </div>
 
-        <form id="form-edit-course" method="POST" class="space-y-4">
+        <form id="form-edit-course" method="POST" class="flex flex-col flex-1 min-h-0 m-0">
             @csrf
             @method('PUT')
-
-            <!-- KKTP & Status Aktif -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Target KKTP (50 - 100) *</label>
-                    <input type="number" name="kktp" id="edit_course_kktp" min="50" max="100" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-bold">
-                    <span class="text-[10px] text-slate-500">Nilai standar ketuntasan belajar siswa</span>
+            <div class="px-5 sm:px-6 py-4 overflow-y-auto flex-1 space-y-4">
+                <!-- KKTP & Status Aktif -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Target KKTP (50 - 100) *</label>
+                        <input type="number" name="kktp" id="edit_course_kktp" min="50" max="100" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white font-bold">
+                        <span class="text-[10px] text-slate-500">Nilai standar ketuntasan belajar siswa</span>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Status Aktivitas Kelas</label>
+                        <select name="is_active" id="edit_course_is_active" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white">
+                            <option value="1">Aktif (Dapat diakses)</option>
+                            <option value="0">Non-Aktif (Diarsipkan)</option>
+                        </select>
+                        <span class="text-[10px] text-slate-500">Siswa hanya melihat kelas aktif</span>
+                    </div>
                 </div>
+
+                <!-- Jadwal Pembelajaran Multi-Hari -->
+                <div class="space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">Jadwal Hari &amp; Jam Pembelajaran</label>
+                        <button type="button" onclick="addEditScheduleRow()" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0 cursor-pointer">+ Tambah Hari</button>
+                    </div>
+                    <div id="edit-schedule-rows-container" class="space-y-2.5">
+                        <!-- Dinamis diisi JS -->
+                    </div>
+                </div>
+
+                <!-- Deskripsi / Pengumuman -->
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Status Aktivitas Kelas</label>
-                    <select name="is_active" id="edit_course_is_active" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-                        <option value="1">Aktif (Dapat diakses)</option>
-                        <option value="0">Non-Aktif (Diarsipkan)</option>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Deskripsi / Pengantar Kelas</label>
+                    <textarea name="description" id="edit_course_description" rows="2" placeholder="Catatan pengantar atau silabus materi singkat..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-3 text-slate-900 dark:text-white"></textarea>
+                </div>
+
+                <!-- Keamanan Anti-Curang Siswa -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Fitur Keamanan Siswa (Anti-Minimize &amp; Kunci Tab)</label>
+                    <select name="is_security_enabled" id="edit_course_is_security_enabled" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white font-bold">
+                        <option value="1">Aktif (Blokir otomatis saat siswa berpindah tab/jendela)</option>
+                        <option value="0">Non-Aktif (Siswa bebas membuka tab tanpa pembatasan)</option>
                     </select>
-                    <span class="text-[10px] text-slate-500">Siswa hanya melihat kelas aktif</span>
+                    <span class="text-[10px] text-slate-500">Berlaku untuk sesi Materi Pelajaran, Tugas &amp; PR, serta CBT</span>
                 </div>
             </div>
 
-            <!-- Jadwal Pembelajaran Multi-Hari -->
-            <div class="space-y-2">
-                <div class="flex items-center justify-between">
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">Jadwal Hari & Jam Pembelajaran</label>
-                    <button type="button" onclick="addEditScheduleRow()" class="text-[11px] font-bold text-indigo-600 hover:underline">+ Tambah Hari</button>
-                </div>
-                <div id="edit-schedule-rows-container" class="space-y-2">
-                    <!-- Dinamis diisi JS -->
-                </div>
-            </div>
-
-            <!-- Deskripsi / Pengumuman -->
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Deskripsi / Pengantar Kelas</label>
-                <textarea name="description" id="edit_course_description" rows="2" placeholder="Catatan pengantar atau silabus materi singkat..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"></textarea>
-            </div>
-
-            <!-- Keamanan Anti-Curang Siswa -->
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Fitur Keamanan Siswa (Anti-Minimize & Kunci Tab)</label>
-                <select name="is_security_enabled" id="edit_course_is_security_enabled" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-bold">
-                    <option value="1">Aktif (Blokir otomatis saat siswa berpindah tab/jendela)</option>
-                    <option value="0">Non-Aktif (Siswa bebas membuka tab tanpa pembatasan)</option>
-                </select>
-                <span class="text-[10px] text-slate-500">Berlaku untuk sesi Materi Pelajaran, Tugas & PR, serta CBT</span>
-            </div>
-
-            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button type="button" onclick="closeEditCourseModal()" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700">Batal</button>
-                <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition">Simpan Perubahan</button>
+            <div class="flex flex-wrap items-center justify-end gap-2 px-5 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
+                <button type="button" onclick="closeEditCourseModal()" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">Batal</button>
+                <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition cursor-pointer">Simpan Perubahan</button>
             </div>
         </form>
     </div>
@@ -581,7 +582,7 @@
     function addEditScheduleRow(day = 'Senin', start = '07:30', end = '09:00') {
         const container = document.getElementById('edit-schedule-rows-container');
         const div = document.createElement('div');
-        div.className = 'edit-schedule-row grid grid-cols-12 gap-2 items-center bg-slate-50 dark:bg-slate-800/60 p-2 rounded-xl border border-slate-200 dark:border-slate-700';
+        div.className = 'edit-schedule-row grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-200 dark:border-slate-700';
         
         const days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
         let optionsHtml = '';
@@ -590,19 +591,22 @@
         });
 
         div.innerHTML = `
-            <div class="col-span-5">
-                <select name="schedule_days[]" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 font-bold text-slate-800 dark:text-slate-200">
+            <div class="sm:col-span-5 min-w-0">
+                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Hari</label>
+                <select name="schedule_days[]" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-2.5 py-2 font-bold text-slate-800 dark:text-slate-200">
                     ${optionsHtml}
                 </select>
             </div>
-            <div class="col-span-3">
-                <input type="time" name="schedule_starts[]" value="${start}" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-slate-800 dark:text-slate-200">
+            <div class="sm:col-span-3 min-w-0">
+                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Jam Mulai</label>
+                <input type="time" name="schedule_starts[]" value="${start}" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-2.5 py-2 font-mono text-slate-800 dark:text-slate-200">
             </div>
-            <div class="col-span-3">
-                <input type="time" name="schedule_ends[]" value="${end}" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-slate-800 dark:text-slate-200">
+            <div class="sm:col-span-3 min-w-0">
+                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Jam Selesai</label>
+                <input type="time" name="schedule_ends[]" value="${end}" class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-2.5 py-2 font-mono text-slate-800 dark:text-slate-200">
             </div>
-            <div class="col-span-1 text-center">
-                <button type="button" onclick="this.closest('.edit-schedule-row').remove()" class="text-slate-400 hover:text-rose-500 font-bold text-xs" title="Hapus jadwal">✕</button>
+            <div class="sm:col-span-1 flex justify-end sm:justify-center pb-1">
+                <button type="button" onclick="this.closest('.edit-schedule-row').remove()" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold text-xs cursor-pointer" title="Hapus jadwal">✕</button>
             </div>
         `;
         container.appendChild(div);

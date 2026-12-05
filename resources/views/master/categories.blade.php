@@ -236,8 +236,8 @@
 </div>
 
 <!-- Modal Edit Prestasi -->
-<div id="editAchievementModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center hidden p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4">
+<div id="editAchievementModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center hidden p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 max-w-lg w-full max-h-[90dvh] my-auto overflow-y-auto shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4">
         <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
             <h3 class="font-black text-slate-800 dark:text-slate-100 text-sm">Edit Butir Prestasi</h3>
             <button onclick="document.getElementById('editAchievementModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 cursor-pointer">✕</button>
@@ -261,7 +261,7 @@
                 <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Uraian Prestasi</label>
                 <input type="text" name="name" id="edit_ach_name" required class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none font-bold text-slate-800 dark:text-slate-100">
             </div>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Poin</label>
                     <input type="number" name="default_points" id="edit_ach_points" required min="1" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-emerald-700 dark:text-emerald-400 outline-none">
@@ -287,8 +287,8 @@
 </div>
 
 <!-- Modal Edit Pelanggaran -->
-<div id="editViolationModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center hidden p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4">
+<div id="editViolationModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center hidden p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 max-w-lg w-full max-h-[90dvh] my-auto overflow-y-auto shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4">
         <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
             <h3 class="font-black text-slate-800 dark:text-slate-100 text-sm">Edit Butir Pelanggaran</h3>
             <button onclick="document.getElementById('editViolationModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 cursor-pointer">✕</button>
@@ -312,7 +312,7 @@
                 <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Bentuk Pelanggaran</label>
                 <input type="text" name="name" id="edit_vio_name" required class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none font-bold text-slate-800 dark:text-slate-100">
             </div>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Poin Sanksi</label>
                     <input type="number" name="default_points" id="edit_vio_points" required min="1" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-rose-600 dark:text-rose-400 outline-none">

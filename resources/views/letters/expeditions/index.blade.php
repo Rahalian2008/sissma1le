@@ -184,16 +184,16 @@
 </div>
 
 <!-- Modal Catat Ekspedisi Baru -->
-<div id="modalAddExpedition" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
-        <div class="px-5 py-4 bg-indigo-900 text-white flex items-center justify-between">
+<div id="modalAddExpedition" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90dvh] my-auto flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-indigo-900 text-white flex items-center justify-between shrink-0">
             <div>
                 <h3 class="font-bold text-sm">Catat Pengiriman Buku Ekspedisi Surat</h3>
                 <p class="text-[11px] text-indigo-200">Pencatatan serah terima naskah dinas keluar</p>
             </div>
             <button onclick="document.getElementById('modalAddExpedition').classList.add('hidden')" class="text-indigo-200 hover:text-white">&times;</button>
         </div>
-        <form action="{{ route('letters.expeditions.store') }}" method="POST" class="p-5 space-y-3.5 text-xs">
+        <form action="{{ route('letters.expeditions.store') }}" method="POST" class="p-5 space-y-3.5 text-xs overflow-y-auto flex-1">
             @csrf
             <div>
                 <label class="block font-semibold text-slate-700 mb-1">Pilih dari Surat Keluar Terdaftar (Opsional)</label>
@@ -212,7 +212,7 @@
                 <input type="hidden" name="outgoing_letter_id" id="inputOutgoingLetterId">
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Nomor Surat *</label>
                     <input type="text" name="letter_number" id="inputLetterNumber" required placeholder="Contoh: 421.3/045/SMA1LE/2026" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono">
@@ -223,7 +223,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Kepada / Instansi Tujuan *</label>
                     <input type="text" name="recipient_name" id="inputRecipientName" required placeholder="Contoh: Cabang Dinas Pendidikan Wilayah IX" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
@@ -242,7 +242,7 @@
                 <input type="text" name="subject" id="inputSubject" required placeholder="Contoh: Laporan Kepegawaian & Sarpras Triwulan III" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Tanggal Pengiriman *</label>
                     <input type="date" name="delivery_date" value="{{ date('Y-m-d') }}" required class="w-full px-3 py-2 border border-slate-300 rounded-lg">
@@ -267,16 +267,16 @@
 </div>
 
 <!-- Modal Konfirmasi Penerimaan / Tanda Terima -->
-<div id="modalReceipt" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
-        <div class="px-5 py-4 bg-emerald-700 text-white flex items-center justify-between">
+<div id="modalReceipt" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90dvh] my-auto flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-emerald-700 text-white flex items-center justify-between shrink-0">
             <div>
                 <h3 class="font-bold text-sm">Konfirmasi Tanda Terima Ekspedisi</h3>
                 <p id="receiptModalExpNo" class="text-[11px] text-emerald-100"></p>
             </div>
             <button onclick="document.getElementById('modalReceipt').classList.add('hidden')" class="text-emerald-200 hover:text-white">&times;</button>
         </div>
-        <form id="formReceipt" method="POST" enctype="multipart/form-data" class="p-5 space-y-3.5 text-xs">
+        <form id="formReceipt" method="POST" enctype="multipart/form-data" class="p-5 space-y-3.5 text-xs overflow-y-auto flex-1">
             @csrf
             @method('PATCH')
             <div>
@@ -284,7 +284,7 @@
                 <input type="text" id="receiptReceiverName" name="receiver_name" required placeholder="Nama lengkap penerima" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-bold">
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Waktu Serah Terima *</label>
                     <input type="datetime-local" id="receiptReceivedAt" name="received_at" required class="w-full px-3 py-2 border border-slate-300 rounded-lg">
@@ -318,20 +318,20 @@
 </div>
 
 <!-- Modal Edit Catatan Ekspedisi -->
-<div id="modalEditExpedition" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200">
-        <div class="p-4 bg-amber-600 text-white flex items-center justify-between">
+<div id="modalEditExpedition" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90dvh] my-auto flex flex-col overflow-hidden shadow-2xl border border-slate-200">
+        <div class="p-4 bg-amber-600 text-white flex items-center justify-between shrink-0">
             <div>
                 <h3 class="font-bold text-sm">Edit Catatan Buku Ekspedisi</h3>
                 <p id="editExpNo" class="text-[11px] text-amber-100 font-mono"></p>
             </div>
             <button onclick="document.getElementById('modalEditExpedition').classList.add('hidden')" class="text-amber-200 hover:text-white">&times;</button>
         </div>
-        <form id="formEditExpedition" method="POST" class="p-5 space-y-3.5 text-xs">
+        <form id="formEditExpedition" method="POST" class="p-5 space-y-3.5 text-xs overflow-y-auto flex-1">
             @csrf
             @method('PUT')
             
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Nomor Surat *</label>
                     <input type="text" id="editLetterNumber" name="letter_number" required class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono">
@@ -342,7 +342,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Tanggal Pengiriman *</label>
                     <input type="date" id="editDeliveryDate" name="delivery_date" required class="w-full px-3 py-2 border border-slate-300 rounded-lg">
