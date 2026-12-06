@@ -567,7 +567,7 @@ class User extends Authenticatable
     ];
 
     /**
-     * Kelompok Wakasek dengan akses Berita & Agenda pada Kelola Konten Website.
+     * Kelompok peran manajemen, koordinator, pembina, dan BK dengan akses Berita & Agenda pada Kelola Konten Website.
      *
      * @var array<int, string>
      */
@@ -576,16 +576,18 @@ class User extends Authenticatable
         'wakasek_humas', 'humas',
         'wakasek_sarpras', 'sarpras',
         'wakasek_kurikulum', 'kurikulum',
+        'koordinator_bk', 'bk', 'guru_bk', 'konselor',
+        'koordinator_keagamaan',
+        'pembina_ekstra',
     ];
 
     /**
-     * Kelompok seluruh Guru, Staf TU, dan Adm Web siswa dengan akses Berita saja.
+     * Kelompok Guru umum, Staf TU, dan Adm Web siswa dengan akses Berita saja.
      *
      * @var array<int, string>
      */
     public const WEBSITE_CONTENT_NEWS_ONLY_ROLES = [
-        'guru', 'wali_kelas', 'bk', 'guru_bk', 'konselor', 'koordinator_bk',
-        'koordinator_keagamaan', 'pembina_ekstra', 'guru_piket', 'petugas_piket', 'piket',
+        'guru', 'wali_kelas', 'guru_piket', 'petugas_piket', 'piket',
         'tu', 'staff', 'tenaga_administrasi', 'kepala_administrasi',
         'bendahara', 'bendahara_bosp', 'bendahara_bopd', 'bendahara_gaji',
         'operator', 'operator_dapodik',
@@ -622,8 +624,8 @@ class User extends Authenticatable
     /**
      * Mengambil daftar tab kelola konten website yang boleh diakses pengguna sesuai peran aktif/otoritasnya:
      * - Kepala Sekolah / Admin / Super Admin: seluruh fitur.
-     * - Wakasek Kesiswaan, Humas, Sarpras, Kurikulum: Berita & Agenda.
-     * - Semua Guru, Staf Tata Usaha & Adm Web: Berita saja.
+     * - Wakasek (Kurikulum, Kesiswaan, Humas, Sarpras), Koordinator BK, Guru BK, Koordinator Keagamaan, & Pembina Ekstrakurikuler: Berita & Agenda.
+     * - Guru umum, Wali Kelas, Staf Tata Usaha & Adm Web: Berita saja.
      * - Pengawas Pembina, Siswa, Orang Tua, Satpam: tidak berwenang (read-only/publik).
      *
      * @return array<string>

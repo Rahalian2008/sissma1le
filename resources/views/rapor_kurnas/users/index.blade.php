@@ -32,7 +32,7 @@
     </div>
 
     <!-- Statistik Kartu Pengguna -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+    <div class="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-3.5">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
             <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Akun</span>
             <p class="text-2xl font-black text-slate-800 dark:text-white mt-1">{{ number_format($stats['total']) }}</p>

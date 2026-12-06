@@ -6,12 +6,12 @@
     $isCounselor = $u ? $u->isCounselor() : false;
     $isExtracurricular = $u ? ($u->isPembinaEkstra() || $u->hasRole('pembina_ekstrakurikuler') || $u->hasRole('ekstrakurikuler')) : false;
 
-    $navBase = 'px-3 py-1.5 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 border';
+    $navBase = 'px-2.5 xs:px-3 py-1.5 rounded-xl text-[11px] xs:text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 border focus-visible:outline-2 focus-visible:outline-indigo-500';
     $navInactive = 'border-transparent text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-slate-100/90 dark:hover:bg-slate-800/80 hover:border-slate-200/80 dark:hover:border-slate-700/70';
     $navActive = 'border-indigo-500/40 bg-indigo-600 text-white shadow-sm shadow-indigo-600/25';
 @endphp
 
-<nav aria-label="Navigasi Rapor Kurnas" class="bg-white/95 dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 shadow-xs mb-6 rounded-2xl p-2.5 sm:p-3 space-y-2">
+<nav aria-label="Navigasi Rapor Kurnas" class="bg-white/95 dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 shadow-xs mb-4 sm:mb-6 rounded-2xl p-2 xs:p-2.5 sm:p-3 space-y-2 max-w-full">
     @if($canManage)
         {{-- Baris 1: Alur Utama Penilaian & Penerbitan Rapor --}}
         <div class="flex flex-wrap items-center justify-start gap-1.5 pb-2 border-b border-slate-100 dark:border-slate-800/90">

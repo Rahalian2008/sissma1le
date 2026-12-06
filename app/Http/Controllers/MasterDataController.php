@@ -25,6 +25,7 @@ use App\Services\CsvImportService;
 use App\Services\ExtracurricularSyncService;
 use App\Services\StaffMasterService;
 use App\Services\TeacherMasterService;
+use App\Services\UserRoleSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -467,6 +468,12 @@ class MasterDataController extends Controller
         ]);
 
         $class = SchoolClass::create($validated);
+        if (! empty($class->homeroom_teacher_id)) {
+            $homeroomTeacher = Teacher::with('user')->find($class->homeroom_teacher_id);
+            if ($homeroomTeacher) {
+                app(UserRoleSyncService::class)->syncForTeacher($homeroomTeacher, true);
+            }
+        }
         AuditLog::log('CREATE_CLASS', 'SchoolClass', $class->id);
 
         return back()->with('success', 'Data kelas '.$class->name.' berhasil ditambahkan.');
@@ -485,7 +492,17 @@ class MasterDataController extends Controller
             'homeroom_teacher_id' => ['nullable', 'exists:teachers,id'],
         ]);
 
+        $previousTeacherId = $schoolClass->homeroom_teacher_id;
         $schoolClass->update($validated);
+        $teacherIdsToSync = array_values(array_unique(array_filter([
+            $previousTeacherId,
+            $schoolClass->homeroom_teacher_id,
+        ])));
+        if (! empty($teacherIdsToSync)) {
+            foreach (Teacher::with('user')->whereIn('id', $teacherIdsToSync)->get() as $homeroomTeacher) {
+                app(UserRoleSyncService::class)->syncForTeacher($homeroomTeacher, true);
+            }
+        }
         AuditLog::log('UPDATE_CLASS', 'SchoolClass', $schoolClass->id);
 
         return back()->with('success', 'Data kelas '.$schoolClass->name.' berhasil diperbarui.');
@@ -496,8 +513,15 @@ class MasterDataController extends Controller
      */
     public function destroyClass(SchoolClass $schoolClass): RedirectResponse
     {
+        $previousTeacherId = $schoolClass->homeroom_teacher_id;
         $name = $schoolClass->name;
         $schoolClass->delete();
+        if (! empty($previousTeacherId)) {
+            $homeroomTeacher = Teacher::with('user')->find($previousTeacherId);
+            if ($homeroomTeacher) {
+                app(UserRoleSyncService::class)->syncForTeacher($homeroomTeacher, true);
+            }
+        }
         AuditLog::log('DELETE_CLASS', 'SchoolClass', $schoolClass->id);
 
         return back()->with('success', 'Data kelas '.$name.' berhasil dihapus.');
@@ -919,7 +943,7 @@ class MasterDataController extends Controller
         $type = $request->input('type'); // all, guru, tendik
         $status = $request->input('status'); // all, PNS, PPPK, Honorer
 
-        $query = Teacher::with(['user.employee', 'homeroomClass', 'extracurriculars', 'ledExtracurriculars']);
+        $query = Teacher::with(['user.employee', 'user.roles', 'user.activeRole', 'homeroomClass', 'extracurriculars', 'ledExtracurriculars']);
 
         if ($type === 'guru') {
             $query->where(function ($q) {
@@ -1270,6 +1294,13 @@ class MasterDataController extends Controller
             $teacher->extracurriculars()->sync($validated['extracurricular_ids']);
         }
 
+        app(UserRoleSyncService::class)->syncUserRolesFromMasterData(
+            $user->fresh(['teacher']),
+            $roles,
+            $validated['role'],
+            true
+        );
+
         AuditLog::log('CREATE_TEACHER', 'Teacher', $teacher->id);
 
         return back()->with('success', 'Data pegawai '.$teacher->name.' dengan peran '.str_replace('_', ' ', $validated['role']).' berhasil ditambahkan (Username & Password: '.($nipVal ?: $username).').');
@@ -1361,7 +1392,16 @@ class MasterDataController extends Controller
         ]);
 
         if (array_key_exists('extracurricular_ids', $validated)) {
-            $teacher->extracurriculars()->sync($validated['extracurricular_ids'] ?? []);
+            $selectedEkstraIds = array_values(array_filter(array_map('intval', $validated['extracurricular_ids'] ?? [])));
+            $teacher->extracurriculars()->sync($selectedEkstraIds);
+
+            Extracurricular::where('teacher_id', $teacher->id)
+                ->when(! empty($selectedEkstraIds), fn ($q) => $q->whereNotIn('id', $selectedEkstraIds))
+                ->get()
+                ->each(function (Extracurricular $extra): void {
+                    $fallbackTeacherId = $extra->teachers()->value('teachers.id');
+                    $extra->update(['teacher_id' => $fallbackTeacherId]);
+                });
         }
 
         if ($teacher->user) {
@@ -1380,14 +1420,12 @@ class MasterDataController extends Controller
 
             $teacher->user->update($userUpdate);
 
-            $roleModels = Role::whereIn('name', $roles)->get();
-            if ($roleModels->isNotEmpty()) {
-                $teacher->user->roles()->sync($roleModels->pluck('id'));
-                $primaryRoleModel = $roleModels->firstWhere('name', $validated['role']) ?? $roleModels->first();
-                if ($primaryRoleModel) {
-                    $teacher->user->updateQuietly(['active_role_id' => $primaryRoleModel->id]);
-                }
-            }
+            app(UserRoleSyncService::class)->syncUserRolesFromMasterData(
+                $teacher->user->fresh(['teacher']),
+                $roles,
+                $validated['role'],
+                true
+            );
 
             // Sync employee record
             Employee::updateOrCreate(
@@ -1508,14 +1546,8 @@ class MasterDataController extends Controller
 
             foreach ($teacherIds as $tid) {
                 $teacher = Teacher::with('user')->find($tid);
-                if ($teacher && $teacher->user) {
-                    $u = $teacher->user;
-                    $roles = is_array($u->roles) ? $u->roles : [];
-                    if (! in_array('pembina_ekstra', $roles, true)) {
-                        $roles[] = 'pembina_ekstra';
-                        $u->roles = array_values(array_unique($roles));
-                        $u->save();
-                    }
+                if ($teacher) {
+                    app(UserRoleSyncService::class)->syncForTeacher($teacher, true);
                 }
             }
         }
@@ -1562,6 +1594,11 @@ class MasterDataController extends Controller
         $validated['teacher_id'] = $teacherIds[0] ?? null;
         unset($validated['teacher_ids'], $validated['schedule_days']);
 
+        $previousTeacherIds = array_values(array_unique(array_filter(array_merge(
+            [$extra->teacher_id],
+            $extra->teachers()->pluck('teachers.id')->all()
+        ))));
+
         $extra->update($validated);
 
         $syncData = [];
@@ -1570,16 +1607,10 @@ class MasterDataController extends Controller
         }
         $extra->teachers()->sync($syncData);
 
-        foreach ($teacherIds as $tid) {
-            $teacher = Teacher::with('user')->find($tid);
-            if ($teacher && $teacher->user) {
-                $u = $teacher->user;
-                $roles = is_array($u->roles) ? $u->roles : [];
-                if (! in_array('pembina_ekstra', $roles, true)) {
-                    $roles[] = 'pembina_ekstra';
-                    $u->roles = array_values(array_unique($roles));
-                    $u->save();
-                }
+        $affectedTeacherIds = array_values(array_unique(array_filter(array_merge($previousTeacherIds, $teacherIds))));
+        if (! empty($affectedTeacherIds)) {
+            foreach (Teacher::with('user')->whereIn('id', $affectedTeacherIds)->get() as $teacher) {
+                app(UserRoleSyncService::class)->syncForTeacher($teacher, true);
             }
         }
 
@@ -1594,8 +1625,18 @@ class MasterDataController extends Controller
     public function destroyExtracurricular(int $id): RedirectResponse
     {
         $extra = Extracurricular::findOrFail($id);
+        $affectedTeacherIds = array_values(array_unique(array_filter(array_merge(
+            [$extra->teacher_id],
+            $extra->teachers()->pluck('teachers.id')->all()
+        ))));
         $name = $extra->name;
         $extra->delete();
+
+        if (! empty($affectedTeacherIds)) {
+            foreach (Teacher::with('user')->whereIn('id', $affectedTeacherIds)->get() as $teacher) {
+                app(UserRoleSyncService::class)->syncForTeacher($teacher, true);
+            }
+        }
 
         AuditLog::log('DELETE_EXTRACURRICULAR', 'Extracurricular', $id);
 

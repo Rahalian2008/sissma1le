@@ -73,31 +73,21 @@
                             <td class="px-5 py-3.5">
                                 <div class="flex flex-wrap gap-1">
                                     @php
-                                        $userRoles = $u->relationLoaded('roles') ? $u->getRelation('roles') : null;
-                                        if (!$userRoles || !($userRoles instanceof \Illuminate\Support\Collection) || $userRoles->isEmpty()) {
-                                            $raw = $u->getRawOriginal('roles');
-                                            $roleArr = is_array($raw) ? $raw : (json_decode($raw ?? '[]', true) ?: []);
-                                            if (!empty($roleArr)) {
-                                                $userRoles = collect($roleArr)->map(fn($r) => (object)['name' => $r, 'display_name' => ucwords(str_replace('_', ' ', $r))]);
-                                            }
-                                        }
+                                        $resolvedUserRoles = $u->all_roles;
                                     @endphp
-                                    @if($userRoles && $userRoles->isNotEmpty())
-                                        @foreach($userRoles as $r)
-                                            @php
-                                                $rName = is_object($r) ? ($r->name ?? '') : (is_string($r) ? $r : '');
-                                                $rDisplay = is_object($r) ? ($r->display_name ?? $rName) : ucwords(str_replace('_', ' ', (string)$r));
-                                            @endphp
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold {{ in_array($rName, ['admin', 'super_admin']) ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-blue-50 text-blue-700 border border-blue-200' }}">
-                                                {{ $rDisplay }}
-                                            </span>
-                                        @endforeach
-                                    @else
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
-                                            {{ $u->activeRole?->display_name ?? ucwords(str_replace('_', ' ', $u->role ?? 'Staf')) }}
+                                    @foreach($resolvedUserRoles as $rName)
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold {{ in_array($rName, ['admin', 'super_admin'], true) ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-blue-50 text-blue-700 border border-blue-200' }}">
+                                            {{ $u->getRoleTitleFor($rName) }}
                                         </span>
-                                    @endif
+                                    @endforeach
                                 </div>
+                                @if($u->teacher)
+                                    <div class="text-[10px] text-slate-500 mt-1 space-y-0.5">
+                                        @if($u->teacher->position || $u->teacher->teaching_subject)
+                                            <div>Master PTK: <span class="font-medium text-slate-700">{{ $u->teacher->position ?: $u->teacher->teaching_subject }}</span></div>
+                                        @endif
+                                    </div>
+                                @endif
                             </td>
                             <td class="px-5 py-3.5">
                                 @if($u->is_active)
@@ -122,6 +112,7 @@
                                             'role' => $u->role,
                                             'roles' => $u->all_roles,
                                             'role_ids' => $roles->whereIn('name', $u->all_roles)->pluck('id')->values()->toArray(),
+                                            'extracurricular_ids' => $u->teacher ? $u->teacher->all_extracurriculars->pluck('id')->values()->toArray() : [],
                                             'is_active' => (bool)$u->is_active,
                                             'action_url' => route('master.users.update', $u),
                                         ]) }})"
@@ -152,8 +143,8 @@
 </div>
 
 <!-- Modal Tambah Pengguna -->
-<div id="addUserModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden max-h-[90vh] flex flex-col">
+<div id="addUserModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden max-h-[92dvh] flex flex-col">
         <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
             <div>
                 <h3 class="font-bold text-sm">Tambah Pengguna Baru</h3>
@@ -221,6 +212,7 @@
                     <select name="role" id="addUserPrimaryRole" onchange="handleUserPrimaryRoleChange('add')" required class="w-full px-3 py-2 bg-white border border-blue-300 rounded-lg text-xs font-bold text-blue-900 focus:ring-2 focus:ring-blue-500">
                         <option value="guru">Tenaga Pendidik (Guru Mapel)</option>
                         <option value="staff">Tenaga Kependidikan (Staf TU)</option>
+                        <option value="satpam">Satpam / Petugas Keamanan</option>
                         <option value="pengawas_pembina">Pengawas Pembina (Supervisi Eksternal / Read-Only)</option>
                         <option value="admin">Admin</option>
                     </select>
@@ -355,7 +347,16 @@
                             <input type="checkbox" name="roles[]" value="tu_piket" class="w-3.5 h-3.5 rounded text-rose-600 focus:ring-0">
                             <span class="font-bold">Petugas Piket</span>
                         </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-amber-800">
+                            <input type="checkbox" name="roles[]" value="satpam" class="w-3.5 h-3.5 rounded text-amber-600 focus:ring-0">
+                            <span class="font-bold">Satpam / Petugas Keamanan</span>
+                        </label>
                     </div>
+                </div>
+
+                <!-- Info Box Satpam -->
+                <div id="add_user_satpam_roles_box" class="hidden p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-medium">
+                    🛡️ <strong>Satpam / Petugas Keamanan:</strong> Akses pos gerbang, presensi, izin keluar siswa (School Pass), dan pemantauan tamu sekolah.
                 </div>
 
                 <!-- Info Box Pengawas Pembina -->
@@ -378,8 +379,8 @@
 </div>
 
 <!-- Modal Edit Pengguna -->
-<div id="editUserModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden max-h-[90vh] flex flex-col">
+<div id="editUserModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden max-h-[92dvh] flex flex-col">
         <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
             <div>
                 <h3 class="font-bold text-sm">Edit Data Pengguna & Multi-Role</h3>
@@ -390,6 +391,8 @@
         <form id="formEditUser" method="POST" class="p-5 space-y-3.5 text-xs overflow-y-auto">
             @csrf
             @method('PUT')
+            <input type="hidden" name="sync_roles" value="1">
+            <input type="hidden" name="sync_extracurriculars" id="editSyncExtracurriculars" value="0">
             <div>
                 <label class="block font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
                 <input type="text" id="editUserName" name="name" required class="w-full px-3 py-2 border border-slate-300 rounded-lg">
@@ -427,10 +430,15 @@
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">Peran Utama (Primary Role) <span class="text-rose-500">*</span></label>
                     <select name="role" id="editUserPrimaryRole" onchange="handleUserPrimaryRoleChange('edit')" required class="w-full px-3 py-2 bg-white border border-blue-300 rounded-lg text-xs font-bold text-blue-900 focus:ring-2 focus:ring-blue-500">
+                        <option value="super_admin">Super Administrator</option>
+                        <option value="admin">Admin</option>
+                        <option value="kepala_sekolah">Kepala Sekolah</option>
                         <option value="guru">Tenaga Pendidik (Guru Mapel)</option>
                         <option value="staff">Tenaga Kependidikan (Staf TU)</option>
+                        <option value="satpam">Satpam / Petugas Keamanan</option>
                         <option value="pengawas_pembina">Pengawas Pembina (Supervisi Eksternal / Read-Only)</option>
-                        <option value="admin">Admin</option>
+                        <option value="siswa">Peserta Didik (Siswa)</option>
+                        <option value="orang_tua">Orang Tua / Wali Murid</option>
                     </select>
                 </div>
 
@@ -563,7 +571,21 @@
                             <input type="checkbox" name="roles[]" value="tu_piket" id="edit_u_role_tu_piket" class="edit-u-role-cb w-3.5 h-3.5 rounded text-rose-600 focus:ring-0">
                             <span class="font-bold">Petugas Piket</span>
                         </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-amber-800">
+                            <input type="checkbox" name="roles[]" value="satpam" id="edit_u_role_satpam" class="edit-u-role-cb w-3.5 h-3.5 rounded text-amber-600 focus:ring-0">
+                            <span class="font-bold">Satpam / Petugas Keamanan</span>
+                        </label>
                     </div>
+                </div>
+
+                <!-- Info Box Satpam -->
+                <div id="edit_user_satpam_roles_box" class="hidden p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-medium">
+                    🛡️ <strong>Satpam / Petugas Keamanan:</strong> Akses pos gerbang, presensi, izin keluar siswa (School Pass), dan pemantauan tamu sekolah.
+                </div>
+
+                <!-- Info Box Siswa / Orang Tua -->
+                <div id="edit_user_portal_roles_box" class="hidden p-2.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px] text-slate-700 font-medium">
+                    👤 <strong>Akun Portal Siswa / Orang Tua:</strong> Akses presensi, pembelajaran, nilai, serta pemantauan khusus peserta didik atau wali murid.
                 </div>
 
                 <!-- Info Box Pengawas Pembina -->
@@ -601,20 +623,33 @@ function handleUserPrimaryRoleChange(prefix) {
     const tendikBox = document.getElementById(prefix + '_user_tendik_roles_box');
     const pengawasBox = document.getElementById(prefix + '_user_pengawas_roles_box');
     const adminBox = document.getElementById(prefix + '_user_admin_roles_box');
+    const satpamBox = document.getElementById(prefix + '_user_satpam_roles_box');
+    const portalBox = document.getElementById(prefix + '_user_portal_roles_box');
+    const syncEkstraInput = document.getElementById('editSyncExtracurriculars');
 
     if (pendidikBox) pendidikBox.classList.add('hidden');
     if (tendikBox) tendikBox.classList.add('hidden');
     if (pengawasBox) pengawasBox.classList.add('hidden');
     if (adminBox) adminBox.classList.add('hidden');
+    if (satpamBox) satpamBox.classList.add('hidden');
+    if (portalBox) portalBox.classList.add('hidden');
 
-    if (role === 'guru') {
+    if (prefix === 'edit' && syncEkstraInput) {
+        syncEkstraInput.value = (role === 'guru' || role === 'kepala_sekolah') ? '1' : '0';
+    }
+
+    if (role === 'guru' || role === 'kepala_sekolah') {
         if (pendidikBox) pendidikBox.classList.remove('hidden');
     } else if (role === 'staff') {
         if (tendikBox) tendikBox.classList.remove('hidden');
+    } else if (role === 'satpam') {
+        if (satpamBox) satpamBox.classList.remove('hidden');
     } else if (role === 'pengawas_pembina') {
         if (pengawasBox) pengawasBox.classList.remove('hidden');
-    } else if (role === 'admin') {
+    } else if (role === 'admin' || role === 'super_admin') {
         if (adminBox) adminBox.classList.remove('hidden');
+    } else if (role === 'siswa' || role === 'orang_tua') {
+        if (portalBox) portalBox.classList.remove('hidden');
     }
 }
 
@@ -653,14 +688,24 @@ function openEditUserModal(data) {
     document.getElementById('editUserStatus').value = data.is_active ? '1' : '0';
     
     const rawRole = data.role || 'guru';
-    const userRoles = Array.isArray(data.roles) ? data.roles : (data.roles ? JSON.parse(data.roles) : [rawRole]);
+    const userRoles = (Array.isArray(data.roles) ? data.roles : (data.roles ? JSON.parse(data.roles) : [rawRole]))
+        .map(r => (typeof r === 'string' ? r : (r && r.name ? r.name : '')))
+        .filter(Boolean);
 
     let mappedPrimaryRole = 'guru';
-    if (rawRole === 'admin' || userRoles.includes('admin')) {
+    if (rawRole === 'super_admin' || userRoles.includes('super_admin')) {
+        mappedPrimaryRole = 'super_admin';
+    } else if (rawRole === 'admin' || userRoles.includes('admin')) {
         mappedPrimaryRole = 'admin';
     } else if (rawRole === 'pengawas_pembina' || userRoles.includes('pengawas_pembina')) {
         mappedPrimaryRole = 'pengawas_pembina';
-    } else if (['staff', 'tenaga_administrasi', 'kepala_administrasi', 'bendahara_bosp', 'bendahara_bopd', 'bendahara_gaji', 'operator_dapodik', 'ta_kesiswaan', 'ta_kepegawaian', 'ta_sarpras', 'ta_persuratan', 'tu_piket', 'bendahara', 'operator'].includes(rawRole)) {
+    } else if (rawRole === 'kepala_sekolah') {
+        mappedPrimaryRole = 'kepala_sekolah';
+    } else if (rawRole === 'satpam' || rawRole === 'security') {
+        mappedPrimaryRole = 'satpam';
+    } else if (rawRole === 'siswa' || rawRole === 'orang_tua') {
+        mappedPrimaryRole = rawRole;
+    } else if (['staff', 'tu', 'tenaga_administrasi', 'kepala_administrasi', 'bendahara_bosp', 'bendahara_bopd', 'bendahara_gaji', 'operator_dapodik', 'ta_kesiswaan', 'ta_kepegawaian', 'ta_sarpras', 'ta_persuratan', 'tu_piket', 'bendahara', 'operator', 'pustakawan'].includes(rawRole)) {
         mappedPrimaryRole = 'staff';
     } else {
         mappedPrimaryRole = 'guru';
@@ -678,9 +723,11 @@ function openEditUserModal(data) {
             const el2 = document.getElementById('edit_u_role_tendik_kepala_perpustakaan');
             if (el2) el2.checked = true;
         }
-        if (r === 'pengelola_perpustakaan') {
+        if (r === 'pengelola_perpustakaan' || r === 'pustakawan') {
             const el3 = document.getElementById('edit_u_role_tendik_pengelola_perpustakaan');
             if (el3) el3.checked = true;
+            const el4 = document.getElementById('edit_u_role_pengelola_perpustakaan');
+            if (el4) el4.checked = true;
         }
         if (r === 'bendahara') {
             const bosp = document.getElementById('edit_u_role_bendahara_bosp');
@@ -696,6 +743,22 @@ function openEditUserModal(data) {
             const tp = document.getElementById('edit_u_role_tu_piket');
             if (tp) tp.checked = true;
         }
+        if (r === 'guru_bk') {
+            const gbk = document.getElementById('edit_u_role_bk');
+            if (gbk) gbk.checked = true;
+        }
+        if (r === 'security') {
+            const sec = document.getElementById('edit_u_role_satpam');
+            if (sec) sec.checked = true;
+        }
+    });
+
+    // Clear and check assigned extracurriculars from Master Data
+    document.querySelectorAll('.edit-u-ekstra-cb').forEach(cb => cb.checked = false);
+    const assignedEkstraIds = Array.isArray(data.extracurricular_ids) ? data.extracurricular_ids : [];
+    assignedEkstraIds.forEach(id => {
+        const cb = document.getElementById('edit_u_ekstra_' + id);
+        if (cb) cb.checked = true;
     });
 
     document.getElementById('editUserModal').classList.remove('hidden');

@@ -215,10 +215,10 @@
     </div>
 
     <!-- Module 4: Dapodik Kemendikbudristek Excel Sync -->
-    <div class="bg-linear-to-r from-emerald-50 via-teal-50 to-blue-50 border border-emerald-200 rounded-3xl p-6 shadow-sm">
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div class="space-y-2 max-w-2xl">
-                <div class="flex items-center gap-2">
+    <div class="bg-linear-to-r from-emerald-50 via-teal-50 to-blue-50 border border-emerald-200 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6">
+            <div class="space-y-2 max-w-2xl min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
                     <span class="px-2.5 py-1 bg-emerald-600 text-white font-black text-[10px] rounded-lg tracking-wider uppercase">
                         DAPODIK KEMENDIKBUDRISTEK
                     </span>
@@ -230,27 +230,27 @@
                 </p>
             </div>
 
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-                <form action="{{ route('sis.sync-dapodik') }}" method="POST">
+            <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 min-w-0 w-full lg:w-auto">
+                <form action="{{ route('sis.sync-dapodik') }}" method="POST" class="w-full sm:w-auto">
                     @csrf
                     <button type="submit" onclick="return confirm('Perbarui identitas seluruh siswa dari berkas Dapodik di folder Downloads komputer?')" class="w-full sm:w-auto px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-2 cursor-pointer">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
                         <span>⚡ Update dari Berkas Downloads</span>
                     </button>
                 </form>
 
-                <div x-data="{ openUpload: false }" class="relative">
+                <div x-data="{ openUpload: false }" class="relative w-full sm:w-auto">
                     <button @click="openUpload = !openUpload" type="button" class="w-full sm:w-auto px-4 py-3 bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-800 font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
                         <span>Unggah File Baru (.xlsx)</span>
                     </button>
 
-                    <div x-show="openUpload" @click.away="openUpload = false" x-cloak class="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-4 z-20">
-                        <h4 class="text-xs font-bold text-slate-800 mb-2">Unggah Berkas Excel Dapodik</h4>
+                    <div x-show="openUpload" @click.away="openUpload = false" x-cloak data-responsive-popover class="responsive-popover popover-form-sheet w-full sm:w-80 sm:absolute sm:right-0 mt-2 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-4 z-40">
+                        <h4 class="text-xs font-bold text-slate-800 dark:text-slate-100 mb-2">Unggah Berkas Excel Dapodik</h4>
                         <form action="{{ route('sis.sync-dapodik') }}" method="POST" enctype="multipart/form-data" class="space-y-3">
                             @csrf
                             <input type="file" name="dapodik_file" accept=".xlsx" required class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100">
-                            <button type="submit" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition">
+                            <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition cursor-pointer">
                                 Mulai Proses Pembaruan
                             </button>
                         </form>

@@ -31,8 +31,9 @@
                     <span>Opsi Cetak BII</span>
                     <svg id="printMenuChevron" class="w-3.5 h-3.5 ml-1.5 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                 </button>
-                <div id="printMenuDropdown" 
-                     class="hidden origin-top-right absolute right-0 mt-2 w-72 max-h-[60vh] overflow-y-auto rounded-xl shadow-xl bg-white border border-slate-200 divide-y divide-slate-100 z-50 transition-all custom-scroll">
+                <div id="printMenuDropdown"
+                     data-responsive-popover
+                     class="hidden origin-top-right absolute right-0 mt-2 w-[min(18rem,calc(100vw-1.5rem))] sm:w-72 max-h-[60vh] overflow-y-auto rounded-xl shadow-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-800 z-50 transition-all custom-scroll">
                     <div class="p-2">
                         <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2 py-1">Pilihan Urutan Cetak</div>
                         <a href="{{ route('sarpras.bibi.print', array_merge(request()->query(), ['sort_by' => 'default'])) }}" target="_blank" onclick="closePrintMenu()" class="flex items-center px-2.5 py-2 text-xs text-slate-700 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition">

@@ -576,6 +576,13 @@ class TeacherMasterService
                 $employeeData
             );
 
+            app(UserRoleSyncService::class)->syncUserRolesFromMasterData(
+                $user->fresh(['teacher']),
+                $roles,
+                $role,
+                true
+            );
+
             $details[] = "Guru {$name} ({$nip}) tersinkron.";
         }
 

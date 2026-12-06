@@ -110,7 +110,7 @@
                 <!-- Pengaturan Hasil Cetak (Standar e-Rapor SMA) -->
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-3">
                     <div class="font-bold text-slate-800 dark:text-white">🖨️ Pengaturan Hasil Cetak &amp; Tata Letak</div>
-                    <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                             <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Ukuran Kertas</label>
                             <select name="print_paper_size" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2.5 py-1.5">
@@ -123,7 +123,7 @@
                             <input type="number" name="print_first_page" min="1" max="20" value="{{ $setting->print_first_page ?? 1 }}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2.5 py-1.5">
                         </div>
                     </div>
-                    <div class="grid grid-cols-4 gap-1.5">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         <div>
                             <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Atas (mm)</label>
                             <input type="number" name="print_margin_top" min="5" max="50" value="{{ $setting->print_margin_top ?? 15 }}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2 py-1 text-center">
@@ -141,7 +141,7 @@
                             <input type="number" name="print_margin_left" min="5" max="50" value="{{ $setting->print_margin_left ?? 15 }}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2 py-1 text-center">
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                             <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Label Kepala Sekolah</label>
                             <input type="text" name="headmaster_label" value="{{ $setting->headmaster_label ?? 'Kepala Sekolah,' }}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2.5 py-1.5">
@@ -151,7 +151,7 @@
                             <input type="text" name="nip_label" value="{{ $setting->nip_label ?? 'NIP.' }}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2.5 py-1.5">
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                             <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Posisi TTD Kepsek</label>
                             <select name="headmaster_signature_position" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2 py-1.5">

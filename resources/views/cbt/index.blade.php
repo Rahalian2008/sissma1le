@@ -240,7 +240,8 @@
                                  x-transition:leave="transition ease-in duration-100"
                                  x-transition:leave-start="opacity-100 translate-y-0 scale-100"
                                  x-transition:leave-end="opacity-0 translate-y-2 scale-95"
-                                 class="absolute right-0 bottom-full mb-2 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-2 z-50 text-xs divide-y divide-slate-100 dark:divide-slate-800">
+                                 data-responsive-popover
+                                 class="absolute right-0 bottom-full mb-2 w-[min(16rem,calc(100vw-2rem))] sm:w-64 max-h-[70dvh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-2 z-50 text-xs divide-y divide-slate-100 dark:divide-slate-800">
                                 
                                 <div class="py-1">
                                     <div class="px-3 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400">Dokumen Kurikulum</div>

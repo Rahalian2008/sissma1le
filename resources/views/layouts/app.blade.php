@@ -77,7 +77,7 @@
     <!-- Main Container -->
     <div class="flex-1 flex overflow-hidden">
         <!-- Sidebar (Desktop lg+) -->
-        <aside id="desktop-sidebar" class="hidden lg:flex lg:flex-col w-60 xl:w-64 2xl:w-72 bg-slate-900 dark:bg-slate-950 text-slate-200 border-r border-slate-800 shrink-0 transition-all duration-300 ease-in-out">
+        <aside id="desktop-sidebar" class="hidden lg:flex lg:flex-col w-56 xl:w-60 2xl:w-68 bg-slate-900 dark:bg-slate-950 text-slate-200 border-r border-slate-800 shrink-0 transition-all duration-300 ease-in-out">
             <!-- Brand Header -->
             <div class="p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 bg-slate-950/40">
                 <div class="flex items-center gap-3 min-w-0 brand-container">
@@ -503,20 +503,12 @@
 
                         <!-- LMS Pembelajaran -->
                         @if($canNav('lms'))
-                        <a href="{{ route('lms.index') }}" data-tooltip="LMS Pembelajaran" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ (request()->routeIs('lms.*') && ! request()->routeIs('lms.journals.*')) ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                        <a href="{{ route('lms.index') }}" data-tooltip="LMS Pembelajaran" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('lms.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
                             <svg class="w-4 h-4 shrink-0 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
                             </svg>
                             <span class="sidebar-label">LMS Pembelajaran</span>
                         </a>
-                        @if(! $isStudentUser)
-                        <a href="{{ route('lms.journals.index') }}" data-tooltip="Jurnal Mengajar LMS" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('lms.journals.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <svg class="w-4 h-4 shrink-0 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                            </svg>
-                            <span class="sidebar-label">Jurnal Mengajar LMS</span>
-                        </a>
-                        @endif
                         @endif
 
                         <!-- Rapor Kurnas -->
@@ -528,6 +520,49 @@
                             <span class="sidebar-label">Rapor Kurnas</span>
                         </a>
                         @endif
+                    </div>
+                </div>
+                @endif
+
+                {{-- Supervisi Eksekutif Lintas 6 Bidang (Tepat di bawah Menu Kurikulum) --}}
+                @if($canNav('pengawas_reports') && ! $isPengawasUser)
+                <div>
+                    <button type="button" onclick="toggleSidebarMenu('supervisi-menu-desktop', 'supervisi-chevron-desktop')" data-tooltip="Supervisi 6 Bidang" class="sidebar-accordion-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ $isSupervisiActive ? 'text-cyan-300 bg-cyan-500/10' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }} cursor-pointer">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <svg class="w-4.5 h-4.5 shrink-0 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                            <span class="sidebar-label font-bold">Supervisi 6 Bidang</span>
+                        </div>
+                        <svg id="supervisi-chevron-desktop" class="sidebar-chevron w-4 h-4 text-slate-400 transition-transform duration-200 {{ $isSupervisiActive ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+                    <div id="supervisi-menu-desktop" class="sidebar-accordion-menu {{ $isSupervisiActive ? '' : 'hidden' }} pl-3 pr-1 py-1 space-y-1 border-l-2 border-cyan-500/30 ml-4 mt-0.5">
+                        <a href="{{ route('pengawas.kesiswaan') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kesiswaan') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>👥</span><span class="sidebar-label truncate">Kesiswaan</span>
+                        </a>
+                        <a href="{{ route('pengawas.kurikulum.ujian') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.ujian') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>📝</span><span class="sidebar-label truncate">Kurikulum: Ujian CBT</span>
+                        </a>
+                        <a href="{{ route('pengawas.kurikulum.lms') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.lms') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>💻</span><span class="sidebar-label truncate">Kurikulum: LMS &amp; Refleksi</span>
+                        </a>
+                        <a href="{{ route('pengawas.kurikulum.rapor') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.rapor') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>📊</span><span class="sidebar-label truncate">Kurikulum: Rapor Kurnas</span>
+                        </a>
+                        <a href="{{ route('pengawas.bk') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.bk') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>🧭</span><span class="sidebar-label truncate">Bimbingan Konseling</span>
+                        </a>
+                        <a href="{{ route('pengawas.perpustakaan') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.perpustakaan') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>📚</span><span class="sidebar-label truncate">Perpustakaan DDC</span>
+                        </a>
+                        <a href="{{ route('pengawas.tadarus') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.tadarus') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>🕌</span><span class="sidebar-label truncate">Tadarus &amp; Tahfidz</span>
+                        </a>
+                        <a href="{{ route('pengawas.tu') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.tu') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>🏛️</span><span class="sidebar-label truncate">Ketatausahaan (TU)</span>
+                        </a>
                     </div>
                 </div>
                 @endif
@@ -605,49 +640,6 @@
                 </a>
                 @endif
 
-                {{-- Supervisi Eksekutif Lintas 6 Bidang (Kepala Sekolah, Admin & Super Admin) --}}
-                @if($canNav('pengawas_reports') && ! $isPengawasUser)
-                <div>
-                    <button type="button" onclick="toggleSidebarMenu('supervisi-menu-desktop', 'supervisi-chevron-desktop')" data-tooltip="Supervisi 6 Bidang" class="sidebar-accordion-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ $isSupervisiActive ? 'text-cyan-300 bg-cyan-500/10' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }} cursor-pointer">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <svg class="w-4.5 h-4.5 shrink-0 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                            </svg>
-                            <span class="sidebar-label font-bold">Supervisi 6 Bidang</span>
-                        </div>
-                        <svg id="supervisi-chevron-desktop" class="sidebar-chevron w-4 h-4 text-slate-400 transition-transform duration-200 {{ $isSupervisiActive ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                        </svg>
-                    </button>
-                    <div id="supervisi-menu-desktop" class="sidebar-accordion-menu {{ $isSupervisiActive ? '' : 'hidden' }} pl-3 pr-1 py-1 space-y-1 border-l-2 border-cyan-500/30 ml-4 mt-0.5">
-                        <a href="{{ route('pengawas.kesiswaan') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kesiswaan') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <span>👥</span><span class="sidebar-label truncate">Kesiswaan</span>
-                        </a>
-                        <a href="{{ route('pengawas.kurikulum.ujian') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.ujian') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <span>📝</span><span class="sidebar-label truncate">Kurikulum: Ujian CBT</span>
-                        </a>
-                        <a href="{{ route('pengawas.kurikulum.lms') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.lms') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <span>💻</span><span class="sidebar-label truncate">Kurikulum: LMS &amp; Refleksi</span>
-                        </a>
-                        <a href="{{ route('pengawas.kurikulum.rapor') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.rapor') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <span>📊</span><span class="sidebar-label truncate">Kurikulum: Rapor Kurnas</span>
-                        </a>
-                        <a href="{{ route('pengawas.bk') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.bk') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <span>🧭</span><span class="sidebar-label truncate">Bimbingan Konseling</span>
-                        </a>
-                        <a href="{{ route('pengawas.perpustakaan') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.perpustakaan') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <span>📚</span><span class="sidebar-label truncate">Perpustakaan DDC</span>
-                        </a>
-                        <a href="{{ route('pengawas.tadarus') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.tadarus') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <span>🕌</span><span class="sidebar-label truncate">Tadarus &amp; Tahfidz</span>
-                        </a>
-                        <a href="{{ route('pengawas.tu') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.tu') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <span>🏛️</span><span class="sidebar-label truncate">Ketatausahaan (TU)</span>
-                        </a>
-                    </div>
-                </div>
-                @endif
-
                 {{-- 8. Layanan Pengaduan & Aspirasi Publik (Khusus Kepsek & Wakasek) --}}
                 @if($navUser?->hasAnyRole(['kepala_sekolah', 'wakasek_kurikulum', 'wakasek_kesiswaan', 'wakasek_humas', 'wakasek_sarpras', 'super_admin']) || in_array($navUser?->role, ['kepala_sekolah', 'super_admin']))
                 @php
@@ -712,20 +704,20 @@
         </aside>
 
         <!-- Content Area (Refined, Smooth & Atmospheric) -->
-        <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <div class="flex-1 flex flex-col min-w-0 max-w-full overflow-x-clip">
             <!-- Topbar (Sleek Glassmorphism & Modern Dashboard Header) -->
-            <header class="h-14 sm:h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between px-3.5 sm:px-6 shrink-0 shadow-xs z-30 transition-colors">
+            <header class="app-header min-h-14 sm:min-h-16 w-full max-w-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-2.5 xs:px-3.5 sm:px-5 py-1.5 shrink-0 shadow-xs z-30 transition-colors">
                 <!-- Left: Mobile Trigger, Brand Logo, Sidebar Toggle & Breadcrumbs -->
-                <div class="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+                <div class="app-header-left flex items-center gap-2 sm:gap-2.5 shrink-0 2xl:min-w-0 2xl:flex-1">
                     <!-- Hamburger button for mobile/tablet -->
-                    <button id="mobile-drawer-trigger" aria-controls="mobile-drawer" aria-expanded="false" onclick="toggleMobileDrawer(true)" aria-label="Buka Menu Navigasi" class="lg:!hidden inline-flex items-center justify-center w-9 h-9 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer active:scale-95 transition">
+                    <button id="mobile-drawer-trigger" aria-controls="mobile-drawer" aria-expanded="false" onclick="toggleMobileDrawer(true)" aria-label="Buka Menu Navigasi" class="lg:!hidden inline-flex items-center justify-center w-9 h-9 shrink-0 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer active:scale-95 transition">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
                         </svg>
                     </button>
 
                     <!-- Desktop Sidebar Toggle Icon Button -->
-                    <button onclick="toggleDesktopSidebar()" type="button" aria-label="Toggle Sidebar" title="Ciutkan / Buka Menu (Ctrl+B)" class="hidden lg:flex items-center justify-center w-8.5 h-8.5 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer active:scale-95">
+                    <button onclick="toggleDesktopSidebar()" type="button" aria-label="Toggle Sidebar" title="Ciutkan / Buka Menu (Ctrl+B)" class="hidden lg:flex shrink-0 items-center justify-center w-8.5 h-8.5 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer active:scale-95">
                         <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"/>
                         </svg>
@@ -748,20 +740,20 @@
                     </div>
 
                     <!-- Desktop Breadcrumb & Realtime Indicator -->
-                    <nav aria-label="Breadcrumb" class="hidden lg:flex items-center gap-2 text-xs min-w-0">
-                        <span class="font-bold text-slate-400 dark:text-slate-500 hidden 2xl:flex items-center gap-1.5 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors shrink-0">
+                    <nav aria-label="Breadcrumb" class="hidden 2xl:flex items-center gap-2 text-xs min-w-0 flex-1">
+                        <span class="font-bold text-slate-400 dark:text-slate-500 hidden 3xl:flex items-center gap-1.5 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors shrink-0">
                             <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
                             <span class="truncate max-w-[130px]">{{ $schoolName }}</span>
                         </span>
-                        <svg class="w-3 h-3 text-slate-300 dark:text-slate-600 hidden 2xl:block shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-extrabold text-slate-800 dark:text-slate-100 bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs whitespace-nowrap min-w-0 max-w-[160px] sm:max-w-[220px] xl:max-w-xs 2xl:max-w-md">
+                        <svg class="w-3 h-3 text-slate-300 dark:text-slate-600 hidden 3xl:block shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-extrabold text-slate-800 dark:text-slate-100 bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs whitespace-nowrap min-w-0 max-w-[180px] 3xl:max-w-md">
                             <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span>
                             <span class="truncate">@yield('title', 'Sistem Informasi Siswa')</span>
                         </span>
                     </nav>
 
-                    <!-- Realtime Live Clock & Date Widget (Desktop 2XL+) -->
-                    <div class="hidden 2xl:flex items-center gap-2 px-3 py-1 bg-slate-100/80 dark:bg-slate-800/80 rounded-full border border-slate-200/80 dark:border-slate-700/80 text-[11px] font-mono text-slate-600 dark:text-slate-300 shadow-2xs tabular-num whitespace-nowrap shrink-0">
+                    <!-- Realtime Live Clock & Date Widget (Widescreen 2XL+) -->
+                    <div class="hidden 3xl:flex items-center gap-2 px-3 py-1 bg-slate-100/80 dark:bg-slate-800/80 rounded-full border border-slate-200/80 dark:border-slate-700/80 text-[11px] font-mono text-slate-600 dark:text-slate-300 shadow-2xs tabular-num whitespace-nowrap shrink-0">
                         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
                         <span id="live-header-clock" class="font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">--:--:-- WIB</span>
                         <span class="text-slate-300 dark:text-slate-600 shrink-0">•</span>
@@ -769,52 +761,63 @@
                     </div>
                 </div>
 
-                <!-- Right Actions: System Status, Kiosk, Theme Toggle, Quick Role, Notifications, Profile -->
-                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <!-- Right Actions: System Status, Auto Scale, Theme Toggle, Quick Role, Notifications, Profile -->
+                <div class="app-header-actions flex flex-wrap items-center justify-end gap-1 sm:gap-1.5 min-w-0 max-w-full flex-1 2xl:flex-initial">
                     <!-- Live Online Status Pill -->
-                    <div class="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-full text-[11px] font-bold text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0">
+                    <div class="hidden 3xl:inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-full text-[11px] font-bold text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0">
                         <span class="w-2 h-2 rounded-full bg-emerald-500 pulse-emerald shrink-0"></span>
                         <span>Online</span>
                     </div>
 
                     {{-- Website Resmi Sekolah Link --}}
                     <a href="{{ route('website.home') }}" target="_blank" aria-label="Buka Website Resmi Sekolah" title="Buka Website Resmi SMAN 1 Lengkong"
-                        class="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700/80 transition text-xs font-bold active:scale-95 shrink-0">
-                        <span class="text-sm">🌐</span>
-                        <span class="hidden md:inline">Website Sekolah</span>
+                        class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700/80 transition text-xs font-bold active:scale-95 shrink-0">
+                        <span class="text-sm shrink-0">🌐</span>
+                        <span class="app-header-link-label hidden md:inline 2xl:hidden">Website</span>
+                        <span class="app-header-link-label hidden 2xl:inline">Website Sekolah</span>
                     </a>
 
                     {{-- Al-Qur'an Digital Link (Mushaf 30 Juz & Terjemahan) --}}
                     <a href="{{ route('quran.index') }}" aria-label="Al-Qur'an Digital 30 Juz" title="Mushaf Al-Qur'an Digital 30 Juz & Terjemahan"
-                        class="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 text-emerald-700 dark:text-emerald-300 hover:text-emerald-600 dark:hover:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 rounded-xl border border-emerald-300/80 dark:border-emerald-800 transition text-xs font-bold active:scale-95 shrink-0">
-                        <span class="text-sm">📖</span>
-                        <span class="hidden md:inline">Al-Qur'an Digital</span>
+                        class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 text-emerald-700 dark:text-emerald-300 hover:text-emerald-600 dark:hover:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 rounded-xl border border-emerald-300/80 dark:border-emerald-800 transition text-xs font-bold active:scale-95 shrink-0">
+                        <span class="text-sm shrink-0">📖</span>
+                        <span class="app-header-link-label hidden md:inline 2xl:hidden">Al-Qur'an</span>
+                        <span class="app-header-link-label hidden 2xl:inline">Al-Qur'an Digital</span>
                     </a>
 
                     {{-- Menu Khusus Tadarus Terverifikasi & Ranking (Siswa, Guru, Kepsek & TU) --}}
                     <a href="{{ route('quran.tadarus.index') }}" aria-label="Tadarus Al-Qur'an Terverifikasi" title="Menu Khusus Tadarus Al-Qur'an"
-                        class="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 {{ request()->routeIs('quran.tadarus.index') ? 'bg-teal-600 text-white border-teal-500 shadow-xs' : 'text-teal-700 dark:text-teal-300 bg-teal-50/70 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/60 border-teal-300/80 dark:border-teal-800' }} rounded-xl border transition text-xs font-bold active:scale-95 shrink-0">
-                        <span class="text-sm">🕌</span>
-                        <span class="hidden sm:inline">Tadarus</span>
+                        class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 {{ request()->routeIs('quran.tadarus.index') ? 'bg-teal-600 text-white border-teal-500 shadow-xs' : 'text-teal-700 dark:text-teal-300 bg-teal-50/70 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/60 border-teal-300/80 dark:border-teal-800' }} rounded-xl border transition text-xs font-bold active:scale-95 shrink-0">
+                        <span class="text-sm shrink-0">🕌</span>
+                        <span class="app-header-link-label hidden sm:inline">Tadarus</span>
                     </a>
 
                     <a href="{{ route('quran.tadarus.ranking') }}" aria-label="Ranking & Piagam Tadarus" title="Ranking Mingguan & Bulanan Ayat Terbanyak"
-                        class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 {{ request()->routeIs('quran.tadarus.ranking*') ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-xs' : 'text-amber-700 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 border-amber-300/80 dark:border-amber-800' }} rounded-xl border transition text-xs font-bold active:scale-95 shrink-0">
-                        <span class="text-sm">🏆</span>
-                        <span>Ranking</span>
+                        class="hidden xl:inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 {{ request()->routeIs('quran.tadarus.ranking*') ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-xs' : 'text-amber-700 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 border-amber-300/80 dark:border-amber-800' }} rounded-xl border transition text-xs font-bold active:scale-95 shrink-0">
+                        <span class="text-sm shrink-0">🏆</span>
+                        <span class="app-header-link-label">Ranking</span>
                     </a>
 
                     @if(Auth::user()?->canViewTadarusLeadershipReport())
                     <a href="{{ route('quran.tadarus.report') }}" aria-label="Laporan Tadarus Pimpinan" title="Laporan Monitoring & Audit Tadarus Pimpinan"
-                        class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 {{ request()->routeIs('quran.tadarus.report*') ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs' : 'text-amber-800 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 border-amber-300/80 dark:border-amber-800' }} rounded-xl border transition text-xs font-bold active:scale-95 shrink-0">
-                        <span class="text-sm">📋</span>
-                        <span>Lap. Tadarus</span>
+                        class="hidden xl:inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 {{ request()->routeIs('quran.tadarus.report*') ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs' : 'text-amber-800 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 border-amber-300/80 dark:border-amber-800' }} rounded-xl border transition text-xs font-bold active:scale-95 shrink-0">
+                        <span class="text-sm shrink-0">📋</span>
+                        <span class="app-header-link-label">Lap. Tadarus</span>
                     </a>
                     @endif
 
+                    <!-- Auto Device Display Scaler Button (Adopt Kios TV Auto Mode) -->
+                    <button onclick="cycleAppDisplayZoom()" type="button" id="btnAppDisplayZoom"
+                        aria-label="Skala Tampilan Otomatis"
+                        title="Skala Tampilan Otomatis Menyesuaikan Perangkat (Klik: Auto / 85% / 95% / 100% / 110% / 125%)"
+                        class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800/80 hover:border-indigo-400 text-slate-700 dark:text-slate-200 transition text-[11px] font-bold cursor-pointer active:scale-95 shrink-0">
+                        <span class="text-xs leading-none">📐</span>
+                        <span id="appZoomLabel" class="font-mono text-[10px] sm:text-[10.5px] font-extrabold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">Auto</span>
+                    </button>
+
                     <!-- Fullscreen Toggle Button for Classroom/Kiosk/Laptop Displays -->
                     <button onclick="toggleAppFullscreen()" type="button" aria-label="Layar Penuh" title="Layar Penuh / Maksimalkan Luas Tampilan"
-                        class="hidden md:inline-flex text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer active:scale-95 shrink-0 w-8.5 h-8.5 items-center justify-center">
+                        class="hidden md:inline-flex text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer active:scale-95 shrink-0 w-8 h-8 items-center justify-center">
                         <svg id="fullscreen-icon-expand" class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0-4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
                         </svg>
@@ -825,7 +828,7 @@
 
                     <!-- Dark Mode Toggle Button -->
                     <button onclick="toggleTheme()" type="button" aria-label="Ganti Tema Gelap / Terang" title="Ganti Tema (Dark / Light)"
-                        class="touch-target text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer active:scale-95 shrink-0">
+                        class="touch-target w-8 h-8 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer active:scale-95 shrink-0">
                         <!-- Sun Icon (shown in dark mode) -->
                         <svg id="theme-icon-sun" class="w-4.5 h-4.5 hidden text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
@@ -844,11 +847,11 @@
                     @endphp
                     @if($topUser && ($topUser->role === 'super_admin' || session('switched_from_super_admin')))
                         @php $topQuickCurrent = session('active_role') ?: ($topUser->role ?? ''); @endphp
-                        <div class="hidden sm:flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs whitespace-nowrap shrink-0">
+                        <div class="hidden sm:flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs min-w-0 max-w-[10rem] lg:max-w-[12rem] 2xl:max-w-[14.5rem] shrink">
                             <span class="text-slate-500 dark:text-slate-400 font-medium text-[10px] shrink-0">Super:</span>
-                            <form action="{{ route('quick.switch') }}" method="POST" class="inline">
+                            <form action="{{ route('quick.switch') }}" method="POST" class="inline-flex min-w-0 flex-1">
                                 @csrf
-                                <select name="role" onchange="this.form.submit()" title="Ganti Role (Khusus Super Admin)" class="bg-transparent font-bold text-indigo-600 dark:text-indigo-400 outline-none cursor-pointer text-xs">
+                                <select name="role" onchange="this.form.submit()" title="Ganti Role (Khusus Super Admin)" class="bg-transparent font-bold text-indigo-600 dark:text-indigo-400 outline-none cursor-pointer text-xs w-full min-w-0 truncate">
                                     <option value="super_admin" {{ $topQuickCurrent === 'super_admin' ? 'selected' : '' }}>Super Admin</option>
                                     <option value="admin" {{ $topQuickCurrent === 'admin' ? 'selected' : '' }}>Admin</option>
                                     <option value="kepala_sekolah" {{ $topQuickCurrent === 'kepala_sekolah' ? 'selected' : '' }}>Kepala Sekolah</option>
@@ -884,14 +887,14 @@
                             </form>
                         </div>
                     @elseif($topUser && count($topRoles) > 1)
-                        <div class="hidden sm:flex items-center gap-1.5 bg-indigo-50/90 dark:bg-indigo-950/60 px-2.5 py-1 rounded-xl border border-indigo-200 dark:border-indigo-800/80 text-xs whitespace-nowrap shrink-0 shadow-2xs">
-                            <span class="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
+                        <div class="hidden sm:flex items-center gap-1 bg-indigo-50/90 dark:bg-indigo-950/60 px-2 py-1 rounded-xl border border-indigo-200 dark:border-indigo-800/80 text-xs min-w-0 max-w-[11rem] lg:max-w-[13.5rem] 2xl:max-w-[16rem] shrink shadow-2xs">
+                            <span class="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 shrink-0">
                                 <svg class="w-3.5 h-3.5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
-                                Mode:
+                                <span class="hidden lg:inline">Mode:</span>
                             </span>
-                            <form action="{{ route('user.switch_active_role') }}" method="POST" class="inline">
+                            <form action="{{ route('user.switch_active_role') }}" method="POST" class="inline-flex min-w-0 flex-1">
                                 @csrf
-                                <select name="role" onchange="this.form.submit()" title="Beralih Mode Peran Tambahan" class="bg-transparent font-extrabold text-indigo-700 dark:text-indigo-300 outline-none cursor-pointer text-xs pr-1">
+                                <select name="role" onchange="this.form.submit()" title="Beralih Mode Peran Tambahan" class="bg-transparent font-extrabold text-indigo-700 dark:text-indigo-300 outline-none cursor-pointer text-xs w-full min-w-0 truncate pr-1">
                                     <option value="all_roles" {{ ($activeRoleCurrent === 'all_roles') ? 'selected' : '' }} class="text-indigo-700 dark:text-indigo-300 dark:bg-slate-900 font-extrabold">
                                         ⚡ Semua Peran (Akses Lengkap)
                                     </option>
@@ -905,83 +908,86 @@
                         </div>
                     @endif
 
-                    <!-- Notification Bell with Interactive Dropdown -->
-                    @auth
-                    <div class="relative" id="notification-bell-container">
-                        <button type="button" onclick="toggleNotificationDropdown(event)" aria-label="Notifikasi" class="touch-target relative text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer p-2 flex items-center justify-center active:scale-95">
-                            <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                            </svg>
-                            @php $unreadCount = Auth::user()->unreadNotificationsCount(); @endphp
-                            @if($unreadCount > 0)
-                                <span class="absolute top-1.5 right-1.5 w-3.5 h-3.5 bg-rose-500 text-white rounded-full text-[9px] font-extrabold flex items-center justify-center shadow-xs">
-                                    {{ $unreadCount > 9 ? '9+' : $unreadCount }}
-                                </span>
-                            @endif
-                        </button>
+                    <!-- Notification Bell & Profile Cluster (Never Detached or Clipped) -->
+                    <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                        <!-- Notification Bell with Interactive Dropdown -->
+                        @auth
+                        <div class="relative shrink-0" id="notification-bell-container">
+                            <button type="button" onclick="toggleNotificationDropdown(event)" aria-label="Notifikasi" class="touch-target relative text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer p-1.5 sm:p-2 flex items-center justify-center active:scale-95">
+                                <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                                </svg>
+                                @php $unreadCount = Auth::user()->unreadNotificationsCount(); @endphp
+                                @if($unreadCount > 0)
+                                    <span class="absolute top-1 right-1 w-3.5 h-3.5 bg-rose-500 text-white rounded-full text-[9px] font-extrabold flex items-center justify-center shadow-xs">
+                                        {{ $unreadCount > 9 ? '9+' : $unreadCount }}
+                                    </span>
+                                @endif
+                            </button>
 
-                        <!-- Notification Dropdown Popover -->
-                        <div id="notification-dropdown" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 py-3 z-50 text-left">
-                            <div class="px-4 pb-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                                <div class="font-bold text-xs text-slate-900 dark:text-white flex items-center gap-1.5">
-                                    <span>Notifikasi Sistem</span>
+                            <!-- Notification Dropdown Popover -->
+                            <div id="notification-dropdown" data-responsive-popover class="hidden absolute right-0 mt-2 w-[min(22rem,calc(100vw-1rem))] sm:w-96 max-h-[min(78dvh,32rem)] flex flex-col overflow-hidden bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 py-3 z-50 text-left">
+                                <div class="px-4 pb-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                                    <div class="font-bold text-xs text-slate-900 dark:text-white flex items-center gap-1.5">
+                                        <span>Notifikasi Sistem</span>
+                                        @if($unreadCount > 0)
+                                            <span class="px-1.5 py-0.5 rounded-full bg-rose-500/10 text-rose-500 text-[10px] font-extrabold">{{ $unreadCount }} Baru</span>
+                                        @endif
+                                    </div>
                                     @if($unreadCount > 0)
-                                        <span class="px-1.5 py-0.5 rounded-full bg-rose-500/10 text-rose-500 text-[10px] font-extrabold">{{ $unreadCount }} Baru</span>
+                                        <form action="{{ route('notifications.read_all') }}" method="POST">
+                                            @csrf
+                                            <button type="submit" class="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline font-semibold cursor-pointer">Tandai Semua Dibaca</button>
+                                        </form>
                                     @endif
                                 </div>
-                                @if($unreadCount > 0)
-                                    <form action="{{ route('notifications.read_all') }}" method="POST">
-                                        @csrf
-                                        <button type="submit" class="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline font-semibold cursor-pointer">Tandai Semua Dibaca</button>
-                                    </form>
-                                @endif
-                            </div>
-                            <div class="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60">
-                                @php
-                                    $recentNotifs = Auth::user()->systemNotifications()->orderByDesc('created_at')->limit(5)->get();
-                                @endphp
-                                @forelse($recentNotifs as $rn)
-                                    <a href="{{ $rn->link_url ?: route('notifications.index') }}" class="block px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition {{ !$rn->is_read ? 'bg-indigo-50/40 dark:bg-indigo-950/20' : '' }}">
-                                        <div class="flex items-start gap-2.5">
-                                            <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 {{ !$rn->is_read ? 'bg-indigo-600 animate-pulse' : 'bg-slate-300 dark:bg-slate-700' }}"></span>
-                                            <div class="min-w-0 flex-1">
-                                                <div class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">{{ $rn->title }}</div>
-                                                <div class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5 leading-snug">{{ $rn->message }}</div>
-                                                <div class="text-[9.5px] text-slate-400 mt-1">{{ $rn->created_at->diffForHumans() }}</div>
+                                <div class="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60">
+                                    @php
+                                        $recentNotifs = Auth::user()->systemNotifications()->orderByDesc('created_at')->limit(5)->get();
+                                    @endphp
+                                    @forelse($recentNotifs as $rn)
+                                        <a href="{{ $rn->link_url ?: route('notifications.index') }}" class="block px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition {{ !$rn->is_read ? 'bg-indigo-50/40 dark:bg-indigo-950/20' : '' }}">
+                                            <div class="flex items-start gap-2.5">
+                                                <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 {{ !$rn->is_read ? 'bg-indigo-600 animate-pulse' : 'bg-slate-300 dark:bg-slate-700' }}"></span>
+                                                <div class="min-w-0 flex-1">
+                                                    <div class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">{{ $rn->title }}</div>
+                                                    <div class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5 leading-snug">{{ $rn->message }}</div>
+                                                    <div class="text-[9.5px] text-slate-400 mt-1">{{ $rn->created_at->diffForHumans() }}</div>
+                                                </div>
                                             </div>
+                                        </a>
+                                    @empty
+                                        <div class="py-8 text-center text-xs text-slate-400">
+                                            <svg class="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                                            Tidak ada notifikasi saat ini
                                         </div>
+                                    @endforelse
+                                </div>
+                                <div class="pt-2 px-4 border-t border-slate-100 dark:border-slate-800 text-center">
+                                    <a href="{{ route('notifications.index') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 block py-1">
+                                        Buka Halaman Notifikasi Lengkap &rarr;
                                     </a>
-                                @empty
-                                    <div class="py-8 text-center text-xs text-slate-400">
-                                        <svg class="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-                                        Tidak ada notifikasi saat ini
-                                    </div>
-                                @endforelse
-                            </div>
-                            <div class="pt-2 px-4 border-t border-slate-100 dark:border-slate-800 text-center">
-                                <a href="{{ route('notifications.index') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 block py-1">
-                                    Buka Halaman Notifikasi Lengkap &rarr;
-                                </a>
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- Profile Pill & Role Badge -->
-                    <a href="{{ route('profile') }}" class="flex items-center gap-2 pl-2 sm:pl-3 border-l border-slate-200/80 dark:border-slate-800/80 group">
-                        <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-800 text-white font-extrabold text-xs flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
-                            {{ strtoupper(substr(Auth::user()->name ?? 'U', 0, 1)) }}
-                        </div>
-                        <div class="hidden md:flex flex-col text-left">
-                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate max-w-[120px] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors leading-tight">{{ Auth::user()->name }}</span>
-                            <span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider leading-tight truncate max-w-[140px]" title="{{ Auth::user()->getRoleTitleFor(Auth::user()->active_role) }}">{{ Auth::user()->getRoleTitleFor(Auth::user()->active_role) }}</span>
-                        </div>
-                    </a>
-                    @else
-                    <a href="{{ route('login') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-xs transition active:scale-95">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/></svg>
-                        <span>Masuk</span>
-                    </a>
-                    @endauth
+                        <!-- Profile Pill & Role Badge -->
+                        <a href="{{ route('profile') }}" class="flex items-center gap-1.5 sm:gap-2 pl-1.5 sm:pl-2.5 border-l border-slate-200/80 dark:border-slate-800/80 group shrink-0">
+                            <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-800 text-white font-extrabold text-xs flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform shrink-0">
+                                {{ strtoupper(substr(Auth::user()->name ?? 'U', 0, 1)) }}
+                            </div>
+                            <div class="hidden md:flex flex-col text-left min-w-0">
+                                <span class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate max-w-[96px] xl:max-w-[120px] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors leading-tight">{{ Auth::user()->name }}</span>
+                                <span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider leading-tight truncate max-w-[104px] xl:max-w-[130px]" title="{{ Auth::user()->getRoleTitleFor(Auth::user()->active_role) }}">{{ Auth::user()->getRoleTitleFor(Auth::user()->active_role) }}</span>
+                            </div>
+                        </a>
+                        @else
+                        <a href="{{ route('login') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-xs transition active:scale-95 shrink-0">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/></svg>
+                            <span>Masuk</span>
+                        </a>
+                        @endauth
+                    </div>
                 </div>
             </header>
 
@@ -1065,12 +1071,12 @@
                                     </a>
                                     @foreach($userAllRoles as $rSlug)
                                         <a href="{{ route('user.switch_role_get', $rSlug) }}"
-                                           class="px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 shrink-0 {{ $userActiveRole === $rSlug ? 'bg-indigo-600 text-white font-bold shadow-xs shadow-indigo-600/30' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700' }}"
+                                           class="px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 max-w-full min-w-0 {{ $userActiveRole === $rSlug ? 'bg-indigo-600 text-white font-bold shadow-xs shadow-indigo-600/30' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700' }}"
                                            title="Beralih ke {{ Auth::user()->getRoleTitleFor($rSlug) }}">
                                             @if($userActiveRole === $rSlug)
-                                                <span class="w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-indigo-400"></span>
+                                                <span class="w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-indigo-400 shrink-0"></span>
                                             @endif
-                                            <span>{{ Auth::user()->getRoleTitleFor($rSlug) }}</span>
+                                            <span class="truncate">{{ Auth::user()->getRoleTitleFor($rSlug) }}</span>
                                         </a>
                                     @endforeach
                                 </div>
@@ -1095,7 +1101,7 @@
     <div id="mobile-drawer-backdrop" onclick="toggleMobileDrawer(false)" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-40 hidden transition-opacity duration-300 ease-in-out lg:hidden"></div>
 
     <!-- Mobile Navigation Drawer -->
-    <aside id="mobile-drawer" class="fixed inset-y-0 left-0 z-50 w-72 sm:w-80 max-w-[85vw] bg-slate-900 dark:bg-slate-950 text-slate-200 flex flex-col h-full shadow-2xl -translate-x-full transition-transform duration-300 ease-in-out lg:hidden">
+    <aside id="mobile-drawer" class="fixed inset-y-0 left-0 z-50 w-[min(19rem,88vw)] sm:w-80 bg-slate-900 dark:bg-slate-950 text-slate-200 flex flex-col h-full shadow-2xl -translate-x-full transition-transform duration-300 ease-in-out lg:hidden">
         <!-- Header -->
         <div class="p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 bg-slate-950/40">
             <div class="flex items-center gap-2.5 min-w-0">
@@ -1447,20 +1453,12 @@
 
                         @if($canNav('lms'))
                         <!-- LMS Pembelajaran -->
-                        <a href="{{ route('lms.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ (request()->routeIs('lms.*') && ! request()->routeIs('lms.journals.*')) ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                        <a href="{{ route('lms.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('lms.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
                             <svg class="w-4 h-4 shrink-0 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
                             </svg>
                             <span>LMS Pembelajaran</span>
                         </a>
-                        @if(! $isStudentUser)
-                        <a href="{{ route('lms.journals.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('lms.journals.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <svg class="w-4 h-4 shrink-0 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                            </svg>
-                            <span>Jurnal Mengajar LMS</span>
-                        </a>
-                        @endif
                         @endif
 
                         @if($canNav('rapor_kurnas'))
@@ -1472,6 +1470,49 @@
                             <span>{{ ($navUser && $navUser->isStudent()) ? 'Rapor Siswa (Kurnas)' : 'Rapor Kurnas' }}</span>
                         </a>
                         @endif
+                    </div>
+                </div>
+                @endif
+
+                {{-- Supervisi Eksekutif Lintas 6 Bidang Mobile (Tepat di bawah Menu Kurikulum) --}}
+                @if($canNav('pengawas_reports') && ! $isPengawasUser)
+                <div>
+                    <button type="button" onclick="toggleSidebarMenu('supervisi-menu-mobile', 'supervisi-chevron-mobile')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ $isSupervisiActive ? 'text-cyan-300 bg-cyan-500/10' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }} cursor-pointer">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <svg class="w-4.5 h-4.5 shrink-0 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                            <span class="font-bold">Supervisi 6 Bidang</span>
+                        </div>
+                        <svg id="supervisi-chevron-mobile" class="w-4 h-4 text-slate-400 transition-transform duration-200 {{ $isSupervisiActive ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+                    <div id="supervisi-menu-mobile" class="{{ $isSupervisiActive ? '' : 'hidden' }} pl-3 pr-1 py-1 space-y-1 border-l-2 border-cyan-500/30 ml-4 mt-0.5">
+                        <a href="{{ route('pengawas.kesiswaan') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kesiswaan') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>👥</span><span>Kesiswaan</span>
+                        </a>
+                        <a href="{{ route('pengawas.kurikulum.ujian') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.ujian') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>📝</span><span>Kurikulum: Ujian CBT</span>
+                        </a>
+                        <a href="{{ route('pengawas.kurikulum.lms') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.lms') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>💻</span><span>Kurikulum: LMS &amp; Refleksi</span>
+                        </a>
+                        <a href="{{ route('pengawas.kurikulum.rapor') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.rapor') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>📊</span><span>Kurikulum: Rapor Kurnas</span>
+                        </a>
+                        <a href="{{ route('pengawas.bk') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.bk') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>🧭</span><span>Bimbingan Konseling</span>
+                        </a>
+                        <a href="{{ route('pengawas.perpustakaan') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.perpustakaan') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>📚</span><span>Perpustakaan DDC</span>
+                        </a>
+                        <a href="{{ route('pengawas.tadarus') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.tadarus') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>🕌</span><span>Tadarus &amp; Tahfidz</span>
+                        </a>
+                        <a href="{{ route('pengawas.tu') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.tu') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                            <span>🏛️</span><span>Ketatausahaan (TU)</span>
+                        </a>
                     </div>
                 </div>
                 @endif
@@ -1547,49 +1588,6 @@
                         <span class="font-bold">Bel Sekolah</span>
                     </div>
                 </a>
-                @endif
-
-                {{-- Supervisi Eksekutif Lintas 6 Bidang Mobile (Kepala Sekolah, Admin & Super Admin) --}}
-                @if($canNav('pengawas_reports') && ! $isPengawasUser)
-                <div>
-                    <button type="button" onclick="toggleSidebarMenu('supervisi-menu-mobile', 'supervisi-chevron-mobile')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13.5px] font-semibold leading-snug transition {{ $isSupervisiActive ? 'text-cyan-300 bg-cyan-500/10' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }} cursor-pointer">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <svg class="w-4.5 h-4.5 shrink-0 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                            </svg>
-                            <span class="font-bold">Supervisi 6 Bidang</span>
-                        </div>
-                        <svg id="supervisi-chevron-mobile" class="w-4 h-4 text-slate-400 transition-transform duration-200 {{ $isSupervisiActive ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                        </svg>
-                    </button>
-                    <div id="supervisi-menu-mobile" class="{{ $isSupervisiActive ? '' : 'hidden' }} pl-3 pr-1 py-1 space-y-1 border-l-2 border-cyan-500/30 ml-4 mt-0.5">
-                        <a href="{{ route('pengawas.kesiswaan') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kesiswaan') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <span>👥</span><span>Kesiswaan</span>
-                        </a>
-                        <a href="{{ route('pengawas.kurikulum.ujian') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.ujian') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <span>📝</span><span>Kurikulum: Ujian CBT</span>
-                        </a>
-                        <a href="{{ route('pengawas.kurikulum.lms') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.lms') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <span>💻</span><span>Kurikulum: LMS &amp; Refleksi</span>
-                        </a>
-                        <a href="{{ route('pengawas.kurikulum.rapor') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.kurikulum.rapor') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <span>📊</span><span>Kurikulum: Rapor Kurnas</span>
-                        </a>
-                        <a href="{{ route('pengawas.bk') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.bk') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <span>🧭</span><span>Bimbingan Konseling</span>
-                        </a>
-                        <a href="{{ route('pengawas.perpustakaan') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.perpustakaan') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <span>📚</span><span>Perpustakaan DDC</span>
-                        </a>
-                        <a href="{{ route('pengawas.tadarus') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.tadarus') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <span>🕌</span><span>Tadarus &amp; Tahfidz</span>
-                        </a>
-                        <a href="{{ route('pengawas.tu') }}" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition {{ request()->routeIs('pengawas.tu') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <span>🏛️</span><span>Ketatausahaan (TU)</span>
-                        </a>
-                    </div>
-                </div>
                 @endif
 
                 {{-- 8. Layanan Pengaduan & Aspirasi Publik Mobile (Khusus Kepsek & Wakasek) --}}
@@ -1898,6 +1896,15 @@
             const chevron = document.getElementById(chevronId);
             if (!menu) return;
 
+            const sidebar = document.getElementById('desktop-sidebar');
+            // Auto-expand compact desktop sidebar when clicking a submenu group so labels and nested links are never clipped
+            if (sidebar && sidebar.classList.contains('is-compact') && menu.closest('#desktop-sidebar')) {
+                toggleDesktopSidebar(false);
+                menu.classList.remove('hidden');
+                if (chevron) chevron.classList.add('rotate-180');
+                return;
+            }
+
             const isHidden = menu.classList.contains('hidden');
             if (isHidden) {
                 menu.classList.remove('hidden');
@@ -1929,6 +1936,10 @@
                 sidebar.classList.remove('is-compact');
                 try { if (typeof localStorage !== 'undefined') localStorage.setItem('sidebar-collapsed', 'false'); } catch (e) {}
                 if (toggleIcon) toggleIcon.style.transform = 'rotate(0deg)';
+            }
+
+            if (typeof adjustHeaderLayout === 'function') {
+                setTimeout(adjustHeaderLayout, 320);
             }
         }
 
@@ -2039,8 +2050,61 @@
             const dd = document.getElementById('notification-dropdown');
             if (dd) {
                 dd.classList.toggle('hidden');
+                if (!dd.classList.contains('hidden') && window.clampPopoverToViewport) {
+                    requestAnimationFrame(() => window.clampPopoverToViewport(dd));
+                }
             }
         }
+
+        // Global Viewport Edge-Clamping Engine for Clicked Submenus, Dropdowns & Inline Form Popovers
+        window.clampPopoverToViewport = function(el) {
+            if (!el || el.classList.contains('hidden')) return;
+            const cs = window.getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden') return;
+            if (cs.position !== 'absolute' && cs.position !== 'fixed') return;
+
+            el.style.transform = '';
+            const pad = 8;
+            const vw = window.innerWidth || document.documentElement.clientWidth;
+            const vh = window.innerHeight || document.documentElement.clientHeight;
+            el.style.maxWidth = Math.max(220, vw - pad * 2) + 'px';
+
+            const rect = el.getBoundingClientRect();
+            if (!rect.width && !rect.height) return;
+
+            let shiftX = 0;
+            if (rect.left < pad) {
+                shiftX = pad - rect.left;
+            } else if (rect.right > vw - pad) {
+                shiftX = (vw - pad) - rect.right;
+            }
+            if (Math.abs(shiftX) > 1) {
+                el.style.transform = `translateX(${Math.round(shiftX)}px)`;
+            }
+
+            if (rect.bottom > vh - pad && rect.top > vh * 0.45) {
+                const availBelow = Math.max(160, vh - rect.top - pad);
+                el.style.maxHeight = availBelow + 'px';
+                el.style.overflowY = 'auto';
+            } else if (rect.top < pad) {
+                const availAbove = Math.max(160, vh - pad * 2);
+                el.style.maxHeight = availAbove + 'px';
+                el.style.overflowY = 'auto';
+            }
+        };
+
+        window.clampAllVisiblePopovers = function() {
+            const candidates = document.querySelectorAll('[data-responsive-popover], .responsive-popover, .dropdown-menu, #notification-dropdown, [id$="-dropdown"], [id$="-dropdown-menu"], #attach-menu');
+            candidates.forEach((el) => window.clampPopoverToViewport(el));
+        };
+
+        document.addEventListener('click', function() {
+            requestAnimationFrame(window.clampAllVisiblePopovers);
+        }, true);
+        window.addEventListener('resize', window.clampAllVisiblePopovers, { passive: true });
+        window.addEventListener('orientationchange', function() {
+            setTimeout(window.clampAllVisiblePopovers, 120);
+        }, { passive: true });
 
         document.addEventListener('click', function(e) {
             const bellContainer = document.getElementById('notification-bell-container');
@@ -2098,23 +2162,105 @@
             }
         }
 
+        // =========================================================================
+        // ADAPTIVE DEVICE AUTO-SCALING & HEADER ANTI-CLIPPING ENGINE
+        // Mengadopsi fitur skala otomatis Kios TV ('Auto') agar antarmuka proporsional di semua perangkat:
+        // Mobile, Tablet/iPad, Laptop, Desktop, Smart TV/Android TV, Kiosk & Proyektor (Landscape/Portrait).
+        // =========================================================================
+        let appDisplayZoomMode = 'auto';
+        try {
+            if (typeof localStorage !== 'undefined') {
+                appDisplayZoomMode = localStorage.getItem('app_display_zoom_mode') || 'auto';
+            }
+        } catch (e) {}
+
+        function adjustHeaderLayout() {
+            const header = document.querySelector('header.app-header');
+            if (!header) return;
+            header.removeAttribute('data-header-compact');
+            const actions = header.querySelector('.app-header-actions');
+            const left = header.querySelector('.app-header-left');
+            if (actions && left && (header.scrollWidth > header.clientWidth + 2 || (left.getBoundingClientRect().right > actions.getBoundingClientRect().left + 2 && Math.abs(left.getBoundingClientRect().top - actions.getBoundingClientRect().top) < 8))) {
+                header.setAttribute('data-header-compact', 'true');
+            }
+        }
+
+        function applyAppAutoScaling() {
+            const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+            const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+            const isFs = !!document.fullscreenElement;
+            let scale = 1.0;
+
+            if (appDisplayZoomMode === 'auto') {
+                if (vw < 380) {
+                    scale = 0.875;
+                } else if (vw < 640) {
+                    scale = 0.935;
+                } else if (vw < 1024) {
+                    scale = (vh <= 540 && vw > vh) ? 0.85 : (vw < 820 ? 0.92 : 0.96);
+                } else if (vw < 1440) {
+                    scale = Math.max(0.86, Math.min(0.98, vw / 1460));
+                } else if (vw < 1740 && !isFs) {
+                    scale = 1.0;
+                } else {
+                    const scaleW = vw / 1660;
+                    const scaleH = vh / 920;
+                    scale = Math.max(1.04, Math.min(Math.min(scaleW, scaleH) * (isFs ? 1.06 : 1.0), 1.38));
+                }
+            } else {
+                const parsed = parseFloat(appDisplayZoomMode);
+                scale = Number.isFinite(parsed) && parsed >= 60 ? parsed / 100 : 1.0;
+            }
+
+            scale = Math.max(0.82, Math.min(Math.round(scale * 100) / 100, 1.4));
+            document.documentElement.style.fontSize = (16 * scale).toFixed(2) + 'px';
+
+            const label = document.getElementById('appZoomLabel');
+            if (label) {
+                const pct = Math.round(scale * 100);
+                label.textContent = appDisplayZoomMode === 'auto' ? `Auto (${pct}%)` : `${pct}%`;
+            }
+
+            requestAnimationFrame(adjustHeaderLayout);
+        }
+
+        function cycleAppDisplayZoom() {
+            const modes = ['auto', '85', '95', '100', '110', '125'];
+            const idx = modes.indexOf(appDisplayZoomMode);
+            appDisplayZoomMode = modes[(idx + 1) % modes.length];
+            try {
+                if (typeof localStorage !== 'undefined') {
+                    localStorage.setItem('app_display_zoom_mode', appDisplayZoomMode);
+                }
+            } catch (e) {}
+            applyAppAutoScaling();
+        }
+
+        window.addEventListener('resize', applyAppAutoScaling, { passive: true });
+        window.addEventListener('orientationchange', function() {
+            setTimeout(applyAppAutoScaling, 140);
+        }, { passive: true });
+
         document.addEventListener('fullscreenchange', function() {
             const expandIcon = document.getElementById('fullscreen-icon-expand');
             const compressIcon = document.getElementById('fullscreen-icon-compress');
-            if (!expandIcon || !compressIcon) return;
-            if (document.fullscreenElement) {
-                expandIcon.classList.add('hidden');
-                compressIcon.classList.remove('hidden');
-            } else {
-                expandIcon.classList.remove('hidden');
-                compressIcon.classList.add('hidden');
+            if (expandIcon && compressIcon) {
+                if (document.fullscreenElement) {
+                    expandIcon.classList.add('hidden');
+                    compressIcon.classList.remove('hidden');
+                } else {
+                    expandIcon.classList.remove('hidden');
+                    compressIcon.classList.add('hidden');
+                }
             }
+            setTimeout(applyAppAutoScaling, 100);
         });
 
-        // Initialize theme icons and live clock on load
+        // Initialize theme icons, auto-scaling, and live clock on load
         document.addEventListener('DOMContentLoaded', function () {
             const isDark = document.documentElement.classList.contains('dark');
             updateThemeIcons(isDark);
+            applyAppAutoScaling();
 
             // Live Digital Clock & Indonesian Date Updater
             function updateLiveHeaderClock() {
@@ -2137,6 +2283,7 @@
             updateLiveHeaderClock();
             setInterval(updateLiveHeaderClock, 1000);
         });
+        setTimeout(applyAppAutoScaling, 50);
 
         // Floating Back to Top Button Controller
         const backToTopBtn = document.getElementById('back-to-top');

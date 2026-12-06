@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use App\Models\Extracurricular;
 use App\Models\SchoolClass;
 use App\Models\User;
 
@@ -356,7 +355,9 @@ class RolePermissionMatrix
     private static function resolveHomeroomTitle(?User $user): string
     {
         if ($user && $user->teacher) {
-            $class = SchoolClass::where('homeroom_teacher_id', $user->teacher->id)->first();
+            $class = $user->teacher->relationLoaded('homeroomClass')
+                ? $user->teacher->homeroomClass
+                : SchoolClass::where('homeroom_teacher_id', $user->teacher->id)->first();
             if ($class) {
                 return 'Wali Kelas '.$class->name;
             }
@@ -368,7 +369,14 @@ class RolePermissionMatrix
     private static function resolveExtracurricularTitle(?User $user): string
     {
         if ($user && $user->teacher) {
-            $ekstras = Extracurricular::where('teacher_id', $user->teacher->id)->pluck('name')->toArray();
+            $ekstras = $user->teacher->all_extracurriculars
+                ->pluck('name')
+                ->map(fn (mixed $name): string => trim((string) $name))
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
             if (! empty($ekstras)) {
                 return 'Pembina '.implode(' & ', array_slice($ekstras, 0, 2));
             }
@@ -379,10 +387,43 @@ class RolePermissionMatrix
 
     private static function resolveTeacherTitle(?User $user): string
     {
-        if ($user && $user->teacher && ! empty($user->teacher->title)) {
-            return 'Guru '.$user->teacher->title;
+        if (! $user || ! $user->teacher) {
+            return 'Guru Mata Pelajaran';
         }
 
-        return 'Guru Mata Pelajaran';
+        $rawTitle = trim((string) ($user->teacher->title ?? ''));
+        $subject = trim((string) ($user->teacher->teaching_subject ?? ''));
+        $isNonTeacherTitle = $rawTitle !== '' && (bool) preg_match(
+            '/^(?:kepala\s+sekolah|tenaga\s+kependidikan|(?:kepala|staf|staff|petugas|pengelola)\s+(?:tata\s+usaha|tu|perpustakaan|laboratorium)|satpam|security|wali\s+kelas|wakil\s+kepala|wakasek|pembina|operator|bendahara|koordinator)\b/iu',
+            $rawTitle
+        );
+
+        $candidate = $isNonTeacherTitle ? $subject : $rawTitle;
+        if ($candidate === '' && ! $isNonTeacherTitle) {
+            $candidate = $subject;
+        }
+
+        $candidate = trim((string) preg_replace('/^(?:guru(?:\s+(?:mata\s+pelajaran|mapel))?\s*)+/iu', '', $candidate));
+
+        if ($candidate !== '' && $user->hasRole('pembina_ekstra')) {
+            $candidate = trim((string) preg_replace('/\s*(?:&|dan|,)\s*pembina\b.*/iu', '', $candidate));
+        }
+
+        if ($candidate !== '' && $user->hasAnyRole([
+            'wakasek_kurikulum', 'wakasek_kesiswaan', 'wakasek_humas', 'wakasek_sarpras',
+            'kepala_perpustakaan', 'kepala_laboratorium', 'koordinator_bk', 'koordinator_keagamaan',
+        ])) {
+            $candidate = trim((string) preg_replace(
+                '/\s*(?:&|dan|,)\s*(?:wakasek|wakil\s+kepala|kepala\s+(?:perpustakaan|laboratorium)|koordinator\s+(?:bk|bp\/bk|keagamaan))\b.*/iu',
+                '',
+                $candidate
+            ));
+        }
+
+        if ($candidate === '') {
+            return 'Guru Mata Pelajaran';
+        }
+
+        return preg_match('/^guru\b/iu', $candidate) ? $candidate : 'Guru '.$candidate;
     }
 }

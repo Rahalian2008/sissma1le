@@ -112,7 +112,7 @@
                             {{ $schoolIdentity->name }}
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 xs:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                             <span class="font-bold text-slate-500 block mb-1">NPSN</span>
                             <div class="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl font-mono text-slate-900 dark:text-white border border-slate-200/60 dark:border-slate-700">
@@ -147,7 +147,7 @@
                             {{ $schoolIdentity->headmaster_nip ?: $setting->headmaster_nip }}
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 xs:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                             <span class="font-bold text-slate-500 block mb-1">Status Sekolah</span>
                             <div class="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl text-slate-900 dark:text-white font-bold border border-slate-200/60 dark:border-slate-700">
@@ -172,8 +172,8 @@
         </div>
 
         <!-- Modal Edit Sekolah & Kepala Sekolah -->
-        <div id="modalEditSekolah" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 max-w-2xl w-full shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div id="modalEditSekolah" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-2xl w-full shadow-2xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <h3 class="text-base font-black text-slate-900 dark:text-white">Edit Data Satuan Pendidikan &amp; Kepala Sekolah</h3>
                     <button type="button" onclick="document.getElementById('modalEditSekolah').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 font-bold text-lg cursor-pointer">&times;</button>
@@ -185,7 +185,7 @@
                             <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Satuan Pendidikan *</label>
                             <input type="text" name="name" value="{{ $schoolIdentity->name }}" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                         </div>
-                        <div class="grid grid-cols-2 gap-2">
+                        <div class="grid grid-cols-1 xs:grid-cols-2 gap-2">
                             <div>
                                 <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">NPSN</label>
                                 <input type="text" name="npsn" value="{{ $schoolIdentity->npsn }}" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
@@ -210,7 +210,7 @@
                         <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Alamat Sekolah</label>
                         <input type="text" name="address" value="{{ $schoolIdentity->address }}" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                     </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div class="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-4 gap-2">
                         <div>
                             <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Kecamatan</label>
                             <input type="text" name="district" value="{{ $schoolIdentity->district }}" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
@@ -336,11 +336,11 @@
         </div>
 
         <!-- Modal Tambah Guru Manual -->
-        <div id="modalTambahGuru" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+        <div id="modalTambahGuru" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <h3 class="text-base font-black text-slate-900 dark:text-white">Tambah Data Guru Manual</h3>
-                    <button onclick="document.getElementById('modalTambahGuru').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">&times;</button>
+                    <button onclick="document.getElementById('modalTambahGuru').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
                 </div>
                 <form action="{{ route('rapor_kurnas.references.store_manual') }}" method="POST" class="space-y-4 text-xs">
                     @csrf
@@ -359,7 +359,7 @@
                         <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Lengkap *</label>
                         <input type="text" name="name" required placeholder="Contoh: Budi Santoso" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                             <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">NIP (Opsional)</label>
                             <input type="text" name="nip" placeholder="1980xxxx" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
@@ -369,7 +369,7 @@
                             <input type="text" name="nuptk" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                             <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Jenis Kelamin *</label>
                             <select name="gender" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
@@ -396,8 +396,8 @@
         </div>
 
         <!-- Modal Edit Guru Manual -->
-        <div id="modalEditGuru" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+        <div id="modalEditGuru" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <h3 class="text-base font-black text-slate-900 dark:text-white">Edit Data Guru</h3>
                     <button type="button" onclick="document.getElementById('modalEditGuru').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
@@ -419,7 +419,7 @@
                         <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Lengkap *</label>
                         <input type="text" id="editGuruName" name="name" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                             <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">NIP (Opsional)</label>
                             <input type="text" id="editGuruNip" name="nip" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
@@ -429,7 +429,7 @@
                             <input type="text" id="editGuruNuptk" name="nuptk" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                             <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Jenis Kelamin *</label>
                             <select id="editGuruGender" name="gender" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
@@ -583,8 +583,8 @@
         </div>
 
         <!-- Modal Detail & Pelengkap Siswa (Standar e-Rapor SMA) -->
-        <div id="modalPelengkapSiswa" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 max-w-2xl w-full shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+        <div id="modalPelengkapSiswa" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-2xl w-full shadow-2xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <div>
                         <h3 id="pelengkapSiswaHeader" class="text-base font-black text-slate-900 dark:text-white">Detail &amp; Pelengkap Peserta Didik</h3>
@@ -691,11 +691,11 @@
         </div>
 
         <!-- Modal Tambah Siswa Manual -->
-        <div id="modalTambahSiswa" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+        <div id="modalTambahSiswa" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <h3 class="text-base font-black text-slate-900 dark:text-white">Tambah Data Siswa Manual</h3>
-                    <button onclick="document.getElementById('modalTambahSiswa').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">&times;</button>
+                    <button onclick="document.getElementById('modalTambahSiswa').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
                 </div>
                 <form action="{{ route('rapor_kurnas.references.store_manual') }}" method="POST" class="space-y-4 text-xs">
                     @csrf
@@ -704,7 +704,7 @@
                         <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Lengkap Siswa *</label>
                         <input type="text" name="name" required placeholder="Contoh: Ahmad Fauzi" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                             <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">NISN (10 Digit)</label>
                             <input type="text" name="nisn" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
@@ -714,7 +714,7 @@
                             <input type="text" name="nis" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                             <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Jenis Kelamin *</label>
                             <select name="gender" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
@@ -740,8 +740,8 @@
         </div>
 
         <!-- Modal Edit Siswa Manual -->
-        <div id="modalEditSiswa" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+        <div id="modalEditSiswa" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <h3 class="text-base font-black text-slate-900 dark:text-white">Edit Data Siswa</h3>
                     <button type="button" onclick="document.getElementById('modalEditSiswa').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
@@ -753,7 +753,7 @@
                         <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Lengkap Siswa *</label>
                         <input type="text" id="editSiswaName" name="name" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                             <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">NISN (10 Digit)</label>
                             <input type="text" id="editSiswaNisn" name="nisn" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
@@ -763,7 +763,7 @@
                             <input type="text" id="editSiswaNis" name="nis" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                             <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Jenis Kelamin *</label>
                             <select id="editSiswaGender" name="gender" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
@@ -853,8 +853,8 @@
         </div>
 
         <!-- Modal Tambah Kelas Manual -->
-        <div id="modalTambahKelas" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+        <div id="modalTambahKelas" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <h3 class="text-base font-black text-slate-900 dark:text-white">Tambah Rombongan Belajar / Kelas</h3>
                     <button type="button" onclick="document.getElementById('modalTambahKelas').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
@@ -866,7 +866,7 @@
                         <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Rombel / Kelas *</label>
                         <input type="text" name="name" required placeholder="Contoh: X Merdeka 1 atau X-1" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                             <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Tingkat *</label>
                             <select name="grade" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
@@ -894,8 +894,8 @@
         </div>
 
         <!-- Modal Edit Kelas Manual -->
-        <div id="modalEditKelas" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+        <div id="modalEditKelas" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <h3 class="text-base font-black text-slate-900 dark:text-white">Edit Data Rombongan Belajar</h3>
                     <button type="button" onclick="document.getElementById('modalEditKelas').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
@@ -907,7 +907,7 @@
                         <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Rombel / Kelas *</label>
                         <input type="text" id="editKelasName" name="name" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                             <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Tingkat *</label>
                             <select id="editKelasGrade" name="grade" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
@@ -1021,8 +1021,8 @@
         </div>
 
         <!-- Modal Tambah Mapel Manual -->
-        <div id="modalTambahMapel" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+        <div id="modalTambahMapel" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <h3 class="text-base font-black text-slate-900 dark:text-white">Tambah Mata Pelajaran Manual</h3>
                     <button type="button" onclick="document.getElementById('modalTambahMapel').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
@@ -1034,7 +1034,7 @@
                         <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Mata Pelajaran *</label>
                         <input type="text" name="name" required placeholder="Contoh: Biologi Lanjutan" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                             <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Kode Mapel *</label>
                             <input type="text" name="code" required placeholder="BIO-LANJ" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
@@ -1057,8 +1057,8 @@
         </div>
 
         <!-- Modal Edit Mapel Manual -->
-        <div id="modalEditMapel" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+        <div id="modalEditMapel" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <h3 class="text-base font-black text-slate-900 dark:text-white">Edit Data Mata Pelajaran</h3>
                     <button type="button" onclick="document.getElementById('modalEditMapel').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
@@ -1070,7 +1070,7 @@
                         <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Mata Pelajaran *</label>
                         <input type="text" id="editMapelName" name="name" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                             <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Kode Mapel *</label>
                             <input type="text" id="editMapelCode" name="code" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
@@ -1197,8 +1197,8 @@
         </div>
 
         <!-- Modal Tambah Pembelajaran Manual -->
-        <div id="modalTambahPembelajaran" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+        <div id="modalTambahPembelajaran" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <h3 class="text-base font-black text-slate-900 dark:text-white">Tambah Mapping Pembelajaran</h3>
                     <button type="button" onclick="document.getElementById('modalTambahPembelajaran').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
@@ -1240,8 +1240,8 @@
         </div>
 
         <!-- Modal Edit Pembelajaran Manual -->
-        <div id="modalEditPembelajaran" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+        <div id="modalEditPembelajaran" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <h3 class="text-base font-black text-slate-900 dark:text-white">Edit Mapping Pembelajaran</h3>
                     <button type="button" onclick="document.getElementById('modalEditPembelajaran').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
@@ -1283,8 +1283,8 @@
         </div>
 
         <!-- Modal Upload Berkas Jadwal KBM -->
-        <div id="modalUploadKbm" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+        <div id="modalUploadKbm" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <div>
                         <h3 class="text-base font-black text-slate-900 dark:text-white">Unggah Berkas Jadwal KBM</h3>
@@ -1361,8 +1361,8 @@
         </div>
 
         <!-- Modal Tambah Ekskul Manual -->
-        <div id="modalTambahEkskul" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+        <div id="modalTambahEkskul" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <h3 class="text-base font-black text-slate-900 dark:text-white">Tambah Ekstrakurikuler Manual</h3>
                     <button type="button" onclick="document.getElementById('modalTambahEkskul').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
@@ -1396,8 +1396,8 @@
         </div>
 
         <!-- Modal Edit Ekskul Manual -->
-        <div id="modalEditEkskul" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-4">
+        <div id="modalEditEkskul" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <h3 class="text-base font-black text-slate-900 dark:text-white">Edit Data Ekstrakurikuler</h3>
                     <button type="button" onclick="document.getElementById('modalEditEkskul').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
@@ -1552,8 +1552,8 @@
 </div>
 
 <!-- Modal Anggota Kelas -->
-<div id="modalAnggotaKelas" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 max-w-xl w-full shadow-2xl space-y-4">
+<div id="modalAnggotaKelas" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+    <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-xl w-full max-h-[92dvh] my-auto flex flex-col overflow-hidden shadow-2xl space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
             <h3 id="classMembersTitle" class="text-base font-black text-slate-900 dark:text-white">Daftar Anggota Rombel</h3>
             <button type="button" onclick="document.getElementById('modalAnggotaKelas').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 font-bold text-lg cursor-pointer">&times;</button>

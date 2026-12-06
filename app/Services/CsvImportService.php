@@ -308,6 +308,12 @@ class CsvImportService
                         'name' => $name,
                         'role' => $role,
                     ]);
+                    app(UserRoleSyncService::class)->syncUserRolesFromMasterData(
+                        $teacher->user->fresh(['teacher']),
+                        null,
+                        $role,
+                        true
+                    );
                 }
                 $updated++;
             } else {
@@ -336,6 +342,12 @@ class CsvImportService
                     'phone' => $phone,
                     'is_active' => true,
                 ]);
+                app(UserRoleSyncService::class)->syncUserRolesFromMasterData(
+                    $user->fresh(['teacher']),
+                    [$role],
+                    $role,
+                    true
+                );
                 $imported++;
             }
         }

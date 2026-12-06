@@ -168,17 +168,17 @@
 </div>
 
 <!-- Modal Tambah TP -->
-<div id="modalAddTp" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 hidden">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl text-slate-800 dark:text-white space-y-4">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+<div id="modalAddTp" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[92dvh] my-auto flex flex-col overflow-hidden shadow-2xl text-slate-800 dark:text-white">
+        <div class="flex items-center justify-between p-4 sm:p-6 pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
             <h3 class="text-base font-bold flex items-center gap-2">
                 <span>🎯</span>
                 <span>Tambah Tujuan Pembelajaran (TP)</span>
             </h3>
-            <button type="button" onclick="document.getElementById('modalAddTp').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+            <button type="button" onclick="document.getElementById('modalAddTp').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg p-1 cursor-pointer">✕</button>
         </div>
 
-        <form action="{{ route('rapor_kurnas.learning_goals.store') }}" method="POST" class="space-y-4 text-xs">
+        <form action="{{ route('rapor_kurnas.learning_goals.store') }}" method="POST" class="p-4 sm:p-6 overflow-y-auto space-y-4 text-xs">
             @csrf
             <div>
                 <label class="block font-bold mb-1">Mata Pelajaran</label>
@@ -191,7 +191,7 @@
                 </select>
             </div>
 
-            <div class="grid grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                     <label class="block font-bold mb-1">Fase</label>
                     <select name="fase" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs px-3 py-2">
@@ -240,17 +240,17 @@
 </div>
 
 <!-- Modal Edit TP -->
-<div id="modalEditTp" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 hidden">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl text-slate-800 dark:text-white space-y-4">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+<div id="modalEditTp" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[92dvh] my-auto flex flex-col overflow-hidden shadow-2xl text-slate-800 dark:text-white">
+        <div class="flex items-center justify-between p-4 sm:p-6 pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
             <h3 class="text-base font-bold flex items-center gap-2">
                 <span>✏️</span>
                 <span>Edit Tujuan Pembelajaran</span>
             </h3>
-            <button type="button" onclick="document.getElementById('modalEditTp').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+            <button type="button" onclick="document.getElementById('modalEditTp').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg p-1 cursor-pointer">✕</button>
         </div>
 
-        <form id="formEditTp" method="POST" class="space-y-4 text-xs">
+        <form id="formEditTp" method="POST" class="p-4 sm:p-6 overflow-y-auto space-y-4 text-xs">
             @csrf
             @method('PUT')
             <div>

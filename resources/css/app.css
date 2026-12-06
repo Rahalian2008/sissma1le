@@ -521,6 +521,13 @@ img, video, canvas {
     padding-left: 0 !important;
 }
 
+#desktop-sidebar.is-compact .sidebar-accordion-menu a,
+#desktop-sidebar.is-compact .sidebar-accordion-menu button {
+    justify-content: center;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+}
+
 #desktop-sidebar.is-compact .brand-container {
     justify-content: center;
 }
@@ -1301,3 +1308,172 @@ html.dark [data-popover] {
     border-color: #334155 !important;
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
 }
+
+/* ==========================================================================
+   12. Universal Mobile-First Adaptive Submenus, Popover Forms, Bottom Sheets & Orientation Engine
+   Breakpoints aligned across: Mobile Kecil (<375px), Mobile Besar (375-639px),
+   Tablet (640-1023px), Laptop (1024-1279px), Desktop (1280-1535px),
+   Widescreen (1536-1919px), Smart TV / Android TV (1920px+), 4K / Kiosk / Projector (2560px+)
+   ========================================================================== */
+
+/* Global horizontal viewport guard so cards/tables/submenus never force body clip/scroll */
+html,
+body {
+    max-width: 100%;
+    overflow-x: clip;
+}
+
+/* Universal Modal & Bottom-Sheet Containment (covers ALL fixed.inset-0 overlays including items-end) */
+.fixed.inset-0.flex.items-end:not([id="toast-container"]):not([id="mobile-drawer"]):not([id="mobile-drawer-backdrop"]),
+.fixed.inset-0.flex:has([role="dialog"]):not([class*="lg:static"]) {
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 639px) {
+    .fixed.inset-0.flex.items-end:not([id="toast-container"]) > div:not(.fixed) {
+        width: 100% !important;
+        max-width: 100vw !important;
+        max-height: calc(100dvh - 0.75rem) !important;
+    }
+
+    /* Ensure single-column stacking inside modals/popups on extra-small screens so form inputs aren't squished */
+    .fixed.inset-0 > div:not(.fixed) form .grid:has(input, select, textarea):not(.keep-grid),
+    [data-responsive-popover] form .grid:not(.keep-grid) {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
+
+/* Universal Clickable Submenu / Dropdown / Inline Form Popover Flexibility */
+[data-responsive-popover],
+.responsive-popover,
+#notification-dropdown,
+[id$="-dropdown"],
+[id$="-dropdown-menu"],
+[id="attach-menu"],
+.dropdown-menu,
+[data-popover] {
+    max-width: calc(100vw - 1rem) !important;
+    max-height: min(76dvh, 36rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    box-sizing: border-box;
+}
+
+@media (max-width: 479px) {
+    /* Inline absolute submenus containing forms or rich controls gracefully stay bounded inside narrow viewports */
+    [data-responsive-popover].popover-form-sheet,
+    .responsive-popover.popover-form-sheet {
+        width: min(22rem, calc(100vw - 1rem)) !important;
+    }
+
+    /* Mobile Kecil (<375px) tighter card/action bar ergonomics */
+    .content-area .rounded-3xl {
+        border-radius: 1.25rem;
+    }
+}
+
+/* Portrait Tablet / iPad ergonomics (640px - 1023px) */
+@media (min-width: 640px) and (max-width: 1023px) and (orientation: portrait) {
+    .content-area {
+        padding-left: 0.25rem;
+        padding-right: 0.25rem;
+    }
+}
+
+/* Short Landscape Phone & Compact Tablet Adaptation (e.g. 667x375, 844x390, 915x412) */
+@media (orientation: landscape) and (max-height: 540px) {
+    header.app-header {
+        min-height: 2.75rem !important;
+        height: auto !important;
+        padding-top: 0.25rem !important;
+        padding-bottom: 0.25rem !important;
+    }
+
+    #main-scroll-area {
+        padding-bottom: 4.5rem !important;
+    }
+
+    .floating-island-nav {
+        bottom: 0.35rem !important;
+        padding-top: 0.25rem !important;
+        padding-bottom: 0.25rem !important;
+        border-radius: 0.9rem !important;
+    }
+
+    .floating-island-nav .nav-fab-btn {
+        width: 2.35rem !important;
+        height: 2.35rem !important;
+    }
+
+    .floating-island-nav .-mt-5 {
+        margin-top: -0.65rem !important;
+    }
+
+    /* Force top alignment + full vertical scroll for ALL modals on short landscape screens */
+    .fixed.inset-0.flex.items-center:not([class*="lg:static"]),
+    .fixed.inset-0.flex.items-end:not([id="toast-container"]):not([class*="lg:static"]) {
+        align-items: flex-start !important;
+        overflow-y: auto !important;
+        padding: 0.5rem !important;
+    }
+
+    .fixed.inset-0.flex:not([class*="lg:static"]) > div:not(.fixed) {
+        max-height: calc(100dvh - 1rem) !important;
+        margin-top: auto !important;
+        margin-bottom: auto !important;
+        border-radius: 1.25rem !important;
+    }
+}
+
+/* Smart TV, Android TV, Kiosk & Projector Ergonomics (1920px+ & 2560px+) */
+@media (min-width: 1920px) {
+    :focus-visible {
+        outline: 3px solid #6366f1;
+        outline-offset: 2px;
+    }
+
+    .content-area {
+        gap: 1.75rem;
+    }
+}
+
+@media (min-width: 2560px) {
+    body {
+        font-size: 1.0625rem;
+    }
+
+    .content-area .max-w-md,
+    .content-area .max-w-lg,
+    .content-area .max-w-xl,
+    .content-area .max-w-2xl {
+        /* Preserve comfortable measure while letting modal cards breathe on 4K/Projectors */
+        max-width: 48rem;
+    }
+}
+
+/* Header anti-collision & adaptive wrapping safety across all desktop/laptop/tablet/mobile viewports */
+header.app-header {
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: wrap;
+}
+
+header.app-header .app-header-left,
+header.app-header .app-header-actions {
+    max-width: 100%;
+    min-width: 0;
+}
+
+header.app-header[data-header-compact="true"] .app-header-link-label {
+    display: none !important;
+}
+
+@media (max-width: 1279px) {
+    header.app-header .app-header-actions {
+        gap: 0.3rem;
+    }
+}
+

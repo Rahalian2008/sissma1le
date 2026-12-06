@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Employee;
 use App\Models\Extracurricular;
 use App\Models\Role;
+use App\Models\Teacher;
 use App\Models\User;
 use App\Services\AuditTrailService;
+use App\Services\UserRoleSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -17,7 +19,16 @@ class UserController extends Controller
 {
     public function index(Request $request): View
     {
-        $query = User::with('roles', 'activeRole', 'employee');
+        app(UserRoleSyncService::class)->ensureCanonicalRolesExist();
+
+        $query = User::with([
+            'roles',
+            'activeRole',
+            'employee',
+            'teacher.homeroomClass',
+            'teacher.extracurriculars',
+            'teacher.ledExtracurriculars',
+        ]);
 
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
@@ -57,36 +68,36 @@ class UserController extends Controller
             'roles' => ['nullable', 'array'],
             'roles.*' => ['string'],
             'employee_id' => ['nullable', 'exists:employees,id'],
+            'extracurricular_ids' => ['nullable', 'array'],
+            'extracurricular_ids.*' => ['exists:extracurriculars,id'],
         ]);
 
+        $roleSyncService = app(UserRoleSyncService::class);
+        $roleSyncService->ensureCanonicalRolesExist();
+
         $roleIds = (array) $request->input('role_ids', []);
-        $roleNamesInput = (array) $request->input('roles', []);
-        if (! empty($roleNamesInput)) {
-            $matchedRoles = Role::whereIn('name', $roleNamesInput)->get();
-            $roleIds = array_unique(array_merge($roleIds, $matchedRoles->pluck('id')->toArray()));
-        }
+        $roleNamesInput = array_values(array_filter(array_map('strval', (array) $request->input('roles', []))));
         if (empty($roleIds) && $request->filled('role_id')) {
             $roleIds = [(int) $request->input('role_id')];
         }
 
-        $selectedRoles = ! empty($roleIds) ? Role::whereIn('id', $roleIds)->get() : collect();
-        $roleNames = $selectedRoles->pluck('name')->toArray();
+        $selectedRoleNamesFromIds = ! empty($roleIds)
+            ? Role::whereIn('id', $roleIds)->pluck('name')->all()
+            : [];
+        $roleNames = array_values(array_unique(array_merge($selectedRoleNamesFromIds, $roleNamesInput)));
         $primaryRole = $request->input('role') ?: ($roleNames[0] ?? 'guru');
-        $primaryRoleModel = Role::where('name', $primaryRole)->first();
         if ($primaryRole === 'pengawas_pembina') {
             $roleNames = ['pengawas_pembina'];
-            $roleIds = $primaryRoleModel ? [$primaryRoleModel->id] : [];
-        } elseif ($primaryRoleModel && ! in_array($primaryRoleModel->id, $roleIds, true)) {
-            $roleIds[] = $primaryRoleModel->id;
-            $roleNames[] = $primaryRole;
+        } elseif (! in_array($primaryRole, $roleNames, true)) {
+            array_unshift($roleNames, $primaryRole);
         }
-        $primaryRoleId = $primaryRoleModel?->id ?? ($selectedRoles->first()?->id ?? Role::first()?->id);
 
         $nip = $validated['nip'] ?? null;
+        $employee = null;
         if (! empty($validated['employee_id'])) {
-            $emp = Employee::find($validated['employee_id']);
-            if ($emp && ! empty($emp->nip) && empty($nip)) {
-                $nip = $emp->nip;
+            $employee = Employee::find($validated['employee_id']);
+            if ($employee && ! empty($employee->nip) && empty($nip)) {
+                $nip = $employee->nip;
             }
         }
 
@@ -110,16 +121,31 @@ class UserController extends Controller
             'role' => $primaryRole,
             'roles' => array_values(array_unique($roleNames ?: [$primaryRole])),
             'is_active' => true,
-            'active_role_id' => $primaryRoleId,
         ]);
 
-        if (! empty($roleIds)) {
-            $user->roles()->sync($roleIds);
+        if ($employee) {
+            $employee->update(['user_id' => $user->id]);
         }
 
-        if (! empty($validated['employee_id'])) {
-            Employee::where('id', $validated['employee_id'])->update(['user_id' => $user->id]);
+        $teacher = $user->teacher;
+        if (! $teacher && $nip) {
+            $teacher = Teacher::where('nip', $nip)->first();
+            if ($teacher && ! $teacher->user_id) {
+                $teacher->update(['user_id' => $user->id]);
+            }
         }
+
+        if ($teacher && $request->has('extracurricular_ids')) {
+            $selectedEkstraIds = array_values(array_filter(array_map('intval', $validated['extracurricular_ids'] ?? [])));
+            $teacher->extracurriculars()->sync($selectedEkstraIds);
+        }
+
+        $roleSyncService->syncUserRolesFromMasterData(
+            $user->fresh(['teacher']),
+            $roleNames,
+            $primaryRole,
+            $teacher !== null
+        );
 
         AuditTrailService::log('create', 'user_management', "Membuat akun pengguna: {$user->name} (Akun: {$user->username})");
 
@@ -145,45 +171,44 @@ class UserController extends Controller
             'roles' => ['nullable', 'array'],
             'roles.*' => ['string'],
             'employee_id' => ['nullable', 'exists:employees,id'],
+            'extracurricular_ids' => ['nullable', 'array'],
+            'extracurricular_ids.*' => ['exists:extracurriculars,id'],
             'is_active' => ['nullable', 'boolean'],
             'password' => ['nullable', 'string', 'min:8'],
         ]);
 
+        $roleSyncService = app(UserRoleSyncService::class);
+        $roleSyncService->ensureCanonicalRolesExist();
+
         $roleIds = (array) $request->input('role_ids', []);
-        $roleNamesInput = (array) $request->input('roles', []);
-        if (! empty($roleNamesInput)) {
-            $matchedRoles = Role::whereIn('name', $roleNamesInput)->get();
-            $roleIds = array_unique(array_merge($roleIds, $matchedRoles->pluck('id')->toArray()));
-        }
+        $roleNamesInput = array_values(array_filter(array_map('strval', (array) $request->input('roles', []))));
         if (empty($roleIds) && $request->filled('role_id')) {
             $roleIds = [(int) $request->input('role_id')];
         }
 
-        if (empty($roleIds)) {
-            $roleNames = $user->all_roles;
-            $selectedRoles = Role::whereIn('name', $roleNames)->get();
-            $roleIds = $selectedRoles->pluck('id')->toArray();
+        $hasExplicitRolesInput = $request->hasAny(['role_ids', 'role_id', 'roles', 'sync_roles']);
+        if ($hasExplicitRolesInput) {
+            $selectedRoleNamesFromIds = ! empty($roleIds)
+                ? Role::whereIn('id', $roleIds)->pluck('name')->all()
+                : [];
+            $roleNames = array_values(array_unique(array_merge($selectedRoleNamesFromIds, $roleNamesInput)));
         } else {
-            $selectedRoles = Role::whereIn('id', $roleIds)->get();
-            $roleNames = $selectedRoles->pluck('name')->toArray();
+            $roleNames = $user->all_roles;
         }
 
         $primaryRole = $request->input('role') ?: ($roleNames[0] ?? ($user->role ?? 'guru'));
-        $primaryRoleModel = Role::where('name', $primaryRole)->first();
         if ($primaryRole === 'pengawas_pembina') {
             $roleNames = ['pengawas_pembina'];
-            $roleIds = $primaryRoleModel ? [$primaryRoleModel->id] : [];
-        } elseif ($primaryRoleModel && ! in_array($primaryRoleModel->id, $roleIds, true)) {
-            $roleIds[] = $primaryRoleModel->id;
-            $roleNames[] = $primaryRole;
+        } elseif (! in_array($primaryRole, $roleNames, true)) {
+            array_unshift($roleNames, $primaryRole);
         }
-        $primaryRoleId = $primaryRoleModel?->id ?? ($selectedRoles->firstWhere('name', $primaryRole)?->id ?? ($selectedRoles->first()?->id ?? null));
 
         $nip = $validated['nip'] ?? $user->nip;
+        $employee = null;
         if (! empty($validated['employee_id'])) {
-            $emp = Employee::find($validated['employee_id']);
-            if ($emp && ! empty($emp->nip) && empty($nip)) {
-                $nip = $emp->nip;
+            $employee = Employee::find($validated['employee_id']);
+            if ($employee && ! empty($employee->nip) && empty($nip)) {
+                $nip = $employee->nip;
             }
         }
 
@@ -205,8 +230,7 @@ class UserController extends Controller
             'phone' => $validated['phone'] ?? null,
             'role' => $primaryRole,
             'roles' => array_values(array_unique($roleNames ?: [$primaryRole])),
-            'is_active' => $request->boolean('is_active'),
-            'active_role_id' => $primaryRoleId,
+            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $user->is_active,
         ];
 
         if (! empty($validated['password'])) {
@@ -215,13 +239,37 @@ class UserController extends Controller
 
         $user->update($updateData);
 
-        if (! empty($roleIds)) {
-            $user->roles()->sync($roleIds);
+        if ($employee) {
+            $employee->update(['user_id' => $user->id]);
         }
 
-        if (! empty($validated['employee_id'])) {
-            Employee::where('id', $validated['employee_id'])->update(['user_id' => $user->id]);
+        $teacher = $user->teacher;
+        if (! $teacher && $nip) {
+            $teacher = Teacher::where('nip', $nip)->first();
+            if ($teacher && ! $teacher->user_id) {
+                $teacher->update(['user_id' => $user->id]);
+            }
         }
+
+        if ($teacher && ($request->has('extracurricular_ids') || $request->boolean('sync_extracurriculars'))) {
+            $selectedEkstraIds = array_values(array_filter(array_map('intval', $validated['extracurricular_ids'] ?? [])));
+            $teacher->extracurriculars()->sync($selectedEkstraIds);
+
+            Extracurricular::where('teacher_id', $teacher->id)
+                ->when(! empty($selectedEkstraIds), fn ($q) => $q->whereNotIn('id', $selectedEkstraIds))
+                ->get()
+                ->each(function (Extracurricular $extra): void {
+                    $fallbackTeacherId = $extra->teachers()->value('teachers.id');
+                    $extra->update(['teacher_id' => $fallbackTeacherId]);
+                });
+        }
+
+        $roleSyncService->syncUserRolesFromMasterData(
+            $user->fresh(['teacher']),
+            $roleNames,
+            $primaryRole,
+            $teacher !== null
+        );
 
         AuditTrailService::log('update', 'user_management', "Memperbarui akun pengguna: {$user->name} ({$user->username})");
 

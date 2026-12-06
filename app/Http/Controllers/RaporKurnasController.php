@@ -26,6 +26,7 @@ use App\Models\Teacher;
 use App\Models\User;
 use App\Services\EraporBridgeService;
 use App\Services\KbmScheduleService;
+use App\Services\UserRoleSyncService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -3177,7 +3178,13 @@ class RaporKurnasController extends Controller
                     'grade' => 'required|in:X,XI,XII',
                     'homeroom_teacher_id' => 'nullable|exists:teachers,id',
                 ]);
-                SchoolClass::create($validated);
+                $class = SchoolClass::create($validated);
+                if (! empty($class->homeroom_teacher_id)) {
+                    $homeroomTeacher = Teacher::with('user')->find($class->homeroom_teacher_id);
+                    if ($homeroomTeacher) {
+                        app(UserRoleSyncService::class)->syncForTeacher($homeroomTeacher, true);
+                    }
+                }
 
                 return back()->with('success', "Rombel/Kelas {$validated['name']} berhasil ditambahkan.");
 
@@ -3214,13 +3221,20 @@ class RaporKurnasController extends Controller
                 if (strlen($code) > 20) {
                     $code = substr($code, 0, 20);
                 }
-                Extracurricular::create([
+                $extra = Extracurricular::create([
                     'name' => $validated['name'],
                     'code' => $code,
                     'category' => $validated['category'] ?: 'Umum',
                     'teacher_id' => $validated['teacher_id'] ?: null,
                     'is_active' => true,
                 ]);
+                if (! empty($extra->teacher_id)) {
+                    $extra->teachers()->sync([$extra->teacher_id => ['role' => 'Pembina Utama']]);
+                    $pembinaTeacher = Teacher::with('user')->find($extra->teacher_id);
+                    if ($pembinaTeacher) {
+                        app(UserRoleSyncService::class)->syncForTeacher($pembinaTeacher, true);
+                    }
+                }
 
                 return back()->with('success', "Kegiatan ekstrakurikuler {$validated['name']} berhasil ditambahkan.");
 
@@ -3301,11 +3315,21 @@ class RaporKurnasController extends Controller
                     'grade' => 'required|in:X,XI,XII',
                     'homeroom_teacher_id' => 'nullable|exists:teachers,id',
                 ]);
+                $previousTeacherId = $cls->homeroom_teacher_id;
                 $cls->update([
                     'name' => $validated['name'],
                     'grade' => $validated['grade'],
                     'homeroom_teacher_id' => $validated['homeroom_teacher_id'] ?: null,
                 ]);
+                $teacherIdsToSync = array_values(array_unique(array_filter([
+                    $previousTeacherId,
+                    $cls->homeroom_teacher_id,
+                ])));
+                if (! empty($teacherIdsToSync)) {
+                    foreach (Teacher::with('user')->whereIn('id', $teacherIdsToSync)->get() as $homeroomTeacher) {
+                        app(UserRoleSyncService::class)->syncForTeacher($homeroomTeacher, true);
+                    }
+                }
 
                 return back()->with('success', "Data Rombel {$cls->name} berhasil diperbarui.");
 
@@ -3331,7 +3355,23 @@ class RaporKurnasController extends Controller
                     'category' => 'nullable|string|max:100',
                     'teacher_id' => 'nullable|exists:teachers,id',
                 ]);
+                $previousTeacherId = $extra->teacher_id;
                 $extra->update($validated);
+                $newTeacherId = $extra->teacher_id;
+                if ($previousTeacherId !== $newTeacherId) {
+                    if ($previousTeacherId) {
+                        $extra->teachers()->detach($previousTeacherId);
+                    }
+                    if ($newTeacherId) {
+                        $extra->teachers()->syncWithoutDetaching([$newTeacherId => ['role' => 'Pembina Utama']]);
+                    }
+                }
+                $teacherIdsToSync = array_values(array_unique(array_filter([$previousTeacherId, $newTeacherId])));
+                if (! empty($teacherIdsToSync)) {
+                    foreach (Teacher::with('user')->whereIn('id', $teacherIdsToSync)->get() as $pembinaTeacher) {
+                        app(UserRoleSyncService::class)->syncForTeacher($pembinaTeacher, true);
+                    }
+                }
 
                 return back()->with('success', "Data Ekstrakurikuler {$extra->name} berhasil diperbarui.");
 

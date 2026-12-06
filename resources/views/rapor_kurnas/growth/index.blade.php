@@ -122,7 +122,7 @@
         <!-- Rata-rata per Semester Grid -->
         <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
             <h2 class="text-sm font-bold text-slate-800 dark:text-white mb-3">Grafik Perkembangan Rata-Rata per Semester</h2>
-            <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
+            <div class="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
                 @for($sem = 1; $sem <= 6; $sem++)
                     @php $avgVal = $semesterAverages[$sem] ?? null; @endphp
                     <div class="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-center">
@@ -258,8 +258,8 @@
         </div>
 
         <!-- Modal Cek Deskripsi Ketercapaian Kompetensi per Semester -->
-        <div id="modalGrowthDesc" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl p-5 shadow-xl space-y-4">
+        <div id="modalGrowthDesc" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto">
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-2xl w-full max-w-2xl max-h-[92dvh] my-auto flex flex-col overflow-hidden p-4 sm:p-5 shadow-xl space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                     <div>
                         <h3 id="descModalTitle" class="text-sm font-black text-slate-800 dark:text-white">Deskripsi Ketercapaian Kompetensi</h3>

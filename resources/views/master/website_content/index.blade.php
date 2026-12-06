@@ -32,7 +32,7 @@
             @php
                 $accessScopeLabel = match (true) {
                     count($allowedTabs ?? []) >= 9 => 'Akses Penuh Seluruh Fitur (Berita, Agenda, Profil, Hero, Media, Fasilitas & GTK)',
-                    in_array('agendas', $allowedTabs ?? [], true) => 'Akses Wakasek: Publikasi Berita & Agenda Kegiatan Sekolah',
+                    in_array('agendas', $allowedTabs ?? [], true) => 'Akses Manajemen, Koordinator, BK & Pembina: Publikasi Berita & Agenda Kegiatan Sekolah',
                     default => 'Akses Kontributor Guru / Staf TU: Publikasi Berita & Kabar Sekolah',
                 };
             @endphp

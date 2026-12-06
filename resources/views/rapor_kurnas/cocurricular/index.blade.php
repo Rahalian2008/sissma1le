@@ -224,8 +224,8 @@
 </div>
 
 <!-- Modal Tambah Tema & Kegiatan Kokurikuler -->
-<div id="modalAddProject" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 hidden">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full p-6 shadow-2xl text-slate-800 dark:text-white space-y-4 max-h-[92vh] overflow-y-auto">
+<div id="modalAddProject" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl text-slate-800 dark:text-white space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
         <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
             <h3 class="text-base font-black">Tambah Kegiatan Kokurikuler (PPA 2025)</h3>
             <button type="button" onclick="document.getElementById('modalAddProject').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 font-bold text-lg cursor-pointer">&times;</button>
@@ -329,8 +329,8 @@
 </div>
 
 <!-- Modal Edit Tema & Kegiatan Kokurikuler -->
-<div id="modalEditProject" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 hidden">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full p-6 shadow-2xl text-slate-800 dark:text-white space-y-4 max-h-[92vh] overflow-y-auto">
+<div id="modalEditProject" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl text-slate-800 dark:text-white space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
         <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
             <h3 class="text-base font-black">Edit Kegiatan Kokurikuler</h3>
             <button type="button" onclick="document.getElementById('modalEditProject').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 font-bold text-lg cursor-pointer">&times;</button>

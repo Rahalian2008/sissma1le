@@ -385,6 +385,13 @@ class StaffMasterService
                 $employeePayload
             );
 
+            app(UserRoleSyncService::class)->syncUserRolesFromMasterData(
+                $user->fresh(['teacher']),
+                $userPayload['roles'],
+                $role,
+                true
+            );
+
             if ($isSatpam) {
                 $satpamProcessed++;
                 $details[] = "Satpam: {$name} ({$nip}) -> {$staffData['position']}";

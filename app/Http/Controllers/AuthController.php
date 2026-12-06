@@ -354,8 +354,20 @@ class AuthController extends Controller
 
     public function profile(): View
     {
+        $user = Auth::user();
+        if ($user) {
+            $user->load([
+                'roles',
+                'activeRole',
+                'employee',
+                'teacher.homeroomClass',
+                'teacher.extracurriculars',
+                'teacher.ledExtracurriculars',
+            ]);
+        }
+
         return view('auth.profile', [
-            'user' => Auth::user(),
+            'user' => $user,
         ]);
     }
 

@@ -42,8 +42,8 @@
     </div>
 
     <!-- Modal Impor Data CSV -->
-    <div id="importDiplomaModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
+    <div id="importDiplomaModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-md w-full p-4 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                 <h3 class="text-base font-bold text-slate-800 dark:text-white">Impor Nomor Ijazah & Transkrip</h3>
                 <button type="button" onclick="document.getElementById('importDiplomaModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>

@@ -21,8 +21,8 @@
             <div class="text-center sm:text-left flex-1">
                 <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                     <h1 class="text-2xl font-bold">{{ $user->name }}</h1>
-                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/20 text-white backdrop-blur-sm border border-white/20 uppercase tracking-wider">
-                        {{ str_replace('_', ' ', $user->role) }}
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/20 text-white backdrop-blur-sm border border-white/20 tracking-wide">
+                        {{ $user->getRoleTitleFor($user->active_role) }}
                     </span>
                 </div>
                 <p class="text-blue-100 text-sm mt-1">{{ $user->email }} ({{ '@' . $user->username }})</p>
@@ -40,6 +40,75 @@
                         Bergabung: {{ $user->created_at->format('d M Y') }}
                     </span>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Posisi Master Data & Hak Akses Multi-Role -->
+    @php
+        $profileTeacher = $user->teacher;
+        $profileEmployee = $user->employee;
+        $profileHomeroom = $profileTeacher?->homeroomClass;
+        $profileExtracurriculars = $profileTeacher ? $profileTeacher->all_extracurriculars : collect();
+        $profileRoles = $user->getActiveRoleOptions();
+        $currentActiveRole = $user->active_role;
+    @endphp
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-sm space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800">
+            <div>
+                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Posisi Master Data &amp; Hak Akses Multi-Role</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Seluruh peran akun disinkronkan otomatis dengan Master Data PTK, Rombel (Wali Kelas), dan Ekstrakurikuler.</p>
+            </div>
+            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800 self-start sm:self-auto">
+                Peran Aktif: {{ $user->getRoleTitleFor($currentActiveRole) }}
+            </span>
+        </div>
+
+        @if($profileTeacher || $profileEmployee)
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">NIP / Kepegawaian</div>
+                    <div class="font-bold text-slate-800 dark:text-slate-100 font-mono mt-1">{{ $user->getOfficialNip() ?: '-' }}</div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{{ $profileTeacher?->employment_status ?? $profileEmployee?->employment_status ?? 'PTK' }}</div>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Jabatan / Mapel Master Data</div>
+                    <div class="font-bold text-slate-800 dark:text-slate-100 mt-1">{{ $profileTeacher?->position ?? $profileTeacher?->title ?? $profileEmployee?->position ?? '-' }}</div>
+                    @if($profileTeacher?->teaching_subject)
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Mapel: {{ $profileTeacher->teaching_subject }}</div>
+                    @endif
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Penugasan Wali Kelas</div>
+                    <div class="font-bold text-slate-800 dark:text-slate-100 mt-1">{{ $profileHomeroom ? 'Wali Kelas ' . $profileHomeroom->name : 'Bukan Wali Kelas' }}</div>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pembina Ekstrakurikuler</div>
+                    <div class="font-bold text-slate-800 dark:text-slate-100 mt-1">
+                        {{ $profileExtracurriculars->isNotEmpty() ? $profileExtracurriculars->pluck('name')->join(', ') : 'Tidak ada' }}
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        <div>
+            <div class="text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">Daftar Role Akun (Klik untuk Pindah Mode Peran):</div>
+            <div class="flex flex-wrap gap-2">
+                @if(count($profileRoles) > 1)
+                    <a href="{{ route('user.switch_role_get', 'all_roles') }}"
+                       class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition {{ $currentActiveRole === 'all_roles' ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-indigo-400' }}">
+                        <span>Semua Peran (Akses Lengkap)</span>
+                    </a>
+                @endif
+                @foreach($profileRoles as $roleSlug)
+                    <a href="{{ route('user.switch_role_get', $roleSlug) }}"
+                       class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition {{ $currentActiveRole === $roleSlug ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-blue-400' }}">
+                        <span>{{ $user->getRoleTitleFor($roleSlug) }}</span>
+                        @if($user->role === $roleSlug)
+                            <span class="text-[10px] px-1.5 py-0.2 rounded-full {{ $currentActiveRole === $roleSlug ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-200' }}">Utama</span>
+                        @endif
+                    </a>
+                @endforeach
             </div>
         </div>
     </div>

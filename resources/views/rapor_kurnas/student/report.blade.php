@@ -61,7 +61,7 @@
             <!-- Card Presensi -->
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
                 <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Rekapitulasi Kehadiran Semester Ini</h3>
-                <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="grid grid-cols-1 xs:grid-cols-3 gap-2 text-center">
                     <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
                         <span class="text-[10px] text-slate-400 uppercase font-bold block">Sakit</span>
                         <span class="text-xl font-black text-amber-600 dark:text-amber-400 mt-1 block">{{ $homeroom->sick ?? 0 }}</span>

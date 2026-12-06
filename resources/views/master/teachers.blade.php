@@ -257,9 +257,9 @@
                                 @php
                                     $userRoles = $t->user ? $t->user->all_roles : ['guru'];
                                 @endphp
-                                <div class="flex flex-wrap gap-1 mt-1 max-w-[220px]">
+                                <div class="flex flex-wrap gap-1 mt-1 max-w-[240px]">
                                     @foreach($userRoles as $uRole)
-                                        <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase tracking-wider
+                                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wide
                                             {{ match($uRole) {
                                                 'super_admin' => 'bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-800',
                                                 'admin' => 'bg-red-100 dark:bg-red-950/80 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800',
@@ -271,21 +271,23 @@
                                                 'wali_kelas' => 'bg-indigo-100 dark:bg-indigo-950/80 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800',
                                                 'koordinator_keagamaan' => 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800',
                                                 'pembina_ekstra' => 'bg-cyan-100 dark:bg-cyan-950/80 text-cyan-800 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800',
-                                                'bk' => 'bg-orange-100 dark:bg-orange-950/80 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800',
+                                                'bk', 'guru_bk', 'koordinator_bk' => 'bg-orange-100 dark:bg-orange-950/80 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800',
+                                                'kepala_laboratorium' => 'bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-800',
+                                                'guru_piket', 'tu_piket', 'petugas_piket' => 'bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800',
                                                 'kepala_administrasi' => 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700',
-                                                'tenaga_administrasi' => 'bg-teal-100 dark:bg-teal-950/80 text-teal-800 dark:text-teal-300 border border-teal-300 dark:border-teal-700',
+                                                'tenaga_administrasi', 'staff', 'tu' => 'bg-teal-100 dark:bg-teal-950/80 text-teal-800 dark:text-teal-300 border border-teal-300 dark:border-teal-700',
                                                 'kepala_perpustakaan' => 'bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700',
                                                 'pengelola_perpustakaan', 'pustakawan' => 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700',
                                                 'ta_kesiswaan' => 'bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-700',
                                                 'ta_kepegawaian' => 'bg-violet-100 dark:bg-violet-950/80 text-violet-800 dark:text-violet-300 border border-violet-300 dark:border-violet-700',
                                                 'ta_persuratan' => 'bg-sky-100 dark:bg-sky-950/80 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-700',
-                                                'bendahara' => 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700',
+                                                'bendahara', 'bendahara_bosp', 'bendahara_bopd', 'bendahara_gaji' => 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700',
                                                 'ta_sarpras' => 'bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700',
-                                                'operator' => 'bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-700',
+                                                'operator', 'operator_dapodik' => 'bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-700',
                                                 'satpam', 'security' => 'bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700',
                                                 default => 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700',
                                             } }}">
-                                            {{ str_replace('_', ' ', $uRole) }}
+                                            {{ $t->user ? $t->user->getRoleTitleFor($uRole) : 'Guru Mata Pelajaran' }}
                                         </span>
                                     @endforeach
                                 </div>
@@ -559,6 +561,7 @@
                             <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Peran Utama (Primary Role) <span class="text-rose-500">*</span></label>
                             <select name="role" id="add_teacher_role" onchange="handleTeacherPrimaryRoleChange('add')" required class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none font-bold text-emerald-800 dark:text-emerald-300">
                                 <option value="guru" selected>Tenaga Pendidik (Guru)</option>
+                                <option value="kepala_sekolah">Kepala Sekolah</option>
                                 <option value="staff">Tenaga Kependidikan (Staf TU)</option>
                                 <option value="satpam">Petugas Keamanan / Satpam</option>
                                 <option value="admin">Administrator Sekolah</option>
@@ -581,7 +584,7 @@
                     <!-- Peran Tambahan Tenaga Pendidik -->
                     <div id="add_pendidik_roles_box" class="space-y-1.5">
                         <label class="block font-bold text-slate-700 dark:text-slate-300 text-[11px]">Peran Tambahan Guru (Centang yang sesuai):</label>
-                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] max-h-44 overflow-y-auto">
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] max-h-48 overflow-y-auto">
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-blue-700 dark:text-blue-400">
                                 <input type="checkbox" name="roles[]" value="kepala_sekolah" class="w-3.5 h-3.5 rounded text-blue-600 focus:ring-0">
                                 <span>Kepala Sekolah</span>
@@ -602,6 +605,22 @@
                                 <input type="checkbox" name="roles[]" value="wakasek_sarpras" class="w-3.5 h-3.5 rounded text-teal-600 focus:ring-0">
                                 <span>Wakasek Sarpras</span>
                             </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-purple-700 dark:text-purple-400">
+                                <input type="checkbox" name="roles[]" value="kepala_laboratorium" class="w-3.5 h-3.5 rounded text-purple-600 focus:ring-0">
+                                <span>Kepala Laboratorium</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-amber-700 dark:text-amber-400">
+                                <input type="checkbox" name="roles[]" value="kepala_perpustakaan" class="w-3.5 h-3.5 rounded text-amber-600 focus:ring-0">
+                                <span>Kepala Perpustakaan</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-indigo-700 dark:text-indigo-400">
+                                <input type="checkbox" name="roles[]" value="koordinator_bk" class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-0">
+                                <span>Koordinator BP/BK</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400">
+                                <input type="checkbox" name="roles[]" value="koordinator_keagamaan" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-0">
+                                <span>Koordinator Keagamaan</span>
+                            </label>
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-indigo-700 dark:text-indigo-400">
                                 <input type="checkbox" name="roles[]" value="wali_kelas" class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-0">
                                 <span>Wali Kelas</span>
@@ -609,6 +628,14 @@
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-orange-700 dark:text-orange-400">
                                 <input type="checkbox" name="roles[]" value="bk" class="w-3.5 h-3.5 rounded text-orange-600 focus:ring-0">
                                 <span>Guru BK</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-rose-700 dark:text-rose-400">
+                                <input type="checkbox" name="roles[]" value="guru_piket" class="w-3.5 h-3.5 rounded text-rose-600 focus:ring-0">
+                                <span>Petugas Piket (Guru)</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400">
+                                <input type="checkbox" name="roles[]" value="pengelola_perpustakaan" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-0">
+                                <span>Pengelola Perpustakaan</span>
                             </label>
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-cyan-700 dark:text-cyan-400">
                                 <input type="checkbox" name="roles[]" value="pembina_ekstra" class="w-3.5 h-3.5 rounded text-cyan-600 focus:ring-0">
@@ -620,14 +647,26 @@
                     <!-- Peran Tambahan Tenaga Kependidikan -->
                     <div id="add_tendik_roles_box" class="hidden space-y-1.5">
                         <label class="block font-bold text-slate-700 dark:text-slate-300 text-[11px]">Peran Urusan Tenaga Administrasi (TU):</label>
-                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] max-h-44 overflow-y-auto">
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] max-h-48 overflow-y-auto">
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-800 dark:text-emerald-300">
                                 <input type="checkbox" name="roles[]" value="kepala_administrasi" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-0">
                                 <span>Kepala Urusan Tata Usaha</span>
                             </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400">
+                                <input type="checkbox" name="roles[]" value="bendahara_bosp" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-0">
+                                <span>Bendahara BOSP</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400">
+                                <input type="checkbox" name="roles[]" value="bendahara_bopd" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-0">
+                                <span>Bendahara BOPD</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400">
+                                <input type="checkbox" name="roles[]" value="bendahara_gaji" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-0">
+                                <span>Bendahara Gaji</span>
+                            </label>
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-purple-700 dark:text-purple-400">
-                                <input type="checkbox" name="roles[]" value="operator" class="w-3.5 h-3.5 rounded text-purple-600 focus:ring-0">
-                                <span>Operator Dapodik / SIM</span>
+                                <input type="checkbox" name="roles[]" value="operator_dapodik" class="w-3.5 h-3.5 rounded text-purple-600 focus:ring-0">
+                                <span>Operator Dapodik</span>
                             </label>
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-violet-700 dark:text-violet-400">
                                 <input type="checkbox" name="roles[]" value="ta_kepegawaian" class="w-3.5 h-3.5 rounded text-violet-600 focus:ring-0">
@@ -641,17 +680,21 @@
                                 <input type="checkbox" name="roles[]" value="ta_sarpras" class="w-3.5 h-3.5 rounded text-amber-600 focus:ring-0">
                                 <span>Adm. Sarana Prasarana</span>
                             </label>
-                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400">
-                                <input type="checkbox" name="roles[]" value="bendahara" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-0">
-                                <span>Bendahara BOSP / Sekolah</span>
-                            </label>
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-sky-700 dark:text-sky-400">
                                 <input type="checkbox" name="roles[]" value="ta_persuratan" class="w-3.5 h-3.5 rounded text-sky-600 focus:ring-0">
                                 <span>Adm. Persuratan & Arsip</span>
                             </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-amber-700 dark:text-amber-400">
+                                <input type="checkbox" name="roles[]" value="kepala_perpustakaan" class="w-3.5 h-3.5 rounded text-amber-600 focus:ring-0">
+                                <span>Kepala Perpustakaan</span>
+                            </label>
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-cyan-700 dark:text-cyan-400">
-                                <input type="checkbox" name="roles[]" value="pustakawan" class="w-3.5 h-3.5 rounded text-cyan-600 focus:ring-0">
-                                <span>Pustakawan / Perpustakaan</span>
+                                <input type="checkbox" name="roles[]" value="pengelola_perpustakaan" class="w-3.5 h-3.5 rounded text-cyan-600 focus:ring-0">
+                                <span>Pengelola Perpustakaan</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-rose-700 dark:text-rose-400">
+                                <input type="checkbox" name="roles[]" value="tu_piket" class="w-3.5 h-3.5 rounded text-rose-600 focus:ring-0">
+                                <span>Petugas Piket (TU)</span>
                             </label>
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-amber-800 dark:text-amber-300">
                                 <input type="checkbox" name="roles[]" value="satpam" id="add_role_satpam" class="w-3.5 h-3.5 rounded text-amber-600 focus:ring-0">
@@ -861,10 +904,12 @@
                         <div>
                             <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Peran Utama (Primary) <span class="text-rose-500">*</span></label>
                             <select name="role" id="edit_teacher_role" onchange="handleTeacherPrimaryRoleChange('edit')" required class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none font-bold text-emerald-800 dark:text-emerald-300">
+                                <option value="super_admin">Super Administrator</option>
+                                <option value="admin">Admin</option>
+                                <option value="kepala_sekolah">Kepala Sekolah</option>
                                 <option value="guru">Tenaga Pendidik (Guru)</option>
                                 <option value="staff">Tenaga Kependidikan (Staf TU)</option>
                                 <option value="satpam">Petugas Keamanan / Satpam</option>
-                                <option value="admin">Admin</option>
                             </select>
                         </div>
                         <div>
@@ -887,7 +932,7 @@
                     <!-- Peran Tambahan Tenaga Pendidik -->
                     <div id="edit_pendidik_roles_box" class="space-y-1.5">
                         <label class="block font-bold text-slate-700 dark:text-slate-300 text-[11px]">Peran Tambahan Guru (Centang yang sesuai):</label>
-                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] max-h-44 overflow-y-auto">
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] max-h-48 overflow-y-auto">
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-blue-700 dark:text-blue-400">
                                 <input type="checkbox" name="roles[]" value="kepala_sekolah" id="edit_role_kepala_sekolah" class="w-3.5 h-3.5 rounded text-blue-600 focus:ring-0">
                                 <span>Kepala Sekolah</span>
@@ -908,6 +953,22 @@
                                 <input type="checkbox" name="roles[]" value="wakasek_sarpras" id="edit_role_wakasek_sarpras" class="w-3.5 h-3.5 rounded text-teal-600 focus:ring-0">
                                 <span>Wakasek Sarpras</span>
                             </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-purple-700 dark:text-purple-400">
+                                <input type="checkbox" name="roles[]" value="kepala_laboratorium" id="edit_role_kepala_laboratorium" class="w-3.5 h-3.5 rounded text-purple-600 focus:ring-0">
+                                <span>Kepala Laboratorium</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-amber-700 dark:text-amber-400">
+                                <input type="checkbox" name="roles[]" value="kepala_perpustakaan" id="edit_role_kepala_perpustakaan" class="w-3.5 h-3.5 rounded text-amber-600 focus:ring-0">
+                                <span>Kepala Perpustakaan</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-indigo-700 dark:text-indigo-400">
+                                <input type="checkbox" name="roles[]" value="koordinator_bk" id="edit_role_koordinator_bk" class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-0">
+                                <span>Koordinator BP/BK</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400">
+                                <input type="checkbox" name="roles[]" value="koordinator_keagamaan" id="edit_role_koordinator_keagamaan" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-0">
+                                <span>Koordinator Keagamaan</span>
+                            </label>
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-indigo-700 dark:text-indigo-400">
                                 <input type="checkbox" name="roles[]" value="wali_kelas" id="edit_role_wali_kelas" class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-0">
                                 <span>Wali Kelas</span>
@@ -915,6 +976,14 @@
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-orange-700 dark:text-orange-400">
                                 <input type="checkbox" name="roles[]" value="bk" id="edit_role_bk" class="w-3.5 h-3.5 rounded text-orange-600 focus:ring-0">
                                 <span>Guru BK</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-rose-700 dark:text-rose-400">
+                                <input type="checkbox" name="roles[]" value="guru_piket" id="edit_role_guru_piket" class="w-3.5 h-3.5 rounded text-rose-600 focus:ring-0">
+                                <span>Petugas Piket (Guru)</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400">
+                                <input type="checkbox" name="roles[]" value="pengelola_perpustakaan" id="edit_role_pengelola_perpustakaan" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-0">
+                                <span>Pengelola Perpustakaan</span>
                             </label>
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-cyan-700 dark:text-cyan-400">
                                 <input type="checkbox" name="roles[]" value="pembina_ekstra" id="edit_role_pembina_ekstra" class="w-3.5 h-3.5 rounded text-cyan-600 focus:ring-0">
@@ -926,14 +995,26 @@
                     <!-- Peran Tambahan Tenaga Kependidikan -->
                     <div id="edit_tendik_roles_box" class="hidden space-y-1.5">
                         <label class="block font-bold text-slate-700 dark:text-slate-300 text-[11px]">Peran Urusan Tenaga Administrasi (TU):</label>
-                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] max-h-44 overflow-y-auto">
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] max-h-48 overflow-y-auto">
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-800 dark:text-emerald-300">
                                 <input type="checkbox" name="roles[]" value="kepala_administrasi" id="edit_role_kepala_administrasi" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-0">
                                 <span>Kepala Urusan Tata Usaha</span>
                             </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400">
+                                <input type="checkbox" name="roles[]" value="bendahara_bosp" id="edit_role_bendahara_bosp" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-0">
+                                <span>Bendahara BOSP</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400">
+                                <input type="checkbox" name="roles[]" value="bendahara_bopd" id="edit_role_bendahara_bopd" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-0">
+                                <span>Bendahara BOPD</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400">
+                                <input type="checkbox" name="roles[]" value="bendahara_gaji" id="edit_role_bendahara_gaji" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-0">
+                                <span>Bendahara Gaji</span>
+                            </label>
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-purple-700 dark:text-purple-400">
-                                <input type="checkbox" name="roles[]" value="operator" id="edit_role_operator_dapodik" class="w-3.5 h-3.5 rounded text-purple-600 focus:ring-0">
-                                <span>Operator Dapodik / SIM</span>
+                                <input type="checkbox" name="roles[]" value="operator_dapodik" id="edit_role_operator_dapodik" class="w-3.5 h-3.5 rounded text-purple-600 focus:ring-0">
+                                <span>Operator Dapodik</span>
                             </label>
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-violet-700 dark:text-violet-400">
                                 <input type="checkbox" name="roles[]" value="ta_kepegawaian" id="edit_role_ta_kepegawaian" class="w-3.5 h-3.5 rounded text-violet-600 focus:ring-0">
@@ -947,17 +1028,21 @@
                                 <input type="checkbox" name="roles[]" value="ta_sarpras" id="edit_role_ta_sarpras" class="w-3.5 h-3.5 rounded text-amber-600 focus:ring-0">
                                 <span>Adm. Sarana Prasarana</span>
                             </label>
-                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400">
-                                <input type="checkbox" name="roles[]" value="bendahara" id="edit_role_bendahara_bosp" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-0">
-                                <span>Bendahara BOSP / Sekolah</span>
-                            </label>
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-sky-700 dark:text-sky-400">
                                 <input type="checkbox" name="roles[]" value="ta_persuratan" id="edit_role_ta_persuratan" class="w-3.5 h-3.5 rounded text-sky-600 focus:ring-0">
                                 <span>Adm. Persuratan & Arsip</span>
                             </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-amber-700 dark:text-amber-400">
+                                <input type="checkbox" name="roles[]" value="kepala_perpustakaan" id="edit_role_tendik_kepala_perpustakaan" class="w-3.5 h-3.5 rounded text-amber-600 focus:ring-0">
+                                <span>Kepala Perpustakaan</span>
+                            </label>
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-cyan-700 dark:text-cyan-400">
-                                <input type="checkbox" name="roles[]" value="pustakawan" id="edit_role_tendik_pengelola_perpustakaan" class="w-3.5 h-3.5 rounded text-cyan-600 focus:ring-0">
-                                <span>Pustakawan / Perpustakaan</span>
+                                <input type="checkbox" name="roles[]" value="pengelola_perpustakaan" id="edit_role_tendik_pengelola_perpustakaan" class="w-3.5 h-3.5 rounded text-cyan-600 focus:ring-0">
+                                <span>Pengelola Perpustakaan</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-rose-700 dark:text-rose-400">
+                                <input type="checkbox" name="roles[]" value="tu_piket" id="edit_role_tu_piket" class="w-3.5 h-3.5 rounded text-rose-600 focus:ring-0">
+                                <span>Petugas Piket (TU)</span>
                             </label>
                             <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-amber-800 dark:text-amber-300">
                                 <input type="checkbox" name="roles[]" value="satpam" id="edit_role_satpam" class="w-3.5 h-3.5 rounded text-amber-600 focus:ring-0">
@@ -1051,7 +1136,7 @@
         if (pendidikBox) pendidikBox.classList.add('hidden');
         if (tendikBox) tendikBox.classList.add('hidden');
 
-        if (role === 'guru') {
+        if (role === 'guru' || role === 'kepala_sekolah') {
             if (pendidikBox) pendidikBox.classList.remove('hidden');
         } else if (role === 'staff' || role === 'satpam') {
             if (tendikBox) tendikBox.classList.remove('hidden');
@@ -1101,14 +1186,28 @@
         document.getElementById('edit_teacher_education_grad_year').value = t.education_grad_year || '';
 
         const rawRole = t.user ? t.user.role : 'guru';
-        const userRoles = t.user ? (Array.isArray(t.user.roles) ? t.user.roles : (t.user.roles ? JSON.parse(t.user.roles) : [rawRole])) : ['guru'];
+        const rawUserRoles = t.user
+            ? (Array.isArray(t.user.all_roles)
+                ? t.user.all_roles
+                : (Array.isArray(t.user.roles) ? t.user.roles : (t.user.roles ? JSON.parse(t.user.roles) : [rawRole])))
+            : ['guru'];
+        const userRoles = rawUserRoles
+            .map(r => (typeof r === 'string' ? r : (r && r.name ? r.name : '')))
+            .filter(Boolean);
+        if (rawRole && !userRoles.includes(rawRole)) {
+            userRoles.unshift(rawRole);
+        }
 
         let mappedPrimaryRole = 'guru';
-        if (rawRole === 'admin' || userRoles.includes('admin')) {
+        if (rawRole === 'super_admin' || userRoles.includes('super_admin')) {
+            mappedPrimaryRole = 'super_admin';
+        } else if (rawRole === 'admin' || userRoles.includes('admin')) {
             mappedPrimaryRole = 'admin';
-        } else if (rawRole === 'satpam' || userRoles.includes('satpam') || (t.position && t.position.toLowerCase().includes('satpam')) || (t.employment_status && t.employment_status.toLowerCase().includes('satpam'))) {
+        } else if (rawRole === 'kepala_sekolah') {
+            mappedPrimaryRole = 'kepala_sekolah';
+        } else if (rawRole === 'satpam' || rawRole === 'security' || userRoles.includes('satpam') || (t.position && t.position.toLowerCase().includes('satpam')) || (t.employment_status && t.employment_status.toLowerCase().includes('satpam'))) {
             mappedPrimaryRole = 'satpam';
-        } else if (['staff', 'tenaga_administrasi', 'kepala_administrasi', 'bendahara_bosp', 'bendahara_bopd', 'bendahara_gaji', 'operator_dapodik', 'ta_kesiswaan', 'ta_kepegawaian', 'ta_sarpras', 'ta_persuratan', 'tu_piket', 'bendahara', 'operator'].includes(rawRole)) {
+        } else if (['staff', 'tu', 'tenaga_administrasi', 'kepala_administrasi', 'bendahara_bosp', 'bendahara_bopd', 'bendahara_gaji', 'operator_dapodik', 'ta_kesiswaan', 'ta_kepegawaian', 'ta_sarpras', 'ta_persuratan', 'tu_piket', 'bendahara', 'operator', 'pustakawan'].includes(rawRole)) {
             mappedPrimaryRole = 'staff';
         } else {
             mappedPrimaryRole = 'guru';
@@ -1124,8 +1223,18 @@
 
         // Check assigned roles
         userRoles.forEach(r => {
-            let el = document.getElementById('edit_role_' + r);
+            const el = document.getElementById('edit_role_' + r);
             if (el) el.checked = true;
+            if (r === 'kepala_perpustakaan') {
+                const tKp = document.getElementById('edit_role_tendik_kepala_perpustakaan');
+                if (tKp) tKp.checked = true;
+            }
+            if (r === 'pengelola_perpustakaan' || r === 'pustakawan') {
+                const pPp = document.getElementById('edit_role_pengelola_perpustakaan');
+                if (pPp) pPp.checked = true;
+                const tPp = document.getElementById('edit_role_tendik_pengelola_perpustakaan');
+                if (tPp) tPp.checked = true;
+            }
             if (r === 'bendahara') {
                 const bosp = document.getElementById('edit_role_bendahara_bosp');
                 if (bosp) bosp.checked = true;
@@ -1133,6 +1242,20 @@
             if (r === 'operator') {
                 const op = document.getElementById('edit_role_operator_dapodik');
                 if (op) op.checked = true;
+            }
+            if (r === 'guru_bk') {
+                const gbk = document.getElementById('edit_role_bk');
+                if (gbk) gbk.checked = true;
+            }
+            if (r === 'petugas_piket') {
+                const gp = document.getElementById('edit_role_guru_piket');
+                if (gp) gp.checked = true;
+                const tp = document.getElementById('edit_role_tu_piket');
+                if (tp) tp.checked = true;
+            }
+            if (r === 'security') {
+                const sec = document.getElementById('edit_role_satpam');
+                if (sec) sec.checked = true;
             }
         });
 

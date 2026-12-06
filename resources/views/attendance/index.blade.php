@@ -645,7 +645,7 @@
                                 <span>⚡ Tandai Semua...</span>
                                 <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                             </button>
-                            <div id="bulk-dropdown-menu" class="hidden absolute right-0 mt-1.5 w-44 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xl z-30 py-1 text-xs">
+                            <div id="bulk-dropdown-menu" data-responsive-popover class="hidden absolute right-0 mt-1.5 w-[min(12rem,calc(100vw-2rem))] sm:w-44 max-h-[65dvh] overflow-y-auto rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xl z-30 py-1 text-xs">
                                 <button type="button" onclick="setAllManualStatus('HADIR'); closeBulkDropdown();" class="w-full text-left px-3 py-1.5 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-2">
                                     <span>✓</span><span>Semua HADIR</span>
                                 </button>

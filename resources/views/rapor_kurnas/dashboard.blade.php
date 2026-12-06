@@ -77,7 +77,7 @@
     <!-- Statistik Utama Sesuai Peran Pengguna -->
     @if($canManage)
         <!-- Matriks 4 Kartu Administrator / Manajemen Sekolah -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <div class="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 xl:gap-6">
             <!-- 1. Total Siswa Aktif -->
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs">
                 <div class="flex items-center justify-between">
@@ -198,7 +198,7 @@
                     <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">
                         {{ $schoolIdentity->name ?? 'Satuan Pendidikan' }} (NPSN: {{ $schoolIdentity->npsn ?? '-' }})
                     </p>
-                    <div class="grid grid-cols-2 gap-2.5 text-xs">
+                    <div class="grid grid-cols-1 xs:grid-cols-2 gap-2.5 text-xs">
                         <a href="{{ route('rapor_kurnas.references', ['tab' => 'guru']) }}" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 hover:border-indigo-400 transition">
                             <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Guru & PTK</div>
                             <div class="text-lg font-black text-slate-800 dark:text-white">{{ number_format($totalTeachers) }}</div>
@@ -235,7 +235,7 @@
         </div>
     @elseif($isCounselor)
         <!-- Matriks 4 Kartu Guru BK / Konselor -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <div class="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 xl:gap-6">
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs">
                 <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Siswa Terdaftar</p>
                 <p class="text-2xl font-black text-slate-800 dark:text-white mt-1">{{ number_format($totalStudents) }}</p>
@@ -259,7 +259,7 @@
         </div>
     @else
         <!-- Matriks 4 Kartu Guru Mata Pelajaran / Wali Kelas -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <div class="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 xl:gap-6">
             <!-- 1. Rombel yang Diampu -->
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs">
                 <div class="flex items-center justify-between">

@@ -302,8 +302,8 @@
 
 <!-- Modal Import CSV -->
 @if($selectedCourse)
-<div id="modalImportCsv" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 hidden">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl text-slate-800 dark:text-white space-y-4">
+<div id="modalImportCsv" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-md w-full max-h-[92dvh] my-auto overflow-y-auto p-4 sm:p-6 shadow-2xl text-slate-800 dark:text-white space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
             <h3 class="text-base font-bold flex items-center gap-2">
                 <span>📤</span>
