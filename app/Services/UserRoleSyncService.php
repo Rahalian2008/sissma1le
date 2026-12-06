@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Employee;
 use App\Models\Extracurricular;
 use App\Models\Role;
 use App\Models\SchoolClass;
@@ -105,6 +106,14 @@ class UserRoleSyncService
     ): User {
         $user->loadMissing(['teacher', 'employee', 'student', 'parentProfile']);
 
+        if (! $user->teacher && ! empty($user->nip)) {
+            $matchedTeacher = Teacher::where('nip', $user->nip)->whereNull('user_id')->first();
+            if ($matchedTeacher) {
+                $matchedTeacher->updateQuietly(['user_id' => $user->id]);
+                $user->setRelation('teacher', $matchedTeacher);
+            }
+        }
+
         $baseRoles = $explicitRoles !== null
             ? $this->normalizeRoleSlugs($explicitRoles)
             : $this->extractPersistedRoles($user);
@@ -190,12 +199,43 @@ class UserRoleSyncService
     }
 
     /**
+     * Tautkan data Guru/Pegawai yang belum terhubung `user_id` berdasarkan kecocokan NIP/Email.
+     */
+    public function linkUnlinkedMasterProfiles(): void
+    {
+        Teacher::whereNull('user_id')
+            ->whereNotNull('nip')
+            ->get()
+            ->each(function (Teacher $teacher): void {
+                $matchedUser = User::where('nip', $teacher->nip)
+                    ->orWhere('username', $teacher->nip)
+                    ->first();
+                if ($matchedUser && ! Teacher::where('user_id', $matchedUser->id)->exists()) {
+                    $teacher->updateQuietly(['user_id' => $matchedUser->id]);
+                }
+            });
+
+        Employee::whereNull('user_id')
+            ->whereNotNull('nip')
+            ->get()
+            ->each(function (Employee $employee): void {
+                $matchedUser = User::where('nip', $employee->nip)
+                    ->orWhere('username', $employee->nip)
+                    ->first();
+                if ($matchedUser && ! Employee::where('user_id', $matchedUser->id)->exists()) {
+                    $employee->updateQuietly(['user_id' => $matchedUser->id]);
+                }
+            });
+    }
+
+    /**
      * Sinkronisasi seluruh role kanonis dan akun pengguna terhadap Master Data.
      *
      * @return array{roles_count: int, users_synced: int}
      */
     public function syncAll(): array
     {
+        $this->linkUnlinkedMasterProfiles();
         $rolesMap = $this->ensureCanonicalRolesExist();
         $usersSynced = 0;
 

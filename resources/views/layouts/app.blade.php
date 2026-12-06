@@ -121,7 +121,7 @@
                 <div class="mb-2">
                     <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-500/20 to-emerald-500/15 border border-indigo-500/40 text-indigo-200">
                         <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-                        <div class="truncate text-xs font-extrabold tracking-wide text-white" title="{{ $currentActiveTitle }}">
+                        <div class="text-xs font-extrabold tracking-wide text-white leading-snug break-words" title="{{ $currentActiveTitle }}">
                             {{ $currentActiveTitle }}
                         </div>
                     </div>
@@ -129,7 +129,7 @@
                         <div class="flex flex-wrap gap-1 mt-1.5">
                             @foreach($activeRoles as $actRole)
                                 @if($actRole !== $currentActiveSlug)
-                                    <a href="{{ route('user.switch_role_get', $actRole) }}" class="px-2 py-0.5 text-[9.5px] font-bold rounded-md bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white border border-slate-700/80 transition truncate max-w-[130px]" title="Klik untuk beralih ke {{ $currUser->getRoleTitleFor($actRole) }}">
+                                    <a href="{{ route('user.switch_role_get', $actRole) }}" class="px-2 py-0.5 text-[9.5px] font-bold rounded-md bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white border border-slate-700/80 transition max-w-full leading-snug" title="Klik untuk beralih ke {{ $currUser->getRoleTitleFor($actRole) }}">
                                         + {{ $currUser->getRoleTitleFor($actRole) }}
                                     </a>
                                 @endif
@@ -771,7 +771,7 @@
 
                     {{-- Website Resmi Sekolah Link --}}
                     <a href="{{ route('website.home') }}" target="_blank" aria-label="Buka Website Resmi Sekolah" title="Buka Website Resmi SMAN 1 Lengkong"
-                        class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700/80 transition text-xs font-bold active:scale-95 shrink-0">
+                        class="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 2xl:px-2.5 py-1 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700/80 transition text-[11px] 2xl:text-xs font-bold active:scale-95 shrink-0">
                         <span class="text-sm shrink-0">🌐</span>
                         <span class="app-header-link-label hidden md:inline 2xl:hidden">Website</span>
                         <span class="app-header-link-label hidden 2xl:inline">Website Sekolah</span>
@@ -779,7 +779,7 @@
 
                     {{-- Al-Qur'an Digital Link (Mushaf 30 Juz & Terjemahan) --}}
                     <a href="{{ route('quran.index') }}" aria-label="Al-Qur'an Digital 30 Juz" title="Mushaf Al-Qur'an Digital 30 Juz & Terjemahan"
-                        class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 text-emerald-700 dark:text-emerald-300 hover:text-emerald-600 dark:hover:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 rounded-xl border border-emerald-300/80 dark:border-emerald-800 transition text-xs font-bold active:scale-95 shrink-0">
+                        class="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 2xl:px-2.5 py-1 text-emerald-700 dark:text-emerald-300 hover:text-emerald-600 dark:hover:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 rounded-xl border border-emerald-300/80 dark:border-emerald-800 transition text-[11px] 2xl:text-xs font-bold active:scale-95 shrink-0">
                         <span class="text-sm shrink-0">📖</span>
                         <span class="app-header-link-label hidden md:inline 2xl:hidden">Al-Qur'an</span>
                         <span class="app-header-link-label hidden 2xl:inline">Al-Qur'an Digital</span>
@@ -787,22 +787,23 @@
 
                     {{-- Menu Khusus Tadarus Terverifikasi & Ranking (Siswa, Guru, Kepsek & TU) --}}
                     <a href="{{ route('quran.tadarus.index') }}" aria-label="Tadarus Al-Qur'an Terverifikasi" title="Menu Khusus Tadarus Al-Qur'an"
-                        class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 {{ request()->routeIs('quran.tadarus.index') ? 'bg-teal-600 text-white border-teal-500 shadow-xs' : 'text-teal-700 dark:text-teal-300 bg-teal-50/70 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/60 border-teal-300/80 dark:border-teal-800' }} rounded-xl border transition text-xs font-bold active:scale-95 shrink-0">
+                        class="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 2xl:px-2.5 py-1 {{ request()->routeIs('quran.tadarus.index') ? 'bg-teal-600 text-white border-teal-500 shadow-xs' : 'text-teal-700 dark:text-teal-300 bg-teal-50/70 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/60 border-teal-300/80 dark:border-teal-800' }} rounded-xl border transition text-[11px] 2xl:text-xs font-bold active:scale-95 shrink-0">
                         <span class="text-sm shrink-0">🕌</span>
                         <span class="app-header-link-label hidden sm:inline">Tadarus</span>
                     </a>
 
                     <a href="{{ route('quran.tadarus.ranking') }}" aria-label="Ranking & Piagam Tadarus" title="Ranking Mingguan & Bulanan Ayat Terbanyak"
-                        class="hidden xl:inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 {{ request()->routeIs('quran.tadarus.ranking*') ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-xs' : 'text-amber-700 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 border-amber-300/80 dark:border-amber-800' }} rounded-xl border transition text-xs font-bold active:scale-95 shrink-0">
+                        class="hidden xl:inline-flex items-center gap-1 px-2 2xl:px-2.5 py-1 {{ request()->routeIs('quran.tadarus.ranking*') ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-xs' : 'text-amber-700 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 border-amber-300/80 dark:border-amber-800' }} rounded-xl border transition text-[11px] 2xl:text-xs font-bold active:scale-95 shrink-0">
                         <span class="text-sm shrink-0">🏆</span>
                         <span class="app-header-link-label">Ranking</span>
                     </a>
 
                     @if(Auth::user()?->canViewTadarusLeadershipReport())
                     <a href="{{ route('quran.tadarus.report') }}" aria-label="Laporan Tadarus Pimpinan" title="Laporan Monitoring & Audit Tadarus Pimpinan"
-                        class="hidden xl:inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 {{ request()->routeIs('quran.tadarus.report*') ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs' : 'text-amber-800 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 border-amber-300/80 dark:border-amber-800' }} rounded-xl border transition text-xs font-bold active:scale-95 shrink-0">
+                        class="hidden xl:inline-flex items-center gap-1 px-2 2xl:px-2.5 py-1 {{ request()->routeIs('quran.tadarus.report*') ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs' : 'text-amber-800 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 border-amber-300/80 dark:border-amber-800' }} rounded-xl border transition text-[11px] 2xl:text-xs font-bold active:scale-95 shrink-0">
                         <span class="text-sm shrink-0">📋</span>
-                        <span class="app-header-link-label">Lap. Tadarus</span>
+                        <span class="app-header-link-label xl:inline 2xl:hidden">Laporan</span>
+                        <span class="app-header-link-label hidden 2xl:inline">Lap. Tadarus</span>
                     </a>
                     @endif
 
@@ -812,7 +813,7 @@
                         title="Skala Tampilan Otomatis Menyesuaikan Perangkat (Klik: Auto / 85% / 95% / 100% / 110% / 125%)"
                         class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800/80 hover:border-indigo-400 text-slate-700 dark:text-slate-200 transition text-[11px] font-bold cursor-pointer active:scale-95 shrink-0">
                         <span class="text-xs leading-none">📐</span>
-                        <span id="appZoomLabel" class="font-mono text-[10px] sm:text-[10.5px] font-extrabold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">Auto</span>
+                        <span id="appZoomLabel" class="font-mono text-[10.5px] font-extrabold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">Auto</span>
                     </button>
 
                     <!-- Fullscreen Toggle Button for Classroom/Kiosk/Laptop Displays -->
@@ -847,8 +848,8 @@
                     @endphp
                     @if($topUser && ($topUser->role === 'super_admin' || session('switched_from_super_admin')))
                         @php $topQuickCurrent = session('active_role') ?: ($topUser->role ?? ''); @endphp
-                        <div class="hidden sm:flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs min-w-0 max-w-[10rem] lg:max-w-[12rem] 2xl:max-w-[14.5rem] shrink">
-                            <span class="text-slate-500 dark:text-slate-400 font-medium text-[10px] shrink-0">Super:</span>
+                        <div class="app-header-role-picker hidden sm:flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs min-w-0 max-w-[9.5rem] lg:max-w-[11.5rem] 2xl:max-w-[14.5rem] shrink">
+                            <span class="text-slate-500 dark:text-slate-400 font-medium text-[10px] shrink-0 hidden 2xl:inline">Super:</span>
                             <form action="{{ route('quick.switch') }}" method="POST" class="inline-flex min-w-0 flex-1">
                                 @csrf
                                 <select name="role" onchange="this.form.submit()" title="Ganti Role (Khusus Super Admin)" class="bg-transparent font-bold text-indigo-600 dark:text-indigo-400 outline-none cursor-pointer text-xs w-full min-w-0 truncate">
@@ -887,10 +888,10 @@
                             </form>
                         </div>
                     @elseif($topUser && count($topRoles) > 1)
-                        <div class="hidden sm:flex items-center gap-1 bg-indigo-50/90 dark:bg-indigo-950/60 px-2 py-1 rounded-xl border border-indigo-200 dark:border-indigo-800/80 text-xs min-w-0 max-w-[11rem] lg:max-w-[13.5rem] 2xl:max-w-[16rem] shrink shadow-2xs">
+                        <div class="app-header-role-picker hidden sm:flex items-center gap-1 bg-indigo-50/90 dark:bg-indigo-950/60 px-2 py-1 rounded-xl border border-indigo-200 dark:border-indigo-800/80 text-xs min-w-0 max-w-[10.5rem] lg:max-w-[12.5rem] 2xl:max-w-[15.5rem] shrink shadow-2xs">
                             <span class="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 shrink-0">
-                                <svg class="w-3.5 h-3.5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
-                                <span class="hidden lg:inline">Mode:</span>
+                                <svg class="w-3.5 h-3.5 text-indigo-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                                <span class="hidden 2xl:inline">Mode:</span>
                             </span>
                             <form action="{{ route('user.switch_active_role') }}" method="POST" class="inline-flex min-w-0 flex-1">
                                 @csrf
@@ -909,7 +910,7 @@
                     @endif
 
                     <!-- Notification Bell & Profile Cluster (Never Detached or Clipped) -->
-                    <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                    <div class="app-header-end-cluster flex items-center gap-1 sm:gap-1.5 shrink-0">
                         <!-- Notification Bell with Interactive Dropdown -->
                         @auth
                         <div class="relative shrink-0" id="notification-bell-container">
@@ -972,13 +973,13 @@
                         </div>
 
                         <!-- Profile Pill & Role Badge -->
-                        <a href="{{ route('profile') }}" class="flex items-center gap-1.5 sm:gap-2 pl-1.5 sm:pl-2.5 border-l border-slate-200/80 dark:border-slate-800/80 group shrink-0">
+                        <a href="{{ route('profile') }}" class="app-header-profile flex items-center gap-1.5 sm:gap-2 pl-1.5 sm:pl-2 border-l border-slate-200/80 dark:border-slate-800/80 group shrink-0">
                             <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-800 text-white font-extrabold text-xs flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform shrink-0">
                                 {{ strtoupper(substr(Auth::user()->name ?? 'U', 0, 1)) }}
                             </div>
                             <div class="hidden md:flex flex-col text-left min-w-0">
-                                <span class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate max-w-[96px] xl:max-w-[120px] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors leading-tight">{{ Auth::user()->name }}</span>
-                                <span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider leading-tight truncate max-w-[104px] xl:max-w-[130px]" title="{{ Auth::user()->getRoleTitleFor(Auth::user()->active_role) }}">{{ Auth::user()->getRoleTitleFor(Auth::user()->active_role) }}</span>
+                                <span class="app-header-profile-name text-xs font-bold text-slate-800 dark:text-slate-100 truncate max-w-[110px] xl:max-w-[135px] 2xl:max-w-[160px] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors leading-tight">{{ Auth::user()->name }}</span>
+                                <span class="app-header-profile-role text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider leading-tight truncate max-w-[115px] xl:max-w-[140px] 2xl:max-w-[165px]" title="{{ Auth::user()->getRoleTitleFor(Auth::user()->active_role) }}">{{ Auth::user()->getRoleTitleFor(Auth::user()->active_role) }}</span>
                             </div>
                         </a>
                         @else
@@ -1134,7 +1135,7 @@
             <div class="mb-2">
                 <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-500/20 to-emerald-500/15 border border-indigo-500/40 text-indigo-200">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-                    <div class="truncate text-xs font-extrabold tracking-wide text-white">
+                    <div class="text-xs font-extrabold tracking-wide text-white leading-snug break-words">
                         {{ $currentActiveTitle }}
                     </div>
                 </div>
@@ -1145,7 +1146,7 @@
                         </a>
                         @foreach($activeRoles as $actRole)
                             @if($actRole !== $currentActiveSlug)
-                                <a href="{{ route('user.switch_role_get', $actRole) }}" class="px-1.5 py-0.5 text-[9.5px] font-semibold rounded-md bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white border border-slate-700/80 transition truncate max-w-[130px]" title="{{ $currUser->getRoleTitleFor($actRole) }}">
+                                <a href="{{ route('user.switch_role_get', $actRole) }}" class="px-1.5 py-0.5 text-[9.5px] font-semibold rounded-md bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white border border-slate-700/80 transition max-w-full leading-snug" title="{{ $currUser->getRoleTitleFor($actRole) }}">
                                     + {{ $currUser->getRoleTitleFor($actRole) }}
                                 </a>
                             @endif
@@ -2178,10 +2179,35 @@
             const header = document.querySelector('header.app-header');
             if (!header) return;
             header.removeAttribute('data-header-compact');
-            const actions = header.querySelector('.app-header-actions');
+            header.removeAttribute('data-header-tight');
+            if ((window.innerWidth || document.documentElement.clientWidth) < 1024) {
+                return;
+            }
+
             const left = header.querySelector('.app-header-left');
-            if (actions && left && (header.scrollWidth > header.clientWidth + 2 || (left.getBoundingClientRect().right > actions.getBoundingClientRect().left + 2 && Math.abs(left.getBoundingClientRect().top - actions.getBoundingClientRect().top) < 8))) {
+            const actions = header.querySelector('.app-header-actions');
+            const bellCluster = header.querySelector('.app-header-end-cluster');
+            if (!left || !actions) return;
+
+            const isOverflowOrWrapped = () => {
+                const hr = header.getBoundingClientRect();
+                const lr = left.getBoundingClientRect();
+                const ar = actions.getBoundingClientRect();
+                const firstAction = actions.firstElementChild ? actions.firstElementChild.getBoundingClientRect() : null;
+                const lastRect = (bellCluster || actions.lastElementChild) ? (bellCluster || actions.lastElementChild).getBoundingClientRect() : null;
+                const actionsWrapped = firstAction && lastRect && (lastRect.top > firstAction.bottom - 2);
+                const headerWrapped = ar.top > lr.bottom - 2;
+                return header.scrollWidth > header.clientWidth + 2
+                    || ar.right > hr.right + 2
+                    || actionsWrapped
+                    || headerWrapped;
+            };
+
+            if (isOverflowOrWrapped()) {
                 header.setAttribute('data-header-compact', 'true');
+                if (isOverflowOrWrapped()) {
+                    header.setAttribute('data-header-tight', 'true');
+                }
             }
         }
 
@@ -2216,9 +2242,15 @@
             document.documentElement.style.fontSize = (16 * scale).toFixed(2) + 'px';
 
             const label = document.getElementById('appZoomLabel');
+            const zoomBtn = document.getElementById('btnAppDisplayZoom');
+            const pct = Math.round(scale * 100);
             if (label) {
-                const pct = Math.round(scale * 100);
-                label.textContent = appDisplayZoomMode === 'auto' ? `Auto (${pct}%)` : `${pct}%`;
+                label.textContent = appDisplayZoomMode === 'auto' ? 'Auto' : `${pct}%`;
+            }
+            if (zoomBtn) {
+                zoomBtn.title = appDisplayZoomMode === 'auto'
+                    ? `Skala Otomatis Aktif: ${pct}% (Klik untuk ubah: Auto / 85% / 95% / 100% / 110% / 125%)`
+                    : `Skala Manual: ${pct}% (Klik untuk kembali ke Auto atau pilih ukuran lain)`;
             }
 
             requestAnimationFrame(adjustHeaderLayout);

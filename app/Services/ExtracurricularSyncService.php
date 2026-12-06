@@ -405,6 +405,8 @@ class ExtracurricularSyncService
             }
         }
 
+        app(UserRoleSyncService::class)->syncAll();
+
         return [
             'success' => true,
             'total_input' => $totalInput,

@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Services\UserRoleSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -139,6 +140,8 @@ class AuthController extends Controller
 
                 Auth::login($user, $request->boolean('remember'));
                 $request->session()->regenerate();
+
+                app(UserRoleSyncService::class)->syncUserRolesFromMasterData($user, null, null, $user->teacher !== null);
 
                 AuditLog::log('LOGIN', 'User', $user->id, null, ['role' => $user->role]);
 

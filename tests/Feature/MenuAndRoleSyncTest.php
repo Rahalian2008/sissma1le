@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureMasterRolesSynced;
 use App\Models\AcademicYear;
 use App\Models\Extracurricular;
 use App\Models\Role;
@@ -410,4 +411,34 @@ test('pure teacher role only accesses news tab on website content and cannot acc
         ->withSession(['active_role' => 'guru'])
         ->get(route('master.website_content', ['tab' => 'agendas']))
         ->assertStatus(403);
+});
+
+test('guru role title strips pembina or wakasek suffix even when not assigned and runtime middleware auto-links profiles', function () {
+    $unassignedPembinaUser = User::factory()->create([
+        'name' => 'Tanpa Pembina, S.Kom.',
+        'username' => '198303242099011099',
+        'nip' => '198303242099011099',
+        'role' => 'guru',
+        'roles' => ['guru'],
+        'is_active' => true,
+    ]);
+    Teacher::create([
+        'user_id' => null, // deliberately unlinked to test runtime NIP auto-linking
+        'nip' => '198303242099011099',
+        'name' => 'Tanpa Pembina, S.Kom.',
+        'gender' => 'L',
+        'title' => 'Guru Informatika & Pembina Computer Club',
+        'position' => 'Guru Mata Pelajaran',
+        'employment_type' => 'Guru',
+        'teaching_subject' => 'Informatika',
+        'is_active' => true,
+    ]);
+
+    app(EnsureMasterRolesSynced::class)->syncIfStale();
+
+    $synced = $unassignedPembinaUser->fresh(['teacher', 'roles']);
+    expect($synced->teacher)->not->toBeNull()
+        ->and($synced->all_roles)->toBe(['guru'])
+        ->and($synced->getRoleTitleFor('guru'))->toBe('Guru Informatika')
+        ->and($synced->getRoleTitleFor('guru'))->not->toContain('Pembina');
 });

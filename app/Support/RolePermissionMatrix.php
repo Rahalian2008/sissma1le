@@ -405,16 +405,9 @@ class RolePermissionMatrix
 
         $candidate = trim((string) preg_replace('/^(?:guru(?:\s+(?:mata\s+pelajaran|mapel))?\s*)+/iu', '', $candidate));
 
-        if ($candidate !== '' && $user->hasRole('pembina_ekstra')) {
-            $candidate = trim((string) preg_replace('/\s*(?:&|dan|,)\s*pembina\b.*/iu', '', $candidate));
-        }
-
-        if ($candidate !== '' && $user->hasAnyRole([
-            'wakasek_kurikulum', 'wakasek_kesiswaan', 'wakasek_humas', 'wakasek_sarpras',
-            'kepala_perpustakaan', 'kepala_laboratorium', 'koordinator_bk', 'koordinator_keagamaan',
-        ])) {
+        if ($candidate !== '') {
             $candidate = trim((string) preg_replace(
-                '/\s*(?:&|dan|,)\s*(?:wakasek|wakil\s+kepala|kepala\s+(?:perpustakaan|laboratorium)|koordinator\s+(?:bk|bp\/bk|keagamaan))\b.*/iu',
+                '/\s*(?:&|dan|,)\s*(?:pembina|wakasek|wakil\s+kepala|kepala\s+(?:perpustakaan|laboratorium|tata\s+usaha|tu)|koordinator\s+(?:bk|bp\/bk|keagamaan)|wali\s+kelas)\b.*/iu',
                 '',
                 $candidate
             ));

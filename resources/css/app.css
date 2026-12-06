@@ -1471,6 +1471,15 @@ header.app-header[data-header-compact="true"] .app-header-link-label {
     display: none !important;
 }
 
+header.app-header[data-header-tight="true"] .app-header-role-picker {
+    max-width: 8.5rem !important;
+}
+
+header.app-header[data-header-tight="true"] .app-header-profile-name,
+header.app-header[data-header-tight="true"] .app-header-profile-role {
+    max-width: 5.5rem !important;
+}
+
 @media (max-width: 1279px) {
     header.app-header .app-header-actions {
         gap: 0.3rem;
