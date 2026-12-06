@@ -239,3 +239,92 @@ test('submitting early leave and school pass stores print url in session for dir
     $spRes->assertSessionHas('print_url');
     $spRes->assertSessionHas('print_title');
 });
+
+test('early leave and school exit permit create forms require class search before listing students', function () {
+    $classB = SchoolClass::firstOrCreate(['name' => 'XI-B'], ['grade' => 'XI']);
+    $studentClassB = Student::create([
+        'name' => 'Citra Dewi',
+        'nis' => '10203999',
+        'nisn' => '0081239999',
+        'class_id' => $classB->id,
+        'gender' => 'P',
+        'is_active' => true,
+    ]);
+
+    // 1. Early Leave Index (Create modal)
+    $elRes = $this->actingAs($this->guruPiket)->get(route('attendance.early-leave.index'));
+    $elRes->assertOk();
+    $elRes->assertSee('early-leave-create-picker', false);
+    $elRes->assertSee('Pencarian &amp; Pilih Kelas Terlebih Dahulu', false);
+    $elRes->assertSee('Data siswa belum ditampilkan', false);
+    $elRes->assertSee('data-picker-class-search', false);
+    $elRes->assertSee('X-A', false);
+    $elRes->assertSee('XI-B', false);
+    $elRes->assertDontSee('Pilih Siswa yang Mengajukan Pulang Cepat --</option>', false);
+
+    // 2. School Exit Permit Index (Create modal)
+    $spRes = $this->actingAs($this->guruPiket)->get(route('attendance.school-pass.index'));
+    $spRes->assertOk();
+    $spRes->assertSee('school-pass-create-picker', false);
+    $spRes->assertSee('Pencarian &amp; Pilih Kelas Terlebih Dahulu', false);
+    $spRes->assertSee('Data siswa belum ditampilkan', false);
+    $spRes->assertDontSee('sp-index-checkbox', false);
+
+    // 3. Presensi Utama quick modals
+    $attRes = $this->actingAs($this->guruPiket)->get(route('attendance.index'));
+    $attRes->assertOk();
+    $attRes->assertSee('quick-early-leave-picker', false);
+    $attRes->assertSee('quick-school-pass-picker', false);
+    $attRes->assertDontSee('quick-sp-checkbox', false);
+
+    // 4. Edit pages pre-fill class picker and allow updating student to another class
+    $permit = SchoolExitPermit::create([
+        'permit_number' => '421.3/SIK-LS/TEST-001',
+        'date' => now()->toDateString(),
+        'out_time' => '09:00',
+        'purpose' => 'Lomba',
+        'reason' => 'Lomba Matematika',
+        'status' => 'APPROVED',
+        'created_by' => $this->guruPiket->id,
+    ]);
+    $permit->students()->attach([$this->student1->id]);
+
+    $editSpRes = $this->actingAs($this->guruPiket)->get(route('attendance.school-pass.edit', $permit->id));
+    $editSpRes->assertOk();
+    $editSpRes->assertSee('school-pass-edit-picker', false);
+    $editSpRes->assertSee('"fieldName":"student_ids"', false);
+
+    $updateSpRes = $this->actingAs($this->guruPiket)->put(route('attendance.school-pass.update', $permit->id), [
+        'student_ids' => [$studentClassB->id],
+        'date' => now()->toDateString(),
+        'out_time' => '09:30',
+        'purpose' => 'Lomba',
+        'reason' => 'Lomba Fisika',
+    ]);
+    $updateSpRes->assertRedirect(route('attendance.school-pass.index'));
+    expect($permit->fresh()->students->pluck('id')->all())->toBe([$studentClassB->id]);
+
+    $earlyLeave = EarlyLeaveRequest::create([
+        'student_id' => $this->student1->id,
+        'date' => now()->toDateString(),
+        'leave_time' => '10:30',
+        'reason_category' => 'Lainnya',
+        'reason' => 'Keperluan keluarga',
+        'status' => 'PENDING',
+        'created_by' => $this->guruPiket->id,
+    ]);
+
+    $editElRes = $this->actingAs($this->guruPiket)->get(route('attendance.early-leave.edit', $earlyLeave->id));
+    $editElRes->assertOk();
+    $editElRes->assertSee('early-leave-edit-picker', false);
+
+    $updateElRes = $this->actingAs($this->guruPiket)->put(route('attendance.early-leave.update', $earlyLeave->id), [
+        'student_id' => $studentClassB->id,
+        'date' => now()->toDateString(),
+        'leave_time' => '10:45',
+        'reason_category' => 'Lainnya',
+        'reason' => 'Diubah ke siswa kelas XI-B',
+    ]);
+    $updateElRes->assertRedirect(route('attendance.early-leave.index'));
+    expect($earlyLeave->fresh()->student_id)->toBe($studentClassB->id);
+});

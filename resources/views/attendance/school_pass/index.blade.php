@@ -332,8 +332,8 @@
 
     <!-- Modal Buat Izin Keluar Sekolah (Bisa Rombongan > 1 Siswa) (Vanilla JS) -->
     <div id="school-pass-create-modal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 my-6">
-            <div class="px-6 py-4 bg-gradient-to-r from-teal-600 to-emerald-600 text-white flex items-center justify-between">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200 my-4">
+            <div class="px-6 py-4 bg-gradient-to-r from-teal-600 to-emerald-600 text-white flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2.5">
                     <span class="text-2xl">🚪</span>
                     <div>
@@ -344,52 +344,20 @@
                 <button type="button" onclick="closeCreateSchoolPassModal()" class="text-white/80 hover:text-white text-2xl font-bold leading-none cursor-pointer">&times;</button>
             </div>
 
-            <form action="{{ route('attendance.school-pass.store') }}" method="POST" class="p-6 space-y-4">
+            <form action="{{ route('attendance.school-pass.store') }}" method="POST" class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
                 @csrf
 
-                <!-- Pemilihan Siswa (Multi-Select / Checkbox) -->
-                <div>
-                    <div class="flex items-center justify-between mb-1.5">
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                            Pilih Siswa yang Diberi Izin <span class="text-rose-500">* (Bisa > 1 Siswa)</span>
-                        </label>
-                        <span class="text-[11px] font-bold text-teal-600 dark:text-teal-400">
-                            <span id="sp-index-selected-counter">0</span> Siswa Dipilih
-                        </span>
-                    </div>
-
-                    <!-- Search Box Filter Siswa -->
-                    <div class="relative mb-2">
-                        <input type="text" id="sp-index-search-input" oninput="filterSpIndexStudents(this.value)" placeholder="Cari nama, NIS, atau kelas siswa..."
-                            class="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-teal-500">
-                        <span class="absolute left-2.5 top-2 text-slate-400">🔍</span>
-                    </div>
-
-                    <!-- Container Chip Siswa Terpilih -->
-                    <div id="sp-index-chips-container" class="flex flex-wrap gap-1 mb-2 max-h-24 overflow-y-auto"></div>
-
-                    <!-- Scrollable Student List with Checkboxes -->
-                    <div class="max-h-48 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-xl p-2 divide-y divide-slate-100 dark:divide-slate-800 bg-slate-50/50 dark:bg-slate-800/40 scrollbar-thin">
-                        @foreach($allStudents as $st)
-                            <label class="sp-index-student-row flex items-center justify-between p-2 hover:bg-slate-100 dark:hover:bg-slate-700/60 rounded-lg cursor-pointer transition text-xs"
-                                   data-search="{{ strtolower($st->name . ' ' . $st->nis . ' ' . ($st->schoolClass?->name ?? '')) }}">
-                                <div class="flex items-center gap-2.5">
-                                    <input type="checkbox" name="student_ids[]" value="{{ $st->id }}"
-                                        data-name="{{ $st->name }}" data-class="{{ $st->schoolClass?->name ?? 'Tanpa Kelas' }}"
-                                        onchange="updateSpIndexChips()"
-                                        {{ ($isStudent && $student && $student->id === $st->id) ? 'checked' : '' }}
-                                        class="sp-index-checkbox rounded text-teal-600 focus:ring-teal-500 w-4 h-4 cursor-pointer">
-                                    <div>
-                                        <p class="text-xs font-bold text-slate-800 dark:text-white">{{ $st->name }}</p>
-                                        <p class="text-[10px] text-slate-400">NIS: {{ $st->nis }} &bull; Kelas: {{ $st->schoolClass?->name ?? 'Tanpa Kelas' }}</p>
-                                    </div>
-                                </div>
-                                <span class="text-[10px] font-semibold text-slate-400">{{ $st->gender === 'L' ? 'L' : 'P' }}</span>
-                            </label>
-                        @endforeach
-                    </div>
-                    <p class="text-[10px] text-slate-400 mt-1">Centang satu atau beberapa siswa yang ikut keluar lingkungan sekolah dalam rombongan ini.</p>
-                </div>
+                <!-- Pemilihan Kelas terlebih dahulu baru Daftar Siswa (Multi-Select) -->
+                @include('attendance.partials.class_student_picker', [
+                    'pickerId' => 'school-pass-create-picker',
+                    'mode' => 'multiple',
+                    'fieldName' => 'student_ids',
+                    'accent' => 'teal',
+                    'label' => 'Pilih Siswa yang Diberi Izin',
+                    'classes' => $classes,
+                    'allStudents' => $allStudents,
+                    'selectedStudentIds' => old('student_ids', ($isStudent && $student) ? [$student->id] : []),
+                ])
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
@@ -466,8 +434,8 @@
                 @endif
 
                 <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                    <button type="button" @click="createModal = false"
-                        class="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition">
+                    <button type="button" onclick="closeCreateSchoolPassModal()"
+                        class="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer">
                         Batal
                     </button>
                     <button type="submit"
@@ -652,7 +620,6 @@
         const modal = document.getElementById('school-pass-create-modal');
         if (modal) {
             modal.classList.remove('hidden');
-            updateSpIndexChips();
         }
     }
     function closeCreateSchoolPassModal() {
@@ -694,48 +661,7 @@
         if (modal) modal.classList.add('hidden');
     }
 
-    function filterSpIndexStudents(query) {
-        const q = (query || '').toLowerCase().trim();
-        document.querySelectorAll('.sp-index-student-row').forEach(row => {
-            const searchData = row.getAttribute('data-search') || '';
-            row.style.display = (!q || searchData.includes(q)) ? 'flex' : 'none';
-        });
-    }
-
-    function updateSpIndexChips() {
-        const checkboxes = document.querySelectorAll('.sp-index-checkbox:checked');
-        const counter = document.getElementById('sp-index-selected-counter');
-        const container = document.getElementById('sp-index-chips-container');
-        if (counter) counter.textContent = checkboxes.length;
-
-        if (!container) return;
-        container.innerHTML = '';
-
-        checkboxes.forEach(cb => {
-            const id = cb.value;
-            const name = cb.getAttribute('data-name');
-            const sClass = cb.getAttribute('data-class');
-
-            const chip = document.createElement('span');
-            chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-100 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 border border-teal-300 dark:border-teal-700';
-            chip.innerHTML = `
-                <span>${name} (${sClass})</span>
-                <button type="button" onclick="removeSpIndexStudent('${id}')" class="text-teal-600 hover:text-teal-900 dark:text-teal-300 dark:hover:text-white font-bold ml-1 cursor-pointer">&times;</button>
-            `;
-            container.appendChild(chip);
-        });
-    }
-
-    function removeSpIndexStudent(id) {
-        const cb = document.querySelector(`.sp-index-checkbox[value="${id}"]`);
-        if (cb) {
-            cb.checked = false;
-            updateSpIndexChips();
-        }
-    }
-
     document.addEventListener('DOMContentLoaded', function() {
-        updateSpIndexChips();
         const urlParams = new URLSearchParams(window.location.search);
         if (urlParams.get('create') === '1') {
             openCreateSchoolPassModal();

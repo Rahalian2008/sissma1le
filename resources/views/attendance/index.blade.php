@@ -1841,29 +1841,32 @@
     <!-- Modal Ajuan Pulang Cepat Siswa (Vanilla JS) -->
     <div id="quick-early-leave-modal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
         <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            <div class="px-6 py-4 bg-gradient-to-r from-amber-500 to-orange-500 text-white flex items-center justify-between shrink-0">
-                <div class="flex items-center gap-2.5">
-                    <span class="text-2xl">🏃</span>
-                    <div>
-                        <h3 class="font-bold text-sm sm:text-base leading-tight">Ajuan Pulang Cepat Siswa</h3>
-                        <p class="text-[11px] text-amber-100">Formulir ajuan, monitoring laporan, persetujuan & cetak surat resmi</p>
+            <div class="px-4 sm:px-6 py-3.5 sm:py-4 bg-gradient-to-r from-amber-500 to-orange-500 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shrink-0">
+                <div class="flex items-center justify-between gap-2.5 min-w-0">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="text-xl sm:text-2xl shrink-0">🏃</span>
+                        <div class="min-w-0">
+                            <h3 class="font-bold text-sm sm:text-base leading-tight">Ajuan Pulang Cepat Siswa</h3>
+                            <p class="text-[11px] text-amber-100 leading-snug">Formulir ajuan, monitoring laporan, persetujuan & cetak surat resmi</p>
+                        </div>
                     </div>
+                    <button type="button" onclick="closeEarlyLeaveModal()" class="sm:hidden text-white/80 hover:text-white text-2xl font-bold leading-none cursor-pointer shrink-0">&times;</button>
                 </div>
-                <div class="flex items-center gap-2">
-                    <div class="p-1 bg-black/20 rounded-xl flex items-center gap-1">
+                <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                    <div class="p-1 bg-black/20 rounded-xl flex items-center gap-1 w-full sm:w-auto">
                         <button type="button" id="quick-el-tab-form-btn" onclick="switchQuickEarlyLeaveTab('form')"
-                            class="px-3 py-1.5 rounded-lg font-bold text-xs bg-white text-amber-700 shadow-xs transition cursor-pointer">
+                            class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg font-bold text-xs bg-white text-amber-700 shadow-xs transition cursor-pointer">
                             ✍️ Ajuan Baru
                         </button>
                         <button type="button" id="quick-el-tab-report-btn" onclick="switchQuickEarlyLeaveTab('report')"
-                            class="px-3 py-1.5 rounded-lg font-bold text-xs text-white/90 hover:text-white transition cursor-pointer flex items-center gap-1">
+                            class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg font-bold text-xs text-white/90 hover:text-white transition cursor-pointer flex items-center justify-center gap-1">
                             <span>📋 Laporan & Persetujuan</span>
                             <span class="px-1.5 py-0.2 rounded-full text-[10px] font-black {{ ($pendingEarlyLeavesCount ?? 0) > 0 ? 'bg-rose-500 text-white' : 'bg-black/30 text-white' }}">
                                 {{ isset($todayEarlyLeaves) ? $todayEarlyLeaves->count() : 0 }}
                             </span>
                         </button>
                     </div>
-                    <button type="button" onclick="closeEarlyLeaveModal()" class="text-white/80 hover:text-white text-2xl font-bold leading-none cursor-pointer ml-1">&times;</button>
+                    <button type="button" onclick="closeEarlyLeaveModal()" class="hidden sm:inline-block text-white/80 hover:text-white text-2xl font-bold leading-none cursor-pointer ml-1">&times;</button>
                 </div>
             </div>
 
@@ -1873,19 +1876,16 @@
                     @csrf
 
                     @if(!Auth::user()->isStudent())
-                        <div>
-                            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                                Pilih Siswa <span class="text-rose-500">*</span>
-                            </label>
-                            <select name="student_id" required class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none font-medium">
-                                <option value="">-- Pilih Siswa yang Mengajukan Pulang Cepat --</option>
-                                @foreach($allStudents ?? [] as $st)
-                                    <option value="{{ $st->id }}">
-                                        {{ $st->name }} (NIS: {{ $st->nis }}) - Kelas {{ $st->schoolClass?->name ?? '-' }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
+                        @include('attendance.partials.class_student_picker', [
+                            'pickerId' => 'quick-early-leave-picker',
+                            'mode' => 'single',
+                            'fieldName' => 'student_id',
+                            'accent' => 'amber',
+                            'label' => 'Pilih Siswa yang Mengajukan Pulang Cepat',
+                            'classes' => $classes ?? [],
+                            'allStudents' => $allStudents ?? [],
+                            'selectedStudentIds' => old('student_id') ? [old('student_id')] : [],
+                        ])
                     @else
                         <div class="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800 flex items-center justify-between">
                             <div>
@@ -2360,29 +2360,32 @@
     </div>
     <div id="quick-school-pass-modal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
         <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            <div class="px-6 py-4 bg-gradient-to-r from-teal-600 to-emerald-600 text-white flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <span class="text-2xl">🚪</span>
-                    <div>
-                        <h3 class="font-bold text-sm sm:text-base leading-tight">Surat Izin Keluar Lingkungan Sekolah</h3>
-                        <p class="text-[11px] text-teal-100">Bisa memilih lebih dari 1 siswa sekaligus (rombongan/delegasi)</p>
+            <div class="px-4 sm:px-6 py-3.5 sm:py-4 bg-gradient-to-r from-teal-600 to-emerald-600 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shrink-0">
+                <div class="flex items-center justify-between gap-2.5 min-w-0">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="text-xl sm:text-2xl shrink-0">🚪</span>
+                        <div class="min-w-0">
+                            <h3 class="font-bold text-sm sm:text-base leading-tight">Surat Izin Keluar Lingkungan Sekolah</h3>
+                            <p class="text-[11px] text-teal-100 leading-snug">Bisa memilih lebih dari 1 siswa sekaligus (rombongan/delegasi)</p>
+                        </div>
                     </div>
+                    <button type="button" onclick="closeSchoolPassModal()" class="sm:hidden text-white/80 hover:text-white text-2xl font-bold leading-none cursor-pointer shrink-0">&times;</button>
                 </div>
-                <div class="flex items-center gap-2">
-                    <div class="p-1 bg-black/20 rounded-xl flex items-center gap-1">
+                <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                    <div class="p-1 bg-black/20 rounded-xl flex items-center gap-1 w-full sm:w-auto">
                         <button type="button" id="quick-sp-tab-form-btn" onclick="switchQuickSchoolPassTab('form')"
-                            class="px-3 py-1.5 rounded-lg font-bold text-xs bg-white text-teal-800 shadow-xs transition cursor-pointer">
+                            class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg font-bold text-xs bg-white text-teal-800 shadow-xs transition cursor-pointer">
                             ✍️ Izin Baru
                         </button>
                         <button type="button" id="quick-sp-tab-report-btn" onclick="switchQuickSchoolPassTab('report')"
-                            class="px-3 py-1.5 rounded-lg font-bold text-xs text-white/90 hover:text-white transition cursor-pointer flex items-center gap-1">
+                            class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg font-bold text-xs text-white/90 hover:text-white transition cursor-pointer flex items-center justify-center gap-1">
                             <span>📋 Laporan & Persetujuan</span>
                             <span class="px-1.5 py-0.2 rounded-full text-[10px] font-black {{ ($pendingExitPermitsCount ?? 0) > 0 ? 'bg-rose-500 text-white' : 'bg-black/30 text-white' }}">
                                 {{ isset($todayExitPermits) ? $todayExitPermits->count() : 0 }}
                             </span>
                         </button>
                     </div>
-                    <button type="button" onclick="closeSchoolPassModal()" class="text-white/80 hover:text-white text-2xl font-bold leading-none cursor-pointer ml-1">&times;</button>
+                    <button type="button" onclick="closeSchoolPassModal()" class="hidden sm:inline-block text-white/80 hover:text-white text-2xl font-bold leading-none cursor-pointer ml-1">&times;</button>
                 </div>
             </div>
 
@@ -2391,49 +2394,17 @@
                 <form action="{{ route('attendance.school-pass.store') }}" method="POST" class="p-5 sm:p-6 space-y-4 text-xs">
                     @csrf
 
-                    <!-- Pemilihan Siswa (Multi-Select) -->
-                    <div>
-                        <div class="flex items-center justify-between mb-1.5">
-                            <label class="block font-bold text-slate-700 dark:text-slate-300">
-                                Pilih Siswa yang Diberi Izin <span class="text-rose-500">* (Bisa > 1 Siswa)</span>
-                            </label>
-                            <span class="text-[11px] font-bold text-teal-600 dark:text-teal-400">
-                                <span id="quick-sp-selected-counter">0</span> Siswa Dipilih
-                            </span>
-                        </div>
-
-                        <!-- Filter Pencarian Siswa -->
-                        <div class="relative mb-2">
-                            <input type="text" id="quick-sp-search-input" oninput="filterQuickSpStudents(this.value)" placeholder="Cari nama, NIS, atau kelas siswa..."
-                                class="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white focus:ring-2 focus:ring-teal-500 focus:outline-none">
-                            <span class="absolute left-2.5 top-2 text-slate-400">🔍</span>
-                        </div>
-
-                        <!-- Container Chip Siswa Terpilih -->
-                        <div id="quick-sp-chips-container" class="flex flex-wrap gap-1 mb-2 max-h-24 overflow-y-auto"></div>
-
-                        <!-- List Scrollable Checkbox Siswa -->
-                        <div class="max-h-40 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-xl p-2 space-y-1 bg-slate-50/50 dark:bg-slate-800/50 scrollbar-thin">
-                            @foreach($allStudents ?? [] as $st)
-                                <label class="quick-sp-student-row flex items-center justify-between p-2 rounded-lg hover:bg-teal-50 dark:hover:bg-slate-700 cursor-pointer transition text-xs"
-                                       data-search="{{ strtolower($st->name . ' ' . $st->nis . ' ' . ($st->schoolClass?->name ?? '')) }}">
-                                    <div class="flex items-center gap-2.5">
-                                        <input type="checkbox" name="student_ids[]" value="{{ $st->id }}"
-                                            data-name="{{ $st->name }}" data-class="{{ $st->schoolClass?->name ?? '-' }}"
-                                            onchange="updateQuickSpChips()"
-                                            class="quick-sp-checkbox rounded text-teal-600 focus:ring-teal-500 w-4 h-4 cursor-pointer">
-                                        <div>
-                                            <p class="font-bold text-slate-800 dark:text-white">{{ $st->name }}</p>
-                                            <p class="text-[10px] text-slate-400">NIS: {{ $st->nis }} • Kelas: {{ $st->schoolClass?->name ?? '-' }}</p>
-                                        </div>
-                                    </div>
-                                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold">
-                                        {{ $st->schoolClass?->name ?? '-' }}
-                                    </span>
-                                </label>
-                            @endforeach
-                        </div>
-                    </div>
+                    <!-- Pemilihan Kelas terlebih dahulu baru Daftar Siswa (Multi-Select) -->
+                    @include('attendance.partials.class_student_picker', [
+                        'pickerId' => 'quick-school-pass-picker',
+                        'mode' => 'multiple',
+                        'fieldName' => 'student_ids',
+                        'accent' => 'teal',
+                        'label' => 'Pilih Siswa yang Diberi Izin',
+                        'classes' => $classes ?? [],
+                        'allStudents' => $allStudents ?? [],
+                        'selectedStudentIds' => old('student_ids', (! empty($isStudent) && ! empty($student)) ? [$student->id] : []),
+                    ])
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
@@ -3523,7 +3494,6 @@
         const modal = document.getElementById('quick-school-pass-modal');
         if (modal) {
             modal.classList.remove('hidden');
-            updateQuickSpChips();
             switchQuickSchoolPassTab(tab);
         }
     }
@@ -3615,46 +3585,6 @@
         const input = form.querySelector('input[name="reason"]');
         if (input) input.value = reason.trim() || 'Tidak memenuhi kriteria perizinan';
         return true;
-    }
-
-    function filterQuickSpStudents(query) {
-        const q = (query || '').toLowerCase().trim();
-        document.querySelectorAll('.quick-sp-student-row').forEach(row => {
-            const searchData = row.getAttribute('data-search') || '';
-            row.style.display = (!q || searchData.includes(q)) ? 'flex' : 'none';
-        });
-    }
-
-    function updateQuickSpChips() {
-        const checkboxes = document.querySelectorAll('.quick-sp-checkbox:checked');
-        const counter = document.getElementById('quick-sp-selected-counter');
-        const container = document.getElementById('quick-sp-chips-container');
-        if (counter) counter.textContent = checkboxes.length;
-
-        if (!container) return;
-        container.innerHTML = '';
-
-        checkboxes.forEach(cb => {
-            const id = cb.value;
-            const name = cb.getAttribute('data-name');
-            const sClass = cb.getAttribute('data-class');
-
-            const chip = document.createElement('span');
-            chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-100 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 border border-teal-300 dark:border-teal-700';
-            chip.innerHTML = `
-                <span>${name} (${sClass})</span>
-                <button type="button" onclick="removeQuickSpStudent('${id}')" class="text-teal-600 hover:text-teal-900 dark:text-teal-300 dark:hover:text-white font-bold ml-1 cursor-pointer">&times;</button>
-            `;
-            container.appendChild(chip);
-        });
-    }
-
-    function removeQuickSpStudent(id) {
-        const cb = document.querySelector(`.quick-sp-checkbox[value="${id}"]`);
-        if (cb) {
-            cb.checked = false;
-            updateQuickSpChips();
-        }
     }
 
     // Keyboard ESC to close active modals

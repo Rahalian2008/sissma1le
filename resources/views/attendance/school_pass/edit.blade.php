@@ -42,21 +42,22 @@
             @csrf
             @method('PUT')
 
-            <!-- Pilih Siswa (Bisa Multiple Siswa) -->
-            <div>
-                <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Siswa yang Diberi Izin <span class="text-rose-500">* (Gunakan Ctrl/Cmd + Klik untuk memilih lebih dari 1 siswa)</span></label>
-                @php
-                    $selectedStudentIds = old('students', $permit->students->pluck('id')->toArray());
-                @endphp
-                <select name="students[]" multiple required size="5" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-teal-500">
-                    @foreach($allStudents as $st)
-                        <option value="{{ $st->id }}" {{ in_array($st->id, $selectedStudentIds) ? 'selected' : '' }}>
-                            {{ $st->name }} (NIS: {{ $st->nis }}) - {{ $st->schoolClass?->name ?? 'Tanpa Kelas' }}
-                        </option>
-                    @endforeach
-                </select>
-                <p class="text-[11px] text-slate-400 mt-1">Siswa terpilih: <span class="font-bold text-teal-600 dark:text-teal-400">{{ count($selectedStudentIds) }} siswa</span></p>
-            </div>
+            <!-- Pilih Siswa via Pencarian Kelas (Bisa Multiple Siswa) -->
+            @php
+                $selectedStudentIds = old('student_ids', old('students', $permit->students->pluck('id')->toArray()));
+                $firstEditStudent = $allStudents->firstWhere('id', $selectedStudentIds[0] ?? null) ?? $permit->students->first();
+            @endphp
+            @include('attendance.partials.class_student_picker', [
+                'pickerId' => 'school-pass-edit-picker',
+                'mode' => 'multiple',
+                'fieldName' => 'student_ids',
+                'accent' => 'teal',
+                'label' => 'Pilih Siswa yang Diberi Izin',
+                'classes' => $classes,
+                'allStudents' => $allStudents,
+                'selectedStudentIds' => $selectedStudentIds,
+                'initialClassId' => $firstEditStudent?->class_id,
+            ])
 
             <!-- Tanggal, Jam Keluar & Jam Kembali -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">

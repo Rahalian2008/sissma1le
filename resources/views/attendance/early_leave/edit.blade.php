@@ -42,17 +42,18 @@
             @csrf
             @method('PUT')
 
-            <!-- Siswa -->
-            <div>
-                <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Siswa Bersangkutan <span class="text-rose-500">*</span></label>
-                <select name="student_id" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-amber-500">
-                    @foreach($allStudents as $st)
-                        <option value="{{ $st->id }}" {{ old('student_id', $earlyLeave->student_id) == $st->id ? 'selected' : '' }}>
-                            {{ $st->name }} (NIS: {{ $st->nis }}) - {{ $st->schoolClass?->name ?? 'Tanpa Kelas' }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
+            <!-- Siswa (Cari & Pilih Kelas terlebih dahulu bila ingin mengganti siswa) -->
+            @include('attendance.partials.class_student_picker', [
+                'pickerId' => 'early-leave-edit-picker',
+                'mode' => 'single',
+                'fieldName' => 'student_id',
+                'accent' => 'amber',
+                'label' => 'Siswa Bersangkutan',
+                'classes' => $classes,
+                'allStudents' => $allStudents,
+                'selectedStudentIds' => [old('student_id', $earlyLeave->student_id)],
+                'initialClassId' => $earlyLeave->student?->class_id,
+            ])
 
             <!-- Tanggal & Jam Pulang -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

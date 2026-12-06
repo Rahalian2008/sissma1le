@@ -309,7 +309,7 @@ class EarlyLeaveController extends Controller
             abort(403, 'Anda tidak memiliki hak untuk mengedit data ini.');
         }
 
-        $validated = $request->validate([
+        $rules = [
             'date' => ['required', 'date'],
             'leave_time' => ['required'],
             'reason_category' => ['required', 'string', 'max:100'],
@@ -317,7 +317,13 @@ class EarlyLeaveController extends Controller
             'pickup_name' => ['nullable', 'string', 'max:150'],
             'pickup_relationship' => ['nullable', 'string', 'max:100'],
             'pickup_phone' => ['nullable', 'string', 'max:50'],
-        ]);
+        ];
+
+        if ($user->canManageSchoolPermits()) {
+            $rules['student_id'] = ['sometimes', 'required', 'exists:students,id'];
+        }
+
+        $validated = $request->validate($rules);
 
         $earlyLeave->update($validated);
 

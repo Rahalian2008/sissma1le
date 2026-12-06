@@ -310,8 +310,8 @@
 
     <!-- Modal Buat Ajuan Pulang Cepat (Vanilla JS) -->
     <div id="early-leave-create-modal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 my-6">
-            <div class="px-6 py-4 bg-gradient-to-r from-amber-500 to-orange-500 text-white flex items-center justify-between">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200 my-4">
+            <div class="px-6 py-4 bg-gradient-to-r from-amber-500 to-orange-500 text-white flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2.5">
                     <span class="text-xl">🏃</span>
                     <h3 class="font-bold text-sm sm:text-base">Buat Ajuan Pulang Cepat</h3>
@@ -319,24 +319,21 @@
                 <button type="button" onclick="closeCreateEarlyLeaveModal()" class="text-white/80 hover:text-white text-2xl font-bold leading-none cursor-pointer">&times;</button>
             </div>
 
-            <form action="{{ route('attendance.early-leave.store') }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-4">
+            <form action="{{ route('attendance.early-leave.store') }}" method="POST" enctype="multipart/form-data" class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
                 @csrf
 
                 @if($isStaff)
-                    <!-- Staff Mode: Pilih Siswa -->
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Siswa <span class="text-rose-500">*</span></label>
-                        <select name="student_id" required
-                            class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none">
-                            <option value="">-- Pilih Siswa yang Mengajukan Pulang Cepat --</option>
-                            @foreach($allStudents as $st)
-                                <option value="{{ $st->id }}">
-                                    {{ $st->name }} (NIS: {{ $st->nis }}) - {{ $st->schoolClass?->name ?? 'Tanpa Kelas' }}
-                                </option>
-                            @endforeach
-                        </select>
-                        <p class="text-[11px] text-slate-400 mt-1">Pilih nama siswa yang bersangkutan dari daftar.</p>
-                    </div>
+                    <!-- Staff Mode: Cari & Pilih Kelas dulu baru Siswa -->
+                    @include('attendance.partials.class_student_picker', [
+                        'pickerId' => 'early-leave-create-picker',
+                        'mode' => 'single',
+                        'fieldName' => 'student_id',
+                        'accent' => 'amber',
+                        'label' => 'Pilih Siswa yang Mengajukan Pulang Cepat',
+                        'classes' => $classes,
+                        'allStudents' => $allStudents,
+                        'selectedStudentIds' => old('student_id') ? [old('student_id')] : [],
+                    ])
                 @else
                     <!-- Student Mode: Auto-filled -->
                     <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
