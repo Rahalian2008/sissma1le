@@ -5,80 +5,117 @@
     $isTeacher = $u ? ($u->isTeacher() || (bool) $u->teacher) : false;
     $isCounselor = $u ? $u->isCounselor() : false;
     $isExtracurricular = $u ? ($u->isPembinaEkstra() || $u->hasRole('pembina_ekstrakurikuler') || $u->hasRole('ekstrakurikuler')) : false;
+
+    $navBase = 'px-3 py-1.5 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 border';
+    $navInactive = 'border-transparent text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-slate-100/90 dark:hover:bg-slate-800/80 hover:border-slate-200/80 dark:hover:border-slate-700/70';
+    $navActive = 'border-indigo-500/40 bg-indigo-600 text-white shadow-sm shadow-indigo-600/25';
 @endphp
 
-<div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm mb-6 rounded-2xl p-2 sm:p-2.5">
-    <div class="flex flex-wrap items-center justify-start lg:justify-between gap-1.5 sm:gap-2">
-        <a href="{{ route('rapor_kurnas.index') }}" 
-           class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap {{ request()->routeIs('rapor_kurnas.index') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
-            <span>🏠</span> <span>Dashboard</span>
-        </a>
-        
-        @if($canManage)
-            <a href="{{ route('rapor_kurnas.users') }}" 
-               class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap {{ request()->routeIs('rapor_kurnas.users') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
-                <span>👥</span> <span>Data Pengguna</span>
+<nav aria-label="Navigasi Rapor Kurnas" class="bg-white/95 dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 shadow-xs mb-6 rounded-2xl p-2.5 sm:p-3 space-y-2">
+    @if($canManage)
+        {{-- Baris 1: Alur Utama Penilaian & Penerbitan Rapor --}}
+        <div class="flex flex-wrap items-center justify-start gap-1.5 pb-2 border-b border-slate-100 dark:border-slate-800/90">
+            <span class="hidden xl:inline-flex items-center px-2 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 bg-slate-100/70 dark:bg-slate-800/70 mr-1 shrink-0">
+                Rapor &amp; Nilai
+            </span>
+
+            <a href="{{ route('rapor_kurnas.index') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.index') ? $navActive : $navInactive }}">
+                <span>🏠</span> <span>Dashboard</span>
             </a>
 
-            <a href="{{ route('rapor_kurnas.references') }}" 
-               class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap {{ request()->routeIs('rapor_kurnas.references*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
-                <span>📚</span> <span>Data Referensi</span>
-            </a>
-        @endif
-
-        @if($canManage || $isTeacher || $isHomeroom)
-            <a href="{{ route('rapor_kurnas.learning_goals') }}" 
-               class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap {{ request()->routeIs('rapor_kurnas.learning_goals*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+            <a href="{{ route('rapor_kurnas.learning_goals') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.learning_goals*') ? $navActive : $navInactive }}">
                 <span>🎯</span> <span>Tujuan (TP)</span>
             </a>
 
-            <a href="{{ route('rapor_kurnas.scores') }}" 
-               class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap {{ request()->routeIs('rapor_kurnas.scores*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+            <a href="{{ route('rapor_kurnas.scores') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.scores*') ? $navActive : $navInactive }}">
                 <span>📝</span> <span>Nilai Guru</span>
             </a>
 
-            <a href="{{ route('rapor_kurnas.cocurricular') }}" 
-               class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap {{ request()->routeIs('rapor_kurnas.cocurricular*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+            <a href="{{ route('rapor_kurnas.cocurricular') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.cocurricular*') ? $navActive : $navInactive }}">
                 <span>🌟</span> <span>Kokurikuler</span>
             </a>
-        @endif
 
-        @if($canManage || $isExtracurricular || $isHomeroom || $isTeacher)
-            <a href="{{ route('rapor_kurnas.extracurriculars') }}" 
-               class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap {{ request()->routeIs('rapor_kurnas.extracurriculars*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+            <a href="{{ route('rapor_kurnas.extracurriculars') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.extracurriculars*') ? $navActive : $navInactive }}">
                 <span>🏆</span> <span>Ekstrakurikuler</span>
             </a>
-        @endif
 
-        @if($canManage || $isHomeroom)
-            <a href="{{ route('rapor_kurnas.homeroom') }}" 
-               class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap {{ request()->routeIs('rapor_kurnas.homeroom*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+            <a href="{{ route('rapor_kurnas.homeroom') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.homeroom*') ? $navActive : $navInactive }}">
                 <span>📋</span> <span>Wali Kelas</span>
             </a>
 
-            <a href="{{ route('rapor_kurnas.print_hub') }}" 
-               class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap {{ request()->routeIs('rapor_kurnas.print*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+            <a href="{{ route('rapor_kurnas.print_hub') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.print*') ? $navActive : $navInactive }}">
                 <span>🖨️</span> <span>Cetak Rapor</span>
             </a>
-        @endif
+        </div>
 
-        @if($canManage || $isCounselor || $isHomeroom)
-            <a href="{{ route('rapor_kurnas.monitoring') }}" 
-               class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap {{ request()->routeIs('rapor_kurnas.monitoring*') || request()->routeIs('rapor_kurnas.growth*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
-                <span>📈</span> <span>Monitoring & SNBP</span>
+        {{-- Baris 2: Monitoring, Data Referensi & Administrasi Sistem --}}
+        <div class="flex flex-wrap items-center justify-start gap-1.5">
+            <span class="hidden xl:inline-flex items-center px-2 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 bg-slate-100/70 dark:bg-slate-800/70 mr-1 shrink-0">
+                Referensi &amp; Admin
+            </span>
+
+            <a href="{{ route('rapor_kurnas.monitoring') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.monitoring*') || request()->routeIs('rapor_kurnas.growth*') ? $navActive : $navInactive }}">
+                <span>📈</span> <span>Monitoring &amp; SNBP</span>
             </a>
-        @endif
 
-        @if($canManage)
-            <a href="{{ route('rapor_kurnas.settings') }}" 
-               class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap {{ request()->routeIs('rapor_kurnas.settings*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+            <a href="{{ route('rapor_kurnas.references') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.references*') ? $navActive : $navInactive }}">
+                <span>📚</span> <span>Data Referensi</span>
+            </a>
+
+            <a href="{{ route('rapor_kurnas.users') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.users') ? $navActive : $navInactive }}">
+                <span>👥</span> <span>Data Pengguna</span>
+            </a>
+
+            <a href="{{ route('rapor_kurnas.settings') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.settings*') ? $navActive : $navInactive }}">
                 <span>⚙️</span> <span>Pengaturan</span>
             </a>
 
-            <a href="{{ route('rapor_kurnas.backup_restore') }}" 
-               class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap {{ request()->routeIs('rapor_kurnas.backup_restore*') ? 'bg-emerald-600 text-white shadow-xs' : 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-emerald-300/40' }}">
-                <span>💾</span> <span>Backup & Restore</span>
+            <a href="{{ route('rapor_kurnas.backup_restore') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.backup_restore*') ? 'border-emerald-500/40 bg-emerald-600 text-white shadow-sm shadow-emerald-600/25' : 'border-emerald-300/60 dark:border-emerald-700/60 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40' }}">
+                <span>💾</span> <span>Backup &amp; Restore</span>
             </a>
-        @endif
-    </div>
-</div>
+        </div>
+    @else
+        {{-- Tampilan Ringkas 1 Baris untuk Guru / Wali Kelas / BK / Pembina Ekstra --}}
+        <div class="flex flex-wrap items-center justify-start gap-1.5">
+            <a href="{{ route('rapor_kurnas.index') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.index') ? $navActive : $navInactive }}">
+                <span>🏠</span> <span>Dashboard</span>
+            </a>
+
+            @if($isTeacher || $isHomeroom)
+                <a href="{{ route('rapor_kurnas.learning_goals') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.learning_goals*') ? $navActive : $navInactive }}">
+                    <span>🎯</span> <span>Tujuan (TP)</span>
+                </a>
+
+                <a href="{{ route('rapor_kurnas.scores') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.scores*') ? $navActive : $navInactive }}">
+                    <span>📝</span> <span>Nilai Guru</span>
+                </a>
+
+                <a href="{{ route('rapor_kurnas.cocurricular') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.cocurricular*') ? $navActive : $navInactive }}">
+                    <span>🌟</span> <span>Kokurikuler</span>
+                </a>
+            @endif
+
+            @if($isExtracurricular || $isHomeroom || $isTeacher)
+                <a href="{{ route('rapor_kurnas.extracurriculars') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.extracurriculars*') ? $navActive : $navInactive }}">
+                    <span>🏆</span> <span>Ekstrakurikuler</span>
+                </a>
+            @endif
+
+            @if($isHomeroom)
+                <a href="{{ route('rapor_kurnas.homeroom') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.homeroom*') ? $navActive : $navInactive }}">
+                    <span>📋</span> <span>Wali Kelas</span>
+                </a>
+
+                <a href="{{ route('rapor_kurnas.print_hub') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.print*') ? $navActive : $navInactive }}">
+                    <span>🖨️</span> <span>Cetak Rapor</span>
+                </a>
+            @endif
+
+            @if($isCounselor || $isHomeroom)
+                <a href="{{ route('rapor_kurnas.monitoring') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.monitoring*') || request()->routeIs('rapor_kurnas.growth*') ? $navActive : $navInactive }}">
+                    <span>📈</span> <span>Monitoring &amp; SNBP</span>
+                </a>
+            @endif
+        </div>
+    @endif
+</nav>

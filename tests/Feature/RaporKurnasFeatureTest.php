@@ -1125,3 +1125,48 @@ test('keamanan akses lintas siswa orang tua tanpa tautan dan kunci periode rapor
     $lockedResp->assertSessionHas('error');
     expect(KurnasHomeroomRecord::where('student_id', $student1->id)->first())->toBeNull();
 });
+
+test('semua tab data referensi dan halaman menu rapor kurnas merender dengan status 200 tanpa parse error', function () {
+    $class = SchoolClass::create([
+        'name' => 'X Merdeka 4',
+        'grade' => 'X',
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+    Student::create([
+        'name' => 'Siswa Referensi Uji',
+        'nisn' => '0059990001',
+        'nis' => '242599001',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $tabs = ['sekolah', 'guru', 'siswa', 'kelas', 'mapel', 'pembelajaran', 'ekskul', 'titimangsa', 'logottd'];
+    foreach ($tabs as $tab) {
+        $resp = $this->actingAs($this->user)->get(route('rapor_kurnas.references', ['tab' => $tab]));
+        $resp->assertStatus(200);
+        $resp->assertSee('Rapor &amp; Nilai', false);
+        $resp->assertSee('Referensi &amp; Admin', false);
+    }
+
+    $pages = [
+        route('rapor_kurnas.index'),
+        route('rapor_kurnas.learning_goals'),
+        route('rapor_kurnas.scores'),
+        route('rapor_kurnas.cocurricular'),
+        route('rapor_kurnas.extracurriculars'),
+        route('rapor_kurnas.homeroom'),
+        route('rapor_kurnas.print_hub'),
+        route('rapor_kurnas.monitoring'),
+        route('rapor_kurnas.growth'),
+        route('rapor_kurnas.users'),
+        route('rapor_kurnas.settings'),
+        route('rapor_kurnas.backup_restore'),
+    ];
+
+    foreach ($pages as $url) {
+        $this->actingAs($this->user)->get($url)->assertStatus(200);
+    }
+});

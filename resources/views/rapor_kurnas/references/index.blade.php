@@ -818,9 +818,19 @@
                             <span class="text-slate-500">Wali Kelas:</span>
                             <span class="font-bold text-emerald-600 dark:text-emerald-400">{{ $c->homeroomTeacher ? $c->homeroomTeacher->name : ($c->teacher ? $c->teacher->name : 'Belum Ditentukan') }}</span>
                         </div>
+                        @php
+                            $classMembersPayload = $c->students->map(function ($st) {
+                                return [
+                                    'name' => $st->name,
+                                    'nis' => $st->nis,
+                                    'nisn' => $st->nisn,
+                                    'gender' => $st->gender,
+                                ];
+                            })->values()->all();
+                        @endphp
                         <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-1.5">
                             <button type="button"
-                                    onclick='openClassMembersModal(@json($c->name), @json($c->students->map(fn($st) => ["name" => $st->name, "nis" => $st->nis, "nisn" => $st->nisn, "gender" => $st->gender])->values()))'
+                                    onclick='openClassMembersModal(@json($c->name), @json($classMembersPayload))'
                                     class="px-2.5 py-1 rounded-lg text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 font-bold text-[11px] border border-indigo-200 dark:border-indigo-800 transition cursor-pointer">
                                 👥 Anggota ({{ $c->students->count() }})
                             </button>
