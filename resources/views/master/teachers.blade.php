@@ -256,9 +256,18 @@
                                 <div class="text-[10px] text-slate-400 dark:text-slate-500 font-mono">{{ $t->user->email ?? '-' }}</div>
                                 @php
                                     $userRoles = $t->user ? $t->user->all_roles : ['guru'];
+                                    $seenTeacherRoleTitles = [];
                                 @endphp
                                 <div class="flex flex-wrap gap-1 mt-1 max-w-[240px]">
                                     @foreach($userRoles as $uRole)
+                                        @php
+                                            $teacherRoleTitle = $t->user ? $t->user->getRoleTitleFor($uRole) : 'Guru Mata Pelajaran';
+                                            $teacherTitleKey = mb_strtolower(trim($teacherRoleTitle));
+                                            if (in_array($teacherTitleKey, $seenTeacherRoleTitles, true)) {
+                                                continue;
+                                            }
+                                            $seenTeacherRoleTitles[] = $teacherTitleKey;
+                                        @endphp
                                         <span class="px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wide
                                             {{ match($uRole) {
                                                 'super_admin' => 'bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-800',
@@ -287,7 +296,7 @@
                                                 'satpam', 'security' => 'bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700',
                                                 default => 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700',
                                             } }}">
-                                            {{ $t->user ? $t->user->getRoleTitleFor($uRole) : 'Guru Mata Pelajaran' }}
+                                            {{ $teacherRoleTitle }}
                                         </span>
                                     @endforeach
                                 </div>

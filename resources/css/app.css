@@ -1467,17 +1467,48 @@ header.app-header .app-header-actions {
     min-width: 0;
 }
 
-header.app-header[data-header-compact="true"] .app-header-link-label {
-    display: none !important;
+header.app-header[data-header-compact="true"] {
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+}
+
+header.app-header[data-header-compact="true"] .app-header-actions {
+    gap: 0.25rem !important;
+}
+
+header.app-header[data-header-compact="true"] .app-header-actions > a,
+header.app-header[data-header-compact="true"] .app-header-actions > button {
+    padding-left: 0.45rem !important;
+    padding-right: 0.45rem !important;
+    font-size: 0.6875rem !important;
+}
+
+header.app-header[data-header-tight="true"] .app-header-actions {
+    gap: 0.2rem !important;
+}
+
+header.app-header[data-header-tight="true"] .app-header-actions > a,
+header.app-header[data-header-tight="true"] .app-header-actions > button {
+    padding-left: 0.35rem !important;
+    padding-right: 0.35rem !important;
+    font-size: 0.65rem !important;
 }
 
 header.app-header[data-header-tight="true"] .app-header-role-picker {
-    max-width: 8.5rem !important;
+    max-width: 9rem !important;
 }
 
 header.app-header[data-header-tight="true"] .app-header-profile-name,
 header.app-header[data-header-tight="true"] .app-header-profile-role {
-    max-width: 5.5rem !important;
+    max-width: 6.5rem !important;
+}
+
+header.app-header[data-hide-clock="true"] .app-header-clock {
+    display: none !important;
+}
+
+header.app-header[data-hide-breadcrumb="true"] .app-header-breadcrumb {
+    display: none !important;
 }
 
 @media (max-width: 1279px) {

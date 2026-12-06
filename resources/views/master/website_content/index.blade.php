@@ -154,6 +154,13 @@
                     {{ count($agendas) }}
                 </span>
             </a>
+            @elseif(auth()->user()?->active_role !== 'all_roles' && auth()->user()?->hasAnyRole(\App\Models\User::WEBSITE_CONTENT_NEWS_AGENDA_ROLES))
+            <a href="{{ route('user.switch_role_get', 'all_roles') }}"
+               title="Aktifkan mode Semua Peran untuk membuka tab Agenda sesuai peran tambahan Anda"
+               class="px-3 py-2 sm:py-2.5 rounded-2xl text-xs font-extrabold transition-all duration-200 inline-flex items-center gap-1.5 shrink-0 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60">
+                <span class="text-sm">📅</span>
+                <span>Semua Peran (Agenda)</span>
+            </a>
             @endif
 
             <!-- 7. Fasilitas Sekolah -->

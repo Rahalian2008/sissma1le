@@ -74,10 +74,19 @@
                                 <div class="flex flex-wrap gap-1">
                                     @php
                                         $resolvedUserRoles = $u->all_roles;
+                                        $seenRoleTitles = [];
                                     @endphp
                                     @foreach($resolvedUserRoles as $rName)
+                                        @php
+                                            $roleTitle = $u->getRoleTitleFor($rName);
+                                            $titleKey = mb_strtolower(trim($roleTitle));
+                                            if (in_array($titleKey, $seenRoleTitles, true)) {
+                                                continue;
+                                            }
+                                            $seenRoleTitles[] = $titleKey;
+                                        @endphp
                                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold {{ in_array($rName, ['admin', 'super_admin'], true) ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-blue-50 text-blue-700 border border-blue-200' }}">
-                                            {{ $u->getRoleTitleFor($rName) }}
+                                            {{ $roleTitle }}
                                         </span>
                                     @endforeach
                                 </div>

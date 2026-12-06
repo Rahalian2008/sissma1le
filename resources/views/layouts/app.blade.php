@@ -708,7 +708,7 @@
             <!-- Topbar (Sleek Glassmorphism & Modern Dashboard Header) -->
             <header class="app-header min-h-14 sm:min-h-16 w-full max-w-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-2.5 xs:px-3.5 sm:px-5 py-1.5 shrink-0 shadow-xs z-30 transition-colors">
                 <!-- Left: Mobile Trigger, Brand Logo, Sidebar Toggle & Breadcrumbs -->
-                <div class="app-header-left flex items-center gap-2 sm:gap-2.5 shrink-0 2xl:min-w-0 2xl:flex-1">
+                <div class="app-header-left flex items-center gap-2 sm:gap-2.5 shrink-0 2xl:shrink 2xl:min-w-0 2xl:flex-1 overflow-hidden">
                     <!-- Hamburger button for mobile/tablet -->
                     <button id="mobile-drawer-trigger" aria-controls="mobile-drawer" aria-expanded="false" onclick="toggleMobileDrawer(true)" aria-label="Buka Menu Navigasi" class="lg:!hidden inline-flex items-center justify-center w-9 h-9 shrink-0 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer active:scale-95 transition">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -740,24 +740,24 @@
                     </div>
 
                     <!-- Desktop Breadcrumb & Realtime Indicator -->
-                    <nav aria-label="Breadcrumb" class="hidden 2xl:flex items-center gap-2 text-xs min-w-0 flex-1">
-                        <span class="font-bold text-slate-400 dark:text-slate-500 hidden 3xl:flex items-center gap-1.5 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors shrink-0">
+                    <nav aria-label="Breadcrumb" class="app-header-breadcrumb hidden 2xl:flex items-center gap-2 text-xs min-w-0 flex-1 overflow-hidden">
+                        <span class="font-bold text-slate-400 dark:text-slate-500 hidden 4xl:flex items-center gap-1.5 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors min-w-0 overflow-hidden">
                             <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
                             <span class="truncate max-w-[130px]">{{ $schoolName }}</span>
                         </span>
-                        <svg class="w-3 h-3 text-slate-300 dark:text-slate-600 hidden 3xl:block shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-extrabold text-slate-800 dark:text-slate-100 bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs whitespace-nowrap min-w-0 max-w-[180px] 3xl:max-w-md">
+                        <svg class="w-3 h-3 text-slate-300 dark:text-slate-600 hidden 4xl:block shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-extrabold text-slate-800 dark:text-slate-100 bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs whitespace-nowrap min-w-0 max-w-full 3xl:max-w-xs 4xl:max-w-md overflow-hidden">
                             <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span>
                             <span class="truncate">@yield('title', 'Sistem Informasi Siswa')</span>
                         </span>
                     </nav>
 
-                    <!-- Realtime Live Clock & Date Widget (Widescreen 2XL+) -->
-                    <div class="hidden 3xl:flex items-center gap-2 px-3 py-1 bg-slate-100/80 dark:bg-slate-800/80 rounded-full border border-slate-200/80 dark:border-slate-700/80 text-[11px] font-mono text-slate-600 dark:text-slate-300 shadow-2xs tabular-num whitespace-nowrap shrink-0">
+                    <!-- Realtime Live Clock & Date Widget (Widescreen 3XL+, date on 4XL+) -->
+                    <div class="app-header-clock hidden 3xl:flex items-center gap-2 px-3 py-1 bg-slate-100/80 dark:bg-slate-800/80 rounded-full border border-slate-200/80 dark:border-slate-700/80 text-[11px] font-mono text-slate-600 dark:text-slate-300 shadow-2xs tabular-num whitespace-nowrap shrink-0">
                         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
                         <span id="live-header-clock" class="font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">--:--:-- WIB</span>
-                        <span class="text-slate-300 dark:text-slate-600 shrink-0">•</span>
-                        <span id="live-header-date" class="text-slate-500 dark:text-slate-400 font-sans font-medium whitespace-nowrap">--</span>
+                        <span class="hidden 4xl:inline text-slate-300 dark:text-slate-600 shrink-0">•</span>
+                        <span id="live-header-date" class="hidden 4xl:inline text-slate-500 dark:text-slate-400 font-sans font-medium whitespace-nowrap">--</span>
                     </div>
                 </div>
 
@@ -848,11 +848,11 @@
                     @endphp
                     @if($topUser && ($topUser->role === 'super_admin' || session('switched_from_super_admin')))
                         @php $topQuickCurrent = session('active_role') ?: ($topUser->role ?? ''); @endphp
-                        <div class="app-header-role-picker hidden sm:flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs min-w-0 max-w-[9.5rem] lg:max-w-[11.5rem] 2xl:max-w-[14.5rem] shrink">
+                        <div class="app-header-role-picker hidden sm:flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs min-w-0 max-w-[11rem] lg:max-w-[13rem] 2xl:max-w-[16rem] shrink">
                             <span class="text-slate-500 dark:text-slate-400 font-medium text-[10px] shrink-0 hidden 2xl:inline">Super:</span>
                             <form action="{{ route('quick.switch') }}" method="POST" class="inline-flex min-w-0 flex-1">
                                 @csrf
-                                <select name="role" onchange="this.form.submit()" title="Ganti Role (Khusus Super Admin)" class="bg-transparent font-bold text-indigo-600 dark:text-indigo-400 outline-none cursor-pointer text-xs w-full min-w-0 truncate">
+                                <select name="role" onchange="this.form.submit()" title="Ganti Role (Khusus Super Admin)" class="bg-transparent font-bold text-indigo-600 dark:text-indigo-400 outline-none cursor-pointer text-xs w-full min-w-0">
                                     <option value="super_admin" {{ $topQuickCurrent === 'super_admin' ? 'selected' : '' }}>Super Admin</option>
                                     <option value="admin" {{ $topQuickCurrent === 'admin' ? 'selected' : '' }}>Admin</option>
                                     <option value="kepala_sekolah" {{ $topQuickCurrent === 'kepala_sekolah' ? 'selected' : '' }}>Kepala Sekolah</option>
@@ -978,8 +978,8 @@
                                 {{ strtoupper(substr(Auth::user()->name ?? 'U', 0, 1)) }}
                             </div>
                             <div class="hidden md:flex flex-col text-left min-w-0">
-                                <span class="app-header-profile-name text-xs font-bold text-slate-800 dark:text-slate-100 truncate max-w-[110px] xl:max-w-[135px] 2xl:max-w-[160px] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors leading-tight">{{ Auth::user()->name }}</span>
-                                <span class="app-header-profile-role text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider leading-tight truncate max-w-[115px] xl:max-w-[140px] 2xl:max-w-[165px]" title="{{ Auth::user()->getRoleTitleFor(Auth::user()->active_role) }}">{{ Auth::user()->getRoleTitleFor(Auth::user()->active_role) }}</span>
+                                <span class="app-header-profile-name text-xs font-bold text-slate-800 dark:text-slate-100 truncate max-w-[130px] xl:max-w-[160px] 2xl:max-w-[190px] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors leading-tight">{{ Auth::user()->name }}</span>
+                                <span class="app-header-profile-role text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider leading-tight truncate max-w-[135px] xl:max-w-[165px] 2xl:max-w-[200px]" title="{{ Auth::user()->getRoleTitleFor(Auth::user()->active_role) }}">{{ Auth::user()->getRoleTitleFor(Auth::user()->active_role) }}</span>
                             </div>
                         </a>
                         @else
@@ -2180,6 +2180,8 @@
             if (!header) return;
             header.removeAttribute('data-header-compact');
             header.removeAttribute('data-header-tight');
+            header.removeAttribute('data-hide-clock');
+            header.removeAttribute('data-hide-breadcrumb');
             if ((window.innerWidth || document.documentElement.clientWidth) < 1024) {
                 return;
             }
@@ -2189,18 +2191,47 @@
             const bellCluster = header.querySelector('.app-header-end-cluster');
             if (!left || !actions) return;
 
+            const breadcrumb = left.querySelector('.app-header-breadcrumb');
+            const clock = left.querySelector('.app-header-clock');
+            const isVisible = (el) => {
+                if (!el || el.offsetParent === null) return false;
+                const r = el.getBoundingClientRect();
+                return r.height > 0 && r.width > 0;
+            };
+
             const isOverflowOrWrapped = () => {
                 const hr = header.getBoundingClientRect();
                 const lr = left.getBoundingClientRect();
                 const ar = actions.getBoundingClientRect();
-                const firstAction = actions.firstElementChild ? actions.firstElementChild.getBoundingClientRect() : null;
-                const lastRect = (bellCluster || actions.lastElementChild) ? (bellCluster || actions.lastElementChild).getBoundingClientRect() : null;
+                const visibleActions = Array.from(actions.children).filter(isVisible);
+                const firstAction = visibleActions.length > 0 ? visibleActions[0].getBoundingClientRect() : null;
+                const lastRect = (bellCluster && bellCluster.offsetParent !== null)
+                    ? bellCluster.getBoundingClientRect()
+                    : (visibleActions.length > 0 ? visibleActions[visibleActions.length - 1].getBoundingClientRect() : null);
                 const actionsWrapped = firstAction && lastRect && (lastRect.top > firstAction.bottom - 2);
-                const headerWrapped = ar.top > lr.bottom - 2;
+                const headerWrapped = lr.height > 0 && ar.top > lr.bottom - 2;
                 return header.scrollWidth > header.clientWidth + 2
                     || ar.right > hr.right + 2
+                    || lr.right > ar.left + 2
                     || actionsWrapped
                     || headerWrapped;
+            };
+
+            const isLeftSqueezed = () => {
+                if (left.scrollWidth > left.clientWidth + 2) return true;
+                if (isVisible(breadcrumb)) {
+                    const br = breadcrumb.getBoundingClientRect();
+                    if (br.width < 110 || breadcrumb.scrollWidth > breadcrumb.clientWidth + 2) {
+                        return true;
+                    }
+                    if (isVisible(clock)) {
+                        const cr = clock.getBoundingClientRect();
+                        if (br.right > cr.left - 4) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
             };
 
             if (isOverflowOrWrapped()) {
@@ -2209,7 +2240,24 @@
                     header.setAttribute('data-header-tight', 'true');
                 }
             }
+
+            if (isLeftSqueezed() || isOverflowOrWrapped()) {
+                header.setAttribute('data-hide-clock', 'true');
+                if (isLeftSqueezed() || isOverflowOrWrapped()) {
+                    header.setAttribute('data-hide-breadcrumb', 'true');
+                }
+            }
         }
+
+        (function bindHeaderResizeObserver() {
+            const header = document.querySelector('header.app-header');
+            if (header && typeof ResizeObserver === 'function') {
+                new ResizeObserver(() => adjustHeaderLayout()).observe(header);
+            }
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(() => adjustHeaderLayout()).catch(() => {});
+            }
+        })();
 
         function applyAppAutoScaling() {
             const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
