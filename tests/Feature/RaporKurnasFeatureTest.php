@@ -2,9 +2,19 @@
 
 use App\Models\AcademicYear;
 use App\Models\CourseClass;
+use App\Models\KurnasCocurricularProject;
+use App\Models\KurnasCocurricularScore;
+use App\Models\KurnasCourseScore;
+use App\Models\KurnasHomeroomRecord;
 use App\Models\KurnasLearningGoal;
 use App\Models\KurnasSetting;
+use App\Models\KurnasSubjectGroup;
+use App\Models\KurnasTranscript;
+use App\Models\LearningObjective;
+use App\Models\LearningOutcome;
+use App\Models\ParentGuardian;
 use App\Models\SchoolClass;
+use App\Models\SchoolIdentity;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
@@ -709,4 +719,409 @@ test('course class boots fallback teacher_id if missing on create', function () 
 
     expect($course->teacher_id)->not->toBeNull();
     expect($course->teacher_id)->toBe(Teacher::where('is_active', true)->first()->id);
+});
+
+test('kokurikuler 2025 menyimpan 8 dimensi subdimensi fase otomatis dan dapat dicetak', function () {
+    $class = SchoolClass::create([
+        'name' => 'XI Merdeka 2',
+        'grade' => 'XI',
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $student = Student::create([
+        'name' => 'Nadia Kusuma',
+        'nisn' => '0077112233',
+        'nis' => '242511002',
+        'gender' => 'P',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $dim1 = 'Keimanan dan Ketakwaan terhadap Tuhan Yang Maha Esa';
+    $dim2 = 'Kemandirian';
+
+    $storeProjectResp = $this->actingAs($this->user)->post(route('rapor_kurnas.cocurricular.store_project'), [
+        'grade' => 'XI',
+        'school_class_id' => $class->id,
+        'group_name' => 'Kelompok XI Merdeka 2',
+        'theme' => 'Program Unggulan Keagamaan',
+        'title' => 'Pembiasaan Akhlak & Ibadah Harian',
+        'description' => 'Pembinaan karakter religius dan kemandirian siswa.',
+        'final_goal' => 'Peserta didik membiasakan ibadah rutin dan sikap tanggung jawab sosial.',
+        'target_dimensions' => [$dim1, $dim2],
+        'dimension_subdimensions' => [
+            $dim1 => ['Hubungan dengan Tuhan Yang Maha Esa'],
+            $dim2 => ['Bertanggung Jawab'],
+        ],
+    ]);
+
+    $storeProjectResp->assertRedirect();
+    $storeProjectResp->assertSessionHasNoErrors();
+
+    $project = KurnasCocurricularProject::where('title', 'Pembiasaan Akhlak & Ibadah Harian')->first();
+    expect($project)->not->toBeNull();
+    expect($project->fase)->toBe('F');
+    expect($project->group_name)->toBe('Kelompok XI Merdeka 2');
+    expect($project->dimension_subdimensions[$dim1])->toContain('Hubungan dengan Tuhan Yang Maha Esa');
+
+    $storeScoreResp = $this->actingAs($this->user)->post(route('rapor_kurnas.cocurricular.store_scores', $project->id), [
+        'scores' => [
+            [
+                'student_id' => $student->id,
+                'dimensions' => [
+                    $dim1 => 'SAB',
+                    $dim2 => 'BSH',
+                ],
+                'subdimensions' => [
+                    $dim1 => ['Hubungan dengan Tuhan Yang Maha Esa' => 'SAB'],
+                    $dim2 => ['Bertanggung Jawab' => 'BSH'],
+                ],
+                'process_notes' => 'Sangat konsisten dalam pembiasaan ibadah dan tanggung jawab.',
+            ],
+        ],
+    ]);
+
+    $storeScoreResp->assertRedirect();
+    $score = KurnasCocurricularScore::where('project_id', $project->id)->where('student_id', $student->id)->first();
+    expect($score)->not->toBeNull();
+    expect($score->subdimension_scores[$dim1]['Hubungan dengan Tuhan Yang Maha Esa'])->toBe('SAB');
+    expect($score->summary_predicate)->toBe('Sangat Berkembang');
+
+    $printResp = $this->actingAs($this->user)->get(route('rapor_kurnas.print_cocurricular', $student->id));
+    $printResp->assertStatus(200);
+    $printResp->assertSee('LAPORAN HASIL CAPAIAN KOKURIKULER', false);
+    $printResp->assertSee('Program Unggulan Keagamaan', false);
+    $printResp->assertSee('Tujuan Akhir:', false);
+    $printResp->assertSee('Hubungan dengan Tuhan Yang Maha Esa', false);
+});
+
+test('sinkronisasi tp dari lms dan penyimpanan nilai menghasilkan format deskripsi resmi erapor 2025', function () {
+    $subject = Subject::firstOrCreate(
+        ['code' => 'INF-SMA'],
+        ['name' => 'Informatika', 'group' => 'Umum', 'kkm' => 75, 'is_active' => true]
+    );
+
+    $class = SchoolClass::create([
+        'name' => 'X Merdeka 2',
+        'grade' => 'X',
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $teacher = Teacher::create([
+        'user_id' => $this->user->id,
+        'name' => 'Guru Informatika',
+        'gender' => 'L',
+        'is_active' => true,
+    ]);
+
+    $course = CourseClass::create([
+        'class_id' => $class->id,
+        'subject_id' => $subject->id,
+        'teacher_id' => $teacher->id,
+        'academic_year_id' => $this->academicYear->id,
+        'kktp' => 75,
+        'is_active' => true,
+    ]);
+
+    $student = Student::create([
+        'name' => 'Bagas Pratama',
+        'nisn' => '0088112233',
+        'nis' => '242510881',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $outcome = LearningOutcome::create([
+        'subject_id' => $subject->id,
+        'phase' => 'E',
+        'grade_level' => 'X',
+        'code' => 'CP-INF-01',
+        'element' => 'Algoritma Pemrograman',
+        'description' => 'Memahami konsep dasar algoritma',
+        'created_by' => $this->user->id,
+        'is_active' => true,
+    ]);
+
+    LearningObjective::create([
+        'learning_outcome_id' => $outcome->id,
+        'subject_id' => $subject->id,
+        'teacher_id' => $teacher->id,
+        'tp_code' => 'TP-INF-1',
+        'title' => 'Struktur Algoritma',
+        'description' => 'Peserta didik mampu menganalisis struktur algoritma percabangan',
+        'target_semester' => '1',
+        'is_active' => true,
+    ]);
+
+    LearningObjective::create([
+        'learning_outcome_id' => $outcome->id,
+        'subject_id' => $subject->id,
+        'teacher_id' => $teacher->id,
+        'tp_code' => 'TP-INF-2',
+        'title' => 'Perulangan',
+        'description' => 'Peserta didik dapat merancang program perulangan efisien',
+        'target_semester' => '1',
+        'is_active' => true,
+    ]);
+
+    $syncResp = $this->actingAs($this->user)->post(route('rapor_kurnas.learning_goals.sync_from_lms'), [
+        'subject_id' => $subject->id,
+        'grade' => 'X',
+        'semester' => '1',
+    ]);
+
+    $syncResp->assertRedirect();
+    $tp1 = KurnasLearningGoal::where('subject_id', $subject->id)->where('code', 'TP-INF-1')->first();
+    $tp2 = KurnasLearningGoal::where('subject_id', $subject->id)->where('code', 'TP-INF-2')->first();
+
+    expect($tp1)->not->toBeNull();
+    expect($tp2)->not->toBeNull();
+    expect($tp1->description)->toBe('menganalisis struktur algoritma percabangan');
+    expect($tp2->description)->toBe('merancang program perulangan efisien');
+
+    $scoreResp = $this->actingAs($this->user)->post(route('rapor_kurnas.scores.store'), [
+        'course_class_id' => $course->id,
+        'scores' => [
+            [
+                'student_id' => $student->id,
+                'score' => 88,
+                'optimal_tp' => [$tp1->id],
+                'improvement_tp' => [$tp2->id],
+            ],
+        ],
+    ]);
+
+    $scoreResp->assertRedirect();
+    $savedScore = KurnasCourseScore::where('course_class_id', $course->id)->where('student_id', $student->id)->first();
+    expect($savedScore)->not->toBeNull();
+    expect($savedScore->full_description)->toContain('Mencapai Kompetensi dengan sangat baik dalam hal menganalisis struktur algoritma percabangan.');
+    expect($savedScore->full_description)->toContain('Perlu peningkatan dalam hal merancang program perulangan efisien.');
+
+    $monResp = $this->actingAs($this->user)->get(route('rapor_kurnas.monitoring'));
+    $monResp->assertStatus(200);
+    $monResp->assertSee('Statistik Nilai Rapor', false);
+    $monResp->assertSee('Nilai Tertinggi', false);
+
+    $growthResp = $this->actingAs($this->user)->get(route('rapor_kurnas.growth', ['class_id' => $class->id, 'student_id' => $student->id]));
+    $growthResp->assertStatus(200);
+    $growthResp->assertSee('Cek Deskripsi', false);
+});
+
+test('pengaturan cetak struktur mapel titimangsa parsial referensi master skL dan ekspor leger csv berjalan lengkap', function () {
+    $identity = SchoolIdentity::current();
+    $subject = Subject::firstOrCreate(
+        ['code' => 'MAT-SMA'],
+        ['name' => 'Matematika', 'group' => 'Umum', 'kkm' => 75, 'is_active' => true]
+    );
+
+    // 1. Sinkronkan mapel master & update short_name + is_transcript
+    $this->actingAs($this->user)->post(route('rapor_kurnas.references.sync_subjects'))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $subjectGroup = KurnasSubjectGroup::where('subject_id', $subject->id)->first();
+    expect($subjectGroup)->not->toBeNull();
+
+    $this->actingAs($this->user)->post(route('rapor_kurnas.settings.update_groups'), [
+        'mappings' => [
+            [
+                'id' => $subjectGroup->id,
+                'group_type' => 'A',
+                'order_number' => 1,
+                'display_name' => 'Matematika Wajib',
+                'short_name' => 'MTK',
+                'is_transcript' => '1',
+                'is_active' => '1',
+            ],
+        ],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($subjectGroup->fresh()->short_name)->toBe('MTK');
+    expect($subjectGroup->fresh()->is_transcript)->toBeTrue();
+
+    // 2. Update setting hasil cetak penuh & titimangsa parsial
+    $this->actingAs($this->user)->post(route('rapor_kurnas.settings.update'), [
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'report_date' => '2026-12-19',
+        'report_place' => 'Sukabumi',
+        'headmaster_name' => 'Dr. H. Jajang Sutisna, M.Pd.',
+        'print_paper_size' => 'F4',
+        'print_margin_top' => 20,
+        'cocurricular_mode' => 'kokurikuler_2025',
+        'skl_number_prefix' => '421.3/SKL/SMAN1L/',
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($this->setting->fresh()->print_paper_size)->toBe('F4');
+    expect($this->setting->fresh()->print_margin_top)->toBe(20);
+
+    $this->actingAs($this->user)->post(route('rapor_kurnas.settings.update'), [
+        '_partial_titimangsa' => '1',
+        'report_place' => 'Lengkong',
+        'mid_term_report_date' => '2026-10-15',
+        'report_date' => '2026-12-20',
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($this->setting->fresh()->report_place)->toBe('Lengkong');
+    expect($this->setting->fresh()->print_paper_size)->toBe('F4');
+
+    // 3. Update kepala sekolah & sekolah dari referensi
+    $this->actingAs($this->user)->post(route('rapor_kurnas.references.update_headmaster'), [
+        'name' => 'SMA NEGERI 1 LENGKONG',
+        'npsn' => '20202255',
+        'city' => 'Kabupaten Sukabumi',
+        'province' => 'Jawa Barat',
+        'headmaster_name' => 'H. Jajang Sutisna, M.Pd.',
+        'headmaster_nip' => '196805141994121001',
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect(SchoolIdentity::current()->npsn)->toBe('20202255');
+
+    // 4. Pelengkap siswa + Export Leger CSV + Cetak SKL
+    $class = SchoolClass::create([
+        'name' => 'XII IPA 1',
+        'grade' => 'XII',
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+    $teacher = Teacher::create([
+        'name' => 'Wali Kelas XII',
+        'gender' => 'P',
+        'is_active' => true,
+    ]);
+    $course = CourseClass::create([
+        'class_id' => $class->id,
+        'subject_id' => $subject->id,
+        'teacher_id' => $teacher->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+    $student = Student::create([
+        'name' => 'Siti Aminah',
+        'nisn' => '0061239876',
+        'nis' => '232412001',
+        'gender' => 'P',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    KurnasCourseScore::create([
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'course_class_id' => $course->id,
+        'student_id' => $student->id,
+        'score' => 91,
+    ]);
+
+    $this->actingAs($this->user)->post(route('rapor_kurnas.references.update_student_complement', $student->id), [
+        'admission_date' => '2023-07-17',
+        'admission_class' => 'X',
+        'living_with' => 'Anak Kandung',
+        'child_order' => 2,
+        'father_name' => 'Ahmad Ayah',
+        'father_occupation' => 'Wiraswasta',
+        'mother_name' => 'Siti Ibu',
+        'guardian_name' => 'Budi Wali',
+        'guardian_phone' => '08123456789',
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($student->fresh()->admission_class)->toBe('X');
+    expect($student->fresh()->child_order)->toBe(2);
+    expect(ParentGuardian::where('student_id', $student->id)->where('relation_type', 'AYAH')->first()?->occupation)->toBe('Wiraswasta');
+    expect(ParentGuardian::where('student_id', $student->id)->where('relation_type', 'WALI')->first()?->name)->toBe('Budi Wali');
+
+    $csvResp = $this->actingAs($this->user)->get(route('rapor_kurnas.print_leger.export', $class->id));
+    $csvResp->assertStatus(200);
+    $csvContent = $csvResp->streamedContent();
+    expect($csvContent)->toContain('MTK');
+    expect($csvContent)->toContain('Siti Aminah');
+    expect($csvContent)->toContain('91');
+
+    KurnasTranscript::create([
+        'student_id' => $student->id,
+        'skl_number' => '421.3/SKL/SMAN1L/2026/001',
+        'status_graduation' => 'LULUS',
+    ]);
+
+    $sklResp = $this->actingAs($this->user)->get(route('rapor_kurnas.print_skl', $student->id));
+    $sklResp->assertStatus(200);
+    $sklResp->assertSee('SURAT KETERANGAN LULUS', false);
+    $sklResp->assertSee('421.3/SKL/SMAN1L/2026/001', false);
+    $sklResp->assertSee('SITI AMINAH', false);
+    $sklResp->assertSee('Matematika Wajib', false);
+});
+
+test('keamanan akses lintas siswa orang tua tanpa tautan dan kunci periode rapor berlaku ketat', function () {
+    $class = SchoolClass::create([
+        'name' => 'X Merdeka 3',
+        'grade' => 'X',
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $studentUser1 = User::factory()->create(['role' => 'siswa', 'is_active' => true]);
+    $student1 = Student::create([
+        'user_id' => $studentUser1->id,
+        'name' => 'Siswa Satu',
+        'nisn' => '0051110001',
+        'nis' => '242510111',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $student2 = Student::create([
+        'name' => 'Siswa Rahasia Dua',
+        'nisn' => '0051110002',
+        'nis' => '242510112',
+        'gender' => 'P',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    // Siswa 1 tidak bisa akses endpoint admin/guru maupun cetak rapor/SKL milik Siswa 2
+    $this->actingAs($studentUser1)->post(route('rapor_kurnas.cocurricular.store_project'), [])->assertStatus(403);
+    $this->actingAs($studentUser1)->get(route('rapor_kurnas.diploma.template'))->assertStatus(403);
+    $this->actingAs($studentUser1)->post(route('rapor_kurnas.growth.update_snbp', $student2->id), [])->assertStatus(403);
+    $this->actingAs($studentUser1)->get(route('rapor_kurnas.print_academic', $student2->id))->assertStatus(403);
+    $this->actingAs($studentUser1)->get(route('rapor_kurnas.print_skl', $student2->id))->assertStatus(403);
+
+    // Siswa 1 boleh mencetak rapor miliknya sendiri
+    $this->actingAs($studentUser1)->get(route('rapor_kurnas.print_academic', $student1->id))->assertStatus(200);
+
+    // Orang tua tanpa tautan siswa tidak boleh bocor melihat data siswa lain saat rapor dipublikasikan
+    $this->setting->update(['is_published_to_students' => true]);
+    $unlinkedParent = User::factory()->create(['role' => 'orang_tua', 'is_active' => true]);
+    $myReportResp = $this->actingAs($unlinkedParent)->get(route('rapor_kurnas.my_report'));
+    $myReportResp->assertStatus(200);
+    $myReportResp->assertSee('Data profil peserta didik tidak terhubung', false);
+    $myReportResp->assertDontSee('Siswa Satu', false);
+
+    // Penguncian periode rapor memblokir wali kelas menyimpan perubahan
+    $walasUser = User::factory()->create(['role' => 'guru', 'is_active' => true]);
+    $walasTeacher = Teacher::create([
+        'user_id' => $walasUser->id,
+        'name' => 'Walas Terkunci',
+        'gender' => 'L',
+        'is_active' => true,
+    ]);
+    $class->update(['homeroom_teacher_id' => $walasTeacher->id]);
+
+    $this->setting->update(['is_locked' => true]);
+    $lockedResp = $this->actingAs($walasUser)->post(route('rapor_kurnas.homeroom.store', $class->id), [
+        'records' => [
+            ['student_id' => $student1->id, 'note' => 'Percobaan saat terkunci'],
+        ],
+    ]);
+    $lockedResp->assertRedirect();
+    $lockedResp->assertSessionHas('error');
+    expect(KurnasHomeroomRecord::where('student_id', $student1->id)->first())->toBeNull();
 });

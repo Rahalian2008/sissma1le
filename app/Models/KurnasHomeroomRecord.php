@@ -22,6 +22,7 @@ class KurnasHomeroomRecord extends Model
         'absent',
         'note',
         'attitude_description',
+        'parent_response',
         'status_promotion',
         'promotion_target_grade',
     ];

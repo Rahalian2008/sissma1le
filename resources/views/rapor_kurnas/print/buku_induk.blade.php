@@ -5,10 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lembar Buku Induk Siswa - {{ $student->name }}</title>
     <style>
-        @page {
-            size: A4 portrait;
-            margin: 12mm 15mm 12mm 15mm;
-        }
+        {!! $setting->pageCss('portrait') !!}
         body {
             font-family: 'Times New Roman', Times, serif;
             font-size: 9pt;
@@ -85,8 +82,13 @@
     </div>
 
     <div class="title" style="margin-top: 15px;">LEMBAR BUKU INDUK PESERTA DIDIK</div>
-    <div style="text-align: center; font-size: 11pt; font-weight: bold; margin-top: 2px; margin-bottom: 4px;">SMA NEGERI 1 LENGKONG</div>
+    <div style="text-align: center; font-size: 11pt; font-weight: bold; margin-top: 2px; margin-bottom: 4px;">{{ strtoupper(($identity->name ?? null) ?: 'SMA NEGERI 1 LENGKONG') }}</div>
     <div class="subtitle">NOMOR INDUK SISWA: {{ $student->nis ?? '-' }} / NISN: {{ $student->nisn ?? '-' }}</div>
+
+    @php
+        $father = $student->parents->firstWhere('relation_type', 'AYAH');
+        $mother = $student->parents->firstWhere('relation_type', 'IBU');
+    @endphp
 
     <!-- A. IDENTITAS PESERTA DIDIK & PAS FOTO -->
     <div class="section-header">A. IDENTITAS PESERTA DIDIK</div>
@@ -112,7 +114,7 @@
                     <tr>
                         <td>4. Tempat, Tanggal Lahir</td>
                         <td>:</td>
-                        <td>{{ $student->pob ?? 'Sukabumi' }}, {{ $student->dob ? \Carbon\Carbon::parse($student->dob)->translatedFormat('d F Y') : '-' }}</td>
+                        <td>{{ $student->birth_place ?? 'Sukabumi' }}, {{ $student->birth_date ? \Carbon\Carbon::parse($student->birth_date)->translatedFormat('d F Y') : '-' }}</td>
                     </tr>
                     <tr>
                         <td>5. Jenis Kelamin</td>
@@ -145,23 +147,23 @@
         <tr>
             <td style="width: 26%;">1. Nama Ayah Kandung</td>
             <td style="width: 2%;">:</td>
-            <td style="width: 32%;">{{ $student->father_name ?? '-' }}</td>
+            <td style="width: 32%;">{{ $student->father_name ?: ($father?->name ?? '-') }}</td>
             <td style="width: 20%;">Pekerjaan Ayah</td>
             <td style="width: 2%;">:</td>
-            <td style="width: 18%;">{{ $student->father_job ?? '-' }}</td>
+            <td style="width: 18%;">{{ $father?->occupation ?? '-' }}</td>
         </tr>
         <tr>
             <td>2. Nama Ibu Kandung</td>
             <td>:</td>
-            <td>{{ $student->mother_name ?? '-' }}</td>
+            <td>{{ $student->mother_name ?: ($mother?->name ?? '-') }}</td>
             <td>Pekerjaan Ibu</td>
             <td>:</td>
-            <td>{{ $student->mother_job ?? '-' }}</td>
+            <td>{{ $mother?->occupation ?? '-' }}</td>
         </tr>
         <tr>
             <td>3. Alamat Orang Tua / Wali</td>
             <td>:</td>
-            <td colspan="4">{{ $student->parent_address ?? $student->address ?? 'Kecamatan Lengkong, Kabupaten Sukabumi' }}</td>
+            <td colspan="4">{{ $father?->address ?: ($mother?->address ?: ($student->address ?? 'Kecamatan Lengkong, Kabupaten Sukabumi')) }}</td>
         </tr>
     </table>
 

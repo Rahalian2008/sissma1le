@@ -72,6 +72,7 @@
                         'teacher' => 'Guru Mapel',
                         'homeroom' => 'Wali Kelas',
                         'student' => 'Siswa',
+                        'parent' => 'Orang Tua / Wali',
                     ];
                 @endphp
                 @foreach($tabs as $key => $label)
@@ -136,7 +137,7 @@
                                 <span class="font-mono text-slate-600 dark:text-slate-300">{{ $u->username ?: $u->email }}</span>
                             </td>
                             <td class="py-3 px-4">
-                                @if(in_array($u->role, ['superadmin', 'admin', 'headmaster', 'curriculum']))
+                                @if($u->isSuperAdmin() || $u->isAdmin() || $u->isWakasekKurikulum() || $u->isKepalaSekolah() || $u->isOperator())
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
                                         ADMINISTRATOR
                                     </span>
@@ -144,17 +145,21 @@
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                                         WALI KELAS
                                     </span>
-                                @elseif($u->role === 'teacher')
+                                @elseif($u->isTeacher() || $u->teacher)
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                                         GURU MAPEL
                                     </span>
-                                @elseif($u->role === 'student')
+                                @elseif($u->isStudent() || $u->student)
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                                         PESERTA DIDIK
                                     </span>
+                                @elseif($u->isParent() || $u->parentProfile)
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                                        ORANG TUA / WALI
+                                    </span>
                                 @else
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
-                                        {{ strtoupper($u->role) }}
+                                        {{ strtoupper($u->getRoleDisplayName()) }}
                                     </span>
                                 @endif
                             </td>

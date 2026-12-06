@@ -93,12 +93,13 @@
                         <tr>
                             <th class="p-3 w-10 text-center">No</th>
                             <th class="p-3">Nama Siswa / NISN</th>
-                            <th class="p-3 w-56">Nomor Ijazah Nasional</th>
-                            <th class="p-3 w-48">Nomor Transkrip Sekolah</th>
+                            <th class="p-3 w-48">Nomor Ijazah Nasional</th>
+                            <th class="p-3 w-44">Nomor Transkrip Sekolah</th>
+                            <th class="p-3 w-44">Nomor Surat SKL</th>
                             <th class="p-3 w-36">Tanggal Kelulusan</th>
                             <th class="p-3 w-28 text-center">Rata2 Ijazah</th>
                             <th class="p-3 w-32">Status Kelulusan</th>
-                            <th class="p-3 text-center w-28">Cetak</th>
+                            <th class="p-3 text-center w-44">Cetak Dokumen</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -118,6 +119,9 @@
                                     <input type="text" name="transcripts[{{ $idx }}][transcript_number]" value="{{ $tr?->transcript_number }}" placeholder="421.3/TR-..." class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs px-2.5 py-1 font-mono">
                                 </td>
                                 <td class="p-3">
+                                    <input type="text" name="transcripts[{{ $idx }}][skl_number]" value="{{ $tr?->skl_number }}" placeholder="{{ ($setting->skl_number_prefix ?? '421.3/   /SMAN1L/').date('Y') }}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs px-2.5 py-1 font-mono">
+                                </td>
+                                <td class="p-3">
                                     <input type="date" name="transcripts[{{ $idx }}][graduation_date]" value="{{ $tr?->graduation_date ? $tr->graduation_date->format('Y-m-d') : date('Y-05-05') }}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs px-2 py-1">
                                 </td>
                                 <td class="p-3 text-center">
@@ -130,14 +134,19 @@
                                     </select>
                                 </td>
                                 <td class="p-3 text-center">
-                                    <a href="{{ route('rapor_kurnas.print_diploma', $st) }}" target="_blank" class="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-400 font-bold hover:bg-teal-100 text-[11px] inline-flex items-center gap-1 transition">
-                                        <span>🖨️ Transkrip</span>
-                                    </a>
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <a href="{{ route('rapor_kurnas.print_skl', $st) }}" target="_blank" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-bold hover:bg-indigo-100 text-[11px] inline-flex items-center gap-1 transition">
+                                            <span>📜 SKL</span>
+                                        </a>
+                                        <a href="{{ route('rapor_kurnas.print_diploma', $st) }}" target="_blank" class="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-400 font-bold hover:bg-teal-100 text-[11px] inline-flex items-center gap-1 transition">
+                                            <span>🖨️ Transkrip</span>
+                                        </a>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="p-8 text-center text-slate-400">
+                                <td colspan="9" class="p-8 text-center text-slate-400">
                                     Belum ada data siswa di kelas ini.
                                 </td>
                             </tr>

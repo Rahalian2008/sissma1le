@@ -1119,6 +1119,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/learning-goals/{goal}', [RaporKurnasController::class, 'updateLearningGoal'])->name('learning_goals.update');
         Route::delete('/learning-goals/{goal}', [RaporKurnasController::class, 'destroyLearningGoal'])->name('learning_goals.destroy');
         Route::post('/learning-goals/generate-default', [RaporKurnasController::class, 'generateDefaultLearningGoals'])->name('learning_goals.generate_default');
+        Route::post('/learning-goals/sync-from-lms', [RaporKurnasController::class, 'syncLearningGoalsFromLms'])->name('learning_goals.sync_from_lms');
 
         // Input Nilai Mata Pelajaran (Guru Mapel)
         Route::get('/scores', [RaporKurnasController::class, 'scores'])->name('scores');
@@ -1151,6 +1152,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/print/cocurricular/{student}', [RaporKurnasController::class, 'printCocurricular'])->name('print_cocurricular');
         Route::get('/print/full/{student}', [RaporKurnasController::class, 'printFull'])->name('print_full');
         Route::get('/print/leger/{schoolClass}', [RaporKurnasController::class, 'printLeger'])->name('print_leger');
+        Route::get('/print/leger/{schoolClass}/export', [RaporKurnasController::class, 'exportLegerCsv'])->name('print_leger.export');
+        Route::get('/print/skl/{student}', [RaporKurnasController::class, 'printSkl'])->name('print_skl');
         Route::get('/print/diploma/{student}', [RaporKurnasController::class, 'printDiplomaTranscript'])->name('print_diploma');
         Route::get('/print/buku-induk/{student}', [RaporKurnasController::class, 'printBukuInduk'])->name('print_buku_induk');
 
@@ -1193,6 +1196,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/references/sync-kbm', [RaporKurnasController::class, 'syncKbmSchedule'])->name('references.sync_kbm');
         Route::post('/references/reset-and-sync-kbm', [RaporKurnasController::class, 'resetAndSyncKbm'])->name('references.reset_and_sync_kbm');
         Route::post('/references/upload-kbm', [RaporKurnasController::class, 'uploadKbmSchedule'])->name('references.upload_kbm');
+        Route::post('/references/sync-subjects', [RaporKurnasController::class, 'syncSubjectGroupsFromMaster'])->name('references.sync_subjects');
+        Route::post('/references/school-headmaster', [RaporKurnasController::class, 'updateSchoolHeadmaster'])->name('references.update_headmaster');
+        Route::post('/references/student-complement/{student}', [RaporKurnasController::class, 'updateStudentComplement'])->name('references.update_student_complement');
         Route::post('/references/store-manual', [RaporKurnasController::class, 'storeManualReference'])->name('references.store_manual');
         Route::put('/references/{type}/{id}', [RaporKurnasController::class, 'updateManualReference'])->name('references.update_manual');
         Route::delete('/references/{type}/{id}', [RaporKurnasController::class, 'destroyManualReference'])->name('references.destroy_manual');

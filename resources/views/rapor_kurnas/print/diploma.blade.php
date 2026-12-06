@@ -5,10 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Transkrip Nilai Ijazah - {{ $student->name }}</title>
     <style>
-        @page {
-            size: A4 portrait;
-            margin: 15mm 20mm 15mm 20mm;
-        }
+        {!! $setting->pageCss('portrait') !!}
         body {
             font-family: 'Times New Roman', Times, serif;
             font-size: 10pt;
@@ -76,7 +73,7 @@
 
     <!-- JUDUL DOKUMEN -->
     <div class="title" style="margin-top: 15px;">TRANSKRIP NILAI IJAZAH SMA</div>
-    <div style="text-align: center; font-size: 11pt; font-weight: bold; margin-top: 2px; margin-bottom: 4px;">SMA NEGERI 1 LENGKONG</div>
+    <div style="text-align: center; font-size: 11pt; font-weight: bold; margin-top: 2px; margin-bottom: 4px;">{{ strtoupper(($identity->name ?? null) ?: 'SMA NEGERI 1 LENGKONG') }}</div>
     <div class="subtitle">NOMOR: {{ $transcript->transcript_number ?? '421.3/TR-001/SMA1LE/'.date('Y') }}</div>
 
     <!-- DATA IDENTITAS PESERTA DIDIK -->
@@ -89,7 +86,7 @@
         <tr>
             <td>Tempat dan Tanggal Lahir</td>
             <td>:</td>
-            <td>{{ $student->pob ?? 'Sukabumi' }}, {{ $student->dob ? \Carbon\Carbon::parse($student->dob)->translatedFormat('d F Y') : '-' }}</td>
+            <td>{{ $student->birth_place ?? 'Sukabumi' }}, {{ $student->birth_date ? \Carbon\Carbon::parse($student->birth_date)->translatedFormat('d F Y') : '-' }}</td>
         </tr>
         <tr>
             <td>Nomor Induk Siswa (NIS)</td>
@@ -208,8 +205,9 @@
         <tr>
             <!-- KIRI: KEPALA SEKOLAH -->
             <td style="width: 55%; vertical-align: top; text-align: left; position: relative;">
-                <p style="margin: 0;">{{ $setting->report_place ?? 'Lengkong' }}, {{ $transcript->graduation_date ? \Carbon\Carbon::parse($transcript->graduation_date)->translatedFormat('d F Y') : \Carbon\Carbon::parse($setting->report_date)->translatedFormat('d F Y') }}</p>
-                <p style="margin: 2px 0 0 0;">Kepala SMA Negeri 1 Lengkong,</p>
+                <p style="margin: 0;">Mengetahui,</p>
+                <p style="margin: 2px 0 0 0;">{{ $setting->report_place ?? 'Lengkong' }}, {{ $transcript->graduation_date ? \Carbon\Carbon::parse($transcript->graduation_date)->translatedFormat('d F Y') : \Carbon\Carbon::parse($setting->report_date)->translatedFormat('d F Y') }}</p>
+                <p style="margin: 2px 0 0 0;">Kepala Sekolah,</p>
                 
                 <div style="height: 65px; position: relative; margin: 4px 0;">
                     @if($setting->show_signature_image)

@@ -89,14 +89,19 @@
                     <h2 class="text-lg font-black text-slate-900 dark:text-white">Identitas Satuan Pendidikan & Kepala Sekolah</h2>
                     <p class="text-xs text-slate-500 mt-0.5">Data resmi yang akan dicetak pada Cover dan Lembar Nilai Rapor Kurnas</p>
                 </div>
-                <form action="{{ route('rapor_kurnas.references.sync_master') }}" method="POST">
-                    @csrf
-                    <input type="hidden" name="target" value="school">
-                    <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 transition flex items-center gap-2">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                        <span>Tarik Ulang dari Master Sekolah</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="document.getElementById('modalEditSekolah').classList.remove('hidden')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 transition cursor-pointer">
+                        ✏️ Edit Sekolah &amp; Kepala Sekolah
                     </button>
-                </form>
+                    <form action="{{ route('rapor_kurnas.references.sync_master') }}" method="POST">
+                        @csrf
+                        <input type="hidden" name="target" value="school">
+                        <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 transition flex items-center gap-2 cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            <span>Tarik Ulang dari Master Sekolah</span>
+                        </button>
+                    </form>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
@@ -161,8 +166,87 @@
 
             <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end">
                 <a href="{{ url('/master/school-identity') }}" class="text-xs font-bold text-indigo-600 hover:underline flex items-center gap-1.5">
-                    <span>Edit di Master Data Identitas Sekolah &rarr;</span>
+                    <span>Edit Lengkap di Master Data Identitas Sekolah &rarr;</span>
                 </a>
+            </div>
+        </div>
+
+        <!-- Modal Edit Sekolah & Kepala Sekolah -->
+        <div id="modalEditSekolah" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 max-w-2xl w-full shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">Edit Data Satuan Pendidikan &amp; Kepala Sekolah</h3>
+                    <button type="button" onclick="document.getElementById('modalEditSekolah').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 font-bold text-lg cursor-pointer">&times;</button>
+                </div>
+                <form action="{{ route('rapor_kurnas.references.update_headmaster') }}" method="POST" class="space-y-3 text-xs">
+                    @csrf
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Satuan Pendidikan *</label>
+                            <input type="text" name="name" value="{{ $schoolIdentity->name }}" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">NPSN</label>
+                                <input type="text" name="npsn" value="{{ $schoolIdentity->npsn }}" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
+                            </div>
+                            <div>
+                                <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">NSS / NDS</label>
+                                <input type="text" name="nss" value="{{ $schoolIdentity->nss }}" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Kepala Sekolah *</label>
+                            <input type="text" name="headmaster_name" value="{{ $schoolIdentity->headmaster_name ?: $setting->headmaster_name }}" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">NIP Kepala Sekolah</label>
+                            <input type="text" name="headmaster_nip" value="{{ $schoolIdentity->headmaster_nip ?: $setting->headmaster_nip }}" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Alamat Sekolah</label>
+                        <input type="text" name="address" value="{{ $schoolIdentity->address }}" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Kecamatan</label>
+                            <input type="text" name="district" value="{{ $schoolIdentity->district }}" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Kabupaten/Kota</label>
+                            <input type="text" name="city" value="{{ $schoolIdentity->city }}" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Provinsi</label>
+                            <input type="text" name="province" value="{{ $schoolIdentity->province }}" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Kode Pos</label>
+                            <input type="text" name="postal_code" value="{{ $schoolIdentity->postal_code }}" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Telepon</label>
+                            <input type="text" name="phone" value="{{ $schoolIdentity->phone }}" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Email</label>
+                            <input type="email" name="email" value="{{ $schoolIdentity->email }}" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Website</label>
+                            <input type="text" name="website" value="{{ $schoolIdentity->website }}" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                    </div>
+                    <div class="pt-3 flex justify-end gap-2">
+                        <button type="button" onclick="document.getElementById('modalEditSekolah').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 font-bold cursor-pointer">Simpan Identitas Sekolah</button>
+                    </div>
+                </form>
             </div>
         </div>
     @endif
@@ -197,7 +281,8 @@
                     <thead class="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider text-[11px]">
                         <tr>
                             <th class="py-3 px-4">No</th>
-                            <th class="py-3 px-4">Nama Lengkap Guru</th>
+                            <th class="py-3 px-4">Nama Lengkap &amp; Gelar</th>
+                            <th class="py-3 px-4">Jenis PTK</th>
                             <th class="py-3 px-4">NIP</th>
                             <th class="py-3 px-4">NUPTK</th>
                             <th class="py-3 px-4">L/P</th>
@@ -210,7 +295,8 @@
                         @forelse($teachers as $idx => $t)
                             <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
                                 <td class="py-3 px-4 text-slate-400">{{ $teachers->firstItem() + $idx }}</td>
-                                <td class="py-3 px-4 font-bold text-slate-900 dark:text-white">{{ $t->name }}</td>
+                                <td class="py-3 px-4 font-bold text-slate-900 dark:text-white">{{ $t->formatted_name ?: $t->name }}</td>
+                                <td class="py-3 px-4 text-slate-600 dark:text-slate-300">{{ $t->employment_type ?: 'Guru' }}</td>
                                 <td class="py-3 px-4 font-mono text-slate-600 dark:text-slate-300">{{ $t->nip ?: '-' }}</td>
                                 <td class="py-3 px-4 font-mono text-slate-600 dark:text-slate-300">{{ $t->nuptk ?: '-' }}</td>
                                 <td class="py-3 px-4">{{ $t->gender }}</td>
@@ -223,7 +309,7 @@
                                 <td class="py-3 px-4 text-center">
                                     <div class="flex items-center justify-center gap-1.5">
                                         <button type="button" 
-                                                onclick="openEditGuruModal({{ $t->id }}, '{{ addslashes($t->name) }}', '{{ addslashes($t->nip ?? '') }}', '{{ addslashes($t->nuptk ?? '') }}', '{{ $t->gender }}')" 
+                                                onclick="openEditGuruModal({{ $t->id }}, '{{ addslashes($t->name) }}', '{{ addslashes($t->title_prefix ?? '') }}', '{{ addslashes($t->title_suffix ?? '') }}', '{{ addslashes($t->employment_type ?? 'Guru') }}', '{{ addslashes($t->nip ?? '') }}', '{{ addslashes($t->nuptk ?? '') }}', '{{ $t->gender }}')" 
                                                 class="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 font-bold text-[11px] transition cursor-pointer">
                                             Edit
                                         </button>
@@ -239,7 +325,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="py-8 text-center text-slate-400">Belum ada data guru yang tercatat.</td>
+                                <td colspan="9" class="py-8 text-center text-slate-400">Belum ada data guru yang tercatat.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -259,9 +345,19 @@
                 <form action="{{ route('rapor_kurnas.references.store_manual') }}" method="POST" class="space-y-4 text-xs">
                     @csrf
                     <input type="hidden" name="type" value="teacher">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Gelar Depan</label>
+                            <input type="text" name="title_prefix" placeholder="Dr. / H." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Gelar Belakang</label>
+                            <input type="text" name="title_suffix" placeholder="S.Pd., M.Pd." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                    </div>
                     <div>
-                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Lengkap & Gelar *</label>
-                        <input type="text" name="name" required placeholder="Contoh: Budi Santoso, S.Pd." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Lengkap *</label>
+                        <input type="text" name="name" required placeholder="Contoh: Budi Santoso" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                     </div>
                     <div class="grid grid-cols-2 gap-4">
                         <div>
@@ -273,12 +369,23 @@
                             <input type="text" name="nuptk" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
                         </div>
                     </div>
-                    <div>
-                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Jenis Kelamin *</label>
-                        <select name="gender" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                            <option value="L">Laki-laki (L)</option>
-                            <option value="P">Perempuan (P)</option>
-                        </select>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Jenis Kelamin *</label>
+                            <select name="gender" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="L">Laki-laki (L)</option>
+                                <option value="P">Perempuan (P)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Jenis PTK</label>
+                            <select name="employment_type" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="Guru">Guru Mapel</option>
+                                <option value="Guru BK">Guru BK / Konselor</option>
+                                <option value="Kepala Sekolah">Kepala Sekolah</option>
+                                <option value="Tenaga Kependidikan">Tenaga Kependidikan</option>
+                            </select>
+                        </div>
                     </div>
                     <div class="pt-3 flex justify-end gap-2">
                         <button type="button" onclick="document.getElementById('modalTambahGuru').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
@@ -298,8 +405,18 @@
                 <form id="formEditGuru" method="POST" class="space-y-4 text-xs">
                     @csrf
                     @method('PUT')
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Gelar Depan</label>
+                            <input type="text" id="editGuruPrefix" name="title_prefix" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Gelar Belakang</label>
+                            <input type="text" id="editGuruSuffix" name="title_suffix" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                    </div>
                     <div>
-                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Lengkap & Gelar *</label>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Lengkap *</label>
                         <input type="text" id="editGuruName" name="name" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                     </div>
                     <div class="grid grid-cols-2 gap-4">
@@ -312,12 +429,23 @@
                             <input type="text" id="editGuruNuptk" name="nuptk" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
                         </div>
                     </div>
-                    <div>
-                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Jenis Kelamin *</label>
-                        <select id="editGuruGender" name="gender" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                            <option value="L">Laki-laki (L)</option>
-                            <option value="P">Perempuan (P)</option>
-                        </select>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Jenis Kelamin *</label>
+                            <select id="editGuruGender" name="gender" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="L">Laki-laki (L)</option>
+                                <option value="P">Perempuan (P)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Jenis PTK</label>
+                            <select id="editGuruType" name="employment_type" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="Guru">Guru Mapel</option>
+                                <option value="Guru BK">Guru BK / Konselor</option>
+                                <option value="Kepala Sekolah">Kepala Sekolah</option>
+                                <option value="Tenaga Kependidikan">Tenaga Kependidikan</option>
+                            </select>
+                        </div>
                     </div>
                     <div class="pt-3 flex justify-end gap-2">
                         <button type="button" onclick="document.getElementById('modalEditGuru').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
@@ -389,6 +517,44 @@
                                 </td>
                                 <td class="py-3 px-4 text-center whitespace-nowrap">
                                     <div class="flex items-center justify-center gap-1.5">
+                                        @php
+                                            $fatherRec = $s->parents->firstWhere('relation_type', 'AYAH');
+                                            $motherRec = $s->parents->firstWhere('relation_type', 'IBU');
+                                            $guardianRec = $s->parents->firstWhere('relation_type', 'WALI');
+                                            $studentDetailPayload = [
+                                                'id' => $s->id,
+                                                'name' => $s->name,
+                                                'nis' => $s->nis,
+                                                'nisn' => $s->nisn,
+                                                'gender' => $s->gender,
+                                                'class_name' => $s->schoolClass?->name,
+                                                'birth_place' => $s->birth_place,
+                                                'birth_date' => $s->birth_date ? \Carbon\Carbon::parse($s->birth_date)->format('Y-m-d') : '',
+                                                'religion' => $s->religion,
+                                                'nik' => $s->nik,
+                                                'address' => $s->address,
+                                                'phone' => $s->phone,
+                                                'admission_date' => $s->admission_date ? \Carbon\Carbon::parse($s->admission_date)->format('Y-m-d') : '',
+                                                'admission_class' => $s->admission_class,
+                                                'previous_school' => $s->previous_school,
+                                                'living_with' => $s->living_with,
+                                                'child_order' => $s->child_order,
+                                                'father_name' => $s->father_name ?: $fatherRec?->name,
+                                                'mother_name' => $s->mother_name ?: $motherRec?->name,
+                                                'father_occupation' => $fatherRec?->occupation,
+                                                'mother_occupation' => $motherRec?->occupation,
+                                                'parent_address' => $fatherRec?->address ?: $motherRec?->address ?: $s->address,
+                                                'guardian_name' => $guardianRec?->name,
+                                                'guardian_phone' => $guardianRec?->phone,
+                                                'guardian_occupation' => $guardianRec?->occupation,
+                                                'guardian_address' => $guardianRec?->address,
+                                            ];
+                                        @endphp
+                                        <button type="button"
+                                                onclick='openStudentDetailModal(@json($studentDetailPayload))'
+                                                class="px-2.5 py-1 rounded-lg text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 font-bold text-[11px] border border-indigo-200 dark:border-indigo-800 transition cursor-pointer">
+                                            Pelengkap
+                                        </button>
                                         <button type="button" 
                                                 onclick="openEditSiswaModal({{ $s->id }}, '{{ addslashes($s->name) }}', '{{ addslashes($s->nisn ?? '') }}', '{{ addslashes($s->nis ?? '') }}', '{{ $s->gender }}', '{{ $s->class_id }}')" 
                                                 class="px-2.5 py-1 rounded-lg text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 font-bold text-[11px] border border-amber-200 dark:border-amber-800 transition cursor-pointer">
@@ -414,6 +580,114 @@
             </div>
 
             <div>{{ $students->links() }}</div>
+        </div>
+
+        <!-- Modal Detail & Pelengkap Siswa (Standar e-Rapor SMA) -->
+        <div id="modalPelengkapSiswa" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 max-w-2xl w-full shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div>
+                        <h3 id="pelengkapSiswaHeader" class="text-base font-black text-slate-900 dark:text-white">Detail &amp; Pelengkap Peserta Didik</h3>
+                        <p id="pelengkapSiswaSub" class="text-[11px] text-slate-400">Kelengkapan identitas rapor sesuai Master Data Siswa (tanpa Dapodik)</p>
+                    </div>
+                    <button type="button" onclick="document.getElementById('modalPelengkapSiswa').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 font-bold text-lg cursor-pointer">&times;</button>
+                </div>
+                <form id="formPelengkapSiswa" method="POST" class="space-y-3 text-xs">
+                    @csrf
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Tempat Lahir</label>
+                            <input type="text" id="compBirthPlace" name="birth_place" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Tanggal Lahir</label>
+                            <input type="date" id="compBirthDate" name="birth_date" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Agama</label>
+                            <input type="text" id="compReligion" name="religion" placeholder="Islam" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">NIK Siswa</label>
+                            <input type="text" id="compNik" name="nik" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Status dalam Keluarga</label>
+                            <input type="text" id="compLivingWith" name="living_with" placeholder="Anak Kandung" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Anak ke-</label>
+                            <input type="number" id="compChildOrder" name="child_order" min="1" max="20" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Diterima Tanggal</label>
+                            <input type="date" id="compAdmissionDate" name="admission_date" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Diterima di Kelas</label>
+                            <input type="text" id="compAdmissionClass" name="admission_class" placeholder="X" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Sekolah Asal (SMP/MTs)</label>
+                            <input type="text" id="compPrevSchool" name="previous_school" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Alamat Peserta Didik</label>
+                            <input type="text" id="compAddress" name="address" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Telepon / HP Siswa</label>
+                            <input type="text" id="compPhone" name="phone" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Ayah</label>
+                            <input type="text" id="compFatherName" name="father_name" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Pekerjaan Ayah</label>
+                            <input type="text" id="compFatherOcc" name="father_occupation" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Ibu</label>
+                            <input type="text" id="compMotherName" name="mother_name" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Pekerjaan Ibu</label>
+                            <input type="text" id="compMotherOcc" name="mother_occupation" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Alamat Orang Tua</label>
+                        <input type="text" id="compParentAddress" name="parent_address" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nama Wali (Jika Ada)</label>
+                            <input type="text" id="compGuardianName" name="guardian_name" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">No. Telp Wali</label>
+                            <input type="text" id="compGuardianPhone" name="guardian_phone" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Pekerjaan Wali</label>
+                            <input type="text" id="compGuardianOcc" name="guardian_occupation" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                    </div>
+                    <div class="pt-3 flex justify-end gap-2">
+                        <button type="button" onclick="document.getElementById('modalPelengkapSiswa').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Tutup</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 font-bold cursor-pointer">Simpan Pelengkap Siswa</button>
+                    </div>
+                </form>
+            </div>
         </div>
 
         <!-- Modal Tambah Siswa Manual -->
@@ -545,6 +819,11 @@
                             <span class="font-bold text-emerald-600 dark:text-emerald-400">{{ $c->homeroomTeacher ? $c->homeroomTeacher->name : ($c->teacher ? $c->teacher->name : 'Belum Ditentukan') }}</span>
                         </div>
                         <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-1.5">
+                            <button type="button"
+                                    onclick='openClassMembersModal(@json($c->name), @json($c->students->map(fn($st) => ["name" => $st->name, "nis" => $st->nis, "nisn" => $st->nisn, "gender" => $st->gender])->values()))'
+                                    class="px-2.5 py-1 rounded-lg text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 font-bold text-[11px] border border-indigo-200 dark:border-indigo-800 transition cursor-pointer">
+                                👥 Anggota ({{ $c->students->count() }})
+                            </button>
                             <button type="button" 
                                     onclick="openEditKelasModal({{ $c->id }}, '{{ addslashes($c->name) }}', '{{ $c->grade }}', '{{ $c->homeroom_teacher_id }}')" 
                                     class="px-2.5 py-1 rounded-lg text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 font-bold text-[11px] border border-amber-200 dark:border-amber-800 transition cursor-pointer">
@@ -654,7 +933,13 @@
                     <h2 class="text-lg font-black text-slate-900 dark:text-white">Data Mata Pelajaran Kurikulum Nasional</h2>
                     <p class="text-xs text-slate-500 mt-0.5">Daftar muatan mata pelajaran umum, pilihan, dan muatan lokal</p>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <form action="{{ route('rapor_kurnas.references.sync_subjects') }}" method="POST">
+                        @csrf
+                        <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-xs cursor-pointer">
+                            🔄 Sinkron ke Struktur Rapor
+                        </button>
+                    </form>
                     <button type="button" onclick="document.getElementById('modalTambahMapel').classList.remove('hidden')" 
                             class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -670,20 +955,31 @@
                             <th class="py-3 px-4">No</th>
                             <th class="py-3 px-4">Kode Mapel</th>
                             <th class="py-3 px-4">Nama Mata Pelajaran</th>
+                            <th class="py-3 px-4">Singkat (Leger)</th>
                             <th class="py-3 px-4">Kategori Pelajaran</th>
+                            <th class="py-3 px-4 text-center">Transkrip</th>
                             <th class="py-3 px-4 text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
                         @forelse($subjects as $idx => $m)
+                            @php $sg = $subjectGroupMap->get($m->id); @endphp
                             <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
                                 <td class="py-3 px-4 text-slate-400">{{ $subjects->firstItem() + $idx }}</td>
                                 <td class="py-3 px-4 font-mono font-bold text-slate-800 dark:text-white">{{ $m->code }}</td>
                                 <td class="py-3 px-4 font-bold text-indigo-700 dark:text-indigo-300">{{ $m->name }}</td>
+                                <td class="py-3 px-4 font-mono text-xs text-slate-600 dark:text-slate-300">{{ $sg?->short_name ?: ($m->code ?: '-') }}</td>
                                 <td class="py-3 px-4">
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                                         {{ $m->group ?: ($m->category ?: 'Wajib') }}
                                     </span>
+                                </td>
+                                <td class="py-3 px-4 text-center">
+                                    @if(($sg?->is_transcript ?? true))
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Ya</span>
+                                    @else
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">Tidak</span>
+                                    @endif
                                 </td>
                                 <td class="py-3 px-4 text-center whitespace-nowrap">
                                     <div class="flex items-center justify-center gap-1.5">
@@ -704,7 +1000,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="py-8 text-center text-slate-400">Tidak ada data mata pelajaran.</td>
+                                <td colspan="7" class="py-8 text-center text-slate-400">Tidak ada data mata pelajaran.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -1135,6 +1431,7 @@
 
             <form action="{{ route('rapor_kurnas.settings.update') }}" method="POST" class="space-y-5 text-xs max-w-xl">
                 @csrf
+                <input type="hidden" name="_partial_titimangsa" value="1">
                 <div>
                     <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Tempat Pembagian Rapor</label>
                     <input type="text" name="report_place" value="{{ $setting->report_place ?: 'Lengkong' }}" required class="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold">
@@ -1203,18 +1500,119 @@
                     <span class="text-[11px] text-slate-400 block">Diterapkan pada Lembar Pelengkap Rapor & Leger</span>
                 </div>
             </div>
+            <!-- Daftar Tanda Tangan Wali Kelas (Standar e-Rapor SMA) -->
+            <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                <div>
+                    <h3 class="text-sm font-black text-slate-800 dark:text-white">Daftar Pejabat Penandatangan Rapor (Wali Kelas)</h3>
+                    <p class="text-[11px] text-slate-400">Otomatis disinkronkan dari Master Data Wali Kelas SIS-SMA1LE untuk dicetak sejajar kanan pada rapor.</p>
+                </div>
+                <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase text-[11px]">
+                            <tr>
+                                <th class="py-2.5 px-4">No</th>
+                                <th class="py-2.5 px-4">Rombel / Kelas</th>
+                                <th class="py-2.5 px-4">Nama Wali Kelas</th>
+                                <th class="py-2.5 px-4">NIP Wali Kelas</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                            @forelse($homeroomClasses as $i => $hc)
+                                <tr>
+                                    <td class="py-2.5 px-4 text-slate-400">{{ $i + 1 }}</td>
+                                    <td class="py-2.5 px-4 font-bold text-slate-800 dark:text-white">{{ $hc->name }}</td>
+                                    <td class="py-2.5 px-4 font-semibold text-indigo-700 dark:text-indigo-300">
+                                        {{ $hc->homeroomTeacher?->formatted_name ?: ($hc->homeroomTeacher?->name ?: 'Belum Ditentukan') }}
+                                    </td>
+                                    <td class="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-300">
+                                        {{ $hc->homeroomTeacher?->nip ?: '-' }}
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="4" class="py-4 text-center text-slate-400">Belum ada data kelas terdaftar.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     @endif
 </div>
 
+<!-- Modal Anggota Kelas -->
+<div id="modalAnggotaKelas" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 max-w-xl w-full shadow-2xl space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+            <h3 id="classMembersTitle" class="text-base font-black text-slate-900 dark:text-white">Daftar Anggota Rombel</h3>
+            <button type="button" onclick="document.getElementById('modalAnggotaKelas').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 font-bold text-lg cursor-pointer">&times;</button>
+        </div>
+        <div id="classMembersBody" class="max-h-[60vh] overflow-y-auto text-xs space-y-1.5"></div>
+    </div>
+</div>
+
 <script>
-    function openEditGuruModal(id, name, nip, nuptk, gender) {
+    function openEditGuruModal(id, name, prefix, suffix, employmentType, nip, nuptk, gender) {
         document.getElementById('formEditGuru').action = '/rapor-kurnas/references/teacher/' + id;
+        document.getElementById('editGuruPrefix').value = prefix || '';
+        document.getElementById('editGuruSuffix').value = suffix || '';
+        document.getElementById('editGuruType').value = employmentType || 'Guru';
         document.getElementById('editGuruName').value = name || '';
         document.getElementById('editGuruNip').value = nip || '';
         document.getElementById('editGuruNuptk').value = nuptk || '';
         document.getElementById('editGuruGender').value = gender || 'L';
         document.getElementById('modalEditGuru').classList.remove('hidden');
+    }
+
+    function openStudentDetailModal(st) {
+        document.getElementById('formPelengkapSiswa').action = '/rapor-kurnas/references/student-complement/' + st.id;
+        document.getElementById('pelengkapSiswaHeader').textContent = 'Detail & Pelengkap: ' + (st.name || '');
+        document.getElementById('pelengkapSiswaSub').textContent = 'Kelas: ' + (st.class_name || '-') + ' | NIS: ' + (st.nis || '-') + ' | NISN: ' + (st.nisn || '-');
+        document.getElementById('compBirthPlace').value = st.birth_place || '';
+        document.getElementById('compBirthDate').value = st.birth_date || '';
+        document.getElementById('compReligion').value = st.religion || '';
+        document.getElementById('compNik').value = st.nik || '';
+        document.getElementById('compLivingWith').value = st.living_with || '';
+        document.getElementById('compChildOrder').value = st.child_order || '';
+        document.getElementById('compAdmissionDate').value = st.admission_date || '';
+        document.getElementById('compAdmissionClass').value = st.admission_class || '';
+        document.getElementById('compPrevSchool').value = st.previous_school || '';
+        document.getElementById('compAddress').value = st.address || '';
+        document.getElementById('compPhone').value = st.phone || '';
+        document.getElementById('compFatherName').value = st.father_name || '';
+        document.getElementById('compFatherOcc').value = st.father_occupation || '';
+        document.getElementById('compMotherName').value = st.mother_name || '';
+        document.getElementById('compMotherOcc').value = st.mother_occupation || '';
+        document.getElementById('compParentAddress').value = st.parent_address || '';
+        document.getElementById('compGuardianName').value = st.guardian_name || '';
+        document.getElementById('compGuardianPhone').value = st.guardian_phone || '';
+        document.getElementById('compGuardianOcc').value = st.guardian_occupation || '';
+        document.getElementById('modalPelengkapSiswa').classList.remove('hidden');
+    }
+
+    function openClassMembersModal(className, students) {
+        document.getElementById('classMembersTitle').textContent = 'Anggota Rombel: ' + className + ' (' + students.length + ' Siswa)';
+        const body = document.getElementById('classMembersBody');
+        body.innerHTML = '';
+        if (!students.length) {
+            body.innerHTML = '<div class="py-6 text-center text-slate-400">Belum ada anggota rombel.</div>';
+        } else {
+            students.forEach((st, idx) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700';
+                const left = document.createElement('span');
+                left.className = 'font-bold text-slate-800 dark:text-white';
+                left.textContent = (idx + 1) + '. ' + st.name;
+                const right = document.createElement('span');
+                right.className = 'text-[11px] font-mono text-slate-500';
+                right.textContent = 'NISN: ' + (st.nisn || '-') + ' | ' + (st.gender || '-');
+                row.appendChild(left);
+                row.appendChild(right);
+                body.appendChild(row);
+            });
+        }
+        document.getElementById('modalAnggotaKelas').classList.remove('hidden');
     }
 
     function openEditSiswaModal(id, name, nisn, nis, gender, classId) {

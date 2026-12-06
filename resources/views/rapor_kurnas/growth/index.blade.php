@@ -161,12 +161,14 @@
                             <th class="p-3 text-center w-20">Sem 6</th>
                             <th class="p-3 text-center w-24">Rata-Rata</th>
                             <th class="p-3 text-center w-28">Tren</th>
+                            <th class="p-3 text-center w-32">Deskripsi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                         @forelse($studentGrowthData as $idx => $row)
                             @php
                                 $scores = $row['scores'];
+                                $descriptions = $row['descriptions'] ?? [];
                                 $valid = array_filter($scores, fn($v) => !is_null($v));
                                 $first = reset($valid);
                                 $last = end($valid);
@@ -200,10 +202,17 @@
                                         <span class="text-slate-400 text-[10px]">-</span>
                                     @endif
                                 </td>
+                                <td class="p-3 text-center">
+                                    <button type="button"
+                                        onclick='openDescModal(@json($row["subject"]->name), @json($scores), @json($descriptions))'
+                                        class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-slate-200 hover:text-indigo-600 text-[11px] font-bold transition cursor-pointer">
+                                        📄 Cek Deskripsi
+                                    </button>
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="10" class="p-8 text-center text-slate-400">
+                                <td colspan="11" class="p-8 text-center text-slate-400">
                                     Belum ada catatan nilai rapor tersimpan untuk peserta didik ini.
                                 </td>
                             </tr>
@@ -247,6 +256,51 @@
                 </div>
             </form>
         </div>
+
+        <!-- Modal Cek Deskripsi Ketercapaian Kompetensi per Semester -->
+        <div id="modalGrowthDesc" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl p-5 shadow-xl space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div>
+                        <h3 id="descModalTitle" class="text-sm font-black text-slate-800 dark:text-white">Deskripsi Ketercapaian Kompetensi</h3>
+                        <p class="text-[11px] text-slate-400">Riwayat deskripsi capaian kompetensi per semester (Sem 1 s.d. 6)</p>
+                    </div>
+                    <button type="button" onclick="document.getElementById('modalGrowthDesc').classList.add('hidden')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 text-xs font-bold cursor-pointer">✕</button>
+                </div>
+                <div id="descModalBody" class="space-y-2.5 max-h-[60vh] overflow-y-auto text-xs"></div>
+            </div>
+        </div>
+
+        <script>
+        function openDescModal(subjectName, scores, descriptions) {
+            document.getElementById('descModalTitle').textContent = 'Capaian Kompetensi: ' + subjectName;
+            const body = document.getElementById('descModalBody');
+            body.innerHTML = '';
+            for (let s = 1; s <= 6; s++) {
+                const sc = scores[s] ?? null;
+                const desc = descriptions[s] ?? null;
+                const card = document.createElement('div');
+                card.className = 'p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40';
+                const header = document.createElement('div');
+                header.className = 'flex items-center justify-between mb-1';
+                const label = document.createElement('span');
+                label.className = 'font-bold text-slate-700 dark:text-slate-200';
+                label.textContent = 'Semester ' + s;
+                const badge = document.createElement('span');
+                badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-black ' + (sc !== null ? 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-500');
+                badge.textContent = sc !== null ? ('Nilai: ' + Math.round(sc)) : 'Belum ada nilai';
+                header.appendChild(label);
+                header.appendChild(badge);
+                const text = document.createElement('p');
+                text.className = 'text-[11px] leading-relaxed ' + (desc ? 'text-slate-700 dark:text-slate-300' : 'text-slate-400 italic');
+                text.textContent = desc || 'Deskripsi capaian kompetensi belum tercatat pada semester ini.';
+                card.appendChild(header);
+                card.appendChild(text);
+                body.appendChild(card);
+            }
+            document.getElementById('modalGrowthDesc').classList.remove('hidden');
+        }
+        </script>
     @else
         <div class="p-12 text-center text-slate-400 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl">
             Pilih kelas dan siswa untuk melihat analisis perkembangan nilai dan SNBP tracker.

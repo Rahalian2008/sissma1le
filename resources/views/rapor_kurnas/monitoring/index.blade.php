@@ -89,9 +89,13 @@
     <!-- Tab Section / Data Views -->
     <div x-data="{ activeTab: 'teachers' }" class="space-y-4">
         <!-- Tab Selector -->
-        <div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+        <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
             <button @click="activeTab = 'teachers'" :class="activeTab === 'teachers' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-indigo-600'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2">
                 <span>👨‍🏫 Status Guru Mata Pelajaran</span>
+                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-white/20">{{ count($monitoringData) }}</span>
+            </button>
+            <button @click="activeTab = 'statistics'" :class="activeTab === 'statistics' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-indigo-600'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2">
+                <span>📊 Statistik Nilai Rapor</span>
                 <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-white/20">{{ count($monitoringData) }}</span>
             </button>
             <button @click="activeTab = 'homeroom'" :class="activeTab === 'homeroom' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-indigo-600'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2">
@@ -122,7 +126,8 @@
                             <th class="p-3">Mata Pelajaran</th>
                             <th class="p-3 text-center">Kelas</th>
                             <th class="p-3 text-center">Target Siswa</th>
-                            <th class="p-3 text-center">Dinilai</th>
+                            <th class="p-3 text-center">Nilai Terisi</th>
+                            <th class="p-3 text-center">Deskripsi</th>
                             <th class="p-3 text-center">Status TP</th>
                             <th class="p-3 w-48">Progres Penilaian</th>
                             <th class="p-3 text-center">Status</th>
@@ -147,6 +152,9 @@
                                 <td class="p-3 text-center font-bold">{{ $row['total_students'] }}</td>
                                 <td class="p-3 text-center font-bold {{ $row['scored_count'] > 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400' }}">
                                     {{ $row['scored_count'] }}
+                                </td>
+                                <td class="p-3 text-center font-bold {{ ($row['desc_count'] ?? 0) > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400' }}">
+                                    {{ $row['desc_count'] ?? 0 }}
                                 </td>
                                 <td class="p-3 text-center">
                                     @if($row['tp_count'] > 0)
@@ -193,8 +201,61 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="10" class="p-8 text-center text-slate-400">
+                                <td colspan="11" class="p-8 text-center text-slate-400">
                                     Tidak ada data kelas ajar untuk kriteria yang dipilih.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 1B. TAB STATISTIK NILAI RAPOR (Standar e-Rapor SMA) -->
+        <div x-show="activeTab === 'statistics'" class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
+            <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-800 dark:text-white">Statistik Nilai Rapor Per Pembelajaran</h2>
+                    <p class="text-xs text-slate-400">Rekap jumlah siswa ternilai, nilai tertinggi, nilai terendah, dan rata-rata kelas (standar e-Rapor SMA).</p>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200/80 dark:border-slate-800">
+                        <tr>
+                            <th class="p-3 w-12 text-center">No</th>
+                            <th class="p-3">Mata Pelajaran</th>
+                            <th class="p-3 text-center">Kelas</th>
+                            <th class="p-3">Guru Pengampu</th>
+                            <th class="p-3 text-center">Jumlah Dinilai</th>
+                            <th class="p-3 text-center">Nilai Tertinggi</th>
+                            <th class="p-3 text-center">Nilai Terendah</th>
+                            <th class="p-3 text-center">Rata-Rata</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @forelse($monitoringData as $idx => $row)
+                            <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition">
+                                <td class="p-3 text-center font-bold text-slate-400">{{ $idx + 1 }}</td>
+                                <td class="p-3 font-bold text-slate-800 dark:text-white">{{ $row['course']->subject->name ?? '-' }}</td>
+                                <td class="p-3 text-center font-bold text-slate-700 dark:text-slate-300">{{ $row['course']->schoolClass->name ?? '-' }}</td>
+                                <td class="p-3 text-slate-600 dark:text-slate-300">{{ $row['course']->teacher->name ?? '-' }}</td>
+                                <td class="p-3 text-center font-bold">{{ $row['scored_count'] }} / {{ $row['total_students'] }}</td>
+                                <td class="p-3 text-center font-black text-emerald-600 dark:text-emerald-400">
+                                    {{ $row['max_score'] !== null ? number_format((float) $row['max_score'], 0) : '-' }}
+                                </td>
+                                <td class="p-3 text-center font-black text-rose-600 dark:text-rose-400">
+                                    {{ $row['min_score'] !== null ? number_format((float) $row['min_score'], 0) : '-' }}
+                                </td>
+                                <td class="p-3 text-center font-black text-indigo-600 dark:text-indigo-400">
+                                    {{ $row['avg_score'] !== null ? number_format((float) $row['avg_score'], 1) : '-' }}
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="8" class="p-8 text-center text-slate-400">
+                                    Belum ada data statistik pembelajaran untuk periode ini.
                                 </td>
                             </tr>
                         @endforelse
@@ -330,7 +391,7 @@
                             <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition">
                                 <td class="p-3 text-center font-bold text-slate-400">{{ $idx + 1 }}</td>
                                 <td class="p-3 font-bold text-indigo-600 dark:text-indigo-400">{{ $pm['project']->theme }}</td>
-                                <td class="p-3 font-semibold text-slate-800 dark:text-white">{{ $pm['project']->name }}</td>
+                                <td class="p-3 font-semibold text-slate-800 dark:text-white">{{ $pm['project']->title ?? $pm['project']->theme }}</td>
                                 <td class="p-3 text-center">
                                     <span class="px-2 py-0.5 rounded font-bold bg-slate-100 dark:bg-slate-800 text-[10px]">
                                         Fase {{ $pm['project']->fase }} (Kelas {{ $pm['project']->grade }})
@@ -353,7 +414,7 @@
                                 </td>
                                 <td class="p-3 text-center">
                                     <a href="{{ route('rapor_kurnas.cocurricular', ['project_id' => $pm['project']->id]) }}" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 font-bold hover:bg-indigo-100 text-[11px] inline-block transition">
-                                        Input P5
+                                        Buka Kokurikuler
                                     </a>
                                 </td>
                             </tr>

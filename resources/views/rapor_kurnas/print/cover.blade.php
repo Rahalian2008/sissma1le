@@ -5,10 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sampul e-Rapor - {{ $student->name }}</title>
     <style>
-        @page {
-            size: A4 portrait;
-            margin: 20mm;
-        }
+        {!! $setting->pageCss('portrait') !!}
         body {
             font-family: 'Times New Roman', Times, serif;
             color: #000;
@@ -131,8 +128,8 @@
         <div class="footer-info">
             <h3>KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH</h3>
             <h3>REPUBLIK INDONESIA</h3>
-            <p style="margin-top: 8px; font-weight: bold;">SMA NEGERI 1 LENGKONG</p>
-            <p>KABUPATEN SUKABUMI - JAWA BARAT</p>
+            <p style="margin-top: 8px; font-weight: bold;">{{ strtoupper($identity->name ?: 'SMA NEGERI 1 LENGKONG') }}</p>
+            <p>{{ strtoupper(trim(($identity->city ?: 'KABUPATEN SUKABUMI').' - '.($identity->province ?: 'JAWA BARAT'), ' -')) }}</p>
             <p style="font-size: 10pt; color: #333;">Tahun Ajaran {{ $setting->academicYear->name ?? '2025/2026' }}</p>
         </div>
     </div>

@@ -3,12 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Leger Asesmen Tengah Semester (PTS) - Kelas {{ $schoolClass->name }} - SMAN 1 Lengkong</title>
+    <title>Leger Asesmen Tengah Semester (PTS) - Kelas {{ $schoolClass->name }}</title>
     <style>
-        @page {
-            size: A4 landscape;
-            margin: 10mm 12mm 10mm 12mm;
-        }
+        {!! $setting->pageCss('landscape') !!}
         body {
             font-family: Arial, Helvetica, sans-serif;
             font-size: 8pt;

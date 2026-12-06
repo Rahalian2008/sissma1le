@@ -19,9 +19,35 @@
             </p>
         </div>
 
-        <button type="button" onclick="document.getElementById('modalAddTp').classList.remove('hidden')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition cursor-pointer shrink-0">
-            <span>+ Tambah TP Baru</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            @if($selectedSubjectId)
+                <form action="{{ route('rapor_kurnas.learning_goals.sync_from_lms') }}" method="POST" class="inline">
+                    @csrf
+                    <input type="hidden" name="subject_id" value="{{ $selectedSubjectId }}">
+                    <input type="hidden" name="grade" value="{{ $selectedGrade }}">
+                    <input type="hidden" name="semester" value="{{ $selectedSemester }}">
+                    <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                        <span>🔄</span>
+                        <span>Tarik TP dari LMS</span>
+                    </button>
+                </form>
+
+                <form action="{{ route('rapor_kurnas.learning_goals.generate_default') }}" method="POST" class="inline">
+                    @csrf
+                    <input type="hidden" name="subject_id" value="{{ $selectedSubjectId }}">
+                    <input type="hidden" name="grade" value="{{ $selectedGrade }}">
+                    <input type="hidden" name="semester" value="{{ $selectedSemester }}">
+                    <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold transition cursor-pointer">
+                        <span>⚡</span>
+                        <span>Template Standar</span>
+                    </button>
+                </form>
+            @endif
+
+            <button type="button" onclick="document.getElementById('modalAddTp').classList.remove('hidden')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition cursor-pointer">
+                <span>+ Tambah TP Baru</span>
+            </button>
+        </div>
     </div>
 
     <!-- Filter Bar -->

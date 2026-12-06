@@ -145,6 +145,94 @@
                 </p>
             </div>
         </div>
+
+        <!-- Ringkasan Data Referensi Master SIS-SMA1LE & Checklist Status Kerja Administrator -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+            <!-- Checklist 10 Langkah Administrator (Standar e-Rapor SMA) -->
+            <div class="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                        <h2 class="text-sm font-black text-slate-800 dark:text-white flex items-center gap-2">
+                            <span>✅</span>
+                            <span>Status Kerja Administrator Rapor (Standar e-Rapor SMA 2025.1)</span>
+                        </h2>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                            Seluruh data referensi bersumber langsung dari Master Data SIS-SMA1LE (tanpa perlu koneksi Dapodik).
+                        </p>
+                    </div>
+                    <div class="text-right">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-black bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                            {{ $adminWorkflowCompleted }} / {{ count($adminWorkflowSteps) }} Selesai ({{ $adminWorkflowPercentage }}%)
+                        </span>
+                    </div>
+                </div>
+
+                <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 mb-4 overflow-hidden">
+                    <div class="bg-indigo-600 h-2 rounded-full transition-all" style="width: {{ $adminWorkflowPercentage }}%"></div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    @foreach($adminWorkflowSteps as $step)
+                        <a href="{{ $step['route'] }}" class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border {{ $step['done'] ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-800/50' : 'bg-slate-50/80 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-700/60' }} hover:border-indigo-400 transition">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0 {{ $step['done'] ? 'bg-emerald-600 text-white' : 'bg-slate-300 dark:bg-slate-700 text-slate-700 dark:text-slate-200' }}">
+                                    {{ $step['done'] ? '✓' : $step['no'] }}
+                                </span>
+                                <span class="font-semibold text-slate-800 dark:text-slate-200 truncate">{{ $step['title'] }}</span>
+                            </div>
+                            <span class="text-[10px] font-bold shrink-0 {{ $step['done'] ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">
+                                {{ $step['progress'] }}%
+                            </span>
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+
+            <!-- Rekapitulasi 6 Referensi Master Data Sekolah -->
+            <div class="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
+                <div>
+                    <h2 class="text-sm font-black text-slate-800 dark:text-white mb-1 flex items-center gap-2">
+                        <span>🏛️</span>
+                        <span>Referensi Master Sekolah</span>
+                    </h2>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">
+                        {{ $schoolIdentity->name ?? 'Satuan Pendidikan' }} (NPSN: {{ $schoolIdentity->npsn ?? '-' }})
+                    </p>
+                    <div class="grid grid-cols-2 gap-2.5 text-xs">
+                        <a href="{{ route('rapor_kurnas.references', ['tab' => 'guru']) }}" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 hover:border-indigo-400 transition">
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Guru & PTK</div>
+                            <div class="text-lg font-black text-slate-800 dark:text-white">{{ number_format($totalTeachers) }}</div>
+                        </a>
+                        <a href="{{ route('rapor_kurnas.references', ['tab' => 'mapel']) }}" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 hover:border-indigo-400 transition">
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Mapel Aktif</div>
+                            <div class="text-lg font-black text-slate-800 dark:text-white">{{ number_format($totalSubjects) }}</div>
+                        </a>
+                        <a href="{{ route('rapor_kurnas.references', ['tab' => 'pembelajaran']) }}" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 hover:border-indigo-400 transition">
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Pembelajaran</div>
+                            <div class="text-lg font-black text-slate-800 dark:text-white">{{ number_format($totalCourseClasses) }}</div>
+                        </a>
+                        <a href="{{ route('rapor_kurnas.references', ['tab' => 'ekskul']) }}" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 hover:border-indigo-400 transition">
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Ekstrakurikuler</div>
+                            <div class="text-lg font-black text-slate-800 dark:text-white">{{ number_format($totalExtracurriculars) }}</div>
+                        </a>
+                        <a href="{{ route('rapor_kurnas.cocurricular') }}" class="p-3 rounded-xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/60 dark:border-purple-800/40 hover:border-purple-400 transition col-span-2 flex items-center justify-between">
+                            <div>
+                                <div class="text-[10px] text-purple-700 dark:text-purple-300 font-semibold">Kegiatan Kokurikuler ({{ $setting->usesKokurikuler2025() ? 'PPA 2025' : 'P5' }})</div>
+                                <div class="text-lg font-black text-purple-900 dark:text-white">{{ number_format($totalCocurricularProjects) }} Kegiatan</div>
+                            </div>
+                            <span class="text-xl">🌟</span>
+                        </a>
+                    </div>
+                </div>
+                <form action="{{ route('rapor_kurnas.references.sync_master') }}" method="POST" class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    @csrf
+                    <input type="hidden" name="target" value="all">
+                    <button type="submit" class="w-full py-2 px-3 rounded-xl bg-slate-800 dark:bg-indigo-600 hover:bg-slate-900 dark:hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
+                        🔄 Sinkronkan Referensi Master Data
+                    </button>
+                </form>
+            </div>
+        </div>
     @elseif($isCounselor)
         <!-- Matriks 4 Kartu Guru BK / Konselor -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
@@ -413,14 +501,14 @@
                         <div class="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center text-xl">
                             🌟
                         </div>
-                        <h2 class="text-lg font-bold text-slate-800 dark:text-white">Projek Penguatan P5</h2>
+                        <h2 class="text-lg font-bold text-slate-800 dark:text-white">Penilaian Kokurikuler ({{ $setting->usesKokurikuler2025() ? 'PPA 2025' : 'P5' }})</h2>
                         <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                            Input penilaian projek kokurikuler Profil Pelajar Pancasila sesuai tema dan dimensi yang dikoordinir tim fasilitator sekolah.
+                            Input capaian 8 Dimensi Profil Lulusan (PPA 2025) &amp; kegiatan kokurikuler sesuai tema dan tujuan akhir yang ditetapkan koordinator.
                         </p>
                     </div>
                     <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
                         <a href="{{ route('rapor_kurnas.cocurricular') }}" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition">
-                            <span>Buka Projek P5</span>
+                            <span>Buka Kokurikuler</span>
                             <span>→</span>
                         </a>
                     </div>
@@ -460,7 +548,7 @@
                 <div class="w-6 h-6 rounded-full bg-indigo-600 text-white font-black flex items-center justify-center text-[11px]">3</div>
                 <p class="font-bold text-slate-800 dark:text-white">Ekskul & Kokurikuler</p>
                 <p class="text-slate-500 dark:text-slate-400 text-[11px]">
-                    Pembina input nilai <a href="{{ route('rapor_kurnas.extracurriculars') }}" class="text-indigo-600 hover:underline font-semibold">Ekskul</a>; Fasilitator menilai dimensi capaian <a href="{{ route('rapor_kurnas.cocurricular') }}" class="text-indigo-600 hover:underline font-semibold">Projek P5</a>.
+                    Pembina input nilai <a href="{{ route('rapor_kurnas.extracurriculars') }}" class="text-indigo-600 hover:underline font-semibold">Ekskul</a>; Koordinator menilai capaian dimensi <a href="{{ route('rapor_kurnas.cocurricular') }}" class="text-indigo-600 hover:underline font-semibold">Kokurikuler</a>.
                 </p>
             </div>
 

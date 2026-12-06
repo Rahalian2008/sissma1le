@@ -48,7 +48,7 @@
                     <span>🖨️ Rapor Akademik</span>
                 </a>
                 <a href="{{ route('rapor_kurnas.print_cocurricular', $student) }}" target="_blank" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 font-bold text-xs flex items-center gap-1.5 transition">
-                    <span>💡 Rapor P5</span>
+                    <span>💡 Rapor Kokurikuler</span>
                 </a>
                 <a href="{{ route('rapor_kurnas.print_full', $student) }}" target="_blank" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 transition">
                     <span>📑 Rapor Lengkap (PDF)</span>
@@ -160,20 +160,20 @@
                 </div>
             </div>
 
-            <!-- Kokurikuler P5 -->
+            <!-- Kokurikuler (PPA 2025 / P5) -->
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
-                <h3 class="text-sm font-bold text-slate-800 dark:text-white mb-3">Kokurikuler Profil Pelajar Pancasila (P5)</h3>
+                <h3 class="text-sm font-bold text-slate-800 dark:text-white mb-3">Penilaian Kokurikuler ({{ $setting->usesKokurikuler2025() ? '8 Dimensi Profil Lulusan' : 'P5' }})</h3>
                 <div class="space-y-2">
                     @forelse($cocurricularProjects as $cp)
                         <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
-                            <span class="text-[10px] font-bold text-indigo-600 uppercase">{{ $cp->project->theme ?? 'Tema P5' }}</span>
-                            <h4 class="font-bold text-slate-800 dark:text-white text-xs mt-0.5">{{ $cp->project->name ?? 'Projek P5' }}</h4>
+                            <span class="text-[10px] font-bold text-indigo-600 uppercase">{{ $cp->project->theme ?? 'Tema Kokurikuler' }}</span>
+                            <h4 class="font-bold text-slate-800 dark:text-white text-xs mt-0.5">{{ $cp->project->title ?? 'Kegiatan Kokurikuler' }}</h4>
                             <div class="mt-2 text-[11px] text-slate-600 dark:text-slate-300">
-                                Capaian: <strong class="text-emerald-600">{{ $cp->predicate_text ?? 'Berkembang Sesuai Harapan' }}</strong>
+                                Capaian: <strong class="text-emerald-600">{{ $cp->summary_predicate ?? 'Berkembang Sesuai Harapan' }}</strong>
                             </div>
                         </div>
                     @empty
-                        <p class="text-xs text-slate-400 text-center py-4">Belum ada projek kokurikuler tercatat pada semester ini.</p>
+                        <p class="text-xs text-slate-400 text-center py-4">Belum ada kegiatan kokurikuler tercatat pada semester ini.</p>
                     @endforelse
                 </div>
             </div>

@@ -40,6 +40,10 @@
                     <span>📑</span>
                     <span>Cetak Leger Kelas</span>
                 </a>
+                <a href="{{ route('rapor_kurnas.print_leger.export', $selectedClass->id) }}" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                    <span>📥</span>
+                    <span>Export Leger CSV</span>
+                </a>
             @endif
         </div>
     </div>
@@ -118,10 +122,10 @@
                                             <span>Rapor PTS</span>
                                         </a>
 
-                                        <!-- 4. Rapor Kokurikuler (P5) -->
+                                        <!-- 4. Rapor Kokurikuler -->
                                         <a href="{{ route('rapor_kurnas.print_cocurricular', $student->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] border border-emerald-200 dark:border-emerald-800 transition inline-flex items-center gap-1">
                                             <span>💡</span>
-                                            <span>Rapor P5</span>
+                                            <span>Kokurikuler</span>
                                         </a>
 
                                         <!-- 5. Rapor Lengkap 1 Paket -->
@@ -129,6 +133,18 @@
                                             <span>⭐</span>
                                             <span>Paket Lengkap</span>
                                         </a>
+
+                                        <!-- 6. Pelengkap & Kelulusan -->
+                                        <a href="{{ route('rapor_kurnas.print_buku_induk', $student->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold text-[11px] transition inline-flex items-center gap-1">
+                                            <span>📖</span>
+                                            <span>Buku Induk</span>
+                                        </a>
+                                        @if(($selectedClass->grade ?? '') === 'XII' || $setting->semester == '2')
+                                            <a href="{{ route('rapor_kurnas.print_skl', $student->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100 text-purple-700 dark:text-purple-300 font-bold text-[11px] border border-purple-200 dark:border-purple-800 transition inline-flex items-center gap-1">
+                                                <span>📜</span>
+                                                <span>SKL</span>
+                                            </a>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

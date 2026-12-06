@@ -58,7 +58,12 @@
                 </div>
 
                 <div>
-                    <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Tanggal Pembagian Rapor</label>
+                    <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Tanggal Pembagian Rapor PTS / STS</label>
+                    <input type="date" name="mid_term_report_date" value="{{ $setting->mid_term_report_date ? $setting->mid_term_report_date->toDateString() : '' }}" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2">
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Tanggal Pembagian Rapor Akhir Semester</label>
                     <input type="date" name="report_date" value="{{ $setting->report_date ? $setting->report_date->toDateString() : date('Y-m-d') }}" required class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2">
                 </div>
 
@@ -102,14 +107,98 @@
                     </div>
                 </div>
 
+                <!-- Pengaturan Hasil Cetak (Standar e-Rapor SMA) -->
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-3">
+                    <div class="font-bold text-slate-800 dark:text-white">🖨️ Pengaturan Hasil Cetak &amp; Tata Letak</div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Ukuran Kertas</label>
+                            <select name="print_paper_size" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2.5 py-1.5">
+                                <option value="A4" {{ ($setting->print_paper_size ?? 'A4') === 'A4' ? 'selected' : '' }}>A4 (210 × 297 mm)</option>
+                                <option value="F4" {{ ($setting->print_paper_size ?? 'A4') === 'F4' ? 'selected' : '' }}>F4 / Folio (215 × 330 mm)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Halaman Awal Rapor</label>
+                            <input type="number" name="print_first_page" min="1" max="20" value="{{ $setting->print_first_page ?? 1 }}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2.5 py-1.5">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1.5">
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Atas (mm)</label>
+                            <input type="number" name="print_margin_top" min="5" max="50" value="{{ $setting->print_margin_top ?? 15 }}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2 py-1 text-center">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Kanan</label>
+                            <input type="number" name="print_margin_right" min="5" max="50" value="{{ $setting->print_margin_right ?? 15 }}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2 py-1 text-center">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Bawah</label>
+                            <input type="number" name="print_margin_bottom" min="5" max="50" value="{{ $setting->print_margin_bottom ?? 15 }}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2 py-1 text-center">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Kiri</label>
+                            <input type="number" name="print_margin_left" min="5" max="50" value="{{ $setting->print_margin_left ?? 15 }}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2 py-1 text-center">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Label Kepala Sekolah</label>
+                            <input type="text" name="headmaster_label" value="{{ $setting->headmaster_label ?? 'Kepala Sekolah,' }}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2.5 py-1.5">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Sebutan NIP</label>
+                            <input type="text" name="nip_label" value="{{ $setting->nip_label ?? 'NIP.' }}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2.5 py-1.5">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Posisi TTD Kepsek</label>
+                            <select name="headmaster_signature_position" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2 py-1.5">
+                                <option value="left_parallel" {{ ($setting->headmaster_signature_position ?? 'left_parallel') === 'left_parallel' ? 'selected' : '' }}>Sejajar Kiri (Standar Kemendikdasmen)</option>
+                                <option value="bottom_center" {{ ($setting->headmaster_signature_position ?? 'left_parallel') === 'bottom_center' ? 'selected' : '' }}>Tengah Bawah (e-Rapor Klasik)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Mode Kokurikuler</label>
+                            <select name="cocurricular_mode" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2 py-1.5">
+                                <option value="kokurikuler_2025" {{ ($setting->cocurricular_mode ?? 'kokurikuler_2025') === 'kokurikuler_2025' ? 'selected' : '' }}>PPA 2025 (8 Dimensi Lulusan)</option>
+                                <option value="p5_legacy" {{ ($setting->cocurricular_mode ?? 'kokurikuler_2025') === 'p5_legacy' ? 'selected' : '' }}>P5 Klasik (6 Dimensi)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pengaturan SKL / Transkrip -->
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2.5">
+                    <div class="font-bold text-slate-800 dark:text-white">🎓 Pengaturan Template SKL Kelas XII</div>
+                    <div>
+                        <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Prefix Nomor Surat SKL</label>
+                        <input type="text" name="skl_number_prefix" value="{{ $setting->skl_number_prefix ?? '421.3/   /SMAN1L/' }}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs px-2.5 py-1.5 font-mono">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Teks Pembuka SKL (Opsional)</label>
+                        <textarea name="skl_opening_text" rows="2" placeholder="Kosongkan untuk teks standar Kemendikdasmen..." class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] p-2">{{ $setting->skl_opening_text }}</textarea>
+                    </div>
+                </div>
+
                 <!-- Toggles Konfigurasi Rapor -->
                 <div class="space-y-2">
                     <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between">
                         <div>
-                            <span class="font-bold text-slate-800 dark:text-white block">Tampilkan TTD & Stempel Digital</span>
-                            <span class="text-[10px] text-slate-400">Tampilkan tanda tangan & stempel pada cetakan rapor dinas</span>
+                            <span class="font-bold text-slate-800 dark:text-white block">Tampilkan TTD &amp; Stempel Digital</span>
+                            <span class="text-[10px] text-slate-400">Tampilkan tanda tangan &amp; stempel pada cetakan rapor dinas</span>
                         </div>
                         <input type="checkbox" name="show_signature_image" value="1" {{ $setting->show_signature_image ? 'checked' : '' }} class="rounded text-indigo-600 w-4 h-4">
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between">
+                        <div>
+                            <span class="font-bold text-slate-800 dark:text-white block">Tampilkan Nama Wali Kelas</span>
+                            <span class="text-[10px] text-slate-400">Tampilkan nama &amp; NIP wali kelas pada blok tanda tangan</span>
+                        </div>
+                        <input type="hidden" name="show_homeroom_name" value="0">
+                        <input type="checkbox" name="show_homeroom_name" value="1" {{ ($setting->show_homeroom_name ?? true) ? 'checked' : '' }} class="rounded text-indigo-600 w-4 h-4">
                     </div>
 
                     <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between">
@@ -145,16 +234,22 @@
 
         <!-- Tabel Mapping Kelompok Mata Pelajaran (2 Kolom) -->
         <div class="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-4">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
                 <div>
                     <h2 class="text-base font-bold text-slate-800 dark:text-white flex items-center gap-2">
                         <span>📚</span>
-                        <span>Struktur & Urutan Kelompok Mata Pelajaran Rapor</span>
+                        <span>Struktur &amp; Urutan Kelompok Mata Pelajaran Rapor</span>
                     </h2>
                     <p class="text-xs text-slate-400 mt-0.5">
-                        Atur pengelompokan (A: Umum, B: Pilihan, C: Muatan Lokal) dan nomor urut tampil pada lembar rapor resmi.
+                        Atur pengelompokan (A: Umum, B: Pilihan, C: Mulok), nama singkat leger, dan keikutsertaan transkrip SKL/Ijazah.
                     </p>
                 </div>
+                <form action="{{ route('rapor_kurnas.references.sync_subjects') }}" method="POST">
+                    @csrf
+                    <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition cursor-pointer shrink-0">
+                        🔄 Sinkron Mapel Master
+                    </button>
+                </form>
             </div>
 
             <form action="{{ route('rapor_kurnas.settings.update_groups') }}" method="POST">
@@ -165,8 +260,11 @@
                             <tr>
                                 <th class="p-3 w-12 text-center">Urutan</th>
                                 <th class="p-3">Mata Pelajaran Master</th>
-                                <th class="p-3 w-36">Kelompok</th>
-                                <th class="p-3 w-56">Nama Tampil di Rapor</th>
+                                <th class="p-3 w-32">Kelompok</th>
+                                <th class="p-3 w-48">Nama Tampil di Rapor</th>
+                                <th class="p-3 w-28">Singkat (Leger)</th>
+                                <th class="p-3 w-20 text-center">Transkrip</th>
+                                <th class="p-3 w-16 text-center">Aktif</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -188,6 +286,17 @@
                                     </td>
                                     <td class="p-3">
                                         <input type="text" name="mappings[{{ $idx }}][display_name]" value="{{ $sg->display_name ?? $sg->subject->name }}" placeholder="Nama cetak di rapor..." class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs px-2.5 py-1">
+                                    </td>
+                                    <td class="p-3">
+                                        <input type="text" name="mappings[{{ $idx }}][short_name]" value="{{ $sg->short_name ?? ($sg->subject->code ?? '') }}" placeholder="MTK, BIO..." class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs px-2 py-1 font-mono uppercase">
+                                    </td>
+                                    <td class="p-3 text-center">
+                                        <input type="hidden" name="mappings[{{ $idx }}][is_transcript]" value="0">
+                                        <input type="checkbox" name="mappings[{{ $idx }}][is_transcript]" value="1" {{ ($sg->is_transcript ?? true) ? 'checked' : '' }} class="rounded text-indigo-600 w-4 h-4">
+                                    </td>
+                                    <td class="p-3 text-center">
+                                        <input type="hidden" name="mappings[{{ $idx }}][is_active]" value="0">
+                                        <input type="checkbox" name="mappings[{{ $idx }}][is_active]" value="1" {{ ($sg->is_active ?? true) ? 'checked' : '' }} class="rounded text-emerald-600 w-4 h-4">
                                     </td>
                                 </tr>
                             @endforeach

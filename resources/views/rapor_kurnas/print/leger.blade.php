@@ -5,10 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Leger Nilai Kelas {{ $schoolClass->name }} - SMAN 1 Lengkong</title>
     <style>
-        @page {
-            size: A4 landscape;
-            margin: 10mm;
-        }
+        {!! $setting->pageCss('landscape') !!}
         body {
             font-family: 'Times New Roman', Times, serif;
             font-size: 8pt;
@@ -83,6 +80,9 @@
 </head>
 <body>
     <div class="no-print" style="position: fixed; top: 15px; right: 15px; z-index: 9999; display: flex; gap: 8px; background: rgba(255,255,255,0.9); padding: 8px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.15);">
+        <a href="{{ route('rapor_kurnas.print_leger.export', $schoolClass->id) }}" style="background: #059669; color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 6px; font-weight: bold;">
+            📥 Export CSV
+        </a>
         <button onclick="window.print()" style="background: #4f46e5; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">
             🖨️ Cetak Leger
         </button>
@@ -94,7 +94,7 @@
     <div class="page">
         <div class="header">
             <h2>BUKU LEGER NILAI HASIL BELAJAR PESERTA DIDIK</h2>
-            <h3>SMA NEGERI 1 LENGKONG</h3>
+            <h3>{{ strtoupper(($identity->name ?? null) ?: 'SMA NEGERI 1 LENGKONG') }}</h3>
             <p>KURIKULUM NASIONAL / KURIKULUM MERDEKA - TAHUN PELAJARAN {{ $setting->academicYear->name ?? '2025/2026' }}</p>
         </div>
 
@@ -150,8 +150,9 @@
                 </tr>
                 <tr>
                     @foreach($courseClasses as $cc)
-                        <th style="font-size: 6.5pt; max-width: 50px; overflow: hidden;" title="{{ $cc->subject->name ?? '-' }}">
-                            {{ Str::limit($cc->subject->name ?? '-', 8) }}
+                        @php $shortTitle = isset($shortNames) ? $shortNames->get($cc->subject_id) : null; @endphp
+                        <th style="font-size: 6.5pt; max-width: 55px; overflow: hidden;" title="{{ $cc->subject->name ?? '-' }}">
+                            {{ $shortTitle ?: ($cc->subject->code ?: Str::limit($cc->subject->name ?? '-', 8)) }}
                         </th>
                     @endforeach
                     <th style="width: 20px;">S</th>
@@ -199,22 +200,22 @@
             <tr>
                 <td style="width: 50%;">
                     <p style="margin: 0;">Mengetahui,</p>
-                    <p style="margin: 2px 0 50px 0;">Kepala Sekolah,</p>
+                    <p style="margin: 2px 0 50px 0;">{{ $setting->headmaster_label ?: 'Kepala Sekolah,' }}</p>
                     <p style="margin: 0; font-weight: bold; text-decoration: underline;">
                         {{ $setting->headmaster_name ?? 'H. Jajang Sutisna, M.Pd.' }}
                     </p>
                     <p style="margin: 2px 0 0 0;">
-                        NIP. {{ $setting->headmaster_nip ?? '196805141994121001' }}
+                        {{ $setting->nip_label ?: 'NIP.' }} {{ $setting->headmaster_nip ?? '196805141994121001' }}
                     </p>
                 </td>
                 <td style="width: 50%;">
                     <p style="margin: 0;">{{ $setting->report_place ?? 'Lengkong' }}, {{ Carbon\Carbon::parse($setting->report_date)->translatedFormat('d F Y') }}</p>
                     <p style="margin: 2px 0 50px 0;">Wali Kelas,</p>
                     <p style="margin: 0; font-weight: bold; text-decoration: underline;">
-                        {{ $schoolClass->homeroomTeacher->name ?? '..........................................' }}
+                        {{ $schoolClass->homeroomTeacher->formatted_name ?? $schoolClass->homeroomTeacher->name ?? '..........................................' }}
                     </p>
                     <p style="margin: 2px 0 0 0;">
-                        NIP. {{ $schoolClass->homeroomTeacher->nip ?? '-' }}
+                        {{ $setting->nip_label ?: 'NIP.' }} {{ $schoolClass->homeroomTeacher->nip ?? '-' }}
                     </p>
                 </td>
             </tr>

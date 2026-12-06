@@ -16,6 +16,7 @@ class KurnasCocurricularScore extends Model
         'project_id',
         'student_id',
         'dimension_scores',
+        'subdimension_scores',
         'process_notes',
     ];
 
@@ -23,7 +24,31 @@ class KurnasCocurricularScore extends Model
     {
         return [
             'dimension_scores' => 'array',
+            'subdimension_scores' => 'array',
         ];
+    }
+
+    public function getSummaryPredicateAttribute(): string
+    {
+        $rank = ['MB' => 1, 'SB' => 2, 'BSH' => 3, 'SAB' => 4];
+        $labels = KurnasCocurricularProject::PREDICATE_LABELS;
+        $values = array_values($this->dimension_scores ?? []);
+
+        if (empty($values)) {
+            return $labels['BSH'];
+        }
+
+        $bestCode = 'BSH';
+        $bestScore = 0;
+        foreach ($values as $code) {
+            $weight = $rank[$code] ?? 0;
+            if ($weight >= $bestScore) {
+                $bestScore = $weight;
+                $bestCode = $code;
+            }
+        }
+
+        return $labels[$bestCode] ?? $labels['BSH'];
     }
 
     public function project(): BelongsTo

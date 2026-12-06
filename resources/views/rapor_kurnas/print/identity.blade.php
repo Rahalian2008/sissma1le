@@ -5,10 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Identitas Siswa & Satuan Pendidikan - {{ $student->name }}</title>
     <style>
-        @page {
-            size: A4 portrait;
-            margin: 15mm 20mm;
-        }
+        {!! $setting->pageCss('portrait') !!}
         body {
             font-family: 'Times New Roman', Times, serif;
             font-size: 11pt;
@@ -95,6 +92,11 @@
     <div class="page">
         <h2>KETERANGAN TENTANG DIRI PESERTA DIDIK</h2>
 
+        @php
+            $father = $student->parents->firstWhere('relation_type', 'AYAH');
+            $mother = $student->parents->firstWhere('relation_type', 'IBU');
+            $guardian = $student->parents->firstWhere('relation_type', 'WALI');
+        @endphp
         <table>
             <tr>
                 <td class="num">1.</td>
@@ -152,41 +154,65 @@
             </tr>
             <tr>
                 <td class="num">10.</td>
-                <td class="label">Data Orang Tua</td>
+                <td class="label">Diterima di Sekolah Ini</td>
+                <td class="sep">:</td>
+                <td class="val">
+                    Kelas {{ $student->admission_class ?? ($student->schoolClass->grade ?? 'X') }},
+                    Tanggal {{ $student->admission_date ? \Carbon\Carbon::parse($student->admission_date)->translatedFormat('d F Y') : '-' }}
+                </td>
+            </tr>
+            <tr>
+                <td class="num">11.</td>
+                <td class="label">Status dalam Keluarga / Anak ke-</td>
+                <td class="sep">:</td>
+                <td class="val">{{ $student->living_with ?: 'Anak Kandung' }} / Anak ke-{{ $student->child_order ?? '-' }}</td>
+            </tr>
+            <tr>
+                <td class="num">12.</td>
+                <td class="label">Data Orang Tua / Wali</td>
                 <td class="sep">:</td>
                 <td class="val"></td>
             </tr>
             <tr>
                 <td></td>
-                <td style="padding-left: 15px;">a. Nama Ayah Kandung</td>
+                <td style="padding-left: 15px;">a. Nama Ayah / Ibu</td>
                 <td class="sep">:</td>
-                <td class="val">{{ $student->father_name ?? '-' }}</td>
+                <td class="val">{{ $student->father_name ?: ($father?->name ?? '-') }} / {{ $student->mother_name ?: ($mother?->name ?? '-') }}</td>
             </tr>
             <tr>
                 <td></td>
-                <td style="padding-left: 15px;">b. Nama Ibu Kandung</td>
+                <td style="padding-left: 15px;">b. Pekerjaan Ayah / Ibu</td>
                 <td class="sep">:</td>
-                <td class="val">{{ $student->mother_name ?? '-' }}</td>
+                <td class="val">{{ $father?->occupation ?: '-' }} / {{ $mother?->occupation ?: '-' }}</td>
             </tr>
             <tr>
                 <td></td>
                 <td style="padding-left: 15px;">c. Alamat Orang Tua</td>
                 <td class="sep">:</td>
-                <td class="val">{{ $student->address ?? '-' }}</td>
+                <td class="val">{{ $father?->address ?: ($mother?->address ?: ($student->address ?? '-')) }}</td>
             </tr>
+            @if($guardian)
+                <tr>
+                    <td></td>
+                    <td style="padding-left: 15px;">d. Nama / Telp Wali</td>
+                    <td class="sep">:</td>
+                    <td class="val">{{ $guardian->name }} ({{ $guardian->phone ?? '-' }})</td>
+                </tr>
+            @endif
         </table>
 
         <div class="signature-section">
             <table class="signature-table">
                 <tr>
                     <td style="width: 60%; text-align: left; vertical-align: top;">
-                        <p style="margin: 0;">{{ $setting->report_place ?? 'Lengkong' }}, {{ Carbon\Carbon::parse($setting->report_date)->translatedFormat('d F Y') }}</p>
-                        <p style="margin: 3px 0 65px 0;">Kepala Sekolah,</p>
+                        <p style="margin: 0;">Mengetahui,</p>
+                        <p style="margin: 2px 0 0 0;">{{ $setting->report_place ?? 'Lengkong' }}, {{ Carbon\Carbon::parse($setting->report_date)->translatedFormat('d F Y') }}</p>
+                        <p style="margin: 3px 0 65px 0;">{{ $setting->headmaster_label ?: 'Kepala Sekolah,' }}</p>
                         <p style="margin: 0; font-weight: bold; text-decoration: underline;">
                             {{ $setting->headmaster_name ?? 'H. Jajang Sutisna, M.Pd.' }}
                         </p>
                         <p style="margin: 2px 0 0 0;">
-                            NIP. {{ $setting->headmaster_nip ?? '196805141994121001' }}
+                            {{ $setting->nip_label ?: 'NIP.' }} {{ $setting->headmaster_nip ?? '196805141994121001' }}
                         </p>
                     </td>
                     <td style="width: 40%; text-align: center; vertical-align: top;">

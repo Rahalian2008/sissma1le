@@ -16,9 +16,12 @@ class KurnasSubjectGroup extends Model
         'subject_id',
         'group_type',
         'display_name',
+        'short_name',
         'order_number',
         'is_combined',
         'combine_parent_code',
+        'is_transcript',
+        'is_active',
     ];
 
     protected function casts(): array
@@ -26,6 +29,8 @@ class KurnasSubjectGroup extends Model
         return [
             'order_number' => 'integer',
             'is_combined' => 'boolean',
+            'is_transcript' => 'boolean',
+            'is_active' => 'boolean',
         ];
     }
 

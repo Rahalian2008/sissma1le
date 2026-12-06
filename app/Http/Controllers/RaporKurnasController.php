@@ -16,6 +16,7 @@ use App\Models\KurnasSetting;
 use App\Models\KurnasSubjectCombine;
 use App\Models\KurnasSubjectGroup;
 use App\Models\KurnasTranscript;
+use App\Models\LearningObjective;
 use App\Models\SchoolClass;
 use App\Models\SchoolIdentity;
 use App\Models\SchoolSetting;
@@ -31,13 +32,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RaporKurnasController extends Controller
 {
     /**
-     * Mendapatkan setting rapor kurnas aktif
+     * Mendapatkan setting rapor kurnas aktif.
      */
     protected function getActiveSetting(): KurnasSetting
     {
@@ -45,20 +47,42 @@ class RaporKurnasController extends Controller
 
         if (! $setting) {
             $activeYear = AcademicYear::where('is_active', true)->first() ?? AcademicYear::latest('id')->first();
-            $headmasterName = SchoolSetting::where('key', 'headmaster_name')->value('value') ?? 'H. Jajang Sutisna, M.Pd.';
-            $headmasterNip = SchoolSetting::where('key', 'headmaster_nip')->value('value') ?? '196805141994121001';
+            $identity = SchoolIdentity::current();
+            $headmasterName = $identity->headmaster_name
+                ?: SchoolSetting::where('key', 'headmaster_name')->value('value')
+                ?: 'Pian Sopian, S.Pd., M.M.Pd';
+            $headmasterNip = $identity->headmaster_nip
+                ?: SchoolSetting::where('key', 'headmaster_nip')->value('value')
+                ?: '198009132008011005';
+            $semesterVal = match (strtolower((string) ($activeYear?->semester ?? '1'))) {
+                '2', 'genap' => '2',
+                default => '1',
+            };
 
             $setting = KurnasSetting::create([
                 'academic_year_id' => $activeYear?->id,
-                'semester' => $activeYear?->semester ?? '1',
+                'semester' => $semesterVal,
                 'is_active' => true,
                 'is_locked' => false,
                 'report_date' => Carbon::now()->addWeeks(2)->toDateString(),
-                'report_place' => 'Lengkong',
+                'report_place' => $identity->district ? str_replace('Kecamatan ', '', $identity->district) : 'Lengkong',
                 'headmaster_name' => $headmasterName,
                 'headmaster_nip' => $headmasterNip,
-                'school_logo' => 'images/logo-sma1.png',
+                'headmaster_signature' => $identity->signature_path,
+                'school_stamp' => $identity->stamp_path,
+                'school_logo' => $identity->logo_path ?: 'images/logo-sma1.png',
                 'provincial_logo' => 'images/logo-jabar.png',
+                'print_paper_size' => 'A4',
+                'print_margin_top' => 15,
+                'print_margin_right' => 15,
+                'print_margin_bottom' => 15,
+                'print_margin_left' => 15,
+                'print_first_page' => 1,
+                'headmaster_label' => 'Kepala Sekolah',
+                'nip_label' => 'NIP.',
+                'headmaster_signature_position' => 'left_parallel',
+                'show_homeroom_name' => true,
+                'cocurricular_mode' => 'kokurikuler_2025',
             ]);
         }
 
@@ -66,7 +90,7 @@ class RaporKurnasController extends Controller
     }
 
     /**
-     * Cek apakah user adalah admin atau memiliki wewenang kurikulum
+     * Cek apakah user adalah admin atau memiliki wewenang manajemen/referensi kurikulum.
      */
     protected function isCurriculumAdmin(?User $user = null): bool
     {
@@ -75,7 +99,67 @@ class RaporKurnasController extends Controller
             return false;
         }
 
-        return $u->isSuperAdmin() || $u->isAdmin() || $u->isWakasekKurikulum() || $u->isKepalaSekolah();
+        return $u->isSuperAdmin() || $u->isAdmin() || $u->isWakasekKurikulum() || $u->isKepalaSekolah() || $u->isOperator();
+    }
+
+    /**
+     * Cek apakah user adalah pembina ekstrakurikuler.
+     */
+    protected function isExtracurricularCoordinator(?User $user = null): bool
+    {
+        $u = $user ?? Auth::user();
+        if (! $u) {
+            return false;
+        }
+
+        return $u->isPembinaEkstra()
+            || $u->hasAnyRole(['pembina_ekstra', 'pembina_ekstrakurikuler', 'ekstrakurikuler'])
+            || (bool) $u->teacher?->ledExtracurriculars()->exists()
+            || (bool) $u->teacher?->extracurriculars()->exists();
+    }
+
+    /**
+     * Cek hak akses mencetak dokumen rapor peserta didik tertentu.
+     */
+    protected function canPrintStudentReport(?User $user, Student $student): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        if ($this->isCurriculumAdmin($user) || $this->isCounselorTeacher($user)) {
+            return true;
+        }
+
+        if ($user->teacher && $student->schoolClass && $student->schoolClass->homeroom_teacher_id === $user->teacher->id) {
+            return true;
+        }
+
+        if ($user->student && $user->student->id === $student->id) {
+            return true;
+        }
+
+        if ($user->parentProfile && $user->parentProfile->student_id === $student->id) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Cek hak akses mencetak leger / dokumen tingkat kelas.
+     */
+    protected function canAccessClassReport(?User $user, SchoolClass $schoolClass): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        if ($this->isCurriculumAdmin($user) || $this->isCounselorTeacher($user)) {
+            return true;
+        }
+
+        return $user->teacher && $schoolClass->homeroom_teacher_id === $user->teacher->id;
     }
 
     /**
@@ -129,11 +213,18 @@ class RaporKurnasController extends Controller
         $isHomeroom = $this->isHomeroomTeacher($user);
         $isCounselor = $this->isCounselorTeacher($user);
 
-        // Statistik umum
+        // Statistik umum (berbasis Master Data SIS-SMA1LE)
+        $schoolIdentity = SchoolIdentity::current();
+        $totalTeachers = Teacher::where('is_active', true)->count();
         $totalClasses = SchoolClass::count();
         $totalStudents = Student::where('is_active', true)->count();
         $totalSubjects = Subject::count();
         $totalCourseClasses = CourseClass::count();
+        $totalExtracurriculars = Extracurricular::where('is_active', true)->count();
+        $totalSubjectGroups = KurnasSubjectGroup::count();
+        $totalCocurricularProjects = KurnasCocurricularProject::where('academic_year_id', $setting->academic_year_id)
+            ->where('semester', $setting->semester)
+            ->count();
 
         // Hitung progres pengisian nilai
         $scoredCoursesCount = KurnasCourseScore::where('academic_year_id', $setting->academic_year_id)
@@ -148,6 +239,84 @@ class RaporKurnasController extends Controller
             ->where('semester', $setting->semester)
             ->distinct('school_class_id')
             ->count('school_class_id');
+
+        $assignedHomeroomClasses = SchoolClass::whereNotNull('homeroom_teacher_id')->count();
+
+        // Alur Status Kerja Administrator (Adaptasi 1:1 e-Rapor SMA v2025 tanpa ketergantungan Dapodik)
+        $adminWorkflowSteps = [
+            [
+                'no' => 1,
+                'title' => 'Identitas Satuan Pendidikan & Kepala Sekolah',
+                'done' => ! empty($schoolIdentity->name) && ! empty($schoolIdentity->npsn) && ! empty($schoolIdentity->headmaster_name),
+                'progress' => (! empty($schoolIdentity->name) && ! empty($schoolIdentity->headmaster_name)) ? 100 : 0,
+                'route' => route('rapor_kurnas.references', ['tab' => 'sekolah']),
+            ],
+            [
+                'no' => 2,
+                'title' => 'Data Guru & PTK Aktif (Master Data SIS-SMA1LE)',
+                'done' => $totalTeachers > 0,
+                'progress' => $totalTeachers > 0 ? 100 : 0,
+                'route' => route('rapor_kurnas.references', ['tab' => 'guru']),
+            ],
+            [
+                'no' => 3,
+                'title' => 'Data Peserta Didik & Pelengkap Siswa',
+                'done' => $totalStudents > 0,
+                'progress' => $totalStudents > 0 ? 100 : 0,
+                'route' => route('rapor_kurnas.references', ['tab' => 'siswa']),
+            ],
+            [
+                'no' => 4,
+                'title' => 'Data Kelas / Rombel & Penugasan Wali Kelas',
+                'done' => $totalClasses > 0 && $assignedHomeroomClasses > 0,
+                'progress' => $totalClasses > 0 ? (int) round(($assignedHomeroomClasses / $totalClasses) * 100) : 0,
+                'route' => route('rapor_kurnas.references', ['tab' => 'kelas']),
+            ],
+            [
+                'no' => 5,
+                'title' => 'Data Mata Pelajaran & Pembelajaran (Guru-Mapel-Rombel)',
+                'done' => $totalCourseClasses > 0,
+                'progress' => $totalCourseClasses > 0 ? 100 : 0,
+                'route' => route('rapor_kurnas.references', ['tab' => 'pembelajaran']),
+            ],
+            [
+                'no' => 6,
+                'title' => 'Kelompok Mapel & Mapping Rapor / Mapel Gabungan',
+                'done' => $totalSubjectGroups > 0,
+                'progress' => $totalSubjects > 0 ? (int) min(100, round(($totalSubjectGroups / $totalSubjects) * 100)) : ($totalSubjectGroups > 0 ? 100 : 0),
+                'route' => route('rapor_kurnas.settings'),
+            ],
+            [
+                'no' => 7,
+                'title' => 'Data Logo, TTD Digital & Tanggal Pembagian Rapor',
+                'done' => ! empty($setting->report_date) && ! empty($setting->report_place),
+                'progress' => (! empty($setting->report_date) && ! empty($setting->headmaster_name)) ? 100 : 50,
+                'route' => route('rapor_kurnas.references', ['tab' => 'titimangsa']),
+            ],
+            [
+                'no' => 8,
+                'title' => 'Kegiatan & Kelompok Kokurikuler (8 Dimensi Profil Lulusan)',
+                'done' => $totalCocurricularProjects > 0,
+                'progress' => $totalCocurricularProjects > 0 ? 100 : 0,
+                'route' => route('rapor_kurnas.cocurricular'),
+            ],
+            [
+                'no' => 9,
+                'title' => 'Monitoring Nilai Rapor Mapel & Kelengkapan Wali Kelas',
+                'done' => $scoredCoursesCount > 0 && $completedHomeroomsCount > 0,
+                'progress' => (int) round(($scoredPercentage + ($totalClasses > 0 ? ($completedHomeroomsCount / $totalClasses) * 100 : 0)) / 2),
+                'route' => route('rapor_kurnas.monitoring'),
+            ],
+            [
+                'no' => 10,
+                'title' => 'Cetak Rapor, Pelengkap Rapor, Leger & Buku Induk',
+                'done' => $scoredCoursesCount > 0 && ! empty($setting->report_date),
+                'progress' => ($scoredCoursesCount > 0 && ! empty($setting->report_date)) ? 100 : 0,
+                'route' => route('rapor_kurnas.print_hub'),
+            ],
+        ];
+        $adminWorkflowCompleted = collect($adminWorkflowSteps)->where('done', true)->count();
+        $adminWorkflowPercentage = (int) round(($adminWorkflowCompleted / count($adminWorkflowSteps)) * 100);
 
         // Kelas yang diampu jika user adalah guru
         $myCourseClasses = [];
@@ -188,13 +357,20 @@ class RaporKurnasController extends Controller
         return view('rapor_kurnas.dashboard', compact(
             'setting',
             'academicYear',
+            'schoolIdentity',
+            'totalTeachers',
             'totalClasses',
             'totalStudents',
             'totalSubjects',
             'totalCourseClasses',
+            'totalExtracurriculars',
+            'totalCocurricularProjects',
             'scoredCoursesCount',
             'scoredPercentage',
             'completedHomeroomsCount',
+            'adminWorkflowSteps',
+            'adminWorkflowCompleted',
+            'adminWorkflowPercentage',
             'myCourseClasses',
             'myHomeroomClass',
             'myScoredCount',
@@ -558,11 +734,11 @@ class RaporKurnasController extends Controller
                 $improvementTps = KurnasLearningGoal::whereIn('id', $improvementIds)->pluck('description')->toArray();
 
                 $autoOptimalDesc = ! empty($optimalTps)
-                    ? 'Menunjukkan penguasaan yang sangat baik dalam '.implode(', ', $optimalTps).'.'
+                    ? 'Mencapai Kompetensi dengan sangat baik dalam hal '.implode(', ', $optimalTps).'.'
                     : null;
 
                 $autoImprovementDesc = ! empty($improvementTps)
-                    ? 'Perlu peningkatan dan pendampingan dalam '.implode(', ', $improvementTps).'.'
+                    ? 'Perlu peningkatan dalam hal '.implode(', ', $improvementTps).'.'
                     : null;
 
                 $fullDescription = trim($item['full_description'] ?? '');
@@ -702,10 +878,14 @@ class RaporKurnasController extends Controller
     /**
      * 4. Nilai Ekstrakurikuler
      */
-    public function extracurriculars(Request $request): View
+    public function extracurriculars(Request $request): View|RedirectResponse
     {
         $setting = $this->getActiveSetting();
         $user = Auth::user();
+        if ($this->isStudentOrParent($user)) {
+            return redirect()->route('rapor_kurnas.my_report');
+        }
+
         $isCurriculum = $this->isCurriculumAdmin($user);
 
         if (! $isCurriculum && $user && $user->teacher) {
@@ -754,6 +934,15 @@ class RaporKurnasController extends Controller
     {
         $setting = $this->getActiveSetting();
         $user = Auth::user();
+
+        if ($this->isStudentOrParent($user)) {
+            abort(403, 'Akses penilaian ekstrakurikuler terbatas untuk Pembina dan Tim Kurikulum.');
+        }
+
+        if ($setting->is_locked && ! $this->isCurriculumAdmin($user)) {
+            return back()->with('error', 'Periode input nilai rapor sedang dikunci oleh Administrator/Kurikulum.');
+        }
+
         $validated = $request->validate([
             'extracurricular_id' => 'required|exists:extracurriculars,id',
             'scores' => 'required|array',
@@ -762,10 +951,15 @@ class RaporKurnasController extends Controller
             'scores.*.description' => 'nullable|string',
         ]);
 
+        if (! $this->isCurriculumAdmin($user) && ! $this->isExtracurricularCoordinator($user)) {
+            abort(403, 'Anda tidak memiliki wewenang menginput nilai ekstrakurikuler.');
+        }
+
         if (! $this->isCurriculumAdmin($user) && $user && $user->teacher) {
             $extra = Extracurricular::with('teachers')->findOrFail($validated['extracurricular_id']);
+            $hasAnyAssigned = ($extra->teacher_id !== null) || $extra->teachers->isNotEmpty();
             $isPembina = ($extra->teacher_id === $user->teacher->id) || $extra->teachers->contains('id', $user->teacher->id);
-            if (! $isPembina) {
+            if ($hasAnyAssigned && ! $isPembina) {
                 abort(403, 'Anda hanya dapat menginput nilai untuk ekstrakurikuler yang Anda bina.');
             }
         }
@@ -789,23 +983,30 @@ class RaporKurnasController extends Controller
     }
 
     /**
-     * 5. Kokurikuler / Projek Penguatan Profil Pelajar Pancasila (P5)
+     * 5. Kokurikuler 2025 (8 Dimensi Profil Lulusan PPA 2025 / Projek P5)
      */
-    public function cocurricular(Request $request): View
+    public function cocurricular(Request $request): View|RedirectResponse
     {
+        $user = Auth::user();
+        if ($this->isStudentOrParent($user)) {
+            return redirect()->route('rapor_kurnas.my_report');
+        }
+
         $setting = $this->getActiveSetting();
-        $classes = SchoolClass::orderBy('name')->get();
+        $isCurriculum = $this->isCurriculumAdmin($user);
+        $classes = SchoolClass::orderBy('grade')->orderBy('name')->get();
         $selectedClassId = $request->query('class_id', $classes->first()?->id);
         $selectedClass = SchoolClass::find($selectedClassId);
 
         $grade = $selectedClass->grade ?? 'X';
-        $projects = KurnasCocurricularProject::with(['coordinator'])
+        $projects = KurnasCocurricularProject::with(['coordinator', 'schoolClass'])
             ->where('grade', $grade)
             ->where('semester', $setting->semester)
+            ->orderByDesc('id')
             ->get();
 
         $selectedProjectId = $request->query('project_id', $projects->first()?->id);
-        $selectedProject = KurnasCocurricularProject::find($selectedProjectId);
+        $selectedProject = $selectedProjectId ? KurnasCocurricularProject::with(['coordinator', 'schoolClass'])->find($selectedProjectId) : null;
 
         $students = collect();
         $existingScores = collect();
@@ -817,10 +1018,14 @@ class RaporKurnasController extends Controller
                 ->keyBy('student_id');
         }
 
-        $teachers = Teacher::orderBy('name')->get();
+        $teachers = Teacher::where('is_active', true)->orderBy('name')->get();
+        $graduateDimensions = KurnasCocurricularProject::GRADUATE_DIMENSIONS_2025;
+        $cocurricularThemes = KurnasCocurricularProject::COCURRICULAR_THEMES;
+        $predicateLabels = KurnasCocurricularProject::PREDICATE_LABELS;
 
         return view('rapor_kurnas.cocurricular.index', compact(
             'setting',
+            'isCurriculum',
             'classes',
             'selectedClassId',
             'selectedClass',
@@ -829,76 +1034,131 @@ class RaporKurnasController extends Controller
             'selectedProject',
             'students',
             'existingScores',
-            'teachers'
+            'teachers',
+            'graduateDimensions',
+            'cocurricularThemes',
+            'predicateLabels'
         ));
     }
 
     public function storeCocurricularProject(Request $request): RedirectResponse
     {
+        $user = Auth::user();
+        if ($this->isStudentOrParent($user)) {
+            abort(403, 'Akses terbatas untuk Pendidik dan Tim Kurikulum.');
+        }
+
         $setting = $this->getActiveSetting();
         $validated = $request->validate([
-            'grade' => 'required|string|max:10',
-            'fase' => 'required|in:E,F',
-            'theme' => 'required|string|max:100',
+            'grade' => 'required|in:X,XI,XII',
+            'fase' => 'nullable|in:E,F',
+            'group_name' => 'nullable|string|max:100',
+            'school_class_id' => 'nullable|exists:school_classes,id',
+            'theme' => 'required|string|max:120',
             'title' => 'required|string|max:200',
             'description' => 'required|string',
+            'final_goal' => 'nullable|string',
             'target_dimensions' => 'required|array|min:1',
+            'dimension_subdimensions' => 'nullable|array',
             'coordinator_teacher_id' => 'nullable|exists:teachers,id',
         ]);
+
+        $fase = $validated['grade'] === 'X' ? 'E' : 'F';
 
         KurnasCocurricularProject::create([
             'academic_year_id' => $setting->academic_year_id,
             'semester' => $setting->semester,
             'grade' => $validated['grade'],
-            'fase' => $validated['fase'],
+            'fase' => $fase,
+            'group_name' => $validated['group_name'] ?? null,
+            'school_class_id' => $validated['school_class_id'] ?? null,
             'theme' => $validated['theme'],
             'title' => $validated['title'],
             'description' => $validated['description'],
-            'target_dimensions' => $validated['target_dimensions'],
-            'coordinator_teacher_id' => $validated['coordinator_teacher_id'] ?? null,
+            'final_goal' => $validated['final_goal'] ?? $validated['description'],
+            'target_dimensions' => array_values($validated['target_dimensions']),
+            'dimension_subdimensions' => $validated['dimension_subdimensions'] ?? [],
+            'coordinator_teacher_id' => $validated['coordinator_teacher_id'] ?? $user?->teacher?->id,
         ]);
 
-        return back()->with('success', 'Tema & Kegiatan Projek Kokurikuler berhasil ditambahkan.');
+        return back()->with('success', 'Tema & Kegiatan Kokurikuler berhasil ditambahkan.');
     }
 
     public function updateCocurricularProject(Request $request, KurnasCocurricularProject $project): RedirectResponse
     {
+        $user = Auth::user();
+        if ($this->isStudentOrParent($user)) {
+            abort(403, 'Akses terbatas untuk Pendidik dan Tim Kurikulum.');
+        }
+        if (! $this->isCurriculumAdmin($user) && $project->coordinator_teacher_id && $project->coordinator_teacher_id !== $user?->teacher?->id) {
+            abort(403, 'Hanya Kurikulum atau Koordinator kegiatan yang dapat mengubah kegiatan ini.');
+        }
+
         $validated = $request->validate([
-            'grade' => 'required|string|max:10',
-            'fase' => 'required|in:E,F',
-            'theme' => 'required|string|max:100',
+            'grade' => 'required|in:X,XI,XII',
+            'fase' => 'nullable|in:E,F',
+            'group_name' => 'nullable|string|max:100',
+            'school_class_id' => 'nullable|exists:school_classes,id',
+            'theme' => 'required|string|max:120',
             'title' => 'required|string|max:200',
             'description' => 'required|string',
+            'final_goal' => 'nullable|string',
             'target_dimensions' => 'required|array|min:1',
+            'dimension_subdimensions' => 'nullable|array',
             'coordinator_teacher_id' => 'nullable|exists:teachers,id',
         ]);
 
+        $fase = $validated['grade'] === 'X' ? 'E' : 'F';
+
         $project->update([
             'grade' => $validated['grade'],
-            'fase' => $validated['fase'],
+            'fase' => $fase,
+            'group_name' => $validated['group_name'] ?? null,
+            'school_class_id' => $validated['school_class_id'] ?? null,
             'theme' => $validated['theme'],
             'title' => $validated['title'],
             'description' => $validated['description'],
-            'target_dimensions' => $validated['target_dimensions'],
+            'final_goal' => $validated['final_goal'] ?? $validated['description'],
+            'target_dimensions' => array_values($validated['target_dimensions']),
+            'dimension_subdimensions' => $validated['dimension_subdimensions'] ?? [],
             'coordinator_teacher_id' => $validated['coordinator_teacher_id'] ?? null,
         ]);
 
-        return back()->with('success', 'Tema & Kegiatan Projek Kokurikuler berhasil diperbarui.');
+        return back()->with('success', 'Tema & Kegiatan Kokurikuler berhasil diperbarui.');
     }
 
     public function destroyCocurricularProject(KurnasCocurricularProject $project): RedirectResponse
     {
+        $user = Auth::user();
+        if ($this->isStudentOrParent($user)) {
+            abort(403, 'Akses terbatas.');
+        }
+        if (! $this->isCurriculumAdmin($user) && $project->coordinator_teacher_id && $project->coordinator_teacher_id !== $user?->teacher?->id) {
+            abort(403, 'Hanya Tim Kurikulum atau Koordinator kegiatan yang dapat menghapus kegiatan ini.');
+        }
+
         $project->delete();
 
-        return back()->with('success', 'Tema & Kegiatan Projek Kokurikuler berhasil dihapus.');
+        return back()->with('success', 'Tema & Kegiatan Kokurikuler berhasil dihapus.');
     }
 
     public function storeCocurricularScores(Request $request, KurnasCocurricularProject $project): RedirectResponse
     {
+        $user = Auth::user();
+        if ($this->isStudentOrParent($user)) {
+            abort(403, 'Akses penilaian kokurikuler terbatas untuk Pendidik dan Tim Kurikulum.');
+        }
+
+        $setting = $this->getActiveSetting();
+        if ($setting->is_locked && ! $this->isCurriculumAdmin($user)) {
+            return back()->with('error', 'Periode input nilai rapor sedang dikunci oleh Administrator/Kurikulum.');
+        }
+
         $validated = $request->validate([
             'scores' => 'required|array',
             'scores.*.student_id' => 'required|exists:students,id',
             'scores.*.dimensions' => 'nullable|array',
+            'scores.*.subdimensions' => 'nullable|array',
             'scores.*.process_notes' => 'nullable|string',
         ]);
 
@@ -910,12 +1170,13 @@ class RaporKurnasController extends Controller
                 ],
                 [
                     'dimension_scores' => $item['dimensions'] ?? [],
+                    'subdimension_scores' => $item['subdimensions'] ?? [],
                     'process_notes' => $item['process_notes'] ?? null,
                 ]
             );
         }
 
-        return back()->with('success', 'Penilaian Capaian Projek Kokurikuler berhasil disimpan.');
+        return back()->with('success', 'Penilaian Capaian Kokurikuler berhasil disimpan.');
     }
 
     /**
@@ -988,22 +1249,34 @@ class RaporKurnasController extends Controller
         }
 
         $setting = $this->getActiveSetting();
+        $academicYear = $setting->academicYear ?? AcademicYear::find($setting->academic_year_id);
         $students = Student::where('class_id', $schoolClass->id)->where('is_active', true)->get();
+
+        // Tentukan rentang tanggal semester aktif agar rekap tidak tercampur lintas semester
+        $dateFrom = $academicYear?->start_date?->toDateString();
+        $dateTo = $academicYear?->end_date?->toDateString();
+        if (! $dateFrom || ! $dateTo) {
+            if ($academicYear && preg_match('/(\d{4})\/(\d{4})/', (string) $academicYear->name, $m)) {
+                if ((string) $setting->semester === '2') {
+                    $dateFrom = "{$m[2]}-01-01";
+                    $dateTo = "{$m[2]}-06-30";
+                } else {
+                    $dateFrom = "{$m[1]}-07-01";
+                    $dateTo = "{$m[1]}-12-31";
+                }
+            }
+        }
 
         $synced = 0;
         foreach ($students as $student) {
-            // Hitung sakit, izin, alpa dari tabel Attendance
-            $sickCount = Attendance::where('student_id', $student->id)
-                ->where('status', 'sakit')
-                ->count();
+            $baseQuery = Attendance::where('student_id', $student->id);
+            if ($dateFrom && $dateTo) {
+                $baseQuery->whereBetween('date', [$dateFrom, $dateTo]);
+            }
 
-            $permissionCount = Attendance::where('student_id', $student->id)
-                ->where('status', 'izin')
-                ->count();
-
-            $absentCount = Attendance::where('student_id', $student->id)
-                ->where('status', 'alpa')
-                ->count();
+            $sickCount = (clone $baseQuery)->whereIn('status', ['SAKIT', 'sakit', 'Sakit'])->count();
+            $permissionCount = (clone $baseQuery)->whereIn('status', ['IZIN', 'izin', 'Izin'])->count();
+            $absentCount = (clone $baseQuery)->whereIn('status', ['ALPA', 'alpa', 'Alpa'])->count();
 
             KurnasHomeroomRecord::updateOrCreate(
                 [
@@ -1032,6 +1305,10 @@ class RaporKurnasController extends Controller
         }
 
         $setting = $this->getActiveSetting();
+        if ($setting->is_locked && ! $this->isCurriculumAdmin($user)) {
+            return back()->with('error', 'Periode input nilai rapor sedang dikunci oleh Administrator/Kurikulum.');
+        }
+
         $validated = $request->validate([
             'records' => 'required|array',
             'records.*.student_id' => 'required|exists:students,id',
@@ -1039,6 +1316,8 @@ class RaporKurnasController extends Controller
             'records.*.permission' => 'nullable|integer|min:0',
             'records.*.absent' => 'nullable|integer|min:0',
             'records.*.note' => 'nullable|string',
+            'records.*.attitude_description' => 'nullable|string',
+            'records.*.parent_response' => 'nullable|string',
             'records.*.status_promotion' => 'nullable|string',
             'records.*.promotion_target_grade' => 'nullable|string',
         ]);
@@ -1056,6 +1335,8 @@ class RaporKurnasController extends Controller
                     'permission' => (int) ($item['permission'] ?? 0),
                     'absent' => (int) ($item['absent'] ?? 0),
                     'note' => $item['note'] ?? null,
+                    'attitude_description' => $item['attitude_description'] ?? null,
+                    'parent_response' => $item['parent_response'] ?? null,
                     'status_promotion' => $item['status_promotion'] ?? null,
                     'promotion_target_grade' => $item['promotion_target_grade'] ?? null,
                 ]
@@ -1110,10 +1391,15 @@ class RaporKurnasController extends Controller
      */
     public function printCover(Student $student): View
     {
+        if (! $this->canPrintStudentReport(Auth::user(), $student)) {
+            abort(403, 'Anda tidak memiliki akses untuk mencetak sampul rapor peserta didik ini.');
+        }
+
         $setting = $this->getActiveSetting();
         $school = SchoolSetting::pluck('value', 'key');
+        $identity = SchoolIdentity::current();
 
-        return view('rapor_kurnas.print.cover', compact('setting', 'student', 'school'));
+        return view('rapor_kurnas.print.cover', compact('setting', 'student', 'school', 'identity'));
     }
 
     /**
@@ -1121,10 +1407,16 @@ class RaporKurnasController extends Controller
      */
     public function printIdentity(Student $student): View
     {
+        if (! $this->canPrintStudentReport(Auth::user(), $student)) {
+            abort(403, 'Anda tidak memiliki akses untuk mencetak identitas peserta didik ini.');
+        }
+
+        $student->loadMissing(['schoolClass.homeroomTeacher', 'parents']);
         $setting = $this->getActiveSetting();
         $school = SchoolSetting::pluck('value', 'key');
+        $identity = SchoolIdentity::current();
 
-        return view('rapor_kurnas.print.identity', compact('setting', 'student', 'school'));
+        return view('rapor_kurnas.print.identity', compact('setting', 'student', 'school', 'identity'));
     }
 
     /**
@@ -1133,12 +1425,25 @@ class RaporKurnasController extends Controller
      */
     public function printAcademic(Student $student): View
     {
+        if (! $this->canPrintStudentReport(Auth::user(), $student)) {
+            abort(403, 'Anda tidak memiliki akses untuk mencetak rapor akademik peserta didik ini.');
+        }
+
+        $student->loadMissing(['schoolClass.homeroomTeacher', 'parents']);
         $setting = $this->getActiveSetting();
         $schoolClass = $student->schoolClass;
         $school = SchoolSetting::pluck('value', 'key');
+        $identity = SchoolIdentity::current();
 
         // Ambil nilai per mapel
-        $subjectGroups = KurnasSubjectGroup::with('subject')->orderBy('order_number')->get();
+        $subjectGroups = KurnasSubjectGroup::with('subject')
+            ->where('is_active', true)
+            ->orderBy('group_type')
+            ->orderBy('order_number')
+            ->get();
+        if ($subjectGroups->isEmpty()) {
+            $subjectGroups = KurnasSubjectGroup::with('subject')->orderBy('group_type')->orderBy('order_number')->get();
+        }
 
         // Cari course scores siswa ini
         $scores = KurnasCourseScore::with(['courseClass.subject'])
@@ -1168,6 +1473,7 @@ class RaporKurnasController extends Controller
             'student',
             'schoolClass',
             'school',
+            'identity',
             'subjectGroups',
             'scores',
             'combinedSubjects',
@@ -1177,17 +1483,29 @@ class RaporKurnasController extends Controller
     }
 
     /**
-     * Cetak Rapor Projek Kokurikuler (P5)
+     * Cetak Rapor Kokurikuler (PPA 2025 / P5)
      */
     public function printCocurricular(Student $student): View
     {
+        if (! $this->canPrintStudentReport(Auth::user(), $student)) {
+            abort(403, 'Anda tidak memiliki akses untuk mencetak rapor kokurikuler peserta didik ini.');
+        }
+
+        $student->loadMissing(['schoolClass.homeroomTeacher']);
         $setting = $this->getActiveSetting();
         $schoolClass = $student->schoolClass;
         $school = SchoolSetting::pluck('value', 'key');
+        $identity = SchoolIdentity::current();
 
         $grade = $schoolClass->grade ?? 'X';
         $projects = KurnasCocurricularProject::where('grade', $grade)
             ->where('semester', $setting->semester)
+            ->where(function ($q) use ($schoolClass) {
+                $q->whereNull('school_class_id');
+                if ($schoolClass) {
+                    $q->orWhere('school_class_id', $schoolClass->id);
+                }
+            })
             ->get();
 
         $scores = KurnasCocurricularScore::where('student_id', $student->id)
@@ -1199,21 +1517,35 @@ class RaporKurnasController extends Controller
             'student',
             'schoolClass',
             'school',
+            'identity',
             'projects',
             'scores'
         ));
     }
 
     /**
-     * Cetak Rapor Lengkap 1 Paket (Cover + Identitas + Akademik + P5)
+     * Cetak Rapor Lengkap 1 Paket (Cover + Identitas + Akademik + Kokurikuler)
      */
     public function printFull(Student $student): View
     {
+        if (! $this->canPrintStudentReport(Auth::user(), $student)) {
+            abort(403, 'Anda tidak memiliki akses untuk mencetak rapor lengkap peserta didik ini.');
+        }
+
+        $student->loadMissing(['schoolClass.homeroomTeacher', 'parents']);
         $setting = $this->getActiveSetting();
         $schoolClass = $student->schoolClass;
         $school = SchoolSetting::pluck('value', 'key');
+        $identity = SchoolIdentity::current();
 
-        $subjectGroups = KurnasSubjectGroup::with('subject')->orderBy('order_number')->get();
+        $subjectGroups = KurnasSubjectGroup::with('subject')
+            ->where('is_active', true)
+            ->orderBy('group_type')
+            ->orderBy('order_number')
+            ->get();
+        if ($subjectGroups->isEmpty()) {
+            $subjectGroups = KurnasSubjectGroup::with('subject')->orderBy('group_type')->orderBy('order_number')->get();
+        }
         $scores = KurnasCourseScore::with(['courseClass.subject'])
             ->where('student_id', $student->id)
             ->where('semester', $setting->semester)
@@ -1236,6 +1568,12 @@ class RaporKurnasController extends Controller
         $grade = $schoolClass->grade ?? 'X';
         $projects = KurnasCocurricularProject::where('grade', $grade)
             ->where('semester', $setting->semester)
+            ->where(function ($q) use ($schoolClass) {
+                $q->whereNull('school_class_id');
+                if ($schoolClass) {
+                    $q->orWhere('school_class_id', $schoolClass->id);
+                }
+            })
             ->get();
 
         $cocurricularScores = KurnasCocurricularScore::where('student_id', $student->id)
@@ -1247,6 +1585,7 @@ class RaporKurnasController extends Controller
             'student',
             'schoolClass',
             'school',
+            'identity',
             'subjectGroups',
             'scores',
             'combinedSubjects',
@@ -1262,8 +1601,14 @@ class RaporKurnasController extends Controller
      */
     public function printLeger(SchoolClass $schoolClass): View
     {
+        if (! $this->canAccessClassReport(Auth::user(), $schoolClass)) {
+            abort(403, 'Anda tidak memiliki akses ke leger kelas ini.');
+        }
+
+        $schoolClass->loadMissing('homeroomTeacher');
         $setting = $this->getActiveSetting();
         $school = SchoolSetting::pluck('value', 'key');
+        $identity = SchoolIdentity::current();
 
         $students = Student::where('class_id', $schoolClass->id)
             ->where('is_active', true)
@@ -1273,6 +1618,9 @@ class RaporKurnasController extends Controller
         $courseClasses = CourseClass::with('subject')
             ->where('class_id', $schoolClass->id)
             ->get();
+
+        $shortNames = KurnasSubjectGroup::whereNotNull('short_name')
+            ->pluck('short_name', 'subject_id');
 
         $scores = KurnasCourseScore::whereIn('course_class_id', $courseClasses->pluck('id'))
             ->where('semester', $setting->semester)
@@ -1288,10 +1636,179 @@ class RaporKurnasController extends Controller
             'setting',
             'schoolClass',
             'school',
+            'identity',
             'students',
             'courseClasses',
+            'shortNames',
             'scores',
             'homerooms'
+        ));
+    }
+
+    /**
+     * Export Leger Nilai Kelas ke CSV (kompatibel Excel, format e-Rapor SMA)
+     */
+    public function exportLegerCsv(SchoolClass $schoolClass): StreamedResponse
+    {
+        if (! $this->canAccessClassReport(Auth::user(), $schoolClass)) {
+            abort(403, 'Anda tidak memiliki akses untuk mengekspor leger kelas ini.');
+        }
+
+        $setting = $this->getActiveSetting();
+        $students = Student::where('class_id', $schoolClass->id)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        $courseClasses = CourseClass::with('subject')
+            ->where('class_id', $schoolClass->id)
+            ->get();
+
+        $shortNames = KurnasSubjectGroup::pluck('short_name', 'subject_id');
+
+        $scoresByStudent = KurnasCourseScore::whereIn('course_class_id', $courseClasses->pluck('id'))
+            ->where('semester', $setting->semester)
+            ->get()
+            ->groupBy('student_id');
+
+        $homerooms = KurnasHomeroomRecord::where('school_class_id', $schoolClass->id)
+            ->where('semester', $setting->semester)
+            ->get()
+            ->keyBy('student_id');
+
+        // Hitung rata-rata dan peringkat siswa
+        $averages = [];
+        foreach ($students as $st) {
+            $stScores = $scoresByStudent->get($st->id, collect())->keyBy('course_class_id');
+            $total = 0.0;
+            $count = 0;
+            foreach ($courseClasses as $cc) {
+                $val = $stScores->get($cc->id)?->score;
+                if ($val !== null) {
+                    $total += (float) $val;
+                    $count++;
+                }
+            }
+            $averages[$st->id] = $count > 0 ? round($total / $count, 2) : 0.0;
+        }
+        $sortedAverages = $averages;
+        arsort($sortedAverages);
+        $ranks = [];
+        $rankCounter = 1;
+        foreach (array_keys($sortedAverages) as $sid) {
+            $ranks[$sid] = $averages[$sid] > 0 ? $rankCounter++ : '-';
+        }
+
+        $filename = 'leger_'.Str::slug($schoolClass->name).'_sem'.$setting->semester.'_'.date('Ymd').'.csv';
+
+        return response()->stream(function () use ($students, $courseClasses, $shortNames, $scoresByStudent, $homerooms, $ranks) {
+            $handle = fopen('php://output', 'w');
+            fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
+
+            $headers = ['NO', 'NIS', 'NISN', 'NAMA SISWA'];
+            foreach ($courseClasses as $cc) {
+                $short = $shortNames->get($cc->subject_id);
+                $headers[] = $short ?: ($cc->subject->code ?: $cc->subject->name);
+            }
+            $headers = array_merge($headers, ['JUMLAH', 'RATA-RATA', 'RANK', 'S', 'I', 'A', 'STATUS']);
+            fputcsv($handle, $headers);
+
+            foreach ($students as $index => $st) {
+                $stScores = $scoresByStudent->get($st->id, collect())->keyBy('course_class_id');
+                $hr = $homerooms->get($st->id);
+                $total = 0.0;
+                $count = 0;
+                $row = [$index + 1, $st->nis ?? '-', $st->nisn ?? '-', $st->name];
+
+                foreach ($courseClasses as $cc) {
+                    $val = $stScores->get($cc->id)?->score;
+                    if ($val !== null) {
+                        $total += (float) $val;
+                        $count++;
+                        $row[] = round((float) $val);
+                    } else {
+                        $row[] = '-';
+                    }
+                }
+
+                $avg = $count > 0 ? number_format($total / $count, 2, '.', '') : '0.00';
+                $row[] = $count > 0 ? round($total) : 0;
+                $row[] = $avg;
+                $row[] = $ranks[$st->id] ?? '-';
+                $row[] = $hr?->sick ?? 0;
+                $row[] = $hr?->permission ?? 0;
+                $row[] = $hr?->absent ?? 0;
+                $row[] = $hr?->status_promotion ?? '-';
+
+                fputcsv($handle, $row);
+            }
+
+            fclose($handle);
+        }, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+        ]);
+    }
+
+    /**
+     * Cetak Surat Keterangan Lulus (SKL) Resmi e-Rapor SMA
+     */
+    public function printSkl(Student $student): View
+    {
+        if (! $this->canPrintStudentReport(Auth::user(), $student)) {
+            abort(403, 'Anda tidak memiliki akses untuk mencetak SKL peserta didik ini.');
+        }
+
+        $student->loadMissing(['schoolClass.homeroomTeacher', 'parents']);
+        $setting = $this->getActiveSetting();
+        $identity = SchoolIdentity::current();
+        $school = SchoolSetting::pluck('value', 'key');
+        $transcript = KurnasTranscript::firstOrCreate(
+            ['student_id' => $student->id],
+            ['status_graduation' => 'LULUS']
+        );
+
+        $subjectGroups = KurnasSubjectGroup::with('subject')
+            ->where('is_active', true)
+            ->where('is_transcript', true)
+            ->orderBy('group_type')
+            ->orderBy('order_number')
+            ->get();
+        if ($subjectGroups->isEmpty()) {
+            $subjectGroups = KurnasSubjectGroup::with('subject')->orderBy('group_type')->orderBy('order_number')->get();
+        }
+
+        $scoresBySubject = [];
+        $courseScores = KurnasCourseScore::with('courseClass.subject')
+            ->where('student_id', $student->id)
+            ->get();
+
+        foreach ($subjectGroups as $group) {
+            $subId = $group->subject_id;
+            $matches = $courseScores->filter(fn ($cs) => ($cs->courseClass->subject_id ?? 0) === $subId && $cs->score !== null);
+            $avgScore = $matches->isNotEmpty() ? round((float) $matches->avg('score'), 2) : ($transcript->subject_final_scores[$subId]['average'] ?? null);
+            $examScore = $transcript->school_exam_scores[$subId] ?? null;
+
+            $finalScore = $avgScore;
+            if ($avgScore !== null && $examScore !== null) {
+                $finalScore = round(($avgScore * 0.6) + ($examScore * 0.4), 2);
+            }
+
+            $scoresBySubject[$subId] = [
+                'report_average' => $avgScore,
+                'exam_score' => $examScore,
+                'final_score' => $finalScore,
+            ];
+        }
+
+        return view('rapor_kurnas.print.skl', compact(
+            'setting',
+            'student',
+            'transcript',
+            'school',
+            'identity',
+            'subjectGroups',
+            'scoresBySubject'
         ));
     }
 
@@ -1352,33 +1869,74 @@ class RaporKurnasController extends Controller
         }
 
         $setting = $this->getActiveSetting();
+        $isPartialTitimangsa = $request->boolean('_partial_titimangsa') || ! $request->has('academic_year_id');
 
         $validated = $request->validate([
-            'academic_year_id' => 'required|exists:academic_years,id',
-            'semester' => 'required|in:1,2',
+            'academic_year_id' => $isPartialTitimangsa ? 'nullable|exists:academic_years,id' : 'required|exists:academic_years,id',
+            'semester' => $isPartialTitimangsa ? 'nullable|in:1,2' : 'required|in:1,2',
             'report_date' => 'required|date',
+            'mid_term_report_date' => 'nullable|date',
             'report_place' => 'required|string|max:100',
-            'headmaster_name' => 'required|string|max:150',
+            'headmaster_name' => $isPartialTitimangsa ? 'nullable|string|max:150' : 'required|string|max:150',
             'headmaster_nip' => 'nullable|string|max:50',
+            'headmaster_label' => 'nullable|string|max:100',
+            'nip_label' => 'nullable|string|max:100',
+            'headmaster_signature_position' => 'nullable|in:left_parallel,bottom_center',
+            'print_paper_size' => 'nullable|in:A4,F4',
+            'print_margin_top' => 'nullable|integer|min:5|max:50',
+            'print_margin_right' => 'nullable|integer|min:5|max:50',
+            'print_margin_bottom' => 'nullable|integer|min:5|max:50',
+            'print_margin_left' => 'nullable|integer|min:5|max:50',
+            'print_first_page' => 'nullable|integer|min:1|max:20',
+            'cocurricular_mode' => 'nullable|in:kokurikuler_2025,p5_legacy',
+            'skl_number_prefix' => 'nullable|string|max:100',
+            'skl_opening_text' => 'nullable|string|max:2000',
+            'skl_closing_text' => 'nullable|string|max:2000',
             'headmaster_signature' => 'nullable|image|max:2048',
             'school_stamp' => 'nullable|image|max:2048',
             'is_locked' => 'nullable|boolean',
             'combine_science_social' => 'nullable|boolean',
             'is_published_to_students' => 'nullable|boolean',
             'show_signature_image' => 'nullable|boolean',
+            'show_homeroom_name' => 'nullable|boolean',
         ]);
+
+        if ($isPartialTitimangsa) {
+            $setting->update([
+                'report_place' => $validated['report_place'],
+                'report_date' => $validated['report_date'],
+                'mid_term_report_date' => $validated['mid_term_report_date'] ?? $setting->mid_term_report_date,
+            ]);
+
+            return back()->with('success', 'Titimangsa & tanggal rapor berhasil diperbarui.');
+        }
 
         $data = [
             'academic_year_id' => $validated['academic_year_id'],
             'semester' => $validated['semester'],
             'report_date' => $validated['report_date'],
+            'mid_term_report_date' => $validated['mid_term_report_date'] ?? $setting->mid_term_report_date,
             'report_place' => $validated['report_place'],
             'headmaster_name' => $validated['headmaster_name'],
             'headmaster_nip' => $validated['headmaster_nip'] ?? null,
+            'headmaster_label' => $validated['headmaster_label'] ?? $setting->headmaster_label,
+            'nip_label' => $validated['nip_label'] ?? $setting->nip_label,
+            'headmaster_signature_position' => $validated['headmaster_signature_position'] ?? $setting->headmaster_signature_position,
+            'print_paper_size' => $validated['print_paper_size'] ?? $setting->print_paper_size,
+            'print_margin_top' => $validated['print_margin_top'] ?? $setting->print_margin_top,
+            'print_margin_right' => $validated['print_margin_right'] ?? $setting->print_margin_right,
+            'print_margin_bottom' => $validated['print_margin_bottom'] ?? $setting->print_margin_bottom,
+            'print_margin_left' => $validated['print_margin_left'] ?? $setting->print_margin_left,
+            'print_first_page' => $validated['print_first_page'] ?? $setting->print_first_page,
+            'cocurricular_mode' => $validated['cocurricular_mode'] ?? $setting->cocurricular_mode,
+            'skl_number_prefix' => $validated['skl_number_prefix'] ?? $setting->skl_number_prefix,
+            'skl_opening_text' => $validated['skl_opening_text'] ?? $setting->skl_opening_text,
+            'skl_closing_text' => $validated['skl_closing_text'] ?? $setting->skl_closing_text,
             'is_locked' => $request->has('is_locked'),
             'combine_science_social' => $request->has('combine_science_social'),
             'is_published_to_students' => $request->has('is_published_to_students'),
             'show_signature_image' => $request->has('show_signature_image'),
+            'show_homeroom_name' => $request->has('show_homeroom_name') ? $request->boolean('show_homeroom_name') : $setting->show_homeroom_name,
         ];
 
         if ($request->hasFile('headmaster_signature')) {
@@ -1435,15 +1993,32 @@ class RaporKurnasController extends Controller
             'mappings.*.id' => 'required|exists:kurnas_subject_groups,id',
             'mappings.*.group_type' => 'required|in:A,B,C',
             'mappings.*.order_number' => 'required|integer',
-            'mappings.*.display_name' => 'nullable|string',
+            'mappings.*.display_name' => 'nullable|string|max:150',
+            'mappings.*.short_name' => 'nullable|string|max:50',
+            'mappings.*.is_transcript' => 'nullable|boolean',
+            'mappings.*.is_active' => 'nullable|boolean',
         ]);
 
         foreach ($validated['mappings'] as $item) {
-            KurnasSubjectGroup::where('id', $item['id'])->update([
+            $group = KurnasSubjectGroup::find($item['id']);
+            if (! $group) {
+                continue;
+            }
+            $updateData = [
                 'group_type' => $item['group_type'],
                 'order_number' => $item['order_number'],
-                'display_name' => $item['display_name'] ?? null,
-            ]);
+                'display_name' => $item['display_name'] ?? $group->display_name,
+            ];
+            if (array_key_exists('short_name', $item)) {
+                $updateData['short_name'] = $item['short_name'] ?: null;
+            }
+            if (array_key_exists('is_transcript', $item)) {
+                $updateData['is_transcript'] = (bool) $item['is_transcript'];
+            }
+            if (array_key_exists('is_active', $item)) {
+                $updateData['is_active'] = (bool) $item['is_active'];
+            }
+            $group->update($updateData);
         }
 
         return back()->with('success', 'Struktur dan urutan kelompok mata pelajaran rapor berhasil disimpan.');
@@ -1484,11 +2059,13 @@ class RaporKurnasController extends Controller
 
         foreach ($courseClasses as $course) {
             $studentCount = Student::where('class_id', $course->class_id)->where('is_active', true)->count();
-            $scoredCount = KurnasCourseScore::where('course_class_id', $course->id)
+            $courseScores = KurnasCourseScore::where('course_class_id', $course->id)
                 ->where('academic_year_id', $academicYearId)
                 ->where('semester', $semester)
                 ->whereNotNull('score')
-                ->count();
+                ->get();
+            $scoredCount = $courseScores->count();
+            $descCount = $courseScores->filter(fn ($s) => trim((string) $s->full_description) !== '')->count();
 
             $percentage = $studentCount > 0 ? (int) round(($scoredCount / $studentCount) * 100) : 0;
             if ($percentage >= 100 && $studentCount > 0) {
@@ -1504,6 +2081,10 @@ class RaporKurnasController extends Controller
                 'course' => $course,
                 'total_students' => $studentCount,
                 'scored_count' => $scoredCount,
+                'desc_count' => $descCount,
+                'max_score' => $courseScores->max('score'),
+                'min_score' => $courseScores->min('score'),
+                'avg_score' => $courseScores->isNotEmpty() ? round((float) $courseScores->avg('score'), 1) : null,
                 'percentage' => $percentage,
                 'tp_count' => $tpCount,
                 'is_completed' => $percentage >= 100 && $studentCount > 0,
@@ -1651,18 +2232,21 @@ class RaporKurnasController extends Controller
 
             foreach ($subjects as $sub) {
                 $subScores = [];
+                $subDescriptions = [];
                 for ($sem = 1; $sem <= 6; $sem++) {
                     $sc = $allScores->first(function ($item) use ($sub, $sem) {
                         return ($item->courseClass->subject_id ?? 0) === $sub->id && (int) $item->semester === $sem;
                     });
                     $val = $sc ? (float) $sc->score : ($transcript->subject_final_scores[$sub->id]['semesters'][$sem] ?? null);
                     $subScores[$sem] = $val;
+                    $subDescriptions[$sem] = $sc?->full_description;
                 }
                 $validScores = array_filter($subScores, fn ($v) => ! is_null($v));
                 if (! empty($validScores)) {
                     $studentGrowthData[] = [
                         'subject' => $sub,
                         'scores' => $subScores,
+                        'descriptions' => $subDescriptions,
                         'average' => round(array_sum($validScores) / count($validScores), 2),
                     ];
                 }
@@ -1695,6 +2279,14 @@ class RaporKurnasController extends Controller
 
     public function updateSnbpEligibility(Request $request, Student $student): RedirectResponse
     {
+        $user = Auth::user();
+        $isAllowed = $this->isCurriculumAdmin($user)
+            || $this->isCounselorTeacher($user)
+            || ($user?->teacher && $student->schoolClass && $student->schoolClass->homeroom_teacher_id === $user->teacher->id);
+        if (! $isAllowed) {
+            abort(403, 'Akses pembaruan eligibilitas SNBP hanya untuk Kurikulum, Guru BK, atau Wali Kelas.');
+        }
+
         $validated = $request->validate([
             'is_eligible_snbp' => 'required|boolean',
             'cohort_rank' => 'nullable|integer|min:1',
@@ -1837,21 +2429,26 @@ class RaporKurnasController extends Controller
             'transcripts.*.student_id' => 'required|exists:students,id',
             'transcripts.*.diploma_number' => 'nullable|string|max:100',
             'transcripts.*.transcript_number' => 'nullable|string|max:100',
+            'transcripts.*.skl_number' => 'nullable|string|max:100',
             'transcripts.*.graduation_date' => 'nullable|date',
             'transcripts.*.status_graduation' => 'required|in:LULUS,TIDAK LULUS',
             'transcripts.*.average_score' => 'nullable|numeric|min:0|max:100',
         ]);
 
         foreach ($validated['transcripts'] as $item) {
+            $updateData = [
+                'diploma_number' => $item['diploma_number'] ?? null,
+                'transcript_number' => $item['transcript_number'] ?? null,
+                'graduation_date' => $item['graduation_date'] ?? null,
+                'status_graduation' => $item['status_graduation'],
+                'average_score' => $item['average_score'] ?? null,
+            ];
+            if (array_key_exists('skl_number', $item)) {
+                $updateData['skl_number'] = $item['skl_number'] ?: null;
+            }
             KurnasTranscript::updateOrCreate(
                 ['student_id' => $item['student_id']],
-                [
-                    'diploma_number' => $item['diploma_number'] ?? null,
-                    'transcript_number' => $item['transcript_number'] ?? null,
-                    'graduation_date' => $item['graduation_date'] ?? null,
-                    'status_graduation' => $item['status_graduation'],
-                    'average_score' => $item['average_score'] ?? null,
-                ]
+                $updateData
             );
         }
 
@@ -1860,8 +2457,18 @@ class RaporKurnasController extends Controller
 
     public function exportDiplomaTemplate(Request $request): StreamedResponse
     {
+        $user = Auth::user();
+        $myHomeroomClass = $user?->teacher?->homeroomClass;
+        $isGrade12Homeroom = $myHomeroomClass && $myHomeroomClass->grade === 'XII';
+        if (! $this->isCurriculumAdmin($user) && ! $isGrade12Homeroom) {
+            abort(403, 'Akses ekspor template ijazah hanya untuk Administrator Kurikulum dan Wali Kelas XII.');
+        }
+
         $classId = $request->query('class_id');
-        $students = Student::where('is_active', true);
+        if (! $this->isCurriculumAdmin($user) && $isGrade12Homeroom) {
+            $classId = $myHomeroomClass->id;
+        }
+        $students = Student::with('kurnasTranscript')->where('is_active', true);
         if ($classId) {
             $students->where('class_id', $classId);
         }
@@ -1875,7 +2482,7 @@ class RaporKurnasController extends Controller
         return response()->stream(function () use ($students) {
             $file = fopen('php://output', 'w');
             fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
-            fputcsv($file, ['ID_SISWA', 'NIS', 'NISN', 'NAMA_SISWA', 'NOMOR_IJAZAH_NASIONAL', 'NOMOR_TRANSKRIP', 'TANGGAL_KELULUSAN_YYYY-MM-DD', 'NILAI_RATA_RATA_IJAZAH', 'STATUS_KELULUSAN']);
+            fputcsv($file, ['ID_SISWA', 'NIS', 'NISN', 'NAMA_SISWA', 'NOMOR_IJAZAH_NASIONAL', 'NOMOR_TRANSKRIP', 'TANGGAL_KELULUSAN_YYYY-MM-DD', 'NILAI_RATA_RATA_IJAZAH', 'STATUS_KELULUSAN', 'NOMOR_SKL']);
 
             foreach ($students as $st) {
                 $tr = $st->kurnasTranscript;
@@ -1889,6 +2496,7 @@ class RaporKurnasController extends Controller
                     $tr?->graduation_date?->format('Y-m-d') ?? date('Y-05-05'),
                     $tr?->average_score ?? '',
                     $tr?->status_graduation ?? 'LULUS',
+                    $tr?->skl_number ?? '',
                 ]);
             }
             fclose($file);
@@ -1918,17 +2526,22 @@ class RaporKurnasController extends Controller
             $graduationDate = trim($row[6] ?? '') ?: null;
             $averageScore = ! empty($row[7]) ? (float) str_replace(',', '.', $row[7]) : null;
             $status = strtoupper(trim($row[8] ?? 'LULUS')) === 'TIDAK LULUS' ? 'TIDAK LULUS' : 'LULUS';
+            $sklNumber = trim($row[9] ?? '');
 
             if ($studentId > 0 && Student::where('id', $studentId)->exists()) {
+                $payload = [
+                    'diploma_number' => $diplomaNumber ?: null,
+                    'transcript_number' => $transcriptNumber ?: null,
+                    'graduation_date' => $graduationDate,
+                    'average_score' => $averageScore,
+                    'status_graduation' => $status,
+                ];
+                if ($sklNumber !== '') {
+                    $payload['skl_number'] = $sklNumber;
+                }
                 KurnasTranscript::updateOrCreate(
                     ['student_id' => $studentId],
-                    [
-                        'diploma_number' => $diplomaNumber ?: null,
-                        'transcript_number' => $transcriptNumber ?: null,
-                        'graduation_date' => $graduationDate,
-                        'average_score' => $averageScore,
-                        'status_graduation' => $status,
-                    ]
+                    $payload
                 );
                 $imported++;
             }
@@ -1940,10 +2553,24 @@ class RaporKurnasController extends Controller
 
     public function printDiplomaTranscript(Student $student): View
     {
+        if (! $this->canPrintStudentReport(Auth::user(), $student)) {
+            abort(403, 'Anda tidak memiliki akses untuk mencetak transkrip ijazah peserta didik ini.');
+        }
+
+        $student->loadMissing(['schoolClass', 'parents']);
         $setting = $this->getActiveSetting();
         $transcript = KurnasTranscript::firstOrCreate(['student_id' => $student->id]);
         $school = SchoolSetting::pluck('value', 'key');
-        $subjectGroups = KurnasSubjectGroup::with('subject')->orderBy('group_type')->orderBy('order_number')->get();
+        $identity = SchoolIdentity::current();
+        $subjectGroups = KurnasSubjectGroup::with('subject')
+            ->where('is_active', true)
+            ->where('is_transcript', true)
+            ->orderBy('group_type')
+            ->orderBy('order_number')
+            ->get();
+        if ($subjectGroups->isEmpty()) {
+            $subjectGroups = KurnasSubjectGroup::with('subject')->orderBy('group_type')->orderBy('order_number')->get();
+        }
 
         $scoresBySubject = [];
         $courseScores = KurnasCourseScore::with('courseClass.subject')
@@ -1952,7 +2579,7 @@ class RaporKurnasController extends Controller
 
         foreach ($subjectGroups as $group) {
             $subId = $group->subject_id;
-            $matches = $courseScores->filter(fn ($cs) => ($cs->courseClass->subject_id ?? 0) === $subId);
+            $matches = $courseScores->filter(fn ($cs) => ($cs->courseClass->subject_id ?? 0) === $subId && $cs->score !== null);
             $avgScore = $matches->isNotEmpty() ? round($matches->avg('score'), 2) : ($transcript->subject_final_scores[$subId]['average'] ?? null);
             $examScore = $transcript->school_exam_scores[$subId] ?? null;
 
@@ -1973,6 +2600,7 @@ class RaporKurnasController extends Controller
             'student',
             'transcript',
             'school',
+            'identity',
             'subjectGroups',
             'scoresBySubject'
         ));
@@ -1983,10 +2611,23 @@ class RaporKurnasController extends Controller
      */
     public function printBukuInduk(Student $student): View
     {
+        if (! $this->canPrintStudentReport(Auth::user(), $student)) {
+            abort(403, 'Anda tidak memiliki akses untuk mencetak buku induk peserta didik ini.');
+        }
+
+        $student->loadMissing(['schoolClass', 'parents']);
         $setting = $this->getActiveSetting();
         $school = SchoolSetting::pluck('value', 'key');
+        $identity = SchoolIdentity::current();
         $transcript = KurnasTranscript::where('student_id', $student->id)->first();
-        $subjectGroups = KurnasSubjectGroup::with('subject')->orderBy('group_type')->orderBy('order_number')->get();
+        $subjectGroups = KurnasSubjectGroup::with('subject')
+            ->where('is_active', true)
+            ->orderBy('group_type')
+            ->orderBy('order_number')
+            ->get();
+        if ($subjectGroups->isEmpty()) {
+            $subjectGroups = KurnasSubjectGroup::with('subject')->orderBy('group_type')->orderBy('order_number')->get();
+        }
 
         $scoresBySubjectSemester = [];
         $allCourseScores = KurnasCourseScore::with('courseClass.subject')
@@ -2017,6 +2658,7 @@ class RaporKurnasController extends Controller
             'setting',
             'student',
             'school',
+            'identity',
             'transcript',
             'subjectGroups',
             'scoresBySubjectSemester',
@@ -2036,9 +2678,9 @@ class RaporKurnasController extends Controller
         $student = null;
         if ($user && $user->student) {
             $student = $user->student;
-        } elseif ($user && method_exists($user, 'parentStudent') && $user->parentStudent) {
-            $student = $user->parentStudent;
-        } else {
+        } elseif ($user && $user->parentProfile?->student) {
+            $student = $user->parentProfile->student;
+        } elseif ($this->isCurriculumAdmin($user)) {
             $student = Student::where('is_active', true)->first();
         }
 
@@ -2101,24 +2743,47 @@ class RaporKurnasController extends Controller
             });
         }
 
+        $adminRoles = ['super_admin', 'admin', 'kepala_sekolah', 'wakasek_kurikulum', 'kurikulum', 'operator', 'operator_dapodik', 'superadmin', 'headmaster', 'curriculum'];
+        $teacherRoles = ['guru', 'bk', 'koordinator_bk', 'guru_bk', 'pembina_ekstra', 'teacher'];
+        $studentRoles = ['siswa', 'student'];
+        $parentRoles = ['orang_tua'];
+
+        $filterByRoleSet = function ($q, array $roles): void {
+            $q->where(function ($sub) use ($roles) {
+                $sub->whereIn('role', $roles)
+                    ->orWhereHas('roles', fn ($rq) => $rq->whereIn('name', $roles));
+            });
+        };
+
         if ($roleFilter === 'admin') {
-            $query->whereIn('role', ['superadmin', 'admin', 'headmaster', 'curriculum']);
+            $filterByRoleSet($query, $adminRoles);
         } elseif ($roleFilter === 'teacher') {
-            $query->where('role', 'teacher');
+            $query->where(function ($q) use ($filterByRoleSet, $teacherRoles) {
+                $filterByRoleSet($q, $teacherRoles);
+                $q->orWhereHas('teacher');
+            });
         } elseif ($roleFilter === 'homeroom') {
             $query->whereHas('teacher.homeroomClass');
         } elseif ($roleFilter === 'student') {
-            $query->where('role', 'student');
+            $query->where(function ($q) use ($filterByRoleSet, $studentRoles) {
+                $filterByRoleSet($q, $studentRoles);
+                $q->orWhereHas('student');
+            });
+        } elseif ($roleFilter === 'parent') {
+            $query->where(function ($q) use ($filterByRoleSet, $parentRoles) {
+                $filterByRoleSet($q, $parentRoles);
+                $q->orWhereHas('parentProfile');
+            });
         }
 
         $users = $query->orderBy('name')->paginate(20)->withQueryString();
 
         $stats = [
             'total' => User::count(),
-            'admin' => User::whereIn('role', ['superadmin', 'admin', 'headmaster', 'curriculum'])->count(),
+            'admin' => User::where(fn ($q) => $filterByRoleSet($q, $adminRoles))->count(),
             'teacher' => Teacher::where('is_active', true)->count(),
             'homeroom' => SchoolClass::whereNotNull('homeroom_teacher_id')->count(),
-            'student' => Student::where('status', 'active')->count(),
+            'student' => Student::where('is_active', true)->count(),
         ];
 
         return view('rapor_kurnas.users.index', compact('setting', 'users', 'roleFilter', 'search', 'stats'));
@@ -2148,6 +2813,8 @@ class RaporKurnasController extends Controller
         $subjects = collect();
         $courses = collect();
         $extracurriculars = collect();
+        $subjectGroupMap = collect();
+        $homeroomClasses = collect();
 
         switch ($tab) {
             case 'guru':
@@ -2159,7 +2826,7 @@ class RaporKurnasController extends Controller
                 break;
 
             case 'siswa':
-                $q = Student::with('schoolClass')->orderBy('name');
+                $q = Student::with(['schoolClass', 'parents'])->orderBy('name');
                 if ($search) {
                     $q->where(fn ($sub) => $sub->where('name', 'like', "%$search%")->orWhere('nisn', 'like', "%$search%")->orWhere('nis', 'like', "%$search%"));
                 }
@@ -2170,7 +2837,7 @@ class RaporKurnasController extends Controller
                 break;
 
             case 'kelas':
-                $classes = SchoolClass::with(['teacher', 'students'])->orderBy('grade')->orderBy('name')->get();
+                $classes = SchoolClass::with(['homeroomTeacher', 'teacher', 'students'])->orderBy('grade')->orderBy('name')->get();
                 break;
 
             case 'mapel':
@@ -2179,6 +2846,7 @@ class RaporKurnasController extends Controller
                     $q->where('name', 'like', "%$search%");
                 }
                 $subjects = $q->paginate(25)->withQueryString();
+                $subjectGroupMap = KurnasSubjectGroup::all()->keyBy('subject_id');
                 break;
 
             case 'pembelajaran':
@@ -2195,6 +2863,10 @@ class RaporKurnasController extends Controller
 
             case 'ekskul':
                 $extracurriculars = Extracurricular::with(['teacher', 'teachers'])->withCount('students')->orderBy('name')->get();
+                break;
+
+            case 'logottd':
+                $homeroomClasses = SchoolClass::with('homeroomTeacher')->orderBy('grade')->orderBy('name')->get();
                 break;
         }
 
@@ -2213,6 +2885,8 @@ class RaporKurnasController extends Controller
             'subjects',
             'courses',
             'extracurriculars',
+            'subjectGroupMap',
+            'homeroomClasses',
             'allClasses',
             'allTeachers',
             'allSubjects'
@@ -2238,17 +2912,192 @@ class RaporKurnasController extends Controller
             $setting->update([
                 'headmaster_name' => $identity->headmaster_name ?: $setting->headmaster_name,
                 'headmaster_nip' => $identity->headmaster_nip ?: $setting->headmaster_nip,
+                'headmaster_signature' => $setting->headmaster_signature ?: $identity->signature_path,
+                'school_stamp' => $setting->school_stamp ?: $identity->stamp_path,
             ]);
             $messages[] = 'Data Sekolah & Kepala Sekolah berhasil disinkronkan dari Master Data Identitas Sekolah.';
+        }
+
+        if ($target === 'subjects' || $target === 'all') {
+            $syncedSubjects = $this->syncSubjectGroupsFromMasterHelper();
+            $messages[] = "Kelompok mapel disinkronkan ({$syncedSubjects} mapel baru dipetakan).";
         }
 
         if ($target === 'courses' || $target === 'all') {
             $academicYear = $setting->academicYear ?: (AcademicYear::where('is_active', true)->first() ?: AcademicYear::first());
             $kbmResult = KbmScheduleService::syncOfficialSchedule($academicYear, false);
-            $messages[] = "Berhasil menyinkronkan data Pembelajaran resmi dari Jadwal KBM SMAN 1 Lengkong 2026/2027 ({$kbmResult['created']} dibuat, {$kbmResult['updated']} diperbarui untuk {$kbmResult['total_classes']} rombel).";
+            $messages[] = "Berhasil menyinkronkan data Pembelajaran resmi dari Jadwal KBM ({$kbmResult['created']} dibuat, {$kbmResult['updated']} diperbarui untuk {$kbmResult['total_classes']} rombel).";
         }
 
         return back()->with('success', implode(' ', $messages) ?: 'Sinkronisasi dari Master Data berhasil!');
+    }
+
+    /**
+     * Sinkronisasi Mapping Kelompok Mapel dari Master Subject SIS-SMA1LE
+     */
+    protected function syncSubjectGroupsFromMasterHelper(): int
+    {
+        $subjects = Subject::where('is_active', true)->orderBy('id')->get();
+        $maxOrder = (int) KurnasSubjectGroup::max('order_number');
+        $created = 0;
+
+        foreach ($subjects as $sub) {
+            $groupRaw = strtolower((string) $sub->group);
+            $groupType = match (true) {
+                str_contains($groupRaw, 'pilihan') => 'B',
+                str_contains($groupRaw, 'lokal') || str_contains($groupRaw, 'muatan') => 'C',
+                default => 'A',
+            };
+
+            $shortName = $sub->code ?: Str::upper(Str::limit(preg_replace('/[^A-Za-z0-9]/', '', $sub->name), 10, ''));
+            $group = KurnasSubjectGroup::firstOrCreate(
+                ['subject_id' => $sub->id],
+                [
+                    'group_type' => $groupType,
+                    'order_number' => ++$maxOrder,
+                    'display_name' => $sub->name,
+                    'short_name' => $shortName,
+                    'is_transcript' => true,
+                    'is_active' => true,
+                ]
+            );
+
+            if ($group->wasRecentlyCreated) {
+                $created++;
+            } elseif (empty($group->short_name)) {
+                $group->update(['short_name' => $shortName]);
+            }
+        }
+
+        return $created;
+    }
+
+    /**
+     * Sinkronkan Kelompok Mapel dari Master Data Mata Pelajaran SIS-SMA1LE
+     */
+    public function syncSubjectGroupsFromMaster(): RedirectResponse
+    {
+        if (! $this->isCurriculumAdmin()) {
+            abort(403, 'Akses sinkronisasi mapel hanya untuk Administrator dan Tim Kurikulum.');
+        }
+
+        $created = $this->syncSubjectGroupsFromMasterHelper();
+
+        return back()->with('success', "Sinkronisasi Mapel Master selesai. {$created} mapel baru ditambahkan ke struktur rapor.");
+    }
+
+    /**
+     * Perbarui Data Identitas Sekolah & Kepala Sekolah (seperti Edit Data KS di e-Rapor SMA)
+     */
+    public function updateSchoolHeadmaster(Request $request): RedirectResponse
+    {
+        if (! $this->isCurriculumAdmin()) {
+            abort(403, 'Akses perubahan data sekolah & kepala sekolah hanya untuk Administrator dan Tim Kurikulum.');
+        }
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:150',
+            'npsn' => 'nullable|string|max:30',
+            'nss' => 'nullable|string|max:30',
+            'address' => 'nullable|string|max:255',
+            'district' => 'nullable|string|max:100',
+            'city' => 'nullable|string|max:100',
+            'province' => 'nullable|string|max:100',
+            'postal_code' => 'nullable|string|max:20',
+            'phone' => 'nullable|string|max:50',
+            'email' => 'nullable|email|max:150',
+            'website' => 'nullable|string|max:150',
+            'headmaster_name' => 'required|string|max:150',
+            'headmaster_nip' => 'nullable|string|max:50',
+        ]);
+
+        $identity = SchoolIdentity::current();
+        $identity->update($validated);
+
+        $setting = $this->getActiveSetting();
+        $setting->update([
+            'headmaster_name' => $validated['headmaster_name'],
+            'headmaster_nip' => $validated['headmaster_nip'] ?? $setting->headmaster_nip,
+            'report_place' => $validated['city'] ?: $setting->report_place,
+        ]);
+
+        return back()->with('success', 'Data Satuan Pendidikan dan Kepala Sekolah berhasil diperbarui.');
+    }
+
+    /**
+     * Perbarui Data Pelengkap Siswa dari Modul Rapor Kurnas (Admin & Wali Kelas)
+     */
+    public function updateStudentComplement(Request $request, Student $student): RedirectResponse
+    {
+        $user = Auth::user();
+        $isAllowed = $this->isCurriculumAdmin($user)
+            || ($user?->teacher && $student->schoolClass?->homeroom_teacher_id === $user->teacher->id);
+        if (! $isAllowed) {
+            abort(403, 'Hanya Administrator Kurikulum atau Wali Kelas siswa bersangkutan yang dapat mengubah Pelengkap Siswa.');
+        }
+
+        $validated = $request->validate([
+            'birth_place' => 'nullable|string|max:100',
+            'birth_date' => 'nullable|date',
+            'religion' => 'nullable|string|max:30',
+            'nik' => 'nullable|string|max:30',
+            'address' => 'nullable|string|max:500',
+            'phone' => 'nullable|string|max:30',
+            'admission_date' => 'nullable|date',
+            'admission_class' => 'nullable|string|max:30',
+            'previous_school' => 'nullable|string|max:150',
+            'living_with' => 'nullable|string|max:100',
+            'child_order' => 'nullable|integer|min:1|max:20',
+            'father_name' => 'nullable|string|max:150',
+            'mother_name' => 'nullable|string|max:150',
+            'father_occupation' => 'nullable|string|max:100',
+            'mother_occupation' => 'nullable|string|max:100',
+            'parent_address' => 'nullable|string|max:500',
+            'guardian_name' => 'nullable|string|max:150',
+            'guardian_phone' => 'nullable|string|max:30',
+            'guardian_occupation' => 'nullable|string|max:100',
+            'guardian_address' => 'nullable|string|max:500',
+        ]);
+
+        $studentFields = collect($validated)->only([
+            'birth_place', 'birth_date', 'religion', 'nik', 'address', 'phone',
+            'admission_date', 'admission_class', 'previous_school', 'living_with',
+            'child_order', 'father_name', 'mother_name',
+        ])->toArray();
+        $student->update($studentFields);
+
+        if (! empty($validated['father_name']) || ! empty($validated['father_occupation']) || ! empty($validated['parent_address'])) {
+            $father = $student->parents()->firstOrNew(['relation_type' => 'AYAH']);
+            $father->fill([
+                'name' => $validated['father_name'] ?? $father->name ?? $student->father_name ?? 'Ayah Kandung',
+                'occupation' => $validated['father_occupation'] ?? $father->occupation,
+                'address' => $validated['parent_address'] ?? $father->address,
+            ]);
+            $father->save();
+        }
+
+        if (! empty($validated['mother_name']) || ! empty($validated['mother_occupation']) || ! empty($validated['parent_address'])) {
+            $mother = $student->parents()->firstOrNew(['relation_type' => 'IBU']);
+            $mother->fill([
+                'name' => $validated['mother_name'] ?? $mother->name ?? $student->mother_name ?? 'Ibu Kandung',
+                'occupation' => $validated['mother_occupation'] ?? $mother->occupation,
+                'address' => $validated['parent_address'] ?? $mother->address,
+            ]);
+            $mother->save();
+        }
+
+        if (! empty($validated['guardian_name'])) {
+            $guardian = $student->parents()->firstOrNew(['relation_type' => 'WALI']);
+            $guardian->fill([
+                'name' => $validated['guardian_name'],
+                'phone' => $validated['guardian_phone'] ?? $guardian->phone,
+                'occupation' => $validated['guardian_occupation'] ?? $guardian->occupation,
+                'address' => $validated['guardian_address'] ?? $guardian->address,
+            ]);
+            $guardian->save();
+        }
+
+        return back()->with('success', "Data pelengkap peserta didik {$student->name} berhasil diperbarui.");
     }
 
     /**
@@ -2266,16 +3115,22 @@ class RaporKurnasController extends Controller
         switch ($type) {
             case 'teacher':
                 $validated = $request->validate([
+                    'title_prefix' => 'nullable|string|max:30',
                     'name' => 'required|string|max:150',
+                    'title_suffix' => 'nullable|string|max:50',
                     'nip' => 'nullable|string|max:30',
                     'nuptk' => 'nullable|string|max:30',
                     'gender' => 'required|in:L,P',
+                    'employment_type' => 'nullable|string|max:50',
                 ]);
                 Teacher::create([
+                    'title_prefix' => $validated['title_prefix'] ?: null,
                     'name' => $validated['name'],
+                    'title_suffix' => $validated['title_suffix'] ?: null,
                     'nip' => $validated['nip'] ?: null,
                     'nuptk' => $validated['nuptk'] ?: null,
                     'gender' => $validated['gender'],
+                    'employment_type' => $validated['employment_type'] ?: 'Guru',
                     'is_active' => true,
                 ]);
 
@@ -2295,7 +3150,8 @@ class RaporKurnasController extends Controller
                     'nisn' => $validated['nisn'] ?: null,
                     'gender' => $validated['gender'],
                     'class_id' => $validated['school_class_id'],
-                    'status' => 'active',
+                    'status' => 'Aktif',
+                    'is_active' => true,
                 ]);
 
                 return back()->with('success', "Peserta didik {$validated['name']} berhasil ditambahkan secara manual.");
@@ -2384,16 +3240,22 @@ class RaporKurnasController extends Controller
             case 'teacher':
                 $teacher = Teacher::findOrFail($id);
                 $validated = $request->validate([
+                    'title_prefix' => 'nullable|string|max:30',
                     'name' => 'required|string|max:150',
+                    'title_suffix' => 'nullable|string|max:50',
                     'nip' => 'nullable|string|max:30',
                     'nuptk' => 'nullable|string|max:30',
                     'gender' => 'required|in:L,P',
+                    'employment_type' => 'nullable|string|max:50',
                 ]);
                 $teacher->update([
+                    'title_prefix' => $validated['title_prefix'] ?: null,
                     'name' => $validated['name'],
+                    'title_suffix' => $validated['title_suffix'] ?: null,
                     'nip' => $validated['nip'] ?: null,
                     'nuptk' => $validated['nuptk'] ?: null,
                     'gender' => $validated['gender'],
+                    'employment_type' => $validated['employment_type'] ?: $teacher->employment_type,
                 ]);
 
                 return back()->with('success', "Data Guru {$teacher->name} berhasil diperbarui.");
@@ -2588,12 +3450,25 @@ class RaporKurnasController extends Controller
     public function generateDefaultLearningGoals(Request $request): RedirectResponse
     {
         $user = Auth::user();
+        if ($this->isStudentOrParent($user)) {
+            abort(403, 'Akses terbatas untuk Pengajar dan Administrator.');
+        }
+
         $validated = $request->validate([
             'subject_id' => 'required|exists:subjects,id',
             'grade' => 'required|string|max:10',
             'semester' => 'required|string|max:10',
             'redirect_course' => 'nullable|integer',
         ]);
+
+        if (! $this->isCurriculumAdmin($user)) {
+            $teachesSubject = $user?->teacher && CourseClass::where('subject_id', $validated['subject_id'])
+                ->where('teacher_id', $user->teacher->id)
+                ->exists();
+            if (! $teachesSubject) {
+                abort(403, 'Anda hanya dapat membuat TP untuk mata pelajaran yang Anda ampu.');
+            }
+        }
 
         $teacherId = $user?->teacher?->id;
         $count = KbmScheduleService::generateDefaultLearningGoals(
@@ -2612,6 +3487,101 @@ class RaporKurnasController extends Controller
     }
 
     /**
+     * Sinkronkan / Tarik Tujuan Pembelajaran (TP) dari Modul Master CP & ATP LMS
+     */
+    public function syncLearningGoalsFromLms(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+        if ($this->isStudentOrParent($user)) {
+            abort(403, 'Akses terbatas untuk Pengajar dan Administrator.');
+        }
+
+        $validated = $request->validate([
+            'subject_id' => 'required|exists:subjects,id',
+            'grade' => 'required|in:X,XI,XII',
+            'semester' => 'required|in:1,2',
+            'redirect_course' => 'nullable|integer',
+        ]);
+
+        if (! $this->isCurriculumAdmin($user)) {
+            $teachesSubject = $user?->teacher && CourseClass::where('subject_id', $validated['subject_id'])
+                ->where('teacher_id', $user->teacher->id)
+                ->exists();
+            if (! $teachesSubject) {
+                abort(403, 'Anda hanya dapat menarik TP LMS untuk mata pelajaran yang Anda ampu.');
+            }
+        }
+
+        $fase = in_array(strtoupper($validated['grade']), ['XI', 'XII'], true) ? 'F' : 'E';
+        $targetSemester = (string) $validated['semester'];
+
+        $lmsObjectives = LearningObjective::with('outcome')
+            ->where('subject_id', $validated['subject_id'])
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->get();
+
+        $createdCount = 0;
+        foreach ($lmsObjectives as $lo) {
+            $outcomeGrade = strtoupper(trim((string) ($lo->outcome?->grade_level ?? '')));
+            $outcomePhase = strtoupper(trim((string) ($lo->outcome?->phase ?? '')));
+            if ($outcomeGrade !== '' && $outcomeGrade !== strtoupper($validated['grade'])) {
+                continue;
+            }
+            if ($outcomeGrade === '' && $outcomePhase !== '' && $outcomePhase !== $fase) {
+                continue;
+            }
+
+            $loSem = strtolower(trim((string) ($lo->target_semester ?? '')));
+            if ($loSem !== '') {
+                $normalizedSem = in_array($loSem, ['2', 'genap'], true) ? '2' : (in_array($loSem, ['1', 'ganjil'], true) ? '1' : $loSem);
+                if ($normalizedSem !== $targetSemester) {
+                    continue;
+                }
+            }
+
+            $rawText = trim((string) ($lo->competency ?: $lo->description ?: $lo->title));
+            if ($rawText === '') {
+                continue;
+            }
+
+            $cleaned = preg_replace('/^(peserta didik\s+)?(diharapkan\s+)?(dapat|mampu)\s+/i', '', $rawText) ?? $rawText;
+            $cleaned = trim($cleaned);
+            if ($cleaned === '') {
+                $cleaned = $rawText;
+            }
+            $desc = mb_strtolower(mb_substr($cleaned, 0, 1)).mb_substr($cleaned, 1);
+            $code = trim((string) ($lo->tp_code ?: 'TP-LMS-'.$lo->id));
+
+            $goal = KurnasLearningGoal::firstOrCreate(
+                [
+                    'subject_id' => (int) $validated['subject_id'],
+                    'fase' => $fase,
+                    'grade' => $validated['grade'],
+                    'semester' => $targetSemester,
+                    'code' => $code,
+                ],
+                [
+                    'teacher_id' => $lo->teacher_id ?: $user?->teacher?->id,
+                    'description' => $desc,
+                    'is_active' => true,
+                ]
+            );
+
+            if ($goal->wasRecentlyCreated) {
+                $createdCount++;
+            }
+        }
+
+        if (! empty($validated['redirect_course'])) {
+            return redirect()->route('rapor_kurnas.scores', ['course_class_id' => $validated['redirect_course']])
+                ->with('success', "Berhasil menarik {$createdCount} Tujuan Pembelajaran (TP) dari Master CP & ATP LMS.");
+        }
+
+        return back()->with('success', "Berhasil menarik {$createdCount} Tujuan Pembelajaran (TP) baru dari Master CP & ATP LMS.");
+    }
+
+    /**
      * 16. Pusat Backup & Restore e-Rapor SMA (Direct Sync & File Exchange)
      */
     public function backupRestoreView(EraporBridgeService $bridge): View
@@ -2627,7 +3597,7 @@ class RaporKurnasController extends Controller
 
         $localStats = [
             'teachers' => Teacher::where('is_active', true)->count(),
-            'students' => Student::where('status', 'active')->count(),
+            'students' => Student::where('is_active', true)->count(),
             'classes' => SchoolClass::count(),
             'subjects' => Subject::count(),
             'courses' => CourseClass::count(),
@@ -2766,6 +3736,11 @@ class RaporKurnasController extends Controller
      */
     public function printPts(Student $student): View
     {
+        if (! $this->canPrintStudentReport(Auth::user(), $student)) {
+            abort(403, 'Anda tidak memiliki akses untuk mencetak rapor tengah semester peserta didik ini.');
+        }
+
+        $student->loadMissing(['schoolClass.homeroomTeacher', 'parents']);
         $setting = $this->getActiveSetting();
         $schoolClass = $student->schoolClass;
         $school = SchoolSetting::pluck('value', 'key');
@@ -2796,12 +3771,17 @@ class RaporKurnasController extends Controller
      */
     public function printLegerPts(SchoolClass $schoolClass): View
     {
+        if (! $this->canAccessClassReport(Auth::user(), $schoolClass)) {
+            abort(403, 'Anda tidak memiliki akses ke leger tengah semester kelas ini.');
+        }
+
+        $schoolClass->loadMissing('homeroomTeacher');
         $setting = $this->getActiveSetting();
         $school = SchoolSetting::pluck('value', 'key');
         $identity = SchoolIdentity::current();
 
         $students = Student::where('class_id', $schoolClass->id)
-            ->where('status', 'active')
+            ->where('is_active', true)
             ->orderBy('name')
             ->get();
 

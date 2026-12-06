@@ -87,7 +87,8 @@
                                         <span>Alpa</span>
                                     </div>
                                 </th>
-                                <th class="p-3 min-w-[280px]">Catatan Wali Kelas</th>
+                                <th class="p-3 min-w-[260px]">Catatan Wali Kelas</th>
+                                <th class="p-3 min-w-[220px]">Tanggapan Orang Tua / Wali</th>
                                 <th class="p-3 w-48 text-center">Kenaikan / Kelulusan</th>
                                 <th class="p-3 w-24 text-center">Cetak</th>
                             </tr>
@@ -120,6 +121,10 @@
                                     <!-- Catatan Wali Kelas -->
                                     <td class="p-3">
                                         <textarea name="records[{{ $index }}][note]" rows="2" placeholder="Catatan motivasi atau evaluasi wali kelas..." class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-[11px] p-2 leading-relaxed focus:border-blue-500">{{ $record?->note ?? 'Pertahankan semangat belajarmu, tingkatkan kedisiplinan dan keaktifan dalam kegiatan akademik maupun sosial.' }}</textarea>
+                                    </td>
+                                    <!-- Tanggapan Orang Tua / Wali -->
+                                    <td class="p-3">
+                                        <textarea name="records[{{ $index }}][parent_response]" rows="2" placeholder="Opsional: tanggapan resmi orang tua / wali peserta didik..." class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-[11px] p-2 leading-relaxed focus:border-blue-500">{{ $record?->parent_response }}</textarea>
                                     </td>
                                     <!-- Kenaikan / Kelulusan -->
                                     <td class="p-3 text-center">

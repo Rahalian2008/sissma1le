@@ -39,7 +39,7 @@
 
             <a href="{{ route('rapor_kurnas.cocurricular') }}" 
                class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap {{ request()->routeIs('rapor_kurnas.cocurricular*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
-                <span>🌟</span> <span>Projek P5</span>
+                <span>🌟</span> <span>Kokurikuler</span>
             </a>
         @endif
 

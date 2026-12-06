@@ -3,12 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Laporan Hasil Asesmen Tengah Semester (PTS/STS) - {{ $student->name }} - SMAN 1 Lengkong</title>
+    <title>Laporan Hasil Asesmen Tengah Semester (PTS/STS) - {{ $student->name }}</title>
     <style>
-        @page {
-            size: A4 portrait;
-            margin: 12mm 15mm 15mm 15mm;
-        }
+        {!! $setting->pageCss('portrait') !!}
         body {
             font-family: 'Times New Roman', Times, serif;
             font-size: 10pt;
@@ -201,16 +198,16 @@
                     {{ $setting->report_place ?: 'Lengkong' }}, {{ $setting->mid_term_report_date ? $setting->mid_term_report_date->translatedFormat('d F Y') : ($setting->report_date ? $setting->report_date->translatedFormat('d F Y') : date('d F Y')) }}<br>
                     Wali Kelas,
                     <br><br><br><br><br>
-                    <strong>{{ $schoolClass && $schoolClass->teacher ? $schoolClass->teacher->name : '...................................................' }}</strong><br>
-                    NIP. {{ $schoolClass && $schoolClass->teacher ? ($schoolClass->teacher->nip ?: '-') : '-' }}
+                    <strong>{{ $schoolClass?->homeroomTeacher?->formatted_name ?: ($schoolClass?->teacher?->name ?: '...................................................') }}</strong><br>
+                    {{ $setting->nip_label ?: 'NIP.' }} {{ $schoolClass?->homeroomTeacher?->nip ?: ($schoolClass?->teacher?->nip ?: '-') }}
                 </td>
             </tr>
             <tr>
                 <td colspan="3" style="text-align: center; padding-top: 15px;">
-                    Mengetahui,<br>Kepala Sekolah
+                    Mengetahui,<br>{{ $setting->headmaster_label ?: 'Kepala Sekolah' }}
                     <br><br><br><br><br>
                     <strong><u>{{ $identity->headmaster_name ?: $setting->headmaster_name }}</u></strong><br>
-                    NIP. {{ $identity->headmaster_nip ?: $setting->headmaster_nip }}
+                    {{ $setting->nip_label ?: 'NIP.' }} {{ $identity->headmaster_nip ?: $setting->headmaster_nip }}
                 </td>
             </tr>
         </table>

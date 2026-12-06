@@ -14,6 +14,7 @@ class KurnasTranscript extends Model
 
     protected $fillable = [
         'student_id',
+        'skl_number',
         'diploma_number',
         'transcript_number',
         'graduation_date',
@@ -33,6 +34,7 @@ class KurnasTranscript extends Model
             'graduation_date' => 'date',
             'subject_final_scores' => 'array',
             'school_exam_scores' => 'array',
+            'semester_1_6_scores' => 'array',
             'is_eligible_snbp' => 'boolean',
             'cohort_rank' => 'integer',
             'average_score' => 'decimal:2',

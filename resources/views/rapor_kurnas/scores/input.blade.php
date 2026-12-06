@@ -106,7 +106,18 @@
                     <span class="text-lg">⚠️</span>
                     <span>Belum ada Tujuan Pembelajaran (TP) untuk mapel <strong>{{ $selectedCourse->subject->name }}</strong> di semester ini. Anda dapat meng-generate TP Standar secara instan atau menambahkan secara mandiri agar deskripsi capaian rapor terisi otomatis.</span>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <form action="{{ route('rapor_kurnas.learning_goals.sync_from_lms') }}" method="POST">
+                        @csrf
+                        <input type="hidden" name="subject_id" value="{{ $selectedCourse->subject_id }}">
+                        <input type="hidden" name="grade" value="{{ $selectedCourse->schoolClass->grade ?? 'X' }}">
+                        <input type="hidden" name="semester" value="{{ $setting->semester }}">
+                        <input type="hidden" name="redirect_course" value="{{ $selectedCourse->id }}">
+                        <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold whitespace-nowrap flex items-center gap-1.5 shadow-xs cursor-pointer">
+                            <span>🔄</span>
+                            <span>Tarik TP dari LMS</span>
+                        </button>
+                    </form>
                     <form action="{{ route('rapor_kurnas.learning_goals.generate_default') }}" method="POST">
                         @csrf
                         <input type="hidden" name="subject_id" value="{{ $selectedCourse->subject_id }}">
@@ -332,10 +343,10 @@ function updateRowDescription(rowIndex) {
 
     let parts = [];
     if (optimalDescs.length > 0) {
-        parts.push(`Menunjukkan penguasaan yang sangat baik dalam ${optimalDescs.join(', ')}.`);
+        parts.push(`Mencapai Kompetensi dengan sangat baik dalam hal ${optimalDescs.join(', ')}.`);
     }
     if (improveDescs.length > 0) {
-        parts.push(`Perlu peningkatan dan pendampingan dalam ${improveDescs.join(', ')}.`);
+        parts.push(`Perlu peningkatan dalam hal ${improveDescs.join(', ')}.`);
     }
 
     const descField = document.getElementById(`desc_${rowIndex}`);

@@ -148,7 +148,9 @@ class RolePermissionMatrix
 
             'rapor_kurnas' => [
                 'super_admin', 'admin', 'kepala_sekolah',
-                'wakasek_kurikulum', 'kurikulum', 'wali_kelas', 'guru',
+                'wakasek_kurikulum', 'kurikulum', 'operator', 'operator_dapodik',
+                'wali_kelas', 'guru', 'pembina_ekstra',
+                'bk', 'koordinator_bk', 'guru_bk',
                 'siswa', 'orang_tua',
             ],
 

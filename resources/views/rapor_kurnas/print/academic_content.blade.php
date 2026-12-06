@@ -26,7 +26,7 @@
     <tr>
         <td>Nama Sekolah</td>
         <td>:</td>
-        <td><strong>SMA NEGERI 1 LENGKONG</strong></td>
+        <td><strong>{{ strtoupper(($identity->name ?? null) ?: 'SMA NEGERI 1 LENGKONG') }}</strong></td>
         <td>Tahun Pelajaran</td>
         <td>:</td>
         <td>{{ $setting->academicYear->name ?? '2025/2026' }}</td>
@@ -220,6 +220,13 @@
     <em>{{ $homeroom->note ?? 'Pertahankan prestasi belajar dan tingkatkan kedisiplinan serta partisipasi aktif dalam kegiatan sekolah.' }}</em>
 </div>
 
+@if(!empty($homeroom->parent_response))
+    <div style="font-size: 8.5pt; font-weight: bold; margin-bottom: 2px;">Tanggapan Orang Tua / Wali Peserta Didik:</div>
+    <div style="border: 1px solid #000; padding: 6px 10px; margin-bottom: 8px; font-size: 8.5pt;">
+        {{ $homeroom->parent_response }}
+    </div>
+@endif
+
 <!-- KEPUTUSAN KENAIKAN / KELULUSAN -->
 @if($setting->semester == '2')
     <div style="border: 2px solid #000; padding: 6px 10px; margin-bottom: 10px; font-size: 9pt; background-color: #fbfbfb;">
@@ -235,53 +242,96 @@
     </div>
 @endif
 
-<!-- TANDA TANGAN (KEPALA SEKOLAH WAJIB DI KIRI SESUAI ATURAN RESMI DINAS!) -->
-<table style="width: 100%; margin-top: 15px; font-size: 9.5pt; text-align: center;">
-    <tr>
-        <!-- KIRI: KEPALA SEKOLAH -->
-        <td style="width: 38%; vertical-align: top; position: relative;">
-            <p style="margin: 0;">Mengetahui,</p>
-            <p style="margin: 2px 0 0 0;">Kepala Sekolah,</p>
+@php
+    $hmLabel = rtrim($setting->headmaster_label ?: 'Kepala Sekolah', ',').',';
+    $nipPrefix = $setting->nip_label ?: 'NIP.';
+    $hmName = $setting->headmaster_name ?? ($identity->headmaster_name ?? 'H. Jajang Sutisna, M.Pd.');
+    $hmNip = $setting->headmaster_nip ?? ($identity->headmaster_nip ?? '196805141994121001');
+    $showHomeroomName = $setting->show_homeroom_name ?? true;
+    $sigPos = $setting->headmaster_signature_position ?? 'left_parallel';
+@endphp
 
-            <div style="height: 55px; position: relative; margin: 2px 0;">
-                @if($setting->show_signature_image)
-                    @if($setting->school_stamp)
-                        <img src="{{ asset('storage/'.$setting->school_stamp) }}" alt="Stempel" style="position: absolute; left: 15%; top: -6px; height: 65px; opacity: 0.85; z-index: 1;">
+<!-- TANDA TANGAN -->
+@if($sigPos === 'bottom_center')
+    <table style="width: 100%; margin-top: 15px; font-size: 9.5pt; text-align: center;">
+        <tr>
+            <td style="width: 50%; vertical-align: top;">
+                <p style="margin: 0;">Mengetahui,</p>
+                <p style="margin: 2px 0 55px 0;">Orang Tua / Wali,</p>
+                <p style="margin: 0; text-decoration: underline;">..........................................</p>
+            </td>
+            <td style="width: 50%; vertical-align: top;">
+                <p style="margin: 0;">{{ $setting->report_place ?? 'Lengkong' }}, {{ Carbon\Carbon::parse($setting->report_date)->translatedFormat('d F Y') }}</p>
+                <p style="margin: 2px 0 55px 0;">Wali Kelas,</p>
+                <p style="margin: 0; font-weight: bold; text-decoration: underline;">
+                    {{ $showHomeroomName ? ($schoolClass->homeroomTeacher->formatted_name ?? $schoolClass->homeroomTeacher->name ?? '..........................................') : '..........................................' }}
+                </p>
+                <p style="margin: 2px 0 0 0;">
+                    {{ $nipPrefix }} {{ $showHomeroomName ? ($schoolClass->homeroomTeacher->nip ?? '-') : '-' }}
+                </p>
+            </td>
+        </tr>
+        <tr>
+            <td colspan="2" style="padding-top: 14px; text-align: center; vertical-align: top;">
+                <p style="margin: 0;">Mengetahui,</p>
+                <p style="margin: 2px 0 0 0;">{{ $hmLabel }}</p>
+                <div style="height: 55px; position: relative; margin: 2px auto; width: 180px;">
+                    @if($setting->show_signature_image)
+                        @if($setting->school_stamp)
+                            <img src="{{ asset('storage/'.$setting->school_stamp) }}" alt="Stempel" style="position: absolute; left: 10%; top: -6px; height: 65px; opacity: 0.85; z-index: 1;">
+                        @endif
+                        @if($setting->headmaster_signature)
+                            <img src="{{ asset('storage/'.$setting->headmaster_signature) }}" alt="TTD Kepsek" style="position: absolute; left: 25%; top: 0; height: 55px; z-index: 2;">
+                        @endif
                     @endif
-                    @if($setting->headmaster_signature)
-                        <img src="{{ asset('storage/'.$setting->headmaster_signature) }}" alt="TTD Kepsek" style="position: absolute; left: 25%; top: 0; height: 55px; z-index: 2;">
+                </div>
+                <p style="margin: 0; font-weight: bold; text-decoration: underline;">{{ $hmName }}</p>
+                <p style="margin: 2px 0 0 0;">{{ $nipPrefix }} {{ $hmNip }}</p>
+            </td>
+        </tr>
+    </table>
+@else
+    <table style="width: 100%; margin-top: 15px; font-size: 9.5pt; text-align: center;">
+        <tr>
+            <!-- KIRI: KEPALA SEKOLAH -->
+            <td style="width: 38%; vertical-align: top; position: relative;">
+                <p style="margin: 0;">Mengetahui,</p>
+                <p style="margin: 2px 0 0 0;">{{ $hmLabel }}</p>
+
+                <div style="height: 55px; position: relative; margin: 2px 0;">
+                    @if($setting->show_signature_image)
+                        @if($setting->school_stamp)
+                            <img src="{{ asset('storage/'.$setting->school_stamp) }}" alt="Stempel" style="position: absolute; left: 15%; top: -6px; height: 65px; opacity: 0.85; z-index: 1;">
+                        @endif
+                        @if($setting->headmaster_signature)
+                            <img src="{{ asset('storage/'.$setting->headmaster_signature) }}" alt="TTD Kepsek" style="position: absolute; left: 25%; top: 0; height: 55px; z-index: 2;">
+                        @endif
                     @endif
-                @endif
-            </div>
+                </div>
 
-            <p style="margin: 0; font-weight: bold; text-decoration: underline;">
-                {{ $setting->headmaster_name ?? 'H. Jajang Sutisna, M.Pd.' }}
-            </p>
-            <p style="margin: 2px 0 0 0;">
-                NIP. {{ $setting->headmaster_nip ?? '196805141994121001' }}
-            </p>
-        </td>
+                <p style="margin: 0; font-weight: bold; text-decoration: underline;">{{ $hmName }}</p>
+                <p style="margin: 2px 0 0 0;">{{ $nipPrefix }} {{ $hmNip }}</p>
+            </td>
 
-        <!-- TENGAH: ORANG TUA / WALI -->
-        <td style="width: 28%; vertical-align: top;">
-            <p style="margin: 0;">Mengetahui,</p>
-            <p style="margin: 2px 0 55px 0;">Orang Tua / Wali,</p>
-            <p style="margin: 0; text-decoration: underline;">
-                ..........................................
-            </p>
-        </td>
+            <!-- TENGAH: ORANG TUA / WALI -->
+            <td style="width: 28%; vertical-align: top;">
+                <p style="margin: 0;">Mengetahui,</p>
+                <p style="margin: 2px 0 55px 0;">Orang Tua / Wali,</p>
+                <p style="margin: 0; text-decoration: underline;">..........................................</p>
+            </td>
 
-        <!-- KANAN: WALI KELAS -->
-        <td style="width: 34%; vertical-align: top;">
-            <p style="margin: 0;">{{ $setting->report_place ?? 'Lengkong' }}, {{ Carbon\Carbon::parse($setting->report_date)->translatedFormat('d F Y') }}</p>
-            <p style="margin: 2px 0 55px 0;">Wali Kelas,</p>
-            <p style="margin: 0; font-weight: bold; text-decoration: underline;">
-                {{ $schoolClass->homeroomTeacher->name ?? '..........................................' }}
-            </p>
-            <p style="margin: 2px 0 0 0;">
-                NIP. {{ $schoolClass->homeroomTeacher->nip ?? '-' }}
-            </p>
-        </td>
-    </tr>
-</table>
+            <!-- KANAN: WALI KELAS -->
+            <td style="width: 34%; vertical-align: top;">
+                <p style="margin: 0;">{{ $setting->report_place ?? 'Lengkong' }}, {{ Carbon\Carbon::parse($setting->report_date)->translatedFormat('d F Y') }}</p>
+                <p style="margin: 2px 0 55px 0;">Wali Kelas,</p>
+                <p style="margin: 0; font-weight: bold; text-decoration: underline;">
+                    {{ $showHomeroomName ? ($schoolClass->homeroomTeacher->formatted_name ?? $schoolClass->homeroomTeacher->name ?? '..........................................') : '..........................................' }}
+                </p>
+                <p style="margin: 2px 0 0 0;">
+                    {{ $nipPrefix }} {{ $showHomeroomName ? ($schoolClass->homeroomTeacher->nip ?? '-') : '-' }}
+                </p>
+            </td>
+        </tr>
+    </table>
+@endif
 
