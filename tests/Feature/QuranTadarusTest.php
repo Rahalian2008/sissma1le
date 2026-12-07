@@ -513,14 +513,17 @@ test('ranking mingguan dan bulanan menghitung ayat terverifikasi terbanyak untuk
         ->assertSee('Siswa Juara Satu', false)
         ->assertSee('Guru Juara Tadarus', false);
 
-    // Kepala Sekolah dapat mencetak piagam pemenang Siswa, Guru, maupun TU
+    // Kepala Sekolah dapat mencetak piagam pemenang Siswa, Guru, maupun TU (tanpa kop dinas & hanya ditandatangani Kepala Sekolah)
     $this->actingAs($kepsek)
         ->get(route('quran.tadarus.certificate', ['user' => $tu1->id, 'period' => 'monthly', 'date' => '2026-12-03', 'category' => 'tu']))
         ->assertOk()
         ->assertSee('PIAGAM PENGHARGAAN', false)
         ->assertSee('Staf TU Juara Tadarus', false)
         ->assertSee('30 Ayat', false)
-        ->assertSee('Pian Sopian', false);
+        ->assertSee('Pian Sopian', false)
+        ->assertDontSee('Koordinator Program Keagamaan', false)
+        ->assertDontSee('PEMERINTAH PROVINSI', false)
+        ->assertDontSee('DINAS PENDIDIKAN', false);
 
     // Pemenang (Top 3) dapat mencetak piagam miliknya sendiri, namun user lain bukan pimpinan ditolak (403)
     $this->actingAs($siswa1)

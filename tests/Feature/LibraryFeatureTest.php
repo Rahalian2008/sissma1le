@@ -589,8 +589,10 @@ test('fitur cetak perpustakaan mengambil data kop surat dan logo dari master dat
     ]));
 
     $certResponse->assertStatus(200);
+    $certResponse->assertSee('PIAGAM PENGHARGAAN');
     $certResponse->assertSee('SMA Negeri 1 Lengkong Unggul');
-    $certResponse->assertSee('PEMERINTAH PROVINSI JAWA BARAT');
+    $certResponse->assertDontSee('PEMERINTAH PROVINSI JAWA BARAT');
+    $certResponse->assertDontSee('DINAS PENDIDIKAN');
 
     // 3. Cetak Kartu Anggota
     $cardResponse = $this->actingAs($this->user)->get(route('library.members.my-card'));
@@ -827,7 +829,7 @@ test('peringkat dan cetak piagam duta literasi perpustakaan mendukung rentang ta
     $certB->assertOk()
         ->assertSee('PIAGAM PENGHARGAAN', false)
         ->assertSee('Guru Duta Periode B', false)
-        ->assertSee('5x</strong> Kunjungan Fisik', false)
-        ->assertSee('3</strong> Buku Dipinjam', false)
+        ->assertSee('5x Kunjungan Fisik', false)
+        ->assertSee('3 Buku Dipinjam', false)
         ->assertSee('11 Sep 2026 s.d. 20 Sep 2026', false);
 });

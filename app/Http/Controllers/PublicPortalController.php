@@ -5,18 +5,30 @@ namespace App\Http\Controllers;
 use App\Models\AcademicYear;
 use App\Models\Attendance;
 use App\Models\BkCounselingSession;
+use App\Models\BkHomeVisit;
+use App\Models\BkParentCall;
 use App\Models\BkPsychologicalTestResult;
+use App\Models\CbtSession;
 use App\Models\ClassLearningAgenda;
 use App\Models\CourseClass;
+use App\Models\EarlyLeaveRequest;
 use App\Models\ExtracurricularAttendance;
 use App\Models\Habit;
 use App\Models\HabitDailyLog;
 use App\Models\KurnasCocurricularScore;
 use App\Models\KurnasCourseScore;
+use App\Models\KurnasExtracurricularScore;
 use App\Models\KurnasHomeroomRecord;
 use App\Models\LibraryLoan;
+use App\Models\LibraryVisitor;
+use App\Models\LmsAssignment;
+use App\Models\LmsAssignmentSubmission;
+use App\Models\LmsQuiz;
+use App\Models\LmsQuizAttempt;
 use App\Models\QuranTadarusLog;
 use App\Models\QuranTahfidzRecord;
+use App\Models\RemediationEnrichmentPlan;
+use App\Models\SchoolExitPermit;
 use App\Models\SchoolSetting;
 use App\Models\Student;
 use App\Models\Teacher;
@@ -156,9 +168,51 @@ class PublicPortalController extends Controller
 
         $schoolSetting = SchoolSetting::first();
         $schoolName = $schoolSetting->school_name ?? config('app.name', 'SISSMA1LE');
+        $activeTab = (string) $request->input('tab', 'attendance');
+        $allowedTabs = [
+            'attendance', 'permits', 'habits', 'lms', 'kurnas', 'schedule',
+            'worship', 'tadarus', 'achievements', 'violations', 'counseling',
+            'library', 'extracurricular',
+        ];
+        if (! in_array($activeTab, $allowedTabs, true)) {
+            $activeTab = 'attendance';
+        }
+
+        // Default Variabel Tambahan SIS-SMA1LE Terbaru
+        $earlyLeaveRequests = collect();
+        $schoolExitPermits = collect();
+        $todayEarlyLeaves = collect();
+        $todayExitPermits = collect();
+        $lmsAssignments = collect();
+        $lmsQuizzes = collect();
+        $lmsStats = [
+            'total_assignments' => 0,
+            'submitted' => 0,
+            'pending' => 0,
+            'graded' => 0,
+            'avg_score' => null,
+            'quiz_count' => 0,
+            'quiz_completed' => 0,
+        ];
+        $cbtSessions = collect();
+        $remediationPlans = collect();
+        $bkParentCalls = collect();
+        $bkHomeVisits = collect();
+        $extraKurnasScores = collect();
+        $libraryVisits = collect();
+        $libraryVisitsCount = 0;
+        $libraryActiveLoansCount = 0;
+        $libraryOverdueCount = 0;
+        $scholarships = collect();
+        $parentAlerts = [];
 
         if (! empty($nisn)) {
-            $student = Student::with(['schoolClass.homeroomTeacher', 'academicYear', 'extracurriculars.teacher'])
+            $student = Student::with([
+                'schoolClass.homeroomTeacher',
+                'academicYear',
+                'extracurriculars.teacher',
+                'scholarships',
+            ])
                 ->where('nisn', $nisn)
                 ->first();
 
@@ -537,7 +591,7 @@ class PublicPortalController extends Controller
                     ->with('project')
                     ->get();
 
-                // Hasil Asesmen Psikotes & Konseling BK Terpadu
+                // Hasil Asesmen Psikotes, Konseling, Panggilan Orang Tua & Kunjungan Rumah BK
                 $bkPsychologicalResults = BkPsychologicalTestResult::where('student_id', $student->id)
                     ->with('test')
                     ->latest('taken_at')
@@ -546,8 +600,154 @@ class PublicPortalController extends Controller
                     ->with('counselor')
                     ->latest('date')
                     ->get();
+                if (Schema::hasTable('bk_parent_calls')) {
+                    $bkParentCalls = BkParentCall::where('student_id', $student->id)
+                        ->with('counselor')
+                        ->orderByDesc('call_date')
+                        ->take(10)
+                        ->get();
+                }
+                if (Schema::hasTable('bk_home_visits')) {
+                    $bkHomeVisits = BkHomeVisit::where('student_id', $student->id)
+                        ->with(['counselor', 'homeroom'])
+                        ->orderByDesc('visit_date')
+                        ->take(10)
+                        ->get();
+                }
 
-                // Aktivitas Literasi & Peminjaman Perpustakaan Sekolah
+                // Perizinan Keluar Sekolah Sementara & Izin Pulang Cepat
+                if (Schema::hasTable('early_leave_requests')) {
+                    $earlyLeaveRequests = EarlyLeaveRequest::where('student_id', $student->id)
+                        ->orderByDesc('date')
+                        ->orderByDesc('leave_time')
+                        ->take(15)
+                        ->get();
+                    $todayEarlyLeaves = $earlyLeaveRequests
+                        ->filter(fn ($el) => $el->date?->toDateString() === $today);
+                }
+                if (Schema::hasTable('school_exit_permits') && Schema::hasTable('school_exit_permit_students')) {
+                    $schoolExitPermits = SchoolExitPermit::whereHas('students', fn ($q) => $q->where('students.id', $student->id))
+                        ->orderByDesc('date')
+                        ->orderByDesc('out_time')
+                        ->take(15)
+                        ->get();
+                    $todayExitPermits = $schoolExitPermits
+                        ->filter(fn ($sp) => $sp->date?->toDateString() === $today);
+                }
+
+                // LMS Pembelajaran (Tugas, Pengumpulan, Kuis), CBT & Program Remedial/Pengayaan
+                $courseClassIds = $student->class_id
+                    ? CourseClass::where('class_id', $student->class_id)->pluck('id')
+                    : collect();
+
+                if ($courseClassIds->isNotEmpty() && Schema::hasTable('lms_assignments')) {
+                    $submissionMap = Schema::hasTable('lms_assignment_submissions')
+                        ? LmsAssignmentSubmission::where('student_id', $student->id)->get()->keyBy('assignment_id')
+                        : collect();
+
+                    $lmsAssignments = LmsAssignment::whereIn('course_class_id', $courseClassIds)
+                        ->with(['courseClass.subject', 'courseClass.teacher'])
+                        ->orderByDesc('due_date')
+                        ->orderByDesc('id')
+                        ->take(20)
+                        ->get()
+                        ->map(function ($assignment) use ($submissionMap, $now) {
+                            $sub = $submissionMap->get($assignment->id);
+                            $dueAt = $assignment->due_date ? Carbon::parse($assignment->due_date, 'Asia/Jakarta') : null;
+                            $statusKey = 'pending';
+                            $statusLabel = 'Belum Dikumpulkan';
+
+                            if ($sub) {
+                                if ($sub->score !== null || $sub->graded_at !== null) {
+                                    $statusKey = 'graded';
+                                    $statusLabel = 'Sudah Dinilai';
+                                } else {
+                                    $statusKey = 'submitted';
+                                    $statusLabel = 'Sudah Dikumpulkan';
+                                }
+                            } elseif ($dueAt && $dueAt->lt($now)) {
+                                $statusKey = 'overdue';
+                                $statusLabel = 'Melewati Batas Waktu';
+                            }
+
+                            return [
+                                'assignment' => $assignment,
+                                'submission' => $sub,
+                                'status_key' => $statusKey,
+                                'status_label' => $statusLabel,
+                                'due_at' => $dueAt,
+                            ];
+                        });
+
+                    if (Schema::hasTable('lms_quizzes')) {
+                        $attemptMap = Schema::hasTable('lms_quiz_attempts')
+                            ? LmsQuizAttempt::where('student_id', $student->id)->get()->keyBy('quiz_id')
+                            : collect();
+
+                        $lmsQuizzes = LmsQuiz::whereIn('course_class_id', $courseClassIds)
+                            ->where('is_published', true)
+                            ->with(['courseClass.subject'])
+                            ->orderByDesc('id')
+                            ->take(15)
+                            ->get()
+                            ->map(function ($quiz) use ($attemptMap) {
+                                $attempt = $attemptMap->get($quiz->id);
+
+                                return [
+                                    'quiz' => $quiz,
+                                    'attempt' => $attempt,
+                                    'is_completed' => (bool) ($attempt && $attempt->completed_at),
+                                    'score' => $attempt?->score,
+                                    'is_passed' => $attempt?->is_passed,
+                                ];
+                            });
+                    }
+
+                    if (Schema::hasTable('remediation_enrichment_plans')) {
+                        $remediationPlans = RemediationEnrichmentPlan::whereIn('course_class_id', $courseClassIds)
+                            ->with(['courseClass.subject', 'teacher', 'objective'])
+                            ->orderByDesc('scheduled_date')
+                            ->get()
+                            ->filter(function ($plan) use ($student) {
+                                $ids = array_map('intval', (array) ($plan->student_ids ?? []));
+
+                                return empty($ids) || in_array((int) $student->id, $ids, true);
+                            })
+                            ->take(12)
+                            ->values();
+                    }
+
+                    $gradedScores = $lmsAssignments->pluck('submission.score')->filter(fn ($v) => $v !== null);
+                    $lmsStats = [
+                        'total_assignments' => $lmsAssignments->count(),
+                        'submitted' => $lmsAssignments->whereIn('status_key', ['submitted', 'graded'])->count(),
+                        'pending' => $lmsAssignments->whereIn('status_key', ['pending', 'overdue'])->count(),
+                        'graded' => $lmsAssignments->where('status_key', 'graded')->count(),
+                        'avg_score' => $gradedScores->isNotEmpty() ? round((float) $gradedScores->avg(), 1) : null,
+                        'quiz_count' => $lmsQuizzes->count(),
+                        'quiz_completed' => $lmsQuizzes->where('is_completed', true)->count(),
+                    ];
+                }
+
+                // Ujian Online (CBT) Siswa
+                if (Schema::hasTable('cbt_sessions')) {
+                    $cbtSessions = CbtSession::where('student_id', $student->id)
+                        ->with(['exam.subject'])
+                        ->orderByDesc('id')
+                        ->take(12)
+                        ->get();
+                }
+
+                // Rapor Nilai Ekstrakurikuler & Beasiswa / PIP
+                if (Schema::hasTable('kurnas_extracurricular_scores')) {
+                    $extraKurnasScores = KurnasExtracurricularScore::where('student_id', $student->id)
+                        ->with('extracurricular')
+                        ->latest('id')
+                        ->get();
+                }
+                $scholarships = $student->scholarships ?? collect();
+
+                // Aktivitas Literasi, Kunjungan & Peminjaman Perpustakaan Sekolah
                 $libraryLoans = LibraryLoan::where(function ($q) use ($student) {
                     if ($student->user_id) {
                         $q->where('user_id', $student->user_id);
@@ -558,6 +758,27 @@ class PublicPortalController extends Controller
                     ->orderByDesc('loan_date')
                     ->take(15)
                     ->get();
+
+                $libraryActiveLoansCount = $libraryLoans
+                    ->filter(fn ($l) => ! in_array(strtoupper((string) $l->status), ['RETURNED', 'DIKEMBALIKAN'], true))
+                    ->count();
+                $libraryOverdueCount = $libraryLoans
+                    ->filter(function ($l) use ($now) {
+                        if (in_array(strtoupper((string) $l->status), ['RETURNED', 'DIKEMBALIKAN'], true)) {
+                            return false;
+                        }
+
+                        return $l->due_date && Carbon::parse($l->due_date, 'Asia/Jakarta')->lt($now->copy()->startOfDay());
+                    })
+                    ->count();
+
+                if (Schema::hasTable('library_visitors')) {
+                    $libraryVisitsCount = LibraryVisitor::where('student_id', $student->id)->count();
+                    $libraryVisits = LibraryVisitor::where('student_id', $student->id)
+                        ->orderByDesc('visited_at')
+                        ->take(8)
+                        ->get();
+                }
 
                 // Jadwal Pelajaran Mingguan & Agenda KBM Kelas
                 $classSchedules = $student->class_id
@@ -579,6 +800,93 @@ class PublicPortalController extends Controller
                 $bkCounselor = Teacher::whereHas('user', function ($q) {
                     $q->where('role', 'bk')->orWhere('roles', 'like', '%"bk"%');
                 })->first();
+
+                // Ringkasan Peringatan & Pemberitahuan Penting Hari Ini untuk Orang Tua
+                if (! $todayAttendance) {
+                    $parentAlerts[] = [
+                        'tone' => 'warning',
+                        'icon' => '⏰',
+                        'title' => 'Belum Ada Presensi Masuk Hari Ini',
+                        'detail' => 'Sistem belum mencatat kedatangan ananda hari ini.',
+                        'tab' => 'attendance',
+                    ];
+                } elseif ($todayAttendance->status === 'TERLAMBAT') {
+                    $parentAlerts[] = [
+                        'tone' => 'warning',
+                        'icon' => '⏱️',
+                        'title' => 'Tercatat Terlambat Masuk ('.substr((string) $todayAttendance->time, 0, 5).' WIB)',
+                        'detail' => 'Mohon perhatian orang tua untuk ketepatan waktu berangkat sekolah.',
+                        'tab' => 'attendance',
+                    ];
+                }
+
+                if ($todayExitPermits->isNotEmpty()) {
+                    $latestExit = $todayExitPermits->first();
+                    $exitStatusText = $latestExit->security_checked_in_at
+                        ? 'Sudah kembali ke sekolah pada '.$latestExit->security_checked_in_at->format('H:i').' WIB'
+                        : ($latestExit->security_checked_out_at
+                            ? 'Tercatat keluar gerbang pada '.$latestExit->security_checked_out_at->format('H:i').' WIB'
+                            : 'Status: '.$latestExit->status.' ('.($latestExit->out_time ? substr((string) $latestExit->out_time, 0, 5).' WIB' : '-').')');
+                    $parentAlerts[] = [
+                        'tone' => 'info',
+                        'icon' => '🚪',
+                        'title' => 'Izin Keluar Lingkungan Sekolah Hari Ini',
+                        'detail' => ($latestExit->purpose ?: 'Keperluan').' — '.$exitStatusText,
+                        'tab' => 'permits',
+                    ];
+                }
+
+                if ($todayEarlyLeaves->isNotEmpty()) {
+                    $latestLeave = $todayEarlyLeaves->first();
+                    $parentAlerts[] = [
+                        'tone' => 'warning',
+                        'icon' => '⚡',
+                        'title' => 'Izin Pulang Cepat Hari Ini ('.$latestLeave->status.')',
+                        'detail' => ($latestLeave->reason ?: 'Pulang lebih awal').($latestLeave->pickup_name ? ' • Dijemput: '.$latestLeave->pickup_name : ''),
+                        'tab' => 'permits',
+                    ];
+                }
+
+                if ($bkParentCalls->isNotEmpty()) {
+                    $latestCall = $bkParentCalls->first();
+                    $parentAlerts[] = [
+                        'tone' => 'danger',
+                        'icon' => '📣',
+                        'title' => 'Terdapat Catatan Pemanggilan Orang Tua / Wali (BK)',
+                        'detail' => ($latestCall->call_date?->translatedFormat('d M Y') ?? '-').' — '.$latestCall->reason,
+                        'tab' => 'counseling',
+                    ];
+                }
+
+                if (($lmsStats['pending'] ?? 0) > 0) {
+                    $parentAlerts[] = [
+                        'tone' => 'info',
+                        'icon' => '📚',
+                        'title' => $lmsStats['pending'].' Tugas LMS Belum Dikumpulkan',
+                        'detail' => 'Pantau rincian tugas dan tenggat pengumpulan di tab LMS, CBT & Tugas.',
+                        'tab' => 'lms',
+                    ];
+                }
+
+                if ($remediationPlans->where('type', 'remedial')->isNotEmpty()) {
+                    $parentAlerts[] = [
+                        'tone' => 'warning',
+                        'icon' => '🎯',
+                        'title' => 'Terjadwal Program Remedial Mapel',
+                        'detail' => 'Dampingi ananda mengikuti remedial sesuai jadwal guru pengampu.',
+                        'tab' => 'lms',
+                    ];
+                }
+
+                if ($libraryOverdueCount > 0) {
+                    $parentAlerts[] = [
+                        'tone' => 'danger',
+                        'icon' => '📕',
+                        'title' => $libraryOverdueCount.' Buku Perpustakaan Melewati Jatuh Tempo',
+                        'detail' => 'Mohon ingatkan ananda segera mengembalikan buku ke perpustakaan.',
+                        'tab' => 'library',
+                    ];
+                }
 
                 // Saran Khusus Pendampingan Orang Tua / Wali di Rumah dari Hasil Raport AI Terbaru
                 $rawParentAdvice = $latestAiRaport?->rekomendasi['orang_tua']['actions']
@@ -688,7 +996,26 @@ class PublicPortalController extends Controller
             'homeroomTeacher',
             'bkCounselor',
             'schoolSetting',
-            'schoolName'
+            'schoolName',
+            'activeTab',
+            'earlyLeaveRequests',
+            'schoolExitPermits',
+            'todayEarlyLeaves',
+            'todayExitPermits',
+            'lmsAssignments',
+            'lmsQuizzes',
+            'lmsStats',
+            'cbtSessions',
+            'remediationPlans',
+            'bkParentCalls',
+            'bkHomeVisits',
+            'extraKurnasScores',
+            'libraryVisits',
+            'libraryVisitsCount',
+            'libraryActiveLoansCount',
+            'libraryOverdueCount',
+            'scholarships',
+            'parentAlerts'
         ));
     }
 }
