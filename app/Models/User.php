@@ -515,22 +515,101 @@ class User extends Authenticatable
     }
 
     /**
-     * Hak akses audit penuh (Setujui / Tandai Anomali / Tolak) untuk seluruh unsur warga sekolah.
+     * Cek apakah pengguna memakai salah satu peran yang diizinkan (menghormati active_role).
+     *
+     * @param  array<int, string>  $allowedRoles
+     */
+    protected function matchesActiveAuditRoles(array $allowedRoles): bool
+    {
+        $active = strtolower((string) $this->active_role);
+
+        if ($active === 'all_roles') {
+            return $this->hasAnyRole($allowedRoles)
+                || in_array(strtolower((string) $this->role), $allowedRoles, true);
+        }
+
+        return in_array($active, $allowedRoles, true);
+    }
+
+    /**
+     * Hak akses audit Tadarus Al-Qur'an untuk log Guru dan Tenaga Kependidikan (TU):
+     * hanya Kepala Sekolah (serta admin/super_admin sistem).
+     */
+    public function canAuditTeacherAndTuTadarus(): bool
+    {
+        if ($this->isPengawasPembina()) {
+            return false;
+        }
+
+        return $this->matchesActiveAuditRoles([
+            'admin',
+            'super_admin',
+            'kepala_sekolah',
+        ]);
+    }
+
+    /**
+     * Hak akses audit Tadarus Al-Qur'an untuk seluruh siswa (lintas semua kelas):
+     * Koordinator Keagamaan, Wakasek Kurikulum, Humas, Sarpras, Kesiswaan, Kepala Sekolah, dan Admin.
+     */
+    public function canAuditAllStudentTadarus(): bool
+    {
+        if ($this->isPengawasPembina()) {
+            return false;
+        }
+
+        return $this->matchesActiveAuditRoles([
+            'admin',
+            'super_admin',
+            'kepala_sekolah',
+            'koordinator_keagamaan',
+            'wakasek_kesiswaan',
+            'kesiswaan',
+            'wakasek_kurikulum',
+            'kurikulum',
+            'wakasek_humas',
+            'humas',
+            'wakasek_sarpras',
+            'sarpras',
+        ]);
+    }
+
+    /**
+     * Hak akses audit penuh (Setujui / Tandai Anomali / Tolak) untuk seluruh unsur warga sekolah
+     * termasuk siswa, guru, dan tenaga kependidikan (TU).
      */
     public function canAuditAllTadarus(): bool
     {
-        $active = $this->active_role;
-        $allowedFull = [
-            'admin', 'super_admin', 'kepala_sekolah', 'koordinator_keagamaan',
-            'wakasek_kesiswaan', 'kesiswaan', 'wakasek_kurikulum', 'kurikulum',
-            'wakasek_humas', 'wakasek_sarpras',
-        ];
+        return $this->canAuditTeacherAndTuTadarus();
+    }
 
-        if ($active === 'all_roles') {
-            return $this->hasAnyRole($allowedFull) || in_array($this->role, $allowedFull, true);
+    /**
+     * Cek apakah pengguna berhak memvalidasi (Setujui / Anomali / Tolak) suatu log tadarus:
+     * - Siswa: Koordinator Keagamaan, 4 Wakasek (Kurikulum/Humas/Sarpras/Kesiswaan), Kepala Sekolah,
+     *   Admin secara keseluruhan, atau Wali Kelas khusus untuk siswa kelas binaannya.
+     * - Guru & TU: Hanya Kepala Sekolah (dan Admin/Super Admin sistem).
+     */
+    public function canAuditTadarusLog(QuranTadarusLog $log): bool
+    {
+        if ($this->isPengawasPembina()) {
+            return false;
         }
 
-        return in_array($active, $allowedFull, true);
+        if ($log->participant_group === QuranTadarusLog::GROUP_SISWA) {
+            if ($this->canAuditAllStudentTadarus()) {
+                return true;
+            }
+
+            if ($this->matchesActiveAuditRoles(['wali_kelas'])) {
+                $classIds = $this->getHomeroomClasses()->pluck('id')->all();
+
+                return in_array((int) $log->school_class_id, $classIds, true);
+            }
+
+            return false;
+        }
+
+        return $this->canAuditTeacherAndTuTadarus();
     }
 
     public function isExtracurricularMember(): bool

@@ -563,24 +563,49 @@
 
     <!-- TOP TOOLBAR (NON-PRINT) -->
     <div class="no-print-toolbar">
-        <div style="display: flex; align-items: center; gap: 12px;">
-            <a href="{{ route('library.leaderboard') }}" class="btn-back">
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <a href="{{ route('library.leaderboard', array_filter(['period' => $periodKey ?? 'month', 'start_date' => $startDateValue ?? null, 'end_date' => $endDateValue ?? null, 'type' => $typeFilter ?? 'all'])) }}" class="btn-back">
                 <span>&larr;</span>
                 <span>Kembali ke Leaderboard</span>
             </a>
             <div>
                 <div style="font-size: 13px; font-weight: 800; color: #fff;">Piagam Penghargaan Literasi Perpustakaan Digital</div>
-                <div style="font-size: 11px; color: #94a3b8;">Penerima: <strong style="color: #fbbf24;">{{ $member->name }}</strong> ({{ $member->member_class_or_title }})</div>
+                <div style="font-size: 11px; color: #94a3b8;">
+                    Penerima: <strong style="color: #fbbf24;">{{ $member->name }}</strong> ({{ $member->member_class_or_title }})
+                    &bull; <span style="color: #cbd5e1;">{{ $period }}</span>
+                </div>
             </div>
         </div>
 
-        <div style="display: flex; align-items: center; gap: 8px;">
+        <form method="GET" action="{{ route('library.certificate', $member->id) }}" style="display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap;">
+            <input type="hidden" name="period" value="custom">
+            <input type="hidden" name="type" value="{{ $typeFilter ?? 'all' }}">
+            <div>
+                <label style="display:block; font-size:10px; font-weight:700; color:#94a3b8; margin-bottom:2px;">Dari Tanggal</label>
+                <input type="date" name="start_date" value="{{ $startDateValue ?? '' }}" style="background:#0f172a; color:#f8fafc; border:1px solid #475569; border-radius:7px; padding:5px 8px; font-size:11px;">
+            </div>
+            <div>
+                <label style="display:block; font-size:10px; font-weight:700; color:#94a3b8; margin-bottom:2px;">Sampai Tanggal</label>
+                <input type="date" name="end_date" value="{{ $endDateValue ?? '' }}" style="background:#0f172a; color:#f8fafc; border:1px solid #475569; border-radius:7px; padding:5px 8px; font-size:11px;">
+            </div>
+            <button type="submit" name="auto_winner" value="1" class="btn-back" style="background:#0284c7; color:#fff; border:none; cursor:pointer;">
+                <span>🏆 Pemenang Rentang Ini</span>
+            </button>
+            <button type="submit" class="btn-back" style="background:#475569; color:#fff; border:none; cursor:pointer;">
+                <span>Terapkan Tanggal</span>
+            </button>
             <button type="button" onclick="window.print()" class="btn-print-gold">
                 <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/></svg>
                 <span>Cetak Piagam (A4 Landscape / PDF)</span>
             </button>
-        </div>
+        </form>
     </div>
+
+    @if(session('info'))
+        <div class="no-print-toolbar" style="background:#78350f; border-color:#f59e0b; color:#fef3c7; font-size:12px; font-weight:700;">
+            ℹ️ {{ session('info') }}
+        </div>
+    @endif
 
     <!-- CERTIFICATE SHEET (A4 LANDSCAPE: 297mm x 210mm) -->
     <div class="certificate-sheet">

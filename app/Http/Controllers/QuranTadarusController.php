@@ -281,12 +281,12 @@ class QuranTadarusController extends Controller
     }
 
     /**
-     * Halaman Ranking Mingguan & Bulanan Tadarus (Ayat Terbanyak) untuk Siswa, Guru, dan Staf TU.
+     * Halaman Ranking Mingguan, Bulanan & Rentang Tanggal Tadarus (Ayat Terbanyak) untuk Siswa, Guru, dan Staf TU.
      */
     public function ranking(Request $request): View
     {
         $user = Auth::user();
-        $filters = $request->only(['period', 'date', 'category']);
+        $filters = $request->only(['period', 'date', 'start_date', 'end_date', 'category']);
         $ranking = $this->tadarusService->getRankingLeaderboard($filters);
         $roleContext = $this->tadarusService->resolveRoleDashboardContext($user);
         $canIssueCertificates = $user->canViewTadarusLeadershipReport();
@@ -299,19 +299,83 @@ class QuranTadarusController extends Controller
     }
 
     /**
-     * Cetak Piagam Penghargaan Pemenang Tadarus Ayat Terbanyak (Mingguan / Bulanan).
+     * Cetak Piagam Penghargaan Resmi Ayat Terbanyak (Tadarus Award SMAN 1 Lengkong).
      */
     public function printCertificate(Request $request, User $user): View|RedirectResponse
     {
         $viewer = Auth::user();
-        $period = $request->query('period', 'weekly') === 'monthly' ? 'monthly' : 'weekly';
+        $rawPeriod = (string) $request->query('period', '');
         $date = $request->query('date');
+        $startDate = $request->query('start_date');
+        $endDate = $request->query('end_date');
         $categoryGroup = $request->query('category');
 
-        $certData = $this->tadarusService->getCertificateData($user, $period, $date, $categoryGroup);
+        if ($rawPeriod === 'custom' || ($rawPeriod === '' && ($startDate || $endDate))) {
+            $period = 'custom';
+        } elseif ($rawPeriod === 'monthly') {
+            $period = 'monthly';
+        } else {
+            $period = 'weekly';
+        }
+
+        if ($request->boolean('auto_winner') && $viewer->canViewTadarusLeadershipReport()) {
+            $ranking = $this->tadarusService->getRankingLeaderboard([
+                'period' => $period,
+                'date' => $date,
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+            ]);
+            $targetCat = $categoryGroup && isset($ranking['categories'][$categoryGroup])
+                ? $categoryGroup
+                : QuranTadarusLog::resolveParticipantGroup($user);
+            $winner = isset($ranking['categories'][$targetCat])
+                ? $ranking['categories'][$targetCat]['rows']->first()
+                : null;
+
+            if (! $winner || (int) ($winner['total_ayahs'] ?? 0) <= 0) {
+                return redirect()
+                    ->route('quran.tadarus.ranking', [
+                        'period' => $period,
+                        'date' => $date,
+                        'start_date' => $startDate,
+                        'end_date' => $endDate,
+                        'category' => $targetCat,
+                    ])
+                    ->with('error', 'Belum ada peserta dengan capaian ayat terverifikasi pada rentang tanggal tersebut untuk kategori ini.');
+            }
+
+            if ((int) $winner['user_id'] !== (int) $user->id) {
+                return redirect()
+                    ->route('quran.tadarus.certificate', [
+                        'user' => $winner['user_id'],
+                        'period' => $period,
+                        'date' => $date,
+                        'start_date' => $startDate,
+                        'end_date' => $endDate,
+                        'category' => $targetCat,
+                    ])
+                    ->with('info', "Menampilkan piagam peraih peringkat #1 pada periode terpilih: {$winner['name']}.");
+            }
+        }
+
+        $certData = $this->tadarusService->getCertificateData(
+            $user,
+            $period,
+            $date,
+            $categoryGroup,
+            $startDate,
+            $endDate
+        );
+
         if (! $certData) {
             return redirect()
-                ->route('quran.tadarus.ranking', ['period' => $period, 'date' => $date])
+                ->route('quran.tadarus.ranking', [
+                    'period' => $period,
+                    'date' => $date,
+                    'start_date' => $startDate,
+                    'end_date' => $endDate,
+                    'category' => $categoryGroup ?: 'all',
+                ])
                 ->with('error', 'Peserta belum memiliki capaian ayat terverifikasi pada periode tersebut untuk dicetak piagam.');
         }
 
@@ -322,7 +386,9 @@ class QuranTadarusController extends Controller
 
         $signatories = $this->resolvePrintSignatories();
 
-        return view('quran.tadarus.certificate_print', array_merge($certData, $signatories));
+        return view('quran.tadarus.certificate_print', array_merge($certData, $signatories, [
+            'canSwitchWinner' => $viewer->canViewTadarusLeadershipReport(),
+        ]));
     }
 
     /**
@@ -416,28 +482,6 @@ class QuranTadarusController extends Controller
 
     protected function canAuditLog(User $user, QuranTadarusLog $log): bool
     {
-        if ($user->isPengawasPembina()) {
-            return false;
-        }
-
-        if ($user->canAuditAllTadarus()) {
-            return true;
-        }
-
-        $active = strtolower((string) $user->active_role);
-
-        if (($active === 'kepala_administrasi' || ($active === 'all_roles' && $user->hasRole('kepala_administrasi')))
-            && $log->participant_group === QuranTadarusLog::GROUP_TU) {
-            return true;
-        }
-
-        if (($active === 'wali_kelas' || ($active === 'all_roles' && $user->hasRole('wali_kelas')))
-            && $log->participant_group === QuranTadarusLog::GROUP_SISWA) {
-            $classIds = $user->getHomeroomClasses()->pluck('id')->all();
-
-            return in_array((int) $log->school_class_id, $classIds, true);
-        }
-
-        return false;
+        return $user->canAuditTadarusLog($log);
     }
 }

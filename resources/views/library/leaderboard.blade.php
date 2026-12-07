@@ -88,18 +88,18 @@
     </div>
 
     <!-- PODIUM TOP 3 PEMUSTAKA TELADAN -->
-    @if($leaderboard->count() >= 3 && $totalAllVisits > 0 && ($topVisitor['literacy_score'] ?? 0) > 0)
+    @if($leaderboard->where('literacy_score', '>', 0)->count() >= 1 && ($topVisitor['literacy_score'] ?? 0) > 0)
         <div class="p-6 rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-indigo-800/40 shadow-xl text-white">
             <div class="text-center max-w-md mx-auto mb-6">
                 <span class="px-3 py-1 rounded-full text-[10px] font-extrabold uppercase bg-amber-500/20 text-amber-300 border border-amber-400/30">Podium Kehormatan Literasi</span>
                 <h2 class="text-lg sm:text-xl font-black mt-2">Duta Literasi Perpustakaan Terpilih</h2>
-                <p class="text-xs text-slate-300 mt-1">Pemustaka dengan intensitas kunjungan dan budaya baca tertinggi periode {{ $periodLabel }}.</p>
+                <p class="text-xs text-slate-300 mt-1">Pemustaka dengan intensitas kunjungan dan budaya baca tertinggi pada <strong>{{ $periodLabel }}</strong>.</p>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end max-w-4xl mx-auto pt-4">
                 <!-- Juara 2 (Perak) -->
                 @php $rank2 = $leaderboard->get(1); @endphp
-                @if($rank2)
+                @if($rank2 && ($rank2['literacy_score'] ?? 0) > 0)
                     <div class="order-2 md:order-1 p-5 rounded-2xl bg-slate-800/80 border border-slate-700/80 text-center flex flex-col items-center justify-between relative shadow-lg">
                         <div class="w-14 h-14 rounded-full bg-slate-300 text-slate-900 flex items-center justify-center text-2xl font-black mb-2 shadow-md">
                             🥈
@@ -119,7 +119,7 @@
                             </div>
                         </div>
 
-                        <a href="{{ route('library.certificate', ['member' => $rank2['member']->id, 'rank' => 2, 'period' => $periodLabel]) }}" target="_blank" class="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-md">
+                        <a href="{{ route('library.certificate', ['member' => $rank2['member']->id, 'rank' => 2, 'period' => $period, 'start_date' => $startDateValue, 'end_date' => $endDateValue, 'type' => $type, 'predicate' => $rank2['predicate']]) }}" target="_blank" class="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-md">
                             <span>🎓</span>
                             <span>Cetak Piagam</span>
                         </a>
@@ -128,7 +128,7 @@
 
                 <!-- Juara 1 (Emas) - Lebih Tinggi & Menonjol -->
                 @php $rank1 = $leaderboard->get(0); @endphp
-                @if($rank1)
+                @if($rank1 && ($rank1['literacy_score'] ?? 0) > 0)
                     <div class="order-1 md:order-2 p-6 rounded-3xl bg-gradient-to-b from-amber-500/20 via-slate-800 to-slate-900 border-2 border-amber-400/60 text-center flex flex-col items-center justify-between relative shadow-2xl md:-translate-y-3">
                         <div class="absolute -top-3.5 px-3 py-1 rounded-full bg-amber-500 text-slate-950 font-black text-[10px] uppercase tracking-wider shadow-lg">
                             👑 DUTA LITERASI UTAMA
@@ -151,7 +151,7 @@
                             </div>
                         </div>
 
-                        <a href="{{ route('library.certificate', ['member' => $rank1['member']->id, 'rank' => 1, 'period' => $periodLabel]) }}" target="_blank" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-xs transition flex items-center justify-center gap-1.5 shadow-lg shadow-amber-500/30">
+                        <a href="{{ route('library.certificate', ['member' => $rank1['member']->id, 'rank' => 1, 'period' => $period, 'start_date' => $startDateValue, 'end_date' => $endDateValue, 'type' => $type, 'predicate' => $rank1['predicate']]) }}" target="_blank" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-xs transition flex items-center justify-center gap-1.5 shadow-lg shadow-amber-500/30">
                             <span>✨</span>
                             <span>Cetak Piagam Duta Literasi</span>
                         </a>
@@ -160,7 +160,7 @@
 
                 <!-- Juara 3 (Perunggu) -->
                 @php $rank3 = $leaderboard->get(2); @endphp
-                @if($rank3)
+                @if($rank3 && ($rank3['literacy_score'] ?? 0) > 0)
                     <div class="order-3 p-5 rounded-2xl bg-slate-800/80 border border-slate-700/80 text-center flex flex-col items-center justify-between relative shadow-lg">
                         <div class="w-14 h-14 rounded-full bg-amber-700 text-amber-100 flex items-center justify-center text-2xl font-black mb-2 shadow-md">
                             🥉
@@ -180,7 +180,7 @@
                             </div>
                         </div>
 
-                        <a href="{{ route('library.certificate', ['member' => $rank3['member']->id, 'rank' => 3, 'period' => $periodLabel]) }}" target="_blank" class="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-md">
+                        <a href="{{ route('library.certificate', ['member' => $rank3['member']->id, 'rank' => 3, 'period' => $period, 'start_date' => $startDateValue, 'end_date' => $endDateValue, 'type' => $type, 'predicate' => $rank3['predicate']]) }}" target="_blank" class="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-md">
                             <span>🎓</span>
                             <span>Cetak Piagam</span>
                         </a>
@@ -191,51 +191,82 @@
     @elseif($totalAllVisits === 0)
         <div class="p-6 rounded-3xl bg-slate-900/60 border border-white/5 text-center text-slate-400">
             <span class="text-3xl block mb-2">📚</span>
-            <h3 class="text-sm font-bold text-white">Data Rapor &amp; Rangking Perpustakaan Telah Bersih (0 Aktivitas)</h3>
-            <p class="text-xs text-slate-400 mt-1 max-w-lg mx-auto">Seluruh data kunjungan offline, pembacaan e-book online, dan skor literasi telah direset. Peringkat &amp; podium Duta Literasi akan terisi otomatis saat pemustaka mulai aktif berkunjung atau meminjam buku.</p>
+            <h3 class="text-sm font-bold text-white">Belum Ada Aktivitas Literasi pada {{ $periodLabel }}</h3>
+            <p class="text-xs text-slate-400 mt-1 max-w-lg mx-auto">Data kunjungan offline, pembacaan e-book online, maupun peminjaman buku masih 0 pada periode ini. Ubah rentang tanggal untuk melihat periode lain.</p>
         </div>
     @endif
 
     <!-- Filter & Search Toolbar -->
-    <div class="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs">
-        <form method="GET" action="{{ route('library.leaderboard') }}" class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-            <!-- Filter Kategori & Periode -->
-            <div class="flex flex-wrap items-center gap-2">
-                <!-- Tipe Pemustaka -->
-                <div class="flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700/60 text-xs">
-                    <a href="{{ route('library.leaderboard', array_merge(request()->query(), ['type' => 'all'])) }}" class="px-3 py-1.5 rounded-lg font-bold transition {{ $type === 'all' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-white' }}">
-                        Semua
-                    </a>
-                    <a href="{{ route('library.leaderboard', array_merge(request()->query(), ['type' => 'siswa'])) }}" class="px-3 py-1.5 rounded-lg font-bold transition {{ $type === 'siswa' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-white' }}">
-                        🎓 Siswa
-                    </a>
-                    <a href="{{ route('library.leaderboard', array_merge(request()->query(), ['type' => 'guru'])) }}" class="px-3 py-1.5 rounded-lg font-bold transition {{ $type === 'guru' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-white' }}">
-                        👨‍🏫 Guru / PTK
-                    </a>
+    <div class="p-4 sm:p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs">
+        <form method="GET" action="{{ route('library.leaderboard') }}" class="space-y-3">
+            <!-- Baris 1: Kategori Pemustaka (Row Terpisah di Laptop) + Baris 2: Periode & Rentang Tanggal -->
+            <div class="flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <!-- Tipe Pemustaka -->
+                    <div class="flex flex-wrap items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700/60 text-xs">
+                        <a href="{{ route('library.leaderboard', array_merge(request()->query(), ['type' => 'all'])) }}" class="px-3 py-1.5 rounded-lg font-bold transition {{ $type === 'all' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
+                            Semua
+                        </a>
+                        <a href="{{ route('library.leaderboard', array_merge(request()->query(), ['type' => 'siswa'])) }}" class="px-3 py-1.5 rounded-lg font-bold transition {{ $type === 'siswa' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
+                            🎓 Siswa
+                        </a>
+                        <a href="{{ route('library.leaderboard', array_merge(request()->query(), ['type' => 'guru'])) }}" class="px-3 py-1.5 rounded-lg font-bold transition {{ $type === 'guru' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
+                            👨‍🏫 Guru / PTK
+                        </a>
+                        <a href="{{ route('library.leaderboard', array_merge(request()->query(), ['type' => 'tu'])) }}" class="px-3 py-1.5 rounded-lg font-bold transition {{ $type === 'tu' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
+                            🗂️ Staf TU
+                        </a>
+                    </div>
+                    <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        Menampilkan peringkat &amp; penentuan Duta Literasi sesuai rentang tanggal pilihan
+                    </span>
                 </div>
 
-                <!-- Periode -->
-                <select name="period" onchange="this.form.submit()" class="px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none text-slate-800 dark:text-slate-200 font-medium">
-                    <option value="month" {{ $period === 'month' ? 'selected' : '' }}>📅 Bulan Ini</option>
-                    <option value="semester" {{ $period === 'semester' ? 'selected' : '' }}>📆 Semester Ini</option>
-                    <option value="year" {{ $period === 'year' ? 'selected' : '' }}>🗓️ Tahun Ini</option>
-                    <option value="all" {{ $period === 'all' ? 'selected' : '' }}>🌐 Sepanjang Waktu</option>
-                </select>
-            </div>
+                <!-- Pilihan Periode & Rentang Tanggal Bebas -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Periode</label>
+                        <select id="lib-leaderboard-period" name="period"
+                                onchange="if (this.value !== 'custom') { document.getElementById('lib-start-date').value=''; document.getElementById('lib-end-date').value=''; this.form.submit(); }"
+                                class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none text-slate-800 dark:text-slate-200 font-semibold">
+                            <option value="month" {{ $period === 'month' ? 'selected' : '' }}>📅 Bulan Ini</option>
+                            <option value="semester" {{ $period === 'semester' ? 'selected' : '' }}>📆 Semester Ini</option>
+                            <option value="year" {{ $period === 'year' ? 'selected' : '' }}>🗓️ Tahun Ini</option>
+                            <option value="custom" {{ $period === 'custom' ? 'selected' : '' }}>📆 Rentang Tanggal Bebas</option>
+                            <option value="all" {{ $period === 'all' ? 'selected' : '' }}>🌐 Sepanjang Waktu</option>
+                        </select>
+                    </div>
 
-            <!-- Pencarian Nama -->
-            <div class="flex items-center gap-2">
-                <input type="hidden" name="type" value="{{ $type }}">
-                <div class="relative w-full md:w-64">
-                    <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama pemustaka / NISN..." class="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none text-slate-800 dark:text-slate-200">
-                    <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Dari Tanggal</label>
+                        <input id="lib-start-date" type="date" name="start_date" value="{{ $startDateValue }}"
+                               onchange="document.getElementById('lib-leaderboard-period').value = 'custom';"
+                               class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none text-slate-800 dark:text-slate-200 font-semibold">
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Sampai Tanggal</label>
+                        <input id="lib-end-date" type="date" name="end_date" value="{{ $endDateValue }}"
+                               onchange="document.getElementById('lib-leaderboard-period').value = 'custom';"
+                               class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none text-slate-800 dark:text-slate-200 font-semibold">
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Cari Nama / NISN</label>
+                        <input type="text" name="search" value="{{ $search }}" placeholder="Nama / kode anggota..."
+                               class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none text-slate-800 dark:text-slate-200">
+                    </div>
+
+                    <div class="flex items-end gap-2">
+                        <input type="hidden" name="type" value="{{ $type }}">
+                        <button type="submit" class="flex-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl transition cursor-pointer">
+                            Terapkan
+                        </button>
+                        @if($search || $period !== 'month' || $type !== 'all')
+                            <a href="{{ route('library.leaderboard') }}" class="px-3 py-2 text-xs font-bold rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Reset</a>
+                        @endif
+                    </div>
                 </div>
-                <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl transition shrink-0">
-                    Filter
-                </button>
-                @if($search || $period !== 'month' || $type !== 'all')
-                    <a href="{{ route('library.leaderboard') }}" class="p-2 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">Reset</a>
-                @endif
             </div>
         </form>
     </div>
@@ -254,16 +285,16 @@
             <table class="w-full text-left border-collapse text-xs">
                 <thead>
                     <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
-                        <th class="py-3.5 px-4 w-16 text-center">Rangking</th>
-                        <th class="py-3.5 px-4">Nama Pemustaka</th>
-                        <th class="py-3.5 px-4">Kategori / Kelas</th>
-                        <th class="py-3.5 px-4 text-center">Kunjungan Offline</th>
-                        <th class="py-3.5 px-4 text-center">Kunjungan Online</th>
-                        <th class="py-3.5 px-4 text-center">Buku Dipinjam</th>
-                        <th class="py-3.5 px-4 text-center">Total Kunjungan</th>
-                        <th class="py-3.5 px-4 text-center">Skor Literasi</th>
-                        <th class="py-3.5 px-4 text-center">Predikat</th>
-                        <th class="py-3.5 px-4 text-center w-32">Aksi Piagam</th>
+                        <th class="py-3 px-2.5 w-14 text-center">Rank</th>
+                        <th class="py-3 px-2.5">Nama Pemustaka</th>
+                        <th class="py-3 px-2.5">Kategori / Kelas</th>
+                        <th class="py-3 px-2.5 text-center">Offline</th>
+                        <th class="py-3 px-2.5 text-center">Online</th>
+                        <th class="py-3 px-2.5 text-center">Pinjam</th>
+                        <th class="py-3 px-2.5 text-center">Total</th>
+                        <th class="py-3 px-2.5 text-center">Skor</th>
+                        <th class="py-3 px-2.5 text-center">Predikat</th>
+                        <th class="py-3 px-2.5 text-center w-24">Aksi Piagam</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80 font-medium">
@@ -274,7 +305,7 @@
                         @endphp
                         <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition {{ $isTop3 ? 'bg-amber-500/5' : '' }}">
                             <!-- Rangking -->
-                            <td class="py-3.5 px-4 text-center">
+                            <td class="py-3 px-2.5 text-center">
                                 @if($item['literacy_score'] > 0 && $item['rank'] === 1)
                                     <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-400 text-slate-950 font-black text-xs shadow-md">1</span>
                                 @elseif($item['literacy_score'] > 0 && $item['rank'] === 2)
@@ -287,7 +318,7 @@
                             </td>
 
                             <!-- Nama -->
-                            <td class="py-3.5 px-4">
+                            <td class="py-3 px-2.5">
                                 <div class="font-bold text-slate-900 dark:text-white flex items-center gap-2">
                                     <span>{{ $m->name }}</span>
                                     @if(Auth::check() && Auth::id() === $m->user_id)
@@ -300,49 +331,49 @@
                             </td>
 
                             <!-- Kelas / Jabatan -->
-                            <td class="py-3.5 px-4">
-                                <span class="px-2.5 py-1 rounded-lg text-[11px] font-semibold {{ $m->member_type === 'guru' ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/40' : 'bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800/40' }}">
+                            <td class="py-3 px-2.5">
+                                <span class="px-2 py-1 rounded-lg text-[11px] font-semibold {{ $m->member_type === 'guru' ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/40' : 'bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800/40' }}">
                                     {{ $m->member_class_or_title }}
                                 </span>
                             </td>
 
                             <!-- Offline Visits -->
-                            <td class="py-3.5 px-4 text-center">
+                            <td class="py-3 px-2.5 text-center">
                                 <span class="font-bold text-emerald-600 dark:text-emerald-400">{{ $item['offline_visits'] }}x</span>
                             </td>
 
                             <!-- Online Visits -->
-                            <td class="py-3.5 px-4 text-center">
+                            <td class="py-3 px-2.5 text-center">
                                 <span class="font-bold text-cyan-600 dark:text-cyan-400">{{ $item['online_visits'] }}x</span>
                             </td>
 
                             <!-- Loans -->
-                            <td class="py-3.5 px-4 text-center">
+                            <td class="py-3 px-2.5 text-center">
                                 <span class="font-bold text-indigo-600 dark:text-indigo-400">{{ $item['total_loans'] }} Buku</span>
                             </td>
 
                             <!-- Total Visits -->
-                            <td class="py-3.5 px-4 text-center">
+                            <td class="py-3 px-2.5 text-center">
                                 <span class="font-extrabold text-slate-900 dark:text-white text-sm">{{ $item['total_visits'] }}</span>
                             </td>
 
                             <!-- Skor Literasi -->
-                            <td class="py-3.5 px-4 text-center">
+                            <td class="py-3 px-2.5 text-center">
                                 <span class="px-2 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 font-black font-mono border border-amber-400/30">
                                     {{ $item['literacy_score'] }} Pts
                                 </span>
                             </td>
 
                             <!-- Predikat Badge -->
-                            <td class="py-3.5 px-4 text-center">
+                            <td class="py-3 px-2.5 text-center">
                                 <span class="px-2 py-0.5 rounded text-[10px] font-extrabold whitespace-nowrap {{ $item['rank'] === 1 ? 'bg-amber-400 text-slate-950' : ($item['rank'] === 2 ? 'bg-slate-300 text-slate-900' : ($item['rank'] === 3 ? 'bg-amber-700 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300')) }}">
                                     {{ $item['badge'] }}
                                 </span>
                             </td>
 
                             <!-- Aksi Cetak Piagam -->
-                            <td class="py-3.5 px-4 text-center">
-                                <a href="{{ route('library.certificate', ['member' => $m->id, 'rank' => $item['rank'], 'period' => $periodLabel, 'predicate' => $item['predicate']]) }}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition shadow-xs cursor-pointer" title="Cetak Piagam Penghargaan">
+                            <td class="py-3 px-2.5 text-center">
+                                <a href="{{ route('library.certificate', ['member' => $m->id, 'rank' => $item['rank'], 'period' => $period, 'start_date' => $startDateValue, 'end_date' => $endDateValue, 'type' => $type, 'predicate' => $item['predicate']]) }}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition shadow-xs cursor-pointer" title="Cetak Piagam Penghargaan">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                     <span>Piagam</span>
                                 </a>

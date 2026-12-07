@@ -2088,120 +2088,24 @@ class LibraryController extends Controller
     /**
      * Rapor & Rangking Pengunjung Perpustakaan (Offline & Online)
      */
+    /**
+     * Tampilkan Halaman Rapor & Rangking Pengunjung Perpustakaan (Offline, Online & Peminjaman).
+     */
     public function leaderboard(Request $request): View
     {
-        $period = $request->input('period', 'month'); // month, semester, year, all
-        $type = $request->input('type', 'all'); // all, siswa, guru
+        $period = (string) $request->input('period', 'month'); // month, semester, year, custom, all
+        $type = (string) $request->input('type', 'all'); // all, siswa, guru, tu
         $search = $request->input('search');
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
 
-        $dateFilter = match ($period) {
-            'month' => Carbon::now()->startOfMonth(),
-            'semester' => Carbon::now()->month >= 7 ? Carbon::create(Carbon::now()->year, 7, 1) : Carbon::create(Carbon::now()->year, 1, 1),
-            'year' => Carbon::now()->startOfYear(),
-            default => null,
-        };
+        $range = $this->resolveLeaderboardDateRange($period, $startDate, $endDate);
+        $period = $range['period'];
+        $periodLabel = $range['label'];
+        $startDateValue = $range['start_date'];
+        $endDateValue = $range['end_date'];
 
-        // Query visitors
-        $visitorQuery = LibraryVisitor::query();
-        if ($dateFilter) {
-            $visitorQuery->where('visited_at', '>=', $dateFilter);
-        }
-
-        // Ambil rekap kunjungan per member_id
-        $visitsByMember = (clone $visitorQuery)
-            ->whereNotNull('member_id')
-            ->selectRaw('member_id, 
-                COUNT(*) as total_visits, 
-                SUM(CASE WHEN channel = "online" OR notes LIKE "%online%" OR notes LIKE "%Flip%" THEN 1 ELSE 0 END) as online_visits,
-                SUM(CASE WHEN channel != "online" AND (notes NOT LIKE "%online%" OR notes IS NULL) THEN 1 ELSE 0 END) as offline_visits')
-            ->groupBy('member_id')
-            ->get()
-            ->keyBy('member_id');
-
-        // Ambil rekap peminjaman per member_id
-        $loanQuery = LibraryLoan::query();
-        if ($dateFilter) {
-            $loanQuery->where('loan_date', '>=', $dateFilter);
-        }
-        $loansByMember = $loanQuery->selectRaw('member_id, COUNT(*) as total_loans')
-            ->groupBy('member_id')
-            ->get()
-            ->keyBy('member_id');
-
-        // Query Members
-        $membersQuery = LibraryMember::with(['student.schoolClass', 'teacher', 'user'])
-            ->where('is_active', true);
-
-        if ($type === 'siswa') {
-            $membersQuery->where('member_type', 'siswa');
-        } elseif ($type === 'guru') {
-            $membersQuery->where('member_type', 'guru');
-        }
-
-        if ($search) {
-            $membersQuery->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('member_code', 'like', "%{$search}%")
-                    ->orWhere('identity_number', 'like', "%{$search}%");
-            });
-        }
-
-        $allMembers = $membersQuery->get();
-
-        // Map statistics and calculate Literacy Index Score
-        $leaderboardData = $allMembers->map(function ($mbr) use ($visitsByMember, $loansByMember) {
-            $visitStat = $visitsByMember->get($mbr->id);
-            $loanStat = $loansByMember->get($mbr->id);
-
-            $offlineVisits = $visitStat ? (int) $visitStat->offline_visits : 0;
-            $onlineVisits = $visitStat ? (int) $visitStat->online_visits : 0;
-            $totalVisits = $offlineVisits + $onlineVisits;
-            $totalLoans = $loanStat ? (int) $loanStat->total_loans : 0;
-
-            // Indeks Skor Literasi = (Kunjungan Offline * 10) + (Kunjungan Online * 8) + (Pinjaman Buku * 15)
-            $literacyScore = ($offlineVisits * 10) + ($onlineVisits * 8) + ($totalLoans * 15);
-
-            return [
-                'member' => $mbr,
-                'offline_visits' => $offlineVisits,
-                'online_visits' => $onlineVisits,
-                'total_visits' => $totalVisits,
-                'total_loans' => $totalLoans,
-                'literacy_score' => $literacyScore,
-            ];
-        })
-            ->sortByDesc('literacy_score')
-            ->values();
-
-        // Beri ranking & predikat hanya untuk pemustaka yang memiliki aktivitas riil
-        $leaderboard = $leaderboardData->map(function ($item, $index) {
-            $rank = $index + 1;
-            $item['rank'] = $rank;
-
-            if ($item['literacy_score'] > 0) {
-                if ($rank === 1) {
-                    $item['badge'] = '🥇 Duta Literasi Utama';
-                    $item['predicate'] = 'Peringkat I - Duta Literasi Terbaik';
-                } elseif ($rank === 2) {
-                    $item['badge'] = '🥈 Pemustaka Teladan';
-                    $item['predicate'] = 'Peringkat II - Pemustaka Teladan';
-                } elseif ($rank === 3) {
-                    $item['badge'] = '🥉 Sahabat Literasi Utama';
-                    $item['predicate'] = 'Peringkat III - Sahabat Literasi';
-                } elseif ($rank <= 10) {
-                    $item['badge'] = '⭐ Top 10 Pembaca Berprestasi';
-                    $item['predicate'] = 'Top 10 Pemustaka Teraktif';
-                } else {
-                    $item['badge'] = '📖 Pemustaka Aktif';
-                    $item['predicate'] = 'Pemustaka Aktif';
-                }
-            } else {
-                $item['badge'] = '-';
-                $item['predicate'] = 'Belum Ada Aktivitas';
-            }
-
-            return $item;
-        });
+        $leaderboard = $this->buildLeaderboardStats($range['start_at'], $range['end_at'], $type, $search);
 
         // Metrik Top Stats (Hanya ambil pemustaka dengan skor literasi > 0)
         $topVisitor = $leaderboard->firstWhere('literacy_score', '>', 0);
@@ -2229,13 +2133,6 @@ class LibraryController extends Controller
             ['path' => route('library.leaderboard'), 'query' => $request->query()]
         );
 
-        $periodLabel = match ($period) {
-            'month' => 'Bulan Ini ('.Carbon::now()->translatedFormat('F Y').')',
-            'semester' => 'Semester '.(Carbon::now()->month >= 7 ? 'Ganjil' : 'Genap').' '.Carbon::now()->year,
-            'year' => 'Tahun '.Carbon::now()->year,
-            default => 'Sepanjang Waktu',
-        };
-
         return view('library.leaderboard', compact(
             'paginatedItems',
             'leaderboard',
@@ -2246,9 +2143,218 @@ class LibraryController extends Controller
             'currentUserRank',
             'period',
             'periodLabel',
+            'startDateValue',
+            'endDateValue',
             'type',
             'search'
         ));
+    }
+
+    /**
+     * Mengubah filter periode atau rentang tanggal bebas (start_date s.d. end_date) menjadi batas waktu terstruktur.
+     *
+     * @return array{period: string, start_at: ?Carbon, end_at: ?Carbon, start_date: ?string, end_date: ?string, label: string}
+     */
+    protected function resolveLeaderboardDateRange(?string $period, ?string $startDate, ?string $endDate): array
+    {
+        $now = Carbon::now('Asia/Jakarta');
+
+        if (! empty($startDate) || ! empty($endDate)) {
+            try {
+                $startAt = ! empty($startDate)
+                    ? Carbon::parse($startDate, 'Asia/Jakarta')->startOfDay()
+                    : $now->copy()->startOfMonth()->startOfDay();
+            } catch (\Throwable) {
+                $startAt = $now->copy()->startOfMonth()->startOfDay();
+            }
+
+            try {
+                $endAt = ! empty($endDate)
+                    ? Carbon::parse($endDate, 'Asia/Jakarta')->endOfDay()
+                    : $now->copy()->endOfDay();
+            } catch (\Throwable) {
+                $endAt = $now->copy()->endOfDay();
+            }
+
+            if ($startAt->gt($endAt)) {
+                [$startAt, $endAt] = [$endAt->copy()->startOfDay(), $startAt->copy()->endOfDay()];
+            }
+
+            return [
+                'period' => 'custom',
+                'start_at' => $startAt,
+                'end_at' => $endAt,
+                'start_date' => $startAt->toDateString(),
+                'end_date' => $endAt->toDateString(),
+                'label' => 'Periode '.$startAt->translatedFormat('d M Y').' s.d. '.$endAt->translatedFormat('d M Y'),
+            ];
+        }
+
+        $normalized = (string) ($period ?: 'month');
+        $startAt = match ($normalized) {
+            'month' => $now->copy()->startOfMonth()->startOfDay(),
+            'semester' => $now->month >= 7
+                ? Carbon::create($now->year, 7, 1, 0, 0, 0, 'Asia/Jakarta')
+                : Carbon::create($now->year, 1, 1, 0, 0, 0, 'Asia/Jakarta'),
+            'year' => $now->copy()->startOfYear()->startOfDay(),
+            'custom' => $now->copy()->startOfMonth()->startOfDay(),
+            default => null,
+        };
+        $endAt = $startAt ? $now->copy()->endOfDay() : null;
+
+        $label = match ($normalized) {
+            'month' => 'Bulan Ini ('.$now->translatedFormat('F Y').')',
+            'semester' => 'Semester '.($now->month >= 7 ? 'Ganjil' : 'Genap').' '.$now->year,
+            'year' => 'Tahun '.$now->year,
+            'custom' => 'Periode '.$startAt->translatedFormat('d M Y').' s.d. '.$endAt->translatedFormat('d M Y'),
+            default => 'Sepanjang Waktu',
+        };
+
+        return [
+            'period' => in_array($normalized, ['month', 'semester', 'year', 'custom', 'all'], true) ? $normalized : 'month',
+            'start_at' => $startAt,
+            'end_at' => $endAt,
+            'start_date' => $startAt?->toDateString(),
+            'end_date' => $endAt?->toDateString(),
+            'label' => $label,
+        ];
+    }
+
+    /**
+     * Menghitung peringkat literasi pemustaka berdasarkan kunjungan & peminjaman pada rentang tanggal terpilih.
+     */
+    protected function buildLeaderboardStats(
+        ?Carbon $startAt,
+        ?Carbon $endAt,
+        string $type = 'all',
+        ?string $search = null
+    ): Collection {
+        $visitorQuery = LibraryVisitor::query();
+        if ($startAt && $endAt) {
+            $visitorQuery->whereBetween('visited_at', [$startAt, $endAt]);
+        } elseif ($startAt) {
+            $visitorQuery->where('visited_at', '>=', $startAt);
+        }
+
+        $visitsByMember = (clone $visitorQuery)
+            ->whereNotNull('member_id')
+            ->selectRaw('member_id, 
+                COUNT(*) as total_visits, 
+                SUM(CASE WHEN channel = "online" OR notes LIKE "%online%" OR notes LIKE "%Flip%" THEN 1 ELSE 0 END) as online_visits,
+                SUM(CASE WHEN channel != "online" AND (notes NOT LIKE "%online%" OR notes IS NULL) THEN 1 ELSE 0 END) as offline_visits')
+            ->groupBy('member_id')
+            ->get()
+            ->keyBy('member_id');
+
+        $loanQuery = LibraryLoan::query();
+        if ($startAt && $endAt) {
+            $loanQuery->whereDate('loan_date', '>=', $startAt->toDateString())
+                ->whereDate('loan_date', '<=', $endAt->toDateString());
+        } elseif ($startAt) {
+            $loanQuery->whereDate('loan_date', '>=', $startAt->toDateString());
+        }
+
+        $loansByMember = $loanQuery->selectRaw('member_id, COUNT(*) as total_loans')
+            ->groupBy('member_id')
+            ->get()
+            ->keyBy('member_id');
+
+        $membersQuery = LibraryMember::with(['student.schoolClass', 'teacher', 'user'])
+            ->where('is_active', true);
+
+        if ($type === 'siswa') {
+            $membersQuery->where('member_type', 'siswa');
+        } elseif ($type === 'guru') {
+            $membersQuery->where('member_type', 'guru');
+        } elseif ($type === 'tu') {
+            $membersQuery->whereIn('member_type', ['guru', 'tu', 'staf']);
+        }
+
+        if ($search) {
+            $membersQuery->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('member_code', 'like', "%{$search}%")
+                    ->orWhere('identity_number', 'like', "%{$search}%");
+            });
+        }
+
+        $allMembers = $membersQuery->get();
+
+        if ($type === 'tu') {
+            $allMembers = $allMembers->filter(function (LibraryMember $mbr): bool {
+                $empType = strtolower((string) ($mbr->teacher?->employment_type ?? ''));
+                $title = strtolower((string) ($mbr->teacher?->title ?? ''));
+
+                return in_array($mbr->member_type, ['tu', 'staf'], true)
+                    || str_contains($empType, 'kependidikan')
+                    || str_contains($title, 'tata usaha')
+                    || ($mbr->user?->isTenagaAdministrasi() ?? false);
+            })->values();
+        }
+
+        $leaderboardData = $allMembers->map(function ($mbr) use ($visitsByMember, $loansByMember): array {
+            $visitStat = $visitsByMember->get($mbr->id);
+            $loanStat = $loansByMember->get($mbr->id);
+
+            $offlineVisits = $visitStat ? (int) $visitStat->offline_visits : 0;
+            $onlineVisits = $visitStat ? (int) $visitStat->online_visits : 0;
+            $totalVisits = $offlineVisits + $onlineVisits;
+            $totalLoans = $loanStat ? (int) $loanStat->total_loans : 0;
+
+            $literacyScore = ($offlineVisits * 10) + ($onlineVisits * 8) + ($totalLoans * 15);
+
+            return [
+                'member' => $mbr,
+                'offline_visits' => $offlineVisits,
+                'online_visits' => $onlineVisits,
+                'total_visits' => $totalVisits,
+                'total_loans' => $totalLoans,
+                'literacy_score' => $literacyScore,
+            ];
+        })
+            ->sort(function (array $a, array $b): int {
+                if ($b['literacy_score'] !== $a['literacy_score']) {
+                    return $b['literacy_score'] <=> $a['literacy_score'];
+                }
+                if ($b['total_visits'] !== $a['total_visits']) {
+                    return $b['total_visits'] <=> $a['total_visits'];
+                }
+                if ($b['total_loans'] !== $a['total_loans']) {
+                    return $b['total_loans'] <=> $a['total_loans'];
+                }
+
+                return strcasecmp((string) $a['member']->name, (string) $b['member']->name);
+            })
+            ->values();
+
+        return $leaderboardData->map(function ($item, $index): array {
+            $rank = $index + 1;
+            $item['rank'] = $rank;
+
+            if ($item['literacy_score'] > 0) {
+                if ($rank === 1) {
+                    $item['badge'] = '🥇 Duta Literasi Utama';
+                    $item['predicate'] = 'Peringkat I - Duta Literasi Terbaik';
+                } elseif ($rank === 2) {
+                    $item['badge'] = '🥈 Pemustaka Teladan';
+                    $item['predicate'] = 'Peringkat II - Pemustaka Teladan';
+                } elseif ($rank === 3) {
+                    $item['badge'] = '🥉 Sahabat Literasi Utama';
+                    $item['predicate'] = 'Peringkat III - Sahabat Literasi';
+                } elseif ($rank <= 10) {
+                    $item['badge'] = '⭐ Top 10 Pembaca Berprestasi';
+                    $item['predicate'] = 'Top 10 Pemustaka Teraktif';
+                } else {
+                    $item['badge'] = '📖 Pemustaka Aktif';
+                    $item['predicate'] = 'Pemustaka Aktif';
+                }
+            } else {
+                $item['badge'] = '-';
+                $item['predicate'] = 'Belum Ada Aktivitas';
+            }
+
+            return $item;
+        });
     }
 
     /**
@@ -2330,15 +2436,92 @@ class LibraryController extends Controller
     }
 
     /**
-     * Piagam Penghargaan Keren Pemustaka & Duta Literasi Sekolah
+     * Piagam Penghargaan Keren Pemustaka & Duta Literasi Sekolah (Mendukung Rentang Tanggal Dinamis)
      */
-    public function certificate(LibraryMember $member, Request $request): View
+    public function certificate(LibraryMember $member, Request $request): View|RedirectResponse
     {
         $member->load(['student.schoolClass', 'teacher', 'user']);
 
-        $period = $request->input('period', 'Tahun Ajaran '.date('Y').'/'.(date('Y') + 1));
-        $rank = (int) $request->input('rank', 1);
-        $predicate = $request->input('predicate');
+        $startDateInput = $request->input('start_date');
+        $endDateInput = $request->input('end_date');
+        $periodInput = $request->input('period');
+        $typeFilter = (string) $request->input('type', 'all');
+
+        $hasExplicitDateRange = ! empty($startDateInput) || ! empty($endDateInput)
+            || ($periodInput && in_array($periodInput, ['month', 'semester', 'year', 'custom'], true));
+
+        $range = $hasExplicitDateRange
+            ? $this->resolveLeaderboardDateRange($periodInput ?: 'custom', $startDateInput, $endDateInput)
+            : [
+                'period' => 'all',
+                'start_at' => null,
+                'end_at' => null,
+                'start_date' => Carbon::now('Asia/Jakarta')->startOfMonth()->toDateString(),
+                'end_date' => Carbon::now('Asia/Jakarta')->toDateString(),
+                'label' => $periodInput ?: 'Tahun Ajaran '.date('Y').'/'.(date('Y') + 1),
+            ];
+
+        if ($request->boolean('auto_winner')) {
+            $rankedAll = $this->buildLeaderboardStats($range['start_at'], $range['end_at'], $typeFilter);
+            $winnerEntry = $rankedAll->firstWhere('literacy_score', '>', 0);
+
+            if ($winnerEntry) {
+                return redirect()->route('library.certificate', [
+                    'member' => $winnerEntry['member']->id,
+                    'period' => $range['period'],
+                    'start_date' => $range['start_date'],
+                    'end_date' => $range['end_date'],
+                    'type' => $typeFilter,
+                    'rank' => $winnerEntry['rank'],
+                    'predicate' => $winnerEntry['predicate'],
+                ]);
+            }
+
+            return redirect()->route('library.certificate', [
+                'member' => $member->id,
+                'period' => $range['period'],
+                'start_date' => $range['start_date'],
+                'end_date' => $range['end_date'],
+                'type' => $typeFilter,
+            ])->with('info', "Belum ada pemustaka yang tercatat aktif pada {$range['label']}. Menampilkan data anggota yang dipilih.");
+        }
+
+        $period = $range['label'];
+        $startDateValue = $range['start_date'];
+        $endDateValue = $range['end_date'];
+        $periodKey = $range['period'];
+
+        if ($hasExplicitDateRange && $range['start_at']) {
+            $rankedInRange = $this->buildLeaderboardStats($range['start_at'], $range['end_at'], $typeFilter);
+            $matchedEntry = $rankedInRange->firstWhere('member.id', $member->id);
+
+            $offlineCount = $matchedEntry ? (int) $matchedEntry['offline_visits'] : 0;
+            $onlineCount = $matchedEntry ? (int) $matchedEntry['online_visits'] : 0;
+            $loanCount = $matchedEntry ? (int) $matchedEntry['total_loans'] : 0;
+
+            if ($matchedEntry && (int) $matchedEntry['literacy_score'] > 0) {
+                $rank = (int) $matchedEntry['rank'];
+                $predicate = $request->input('predicate') ?: strtoupper((string) $matchedEntry['predicate']);
+            } else {
+                $rank = (int) $request->input('rank', 1);
+                $predicate = $request->input('predicate');
+            }
+        } else {
+            $rank = (int) $request->input('rank', 1);
+            $predicate = $request->input('predicate');
+
+            $offlineCount = LibraryVisitor::where('member_id', $member->id)
+                ->where(function ($q) {
+                    $q->where('channel', '!=', 'online')->orWhereNull('channel');
+                })
+                ->count();
+            $onlineCount = LibraryVisitor::where('member_id', $member->id)
+                ->where(function ($q) {
+                    $q->where('channel', 'online')->orWhere('notes', 'LIKE', '%online%');
+                })
+                ->count();
+            $loanCount = LibraryLoan::where('member_id', $member->id)->count();
+        }
 
         if (! $predicate) {
             $predicate = match ($rank) {
@@ -2349,19 +2532,21 @@ class LibraryController extends Controller
             };
         }
 
-        $certNumber = '421.3/PERPUS-LIT/'.date('Y').'/'.str_pad((string) $member->id, 4, '0', STR_PAD_LEFT);
-
-        $offlineCount = LibraryVisitor::where('member_id', $member->id)->where('channel', '!=', 'online')->count();
-        $onlineCount = LibraryVisitor::where('member_id', $member->id)->where(function ($q) {
-            $q->where('channel', 'online')->orWhere('notes', 'LIKE', '%online%');
-        })->count();
-        $loanCount = LibraryLoan::where('member_id', $member->id)->count();
+        $dateSuffix = $hasExplicitDateRange && $range['start_at']
+            ? $range['start_at']->format('Ym')
+            : date('Y');
+        $certNumber = '421.3/PERPUS-LIT/'.$dateSuffix.'/'.str_pad((string) $member->id, 4, '0', STR_PAD_LEFT);
 
         $branding = $this->getSchoolBranding();
 
         return view('library.certificate', array_merge(compact(
             'member',
             'period',
+            'periodKey',
+            'startDateValue',
+            'endDateValue',
+            'typeFilter',
+            'hasExplicitDateRange',
             'rank',
             'predicate',
             'certNumber',

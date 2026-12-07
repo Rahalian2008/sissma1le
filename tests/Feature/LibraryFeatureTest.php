@@ -4,6 +4,7 @@ use App\Models\LibraryBook;
 use App\Models\LibraryCategory;
 use App\Models\LibraryLoan;
 use App\Models\LibraryMember;
+use App\Models\LibraryVisitor;
 use App\Models\SchoolClass;
 use App\Models\SchoolSetting;
 use App\Models\Student;
@@ -699,4 +700,134 @@ test('buku yang memiliki peminjaman aktif tidak dapat dihapus', function () {
     $this->assertDatabaseHas('library_books', [
         'id' => $book->id,
     ]);
+});
+
+test('peringkat dan cetak piagam duta literasi perpustakaan mendukung rentang tanggal dengan pemenang berbeda per periode', function () {
+    $studentMember = LibraryMember::create([
+        'member_code' => 'MBR-RANGE-SISWA',
+        'member_type' => 'siswa',
+        'name' => 'Siswa Duta Periode A',
+        'identity_number' => '0099110011',
+        'class_name' => 'XI IPA 1',
+        'joined_at' => '2026-08-01',
+        'is_active' => true,
+    ]);
+
+    $teacherMember = LibraryMember::create([
+        'member_code' => 'MBR-RANGE-GURU',
+        'member_type' => 'guru',
+        'name' => 'Guru Duta Periode B',
+        'identity_number' => '198505052010011005',
+        'joined_at' => '2026-08-01',
+        'is_active' => true,
+    ]);
+
+    $book = LibraryBook::create([
+        'book_code' => 'BK-RANGE-TEST',
+        'title' => 'Panduan Riset Ilmiah Remaja',
+        'author' => 'Tim Penulis',
+        'total_copies' => 10,
+        'available_copies' => 10,
+        'book_type' => 'fisik',
+    ]);
+
+    // Periode A (2026-09-01 s.d. 2026-09-10): Siswa unggul (4 kunjungan + 2 pinjaman = 16 poin)
+    foreach (['2026-09-02', '2026-09-04', '2026-09-06', '2026-09-08'] as $date) {
+        LibraryVisitor::create([
+            'visitor_type' => 'siswa',
+            'channel' => 'manual',
+            'member_id' => $studentMember->id,
+            'name' => $studentMember->name,
+            'identity_number' => $studentMember->identity_number,
+            'purpose' => LibraryVisitor::PURPOSE_READING,
+            'visited_at' => Carbon::parse($date.' 10:00:00', 'Asia/Jakarta'),
+        ]);
+    }
+    foreach (['L-A1' => '2026-09-02', 'L-A2' => '2026-09-05'] as $code => $date) {
+        LibraryLoan::create([
+            'loan_code' => $code,
+            'book_id' => $book->id,
+            'member_id' => $studentMember->id,
+            'loan_date' => $date,
+            'due_date' => Carbon::parse($date)->addDays(7)->toDateString(),
+            'status' => 'DIKEMBALIKAN',
+        ]);
+    }
+    LibraryVisitor::create([
+        'visitor_type' => 'guru',
+        'channel' => 'manual',
+        'member_id' => $teacherMember->id,
+        'name' => $teacherMember->name,
+        'identity_number' => $teacherMember->identity_number,
+        'purpose' => LibraryVisitor::PURPOSE_READING,
+        'visited_at' => Carbon::parse('2026-09-03 10:00:00', 'Asia/Jakarta'),
+    ]);
+
+    // Periode B (2026-09-11 s.d. 2026-09-20): Guru unggul (5 kunjungan + 3 pinjaman = 19 poin vs 1 kunjungan)
+    foreach (['2026-09-12', '2026-09-13', '2026-09-15', '2026-09-17', '2026-09-19'] as $date) {
+        LibraryVisitor::create([
+            'visitor_type' => 'guru',
+            'channel' => 'manual',
+            'member_id' => $teacherMember->id,
+            'name' => $teacherMember->name,
+            'identity_number' => $teacherMember->identity_number,
+            'purpose' => LibraryVisitor::PURPOSE_RESEARCH,
+            'visited_at' => Carbon::parse($date.' 11:00:00', 'Asia/Jakarta'),
+        ]);
+    }
+    foreach (['L-B1' => '2026-09-12', 'L-B2' => '2026-09-14', 'L-B3' => '2026-09-18'] as $code => $date) {
+        LibraryLoan::create([
+            'loan_code' => $code,
+            'book_id' => $book->id,
+            'member_id' => $teacherMember->id,
+            'loan_date' => $date,
+            'due_date' => Carbon::parse($date)->addDays(7)->toDateString(),
+            'status' => 'DIKEMBALIKAN',
+        ]);
+    }
+
+    // Cek Leaderboard Periode A (Siswa Duta Periode A harus menjadi #1)
+    $respA = $this->actingAs($this->user)->get(route('library.leaderboard', [
+        'period' => 'custom',
+        'start_date' => '2026-09-01',
+        'end_date' => '2026-09-10',
+    ]));
+    $respA->assertOk()
+        ->assertSee('Siswa Duta Periode A', false)
+        ->assertSee('start_date=2026-09-01', false)
+        ->assertSee('end_date=2026-09-10', false);
+
+    // Cek Leaderboard Periode B (Guru Duta Periode B harus menjadi #1)
+    $respB = $this->actingAs($this->user)->get(route('library.leaderboard', [
+        'period' => 'custom',
+        'start_date' => '2026-09-11',
+        'end_date' => '2026-09-20',
+    ]));
+    $respB->assertOk()
+        ->assertSee('Guru Duta Periode B', false);
+
+    // Cek auto_winner=1 pada rentang Periode B langsung mengalihkan ke Guru Duta Periode B
+    $this->actingAs($this->user)
+        ->get(route('library.certificate', [
+            'member' => $studentMember->id,
+            'period' => 'custom',
+            'start_date' => '2026-09-11',
+            'end_date' => '2026-09-20',
+            'auto_winner' => 1,
+        ]))
+        ->assertRedirectContains('/library/certificate/'.$teacherMember->id);
+
+    // Cek piagam untuk Periode B mencetak nama pemenang, jumlah kunjungan rentang B, dan rentang tanggal terpilih
+    $certB = $this->actingAs($this->user)->get(route('library.certificate', [
+        'member' => $teacherMember->id,
+        'period' => 'custom',
+        'start_date' => '2026-09-11',
+        'end_date' => '2026-09-20',
+    ]));
+    $certB->assertOk()
+        ->assertSee('PIAGAM PENGHARGAAN', false)
+        ->assertSee('Guru Duta Periode B', false)
+        ->assertSee('5x</strong> Kunjungan Fisik', false)
+        ->assertSee('3</strong> Buku Dipinjam', false)
+        ->assertSee('11 Sep 2026 s.d. 20 Sep 2026', false);
 });

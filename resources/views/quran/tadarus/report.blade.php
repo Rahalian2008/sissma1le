@@ -86,7 +86,7 @@
             <div>
                 <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Unsur Warga</label>
                 <select name="group" class="w-full px-3 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
-                    @if($can_audit_all)
+                    @if($can_audit_all || ($can_audit_all_students ?? false))
                         <option value="all" {{ $filters['group'] === 'all' ? 'selected' : '' }}>Semua Unsur Sekolah</option>
                         @foreach($groupLabels as $key => $label)
                             <option value="{{ $key }}" {{ $filters['group'] === $key ? 'selected' : '' }}>{{ $label }}</option>
@@ -283,24 +283,35 @@
                             </td>
                             @if(! $user->isPengawasPembina())
                             <td class="px-4 py-3 text-right whitespace-nowrap">
-                                <div class="inline-flex items-center gap-1.5">
-                                    <form action="{{ route('quran.tadarus.review', $log) }}" method="POST">
-                                        @csrf
-                                        @method('PATCH')
-                                        <input type="hidden" name="decision" value="approve">
-                                        <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer">
-                                            ✓ Setujui
-                                        </button>
-                                    </form>
-                                    <form action="{{ route('quran.tadarus.review', $log) }}" method="POST">
-                                        @csrf
-                                        @method('PATCH')
-                                        <input type="hidden" name="decision" value="reject">
-                                        <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer">
-                                            ✕ Tolak
-                                        </button>
-                                    </form>
-                                </div>
+                                @if($user->canAuditTadarusLog($log))
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <form action="{{ route('quran.tadarus.review', $log) }}" method="POST">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="decision" value="approve">
+                                            <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer">
+                                                ✓ Setujui
+                                            </button>
+                                        </form>
+                                        <form action="{{ route('quran.tadarus.review', $log) }}" method="POST">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="decision" value="reject">
+                                            <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer">
+                                                ✕ Tolak
+                                            </button>
+                                        </form>
+                                    </div>
+                                @elseif($log->participant_group !== \App\Models\QuranTadarusLog::GROUP_SISWA)
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold border border-slate-200 dark:border-slate-700"
+                                          title="Validasi Guru dan Staf TU khusus dilakukan oleh Kepala Sekolah">
+                                        🔒 Khusus Validasi Kepala Sekolah
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 text-[10px] font-bold">
+                                        Bukan Kelas Binaan
+                                    </span>
+                                @endif
                             </td>
                             @endif
                         </tr>
@@ -368,30 +379,55 @@
     </div>
 
     <!-- TAB PEMBACA TERAKTIF -->
-    <div x-show="tab === 'leaderboard'" x-cloak class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        @forelse($top_readers as $rank => $reader)
-            <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-2xl {{ $rank === 0 ? 'bg-amber-400 text-slate-950' : ($rank <= 2 ? 'bg-emerald-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300') }} font-black text-sm flex items-center justify-center shrink-0">
-                        #{{ $rank + 1 }}
-                    </div>
-                    <div>
-                        <div class="font-black text-xs text-slate-900 dark:text-white">{{ $reader['name'] }}</div>
-                        <div class="text-[10px] text-slate-500 dark:text-slate-400">
-                            {{ $reader['group_label'] }}{{ !empty($reader['class_name']) ? ' • '.$reader['class_name'] : '' }}
+    <div x-show="tab === 'leaderboard'" x-cloak class="space-y-4">
+        @php
+            $certPeriod = $filters['period'] === 'daily' ? 'custom' : $filters['period'];
+        @endphp
+        <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="text-xs text-amber-900 dark:text-amber-200">
+                <strong>🏆 Piagam Penghargaan Rentang Tanggal ({{ $range['label'] }}):</strong> Klik tombol cetak pada kartu peserta atau buka papan peringkat lengkap untuk Siswa, Dewan Guru, dan Staf TU.
+            </div>
+            <a href="{{ route('quran.tadarus.ranking', ['period' => $certPeriod, 'date' => $filters['date'], 'start_date' => $filters['start_date'], 'end_date' => $filters['end_date']]) }}"
+               class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition shrink-0">
+                <span>🏆</span>
+                <span>Buka Ranking &amp; Piagam Periode Ini</span>
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            @forelse($top_readers as $rank => $reader)
+                <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between gap-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-2xl {{ $rank === 0 ? 'bg-amber-400 text-slate-950' : ($rank <= 2 ? 'bg-emerald-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300') }} font-black text-sm flex items-center justify-center shrink-0">
+                                #{{ $rank + 1 }}
+                            </div>
+                            <div>
+                                <div class="font-black text-xs text-slate-900 dark:text-white">{{ $reader['name'] }}</div>
+                                <div class="text-[10px] text-slate-500 dark:text-slate-400">
+                                    {{ $reader['group_label'] }}{{ !empty($reader['class_name']) ? ' • '.$reader['class_name'] : '' }}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-sm font-black text-emerald-600 dark:text-emerald-400">{{ number_format($reader['total_ayahs']) }} ay.</div>
+                            <div class="text-[10px] text-slate-400">{{ $reader['total_minutes'] }} mnt • Skor {{ $reader['avg_validity'] }}%</div>
                         </div>
                     </div>
+                    @if($user->canViewTadarusLeadershipReport() && in_array($reader['group'], [\App\Models\QuranTadarusLog::GROUP_SISWA, \App\Models\QuranTadarusLog::GROUP_GURU, \App\Models\QuranTadarusLog::GROUP_TU], true))
+                        <a href="{{ route('quran.tadarus.certificate', ['user' => $reader['user_id'], 'period' => $certPeriod, 'date' => $filters['date'], 'start_date' => $filters['start_date'], 'end_date' => $filters['end_date'], 'category' => $reader['group']]) }}"
+                           target="_blank"
+                           class="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black text-center transition">
+                            🏅 Cetak Piagam Penghargaan
+                        </a>
+                    @endif
                 </div>
-                <div class="text-right shrink-0">
-                    <div class="text-sm font-black text-emerald-600 dark:text-emerald-400">{{ number_format($reader['total_ayahs']) }} ay.</div>
-                    <div class="text-[10px] text-slate-400">{{ $reader['total_minutes'] }} mnt • Skor {{ $reader['avg_validity'] }}%</div>
+            @empty
+                <div class="md:col-span-3 p-8 text-center rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+                    Belum ada pembaca terverifikasi pada periode ini.
                 </div>
-            </div>
-        @empty
-            <div class="md:col-span-3 p-8 text-center rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-                Belum ada pembaca terverifikasi pada periode ini.
-            </div>
-        @endforelse
+            @endforelse
+        </div>
     </div>
 </div>
 @endsection

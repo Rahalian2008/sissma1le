@@ -111,9 +111,14 @@ class LibraryMember extends Model
         }
 
         if ($this->teacher) {
-            return $this->teacher->title ?: 'Guru / Pegawai';
+            return $this->teacher->title ?: 'Dewan Guru / PTK';
         }
 
-        return 'Umum / Tamu Luar';
+        return match (strtolower((string) $this->member_type)) {
+            'siswa' => $this->class_name ? "Kelas {$this->class_name}" : 'Peserta Didik',
+            'guru' => 'Dewan Guru',
+            'tu', 'staff' => 'Staf Tata Usaha (TU)',
+            default => 'Umum / Tamu Luar',
+        };
     }
 }

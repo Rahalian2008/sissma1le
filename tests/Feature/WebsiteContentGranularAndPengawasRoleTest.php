@@ -11,15 +11,14 @@ use App\Services\ElectionService;
 use Database\Seeders\RolePermissionSeeder;
 
 test('guru and tu roles see kelola konten web menu and can create news only', function () {
-    $guruAndTuRoles = [
-        'guru', 'wali_kelas', 'bk', 'guru_bk', 'koordinator_bk',
-        'koordinator_keagamaan', 'pembina_ekstra', 'guru_piket',
+    $newsOnlyRoles = [
+        'guru', 'wali_kelas', 'guru_piket',
         'tu', 'staff', 'tenaga_administrasi', 'kepala_administrasi',
         'bendahara_bosp', 'operator_dapodik', 'ta_kesiswaan',
         'kepala_perpustakaan', 'pustakawan', 'kepala_laboratorium',
     ];
 
-    foreach ($guruAndTuRoles as $roleName) {
+    foreach ($newsOnlyRoles as $roleName) {
         $user = User::factory()->create([
             'role' => $roleName,
             'roles' => [$roleName],
@@ -28,6 +27,21 @@ test('guru and tu roles see kelola konten web menu and can create news only', fu
         expect($user->canAccessInActiveRole('website_content'))->toBeTrue();
         expect($user->canManageWebsiteContent())->toBeTrue();
         expect($user->allowedWebsiteContentTabs())->toBe(['news']);
+    }
+
+    $newsAndAgendaCoordinatorRoles = [
+        'bk', 'guru_bk', 'koordinator_bk', 'koordinator_keagamaan', 'pembina_ekstra',
+    ];
+
+    foreach ($newsAndAgendaCoordinatorRoles as $roleName) {
+        $user = User::factory()->create([
+            'role' => $roleName,
+            'roles' => [$roleName],
+        ]);
+
+        expect($user->canAccessInActiveRole('website_content'))->toBeTrue();
+        expect($user->canManageWebsiteContent())->toBeTrue();
+        expect($user->allowedWebsiteContentTabs())->toBe(['news', 'agendas']);
     }
 
     $guruUser = User::factory()->create([

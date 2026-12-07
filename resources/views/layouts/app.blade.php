@@ -1646,8 +1646,10 @@
     <nav class="lg:hidden fixed bottom-3 inset-x-2.5 sm:inset-x-8 floating-island-nav rounded-2xl px-2 py-1.5 flex items-center justify-around z-40 shadow-2xl safe-pb transition-all">
         @php
             $botUser = Auth::user();
-            $bRoles = $botUser ? $botUser->all_roles : ['guest'];
-            $bHasRole = fn (...$check) => !empty(array_intersect($check, $bRoles));
+            $bRawRoles = $botUser ? array_map('strtolower', (array) $botUser->all_roles) : ['guest'];
+            $bActive = $botUser ? strtolower((string) $botUser->active_role) : 'guest';
+            $bRoles = ($bActive !== '' && $bActive !== 'all_roles') ? [$bActive] : $bRawRoles;
+            $bHasRole = fn (...$check) => ! empty(array_intersect(array_map('strtolower', $check), $bRoles));
             $bCanManual = $botUser ? $botUser->canRecordAttendanceManual() : false;
         @endphp
         
@@ -1765,7 +1767,7 @@
                 </svg>
                 <span class="truncate max-w-[56px] xs:max-w-none">Prestasi</span>
             </a>
-        @elseif($bHasRole('wali_kelas', 'admin', 'super_admin', 'kesiswaan', 'wakasek_kesiswaan', 'wakasek_kurikulum', 'wakasek_humas', 'wakasek_sarpras', 'kepala_sekolah', 'guru_bk', 'bk'))
+        @elseif($bHasRole('wali_kelas', 'guru', 'guru_piket', 'petugas_piket', 'piket_guru', 'tu_piket', 'piket_tu', 'kepala_administrasi', 'admin', 'super_admin', 'kesiswaan', 'wakasek_kesiswaan', 'wakasek_kurikulum', 'wakasek_humas', 'wakasek_sarpras', 'kepala_sekolah', 'guru_bk', 'bk', 'koordinator_bk') || $bCanManual)
             <!-- Ajuan Izin & Sakit Siswa -->
             <a href="{{ route('attendance.leaves.index') }}" class="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 px-1 touch-target text-[11px] xs:text-[12px] font-semibold tracking-tight transition active:scale-95 {{ request()->routeIs('attendance.leaves*') ? 'text-indigo-600 dark:text-indigo-400 font-extrabold bg-indigo-50/80 dark:bg-indigo-950/60 rounded-xl' : 'text-slate-500 dark:text-slate-400 hover:text-indigo-500' }}">
                 <svg class="w-5 h-5 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1774,7 +1776,7 @@
                 <span class="truncate max-w-[56px] xs:max-w-none">Ajuan</span>
             </a>
 
-            <!-- CENTER FAB: Pusat Presensi Terpadu -->
+            <!-- CENTER FAB: Pusat Presensi Terpadu (Wali Kelas, Piket TU, Piket Guru, Guru & Pimpinan) -->
             <button type="button" onclick="openPresensiModal(event)" class="flex-1 min-w-0 flex flex-col items-center justify-center -mt-5 group cursor-pointer" title="Pusat Presensi & Perizinan">
                 <div class="nav-fab-btn w-12 h-12 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-500 text-white flex items-center justify-center shadow-lg shadow-indigo-600/35 border-3 border-white dark:border-slate-900 group-hover:scale-105 transition-transform">
                     <svg class="w-5.5 h-5.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1785,32 +1787,6 @@
             </button>
 
             <!-- Pelanggaran Tata Tertib Siswa -->
-            <a href="{{ route('violations.index') }}" class="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 px-1 touch-target text-[10px] xs:text-[11px] font-semibold tracking-tight transition active:scale-95 {{ request()->routeIs('violations.*') ? 'text-rose-600 dark:text-rose-400 font-extrabold bg-rose-50/80 dark:bg-rose-950/60 rounded-xl' : 'text-slate-500 dark:text-slate-400 hover:text-rose-500' }}">
-                <svg class="w-5 h-5 text-rose-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                </svg>
-                <span class="truncate max-w-[62px] xs:max-w-none font-bold">Tatib</span>
-            </a>
-        @elseif($bHasRole('guru') || $bCanManual)
-            <!-- Guru: Scanner QR Siswa -->
-            <a href="{{ route('attendance.qr.scanner') }}" class="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 px-1 touch-target text-[11px] xs:text-[12px] font-semibold tracking-tight transition active:scale-95 {{ request()->routeIs('attendance.qr.scanner*') ? 'text-indigo-600 dark:text-indigo-400 font-extrabold bg-indigo-50/80 dark:bg-indigo-950/60 rounded-xl' : 'text-slate-500 dark:text-slate-400 hover:text-indigo-500' }}">
-                <svg class="w-5 h-5 text-sky-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/>
-                </svg>
-                <span class="truncate max-w-[56px] xs:max-w-none">Scan</span>
-            </a>
-
-            <!-- CENTER FAB: Buka Sesi QR KBM -->
-            <a href="{{ route('attendance.qr.session') }}" class="flex-1 min-w-0 flex flex-col items-center justify-center -mt-5 group" title="Buka Sesi QR Kelas">
-                <div class="nav-fab-btn w-12 h-12 rounded-full bg-gradient-to-tr from-amber-500 to-amber-400 text-slate-950 flex items-center justify-center shadow-lg shadow-amber-500/35 border-3 border-white dark:border-slate-900 group-hover:scale-105 transition-transform">
-                    <svg class="w-5.5 h-5.5 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/>
-                    </svg>
-                </div>
-                <span class="text-[11px] font-extrabold text-amber-600 dark:text-amber-400 -mt-1 truncate">QR Sesi</span>
-            </a>
-
-            <!-- Pelanggaran Tata Tertib -->
             <a href="{{ route('violations.index') }}" class="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 px-1 touch-target text-[10px] xs:text-[11px] font-semibold tracking-tight transition active:scale-95 {{ request()->routeIs('violations.*') ? 'text-rose-600 dark:text-rose-400 font-extrabold bg-rose-50/80 dark:bg-rose-950/60 rounded-xl' : 'text-slate-500 dark:text-slate-400 hover:text-rose-500' }}">
                 <svg class="w-5 h-5 text-rose-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
@@ -2552,8 +2528,78 @@
             </div>
 
             <!-- Modal Content Menu Options -->
-            <div class="p-3 sm:p-4 overflow-y-auto space-y-2 flex-1">
-                <!-- 1. Presensi Harian -->
+            <div class="p-3 sm:p-4 overflow-y-auto space-y-2.5 flex-1">
+                <!-- 1. Akses Cepat -->
+                <div class="p-3 rounded-2xl bg-gradient-to-br from-indigo-50/90 to-emerald-50/70 dark:from-indigo-950/40 dark:to-emerald-950/30 border border-indigo-200/80 dark:border-indigo-800/60">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[11px] font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+                            <span>⚡</span>
+                            <span>Akses Cepat</span>
+                        </span>
+                        <span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">1-Klik Layanan Piket &amp; Kelas</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <a href="{{ route('attendance.qr.scanner') }}"
+                           class="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-900/80 hover:bg-indigo-50 dark:hover:bg-slate-800 border border-indigo-100 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 transition">
+                            <span class="text-sm">📷</span>
+                            <span class="truncate">Scan QR Siswa</span>
+                        </a>
+                        <a href="{{ route('attendance.qr.session') }}"
+                           class="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-900/80 hover:bg-amber-50 dark:hover:bg-slate-800 border border-indigo-100 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 transition">
+                            <span class="text-sm">📲</span>
+                            <span class="truncate">Buka QR Sesi</span>
+                        </a>
+                        <a href="{{ route('attendance.leaves.index') }}"
+                           class="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-900/80 hover:bg-emerald-50 dark:hover:bg-slate-800 border border-indigo-100 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 transition">
+                            <span class="text-sm">📝</span>
+                            <span class="truncate">Ajuan Izin/Sakit</span>
+                        </a>
+                        @if(Auth::user()?->canRecordAttendanceManual())
+                            <a href="{{ route('attendance.manual') }}"
+                               class="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-900/80 hover:bg-teal-50 dark:hover:bg-slate-800 border border-indigo-100 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 transition">
+                                <span class="text-sm">✍️</span>
+                                <span class="truncate">Absen Manual</span>
+                            </a>
+                        @else
+                            <a href="{{ route('attendance.picket-schedules.index') }}"
+                               class="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-900/80 hover:bg-teal-50 dark:hover:bg-slate-800 border border-indigo-100 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 transition">
+                                <span class="text-sm">🗓️</span>
+                                <span class="truncate">Jadwal Piket</span>
+                            </a>
+                        @endif
+                    </div>
+                </div>
+
+                <!-- 2. Izin Keluar Sekolah & 3. Izin Pulang Cepat -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <a href="{{ route('attendance.school-pass.index') }}"
+                       class="group p-3 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 hover:bg-sky-100 dark:hover:bg-sky-900/40 border border-sky-200/80 dark:border-sky-900/50 transition flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
+                            <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                            </svg>
+                        </div>
+                        <div class="min-w-0">
+                            <h4 class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">Izin Keluar Sekolah</h4>
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">Izin keluar sementara / dinas</p>
+                        </div>
+                    </a>
+
+                    <a href="{{ route('attendance.early-leave.index') }}"
+                       class="group p-3 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 border border-amber-200/80 dark:border-amber-900/50 transition flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0">
+                            <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                            </svg>
+                        </div>
+                        <div class="min-w-0">
+                            <h4 class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">Izin Pulang Cepat</h4>
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">Sakit / keperluan mendesak</p>
+                        </div>
+                    </a>
+                </div>
+
+                <!-- 4. Presensi Harian -->
                 <a href="{{ route('attendance.index') }}"
                    class="group flex items-center gap-3.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 border border-slate-100 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-800 transition">
                     <div class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -2566,11 +2612,11 @@
                             <h4 class="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">Presensi Harian</h4>
                             <span class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">Utama &rarr;</span>
                         </div>
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Presensi kehadiran masuk, pulang & rekap harian siswa</p>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Presensi kehadiran masuk, pulang &amp; rekap harian siswa</p>
                     </div>
                 </a>
 
-                <!-- 2. Presensi Ekstra -->
+                <!-- 5. Presensi Ekstrakurikuler -->
                 <a href="{{ route('extracurricular.index') }}"
                    class="group flex items-center gap-3.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 hover:bg-purple-50 dark:hover:bg-purple-950/40 border border-slate-100 dark:border-slate-800 hover:border-purple-200 dark:hover:border-purple-800 transition">
                     <div class="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -2580,15 +2626,15 @@
                     </div>
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center justify-between">
-                            <h4 class="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-purple-600 dark:group-hover:text-purple-400">Presensi Ekstra</h4>
+                            <h4 class="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-purple-600 dark:group-hover:text-purple-400">Presensi Ekstrakurikuler</h4>
                             <span class="text-[10px] font-semibold text-purple-600 dark:text-purple-400">Ekskul &rarr;</span>
                         </div>
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Presensi kehadiran kegiatan ekstrakurikuler & klub</p>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Presensi kehadiran kegiatan ekstrakurikuler &amp; klub</p>
                     </div>
                 </a>
 
-                <!-- 3. Presensi Shalat Dzuhur -->
-                <a href="{{ route('worship.index', 'dzuhur') }}"
+                <!-- 6. Presensi Salat Zuhur -->
+                <a href="{{ route('worship.index', 'dzuhur-jumat') }}"
                    class="group flex items-center gap-3.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-slate-100 dark:border-slate-800 hover:border-emerald-200 dark:hover:border-emerald-800 transition">
                     <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2597,14 +2643,14 @@
                     </div>
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center justify-between">
-                            <h4 class="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400">Presensi Shalat Dzuhur</h4>
+                            <h4 class="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400">Presensi Salat Zuhur</h4>
                             <span class="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">Berjamaah &rarr;</span>
                         </div>
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Monitoring presensi ibadah Shalat Dzuhur berjamaah</p>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Monitoring presensi ibadah Shalat Dzuhur / Jum'at berjamaah</p>
                     </div>
                 </a>
 
-                <!-- 4. Presensi Shalat Dzuha -->
+                <!-- 7. Presensi Salat Duha -->
                 <a href="{{ route('worship.index', 'dhuha') }}"
                    class="group flex items-center gap-3.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 hover:bg-amber-50 dark:hover:bg-amber-950/40 border border-slate-100 dark:border-slate-800 hover:border-amber-200 dark:hover:border-amber-800 transition">
                     <div class="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -2614,14 +2660,14 @@
                     </div>
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center justify-between">
-                            <h4 class="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-400">Presensi Shalat Dzuha</h4>
+                            <h4 class="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-400">Presensi Salat Duha</h4>
                             <span class="text-[10px] font-semibold text-amber-600 dark:text-amber-400">Sunnah Pagi &rarr;</span>
                         </div>
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Pembiasaan Shalat Sunnah Dhuha pagi hari</p>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Pembiasaan ibadah Shalat Sunnah Dhuha pagi hari</p>
                     </div>
                 </a>
 
-                <!-- 5. Presensi Keputrian -->
+                <!-- 8. Presensi Keputrian -->
                 <a href="{{ route('worship.index', 'keputrian') }}"
                    class="group flex items-center gap-3.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-slate-100 dark:border-slate-800 hover:border-rose-200 dark:hover:border-rose-800 transition">
                     <div class="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -2634,44 +2680,9 @@
                             <h4 class="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-rose-600 dark:group-hover:text-rose-400">Presensi Keputrian</h4>
                             <span class="text-[10px] font-semibold text-rose-600 dark:text-rose-400">Khusus Putri &rarr;</span>
                         </div>
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Kajian & amaliyah ibadah keputrian hari Jumat</p>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Kajian &amp; amaliyah ibadah keputrian hari Jumat</p>
                     </div>
                 </a>
-
-                <!-- 6. Ajuan Izin Keluar & Izin Pulang Cepat -->
-                <div class="pt-2 border-t border-slate-100 dark:border-slate-800/80">
-                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-1 block mb-2">Ajuan Perizinan Siswa</span>
-                    
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <!-- Izin Keluar Lingkungan Sekolah -->
-                        <a href="{{ route('attendance.school-pass.index') }}"
-                           class="group p-3 rounded-2xl bg-sky-50/60 dark:bg-sky-950/30 hover:bg-sky-100 dark:hover:bg-sky-900/40 border border-sky-100 dark:border-sky-900/40 transition flex items-center gap-2.5">
-                            <div class="w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center shrink-0">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-                                </svg>
-                            </div>
-                            <div class="min-w-0">
-                                <h4 class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">Izin Keluar Sekolah</h4>
-                                <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">Izin keluar sementara / dinas</p>
-                            </div>
-                        </a>
-
-                        <!-- Izin Pulang Cepat -->
-                        <a href="{{ route('attendance.early-leave.index') }}"
-                           class="group p-3 rounded-2xl bg-amber-50/60 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 border border-amber-100 dark:border-amber-900/40 transition flex items-center gap-2.5">
-                            <div class="w-8 h-8 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center shrink-0">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                                </svg>
-                            </div>
-                            <div class="min-w-0">
-                                <h4 class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">Izin Pulang Cepat</h4>
-                                <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">Sakit / keperluan mendesak</p>
-                            </div>
-                        </a>
-                    </div>
-                </div>
             </div>
 
             <!-- Modal Footer -->

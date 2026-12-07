@@ -24,26 +24,39 @@
                 </div>
 
                 <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
-                    Ranking Bacaan Ayat Terbanyak (Mingguan &amp; Bulanan)
+                    Ranking Bacaan Ayat Terbanyak &amp; Piagam Penghargaan
                 </h1>
 
                 <p class="text-xs sm:text-sm text-amber-100 leading-relaxed">
-                    Pemeringkatan resmi warga SMAN 1 Lengkong berdasarkan <strong>total ayat Al-Qur'an terverifikasi terbanyak</strong> untuk 3 kategori penghargaan terpisah: <strong>Siswa, Dewan Guru, dan Staf Tata Usaha (TU)</strong>. Peraih peringkat terbaik berhak mendapatkan <strong>Piagam Penghargaan Resmi Sekolah</strong>.
+                    Pemeringkatan resmi warga SMAN 1 Lengkong berdasarkan <strong>total ayat Al-Qur'an terverifikasi terbanyak</strong> untuk 3 kategori penghargaan terpisah: <strong>Siswa, Dewan Guru, dan Staf Tata Usaha (TU)</strong> berdasarkan rentang tanggal atau periode kompetisi. Peraih peringkat terbaik berhak mendapatkan <strong>Piagam Penghargaan Resmi Sekolah</strong>.
                 </p>
             </div>
 
-            <!-- Form Pilih Periode Mingguan / Bulanan -->
-            <form method="GET" action="{{ route('quran.tadarus.ranking') }}" class="p-4 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md flex flex-wrap items-end gap-2.5 shrink-0">
+            <!-- Form Pilih Periode Mingguan / Bulanan / Rentang Tanggal -->
+            <form method="GET" action="{{ route('quran.tadarus.ranking') }}"
+                  x-data="{ period: '{{ $period }}' }"
+                  class="p-4 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md flex flex-wrap items-end gap-2.5 shrink-0">
                 <div>
                     <label class="block text-[10px] font-black uppercase tracking-wider text-amber-200 mb-1">Periode</label>
-                    <select name="period" class="px-3 py-2 text-xs font-bold rounded-xl bg-slate-900/90 border border-white/20 text-white outline-none">
+                    <select name="period" x-model="period" class="px-3 py-2 text-xs font-bold rounded-xl bg-slate-900/90 border border-white/20 text-white outline-none">
                         <option value="weekly" {{ $period === 'weekly' ? 'selected' : '' }}>Mingguan (Senin–Minggu)</option>
                         <option value="monthly" {{ $period === 'monthly' ? 'selected' : '' }}>Bulanan (1 Bulan Penuh)</option>
+                        <option value="custom" {{ $period === 'custom' ? 'selected' : '' }}>Rentang Tanggal Bebas</option>
                     </select>
                 </div>
-                <div>
+                <div x-show="period !== 'custom'">
                     <label class="block text-[10px] font-black uppercase tracking-wider text-amber-200 mb-1">Tanggal Acuan</label>
                     <input type="date" name="date" value="{{ $filters['date'] }}"
+                           class="px-3 py-2 text-xs font-bold rounded-xl bg-slate-900/90 border border-white/20 text-white outline-none">
+                </div>
+                <div x-show="period === 'custom'" x-cloak>
+                    <label class="block text-[10px] font-black uppercase tracking-wider text-amber-200 mb-1">Dari Tanggal</label>
+                    <input type="date" name="start_date" value="{{ $filters['start_date'] ?? $range['start_date'] }}"
+                           class="px-3 py-2 text-xs font-bold rounded-xl bg-slate-900/90 border border-white/20 text-white outline-none">
+                </div>
+                <div x-show="period === 'custom'" x-cloak>
+                    <label class="block text-[10px] font-black uppercase tracking-wider text-amber-200 mb-1">Sampai Tanggal</label>
+                    <input type="date" name="end_date" value="{{ $filters['end_date'] ?? $range['end_date'] }}"
                            class="px-3 py-2 text-xs font-bold rounded-xl bg-slate-900/90 border border-white/20 text-white outline-none">
                 </div>
                 <input type="hidden" name="category" value="{{ $filters['category'] }}">
@@ -80,7 +93,7 @@
                     @endif
                 </div>
             </div>
-            <a href="{{ route('quran.tadarus.ranking', ['period' => $period, 'date' => $filters['date'], 'category' => $myGroupKey]) }}"
+            <a href="{{ route('quran.tadarus.ranking', ['period' => $period, 'date' => $filters['date'], 'start_date' => $filters['start_date'] ?? $range['start_date'], 'end_date' => $filters['end_date'] ?? $range['end_date'], 'category' => $myGroupKey]) }}"
                class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition shrink-0">
                 Fokus ke Kategori {{ $roleContext['ranking_category_label'] ?? '' }}
             </a>
@@ -103,7 +116,7 @@
             }
         @endphp
         @foreach($catTabs as $catKey => $catLabel)
-            <a href="{{ route('quran.tadarus.ranking', ['period' => $period, 'date' => $filters['date'], 'category' => $catKey]) }}"
+            <a href="{{ route('quran.tadarus.ranking', ['period' => $period, 'date' => $filters['date'], 'start_date' => $filters['start_date'] ?? $range['start_date'], 'end_date' => $filters['end_date'] ?? $range['end_date'], 'category' => $catKey]) }}"
                class="px-4 py-2.5 rounded-xl text-xs font-extrabold transition {{ $filters['category'] === $catKey ? 'bg-emerald-600 text-white shadow-xs' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-emerald-400' }}">
                 {{ $catLabel }}
             </a>
@@ -128,6 +141,15 @@
                                 Total bacaan sah kategori ini: <strong class="text-emerald-600 dark:text-emerald-400">{{ number_format($cat['total_ayahs']) }} ayat</strong> • Penilaian berdasar jumlah ayat terverifikasi terbanyak.
                             </p>
                         </div>
+                        @if($canIssueCertificates && $cat['rows']->isNotEmpty())
+                            @php $catFirstWinner = $cat['rows']->first(); @endphp
+                            <a href="{{ route('quran.tadarus.certificate', ['user' => $catFirstWinner['user_id'], 'period' => $period, 'date' => $filters['date'], 'start_date' => $filters['start_date'] ?? $range['start_date'], 'end_date' => $filters['end_date'] ?? $range['end_date'], 'category' => $catKey]) }}"
+                               target="_blank"
+                               class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black shadow-xs transition shrink-0">
+                                <span>🏆</span>
+                                <span>Cetak Piagam Juara #1 ({{ $cat['short_label'] }})</span>
+                            </a>
+                        @endif
                     </div>
 
                     @if($cat['top_three']->isNotEmpty())
@@ -181,7 +203,7 @@
                                     </div>
 
                                     @if($canPrintThisCert)
-                                        <a href="{{ route('quran.tadarus.certificate', ['user' => $winner['user_id'], 'period' => $period, 'date' => $filters['date'], 'category' => $catKey]) }}"
+                                        <a href="{{ route('quran.tadarus.certificate', ['user' => $winner['user_id'], 'period' => $period, 'date' => $filters['date'], 'start_date' => $filters['start_date'] ?? $range['start_date'], 'end_date' => $filters['end_date'] ?? $range['end_date'], 'category' => $catKey]) }}"
                                            target="_blank"
                                            class="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs text-center shadow-xs transition">
                                             🏅 Cetak Piagam Penghargaan
@@ -235,7 +257,7 @@
                                         </td>
                                         <td class="px-4 py-3 text-right whitespace-nowrap">
                                             @if($canPrintRow)
-                                                <a href="{{ route('quran.tadarus.certificate', ['user' => $row['user_id'], 'period' => $period, 'date' => $filters['date'], 'category' => $catKey]) }}"
+                                                <a href="{{ route('quran.tadarus.certificate', ['user' => $row['user_id'], 'period' => $period, 'date' => $filters['date'], 'start_date' => $filters['start_date'] ?? $range['start_date'], 'end_date' => $filters['end_date'] ?? $range['end_date'], 'category' => $catKey]) }}"
                                                    target="_blank"
                                                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black transition">
                                                     <span>🏅</span>

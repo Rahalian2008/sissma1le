@@ -864,15 +864,18 @@ class QuranTadarusService
         $search = trim((string) ($filters['search'] ?? ''));
 
         $canAuditAll = $viewer->canAuditAllTadarus();
-        $isSupervisorReadOnly = ! $canAuditAll && $viewer->isPengawasPembina();
-        $canViewAllScope = $canAuditAll || $isSupervisorReadOnly;
+        $canAuditAllStudents = $viewer->canAuditAllStudentTadarus();
+        $isSupervisorReadOnly = ! $canAuditAll && ! $canAuditAllStudents && $viewer->isPengawasPembina();
+        $canViewAllScope = $canAuditAll || $canAuditAllStudents || $isSupervisorReadOnly;
         $activeViewerRole = strtolower((string) $viewer->active_role);
         $isTuHeadOnly = ! $canViewAllScope && $activeViewerRole === 'kepala_administrasi';
         $isHomeroomOnly = ! $canViewAllScope && ! $isTuHeadOnly;
 
         $scopeMode = $canAuditAll
             ? 'all'
-            : ($isSupervisorReadOnly ? 'supervisor_readonly' : ($isTuHeadOnly ? 'tu_unit' : 'homeroom'));
+            : ($canAuditAllStudents
+                ? 'leadership_students'
+                : ($isSupervisorReadOnly ? 'supervisor_readonly' : ($isTuHeadOnly ? 'tu_unit' : 'homeroom')));
         $homeroomClassIds = [];
         if ($isHomeroomOnly) {
             $homeroomClassIds = $viewer->getHomeroomClasses()->pluck('id')->all();
@@ -1040,6 +1043,7 @@ class QuranTadarusService
         $scopeLabel = match ($scopeMode) {
             'homeroom' => 'Khusus Kelas Binaan ('.($viewer->getHomeroomClasses()->pluck('name')->implode(', ') ?: 'Belum Ada Rombel').')',
             'tu_unit' => 'Khusus Unsur Staf Tata Usaha (Tendik)',
+            'leadership_students' => 'Seluruh Warga Sekolah (Validasi Penuh Seluruh Siswa • Guru & TU Divalidasi Kepala Sekolah)',
             default => 'Seluruh Warga Sekolah (Siswa, Guru, Kepala Sekolah & TU)',
         };
 
@@ -1056,6 +1060,7 @@ class QuranTadarusService
                 'search' => $search,
             ],
             'can_audit_all' => $canAuditAll,
+            'can_audit_all_students' => $canAuditAllStudents,
             'scope_mode' => $scopeMode,
             'scope_label' => $scopeLabel,
             'classes' => $classesQuery->get(),
@@ -1263,16 +1268,31 @@ class QuranTadarusService
     }
 
     /**
-     * Peringkat Mingguan & Bulanan Tadarus Al-Qur'an berdasarkan JUMLAH AYAT TERVERIFIKASI terbanyak
-     * untuk kategori Peserta Didik (Siswa), Dewan Guru, dan Staf Tata Usaha (TU).
+     * Peringkat Pembaca Ayat Terbanyak (Mingguan, Bulanan, atau Rentang Tanggal Khusus) untuk Siswa, Dewan Guru, dan Staf TU.
      *
-     * @param  array{period?: string, date?: string|null, category?: string|null}  $filters
+     * @param  array{period?: string, date?: string|null, start_date?: string|null, end_date?: string|null, category?: string}  $filters
      * @return array<string, mixed>
      */
     public function getRankingLeaderboard(array $filters): array
     {
-        $period = ($filters['period'] ?? 'weekly') === 'monthly' ? 'monthly' : 'weekly';
-        $range = $this->resolvePeriodRange($period, $filters['date'] ?? null, null, null);
+        $requestedPeriod = (string) ($filters['period'] ?? '');
+        $startDate = ! empty($filters['start_date']) ? (string) $filters['start_date'] : null;
+        $endDate = ! empty($filters['end_date']) ? (string) $filters['end_date'] : null;
+
+        if ($requestedPeriod === 'custom' || ($requestedPeriod === '' && ($startDate !== null || $endDate !== null))) {
+            $period = 'custom';
+        } elseif ($requestedPeriod === 'monthly') {
+            $period = 'monthly';
+        } else {
+            $period = 'weekly';
+        }
+
+        $range = $this->resolvePeriodRange(
+            $period,
+            ! empty($filters['date']) ? (string) $filters['date'] : null,
+            $startDate,
+            $endDate
+        );
         $selectedCategory = (string) ($filters['category'] ?? 'all');
 
         $validLogs = QuranTadarusLog::query()
@@ -1384,6 +1404,8 @@ class QuranTadarusService
             'filters' => [
                 'period' => $period,
                 'date' => $range['start_date'],
+                'start_date' => $range['start_date'],
+                'end_date' => $range['end_date'],
                 'category' => $selectedCategory,
             ],
             'categories' => $awardCategories,
@@ -1391,7 +1413,7 @@ class QuranTadarusService
     }
 
     /**
-     * Menyiapkan data resmi Piagam Penghargaan Tadarus Ayat Terbanyak bagi pemenang Mingguan/Bulanan.
+     * Menyiapkan data resmi Piagam Penghargaan Tadarus Ayat Terbanyak bagi pemenang Mingguan/Bulanan/Rentang Tanggal.
      *
      * @return array<string, mixed>|null
      */
@@ -1399,11 +1421,19 @@ class QuranTadarusService
         User $targetUser,
         string $period = 'weekly',
         ?string $date = null,
-        ?string $categoryGroup = null
+        ?string $categoryGroup = null,
+        ?string $startDate = null,
+        ?string $endDate = null
     ): ?array {
+        $resolvedPeriod = ($period === 'custom' || ($period === '' && ($startDate !== null || $endDate !== null)))
+            ? 'custom'
+            : ($period === 'monthly' ? 'monthly' : 'weekly');
+
         $ranking = $this->getRankingLeaderboard([
-            'period' => $period,
+            'period' => $resolvedPeriod,
             'date' => $date,
+            'start_date' => $startDate,
+            'end_date' => $endDate,
         ]);
 
         $preferredGroup = $categoryGroup ?: QuranTadarusLog::resolveParticipantGroup($targetUser);
@@ -1431,7 +1461,11 @@ class QuranTadarusService
         }
 
         $periodStart = Carbon::parse($ranking['range']['start_date'], 'Asia/Jakarta');
-        $periodCode = $ranking['period'] === 'monthly' ? 'BLN' : 'MGG';
+        $periodCode = match ($ranking['period']) {
+            'monthly' => 'BLN',
+            'custom' => 'PRD',
+            default => 'MGG',
+        };
         $certNumber = sprintf(
             '421.3/%03d/TDR-%s/%s/%s',
             $matchedRow['rank'],
@@ -1447,10 +1481,16 @@ class QuranTadarusService
             default => 'PERINGKAT KE-'.$matchedRow['rank'],
         };
 
+        $periodTitle = match ($ranking['period']) {
+            'monthly' => 'Program Tadarus Bulanan',
+            'custom' => 'Program Tadarus Periode Terjadwal',
+            default => 'Program Tadarus Mingguan',
+        };
+
         return [
             'certificate_number' => $certNumber,
             'period' => $ranking['period'],
-            'period_title' => $ranking['period'] === 'monthly' ? 'Program Tadarus Bulanan' : 'Program Tadarus Mingguan',
+            'period_title' => $periodTitle,
             'range' => $ranking['range'],
             'category' => $matchedCategory,
             'entry' => $matchedRow,
