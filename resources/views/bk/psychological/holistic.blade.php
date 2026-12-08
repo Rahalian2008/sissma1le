@@ -154,16 +154,23 @@
             <div class="p-4 rounded-2xl bg-teal-50/60 dark:bg-teal-950/20 border border-teal-200/60 dark:border-teal-800/40 space-y-2">
                 <div class="flex items-center justify-between">
                     <span class="text-[10px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">1. Gaya Belajar (VAK)</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-teal-600 text-white">Cara Serap</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black {{ $vak ? 'bg-teal-600 text-white' : 'bg-slate-400 text-white' }}">
+                        {{ $vak ? 'Terekam' : 'Belum Tes' }}
+                    </span>
                 </div>
                 <div class="text-base font-black text-slate-900 dark:text-white">
-                    {{ $vak?->dominant_dimension ?? 'VISUAL' }}
+                    {{ $vak?->dominant_dimension ?? 'Belum Dilaksanakan' }}
                     @if($vak?->secondary_dimension)
                         <span class="text-xs font-normal text-slate-500"> - {{ $vak->secondary_dimension }}</span>
                     @endif
                 </div>
                 <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                    Menyerap konsep paling cepat melalui visualisasi skema, warna, bagan grafis, dan dialog terarah.
+                    @if($vak)
+                        @php $vakPcts = $vak->dimension_scores['percentages'] ?? []; @endphp
+                        Skor dominan {{ $vakPcts[$vak->dominant_dimension] ?? 0 }}% • {{ $vak->profile_label ?? 'Modalitas belajar terverifikasi' }}.
+                    @else
+                        Peserta didik belum mengisi instrumen Tes Gaya Belajar VAK (tidak dibuatkan estimasi tanpa jawaban riil).
+                    @endif
                 </p>
             </div>
 
@@ -171,13 +178,20 @@
             <div class="p-4 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-200/60 dark:border-indigo-800/40 space-y-2">
                 <div class="flex items-center justify-between">
                     <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">2. Minat Karier (Holland)</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-600 text-white">Kode: {{ $riasec?->holland_code ?? 'SEC' }}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black {{ $riasec ? 'bg-indigo-600 text-white' : 'bg-slate-400 text-white' }}">
+                        {{ $riasec?->holland_code ? 'Kode: '.$riasec->holland_code : 'Belum Tes' }}
+                    </span>
                 </div>
                 <div class="text-base font-black text-slate-900 dark:text-white">
-                    {{ $riasec?->dominant_dimension ?? 'SOCIAL' }}
+                    {{ $riasec?->dominant_dimension ?? 'Belum Dilaksanakan' }}
                 </div>
                 <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                    Termotivasi pada lingkungan kerja interaktif, edukasi kemanusiaan, kolaborasi tim, dan keteraturan sistem.
+                    @if($riasec)
+                        @php $rPcts = $riasec->dimension_scores['percentages'] ?? []; @endphp
+                        Skor dominan {{ $rPcts[$riasec->dominant_dimension] ?? 0 }}% • {{ $riasec->profile_label ?? 'Minat karier terverifikasi' }}.
+                    @else
+                        Peserta didik belum mengisi instrumen Tes Minat Karier Holland RIASEC.
+                    @endif
                 </p>
             </div>
 
@@ -185,40 +199,59 @@
             <div class="p-4 rounded-2xl bg-purple-50/60 dark:bg-purple-950/20 border border-purple-200/60 dark:border-purple-800/40 space-y-2">
                 <div class="flex items-center justify-between">
                     <span class="text-[10px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">3. Kecerdasan Majemuk</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-600 text-white">Bakat Kognitif</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black {{ $gardner ? 'bg-purple-600 text-white' : 'bg-slate-400 text-white' }}">
+                        {{ $gardner ? 'Terekam' : 'Belum Tes' }}
+                    </span>
                 </div>
                 <div class="text-base font-black text-slate-900 dark:text-white">
-                    {{ $gardner?->dominant_dimension ?? 'VISUAL SPASIAL' }}
+                    {{ $gardner?->dominant_dimension ?? 'Belum Dilaksanakan' }}
                 </div>
                 <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                    Memiliki daya imajinasi visual, kepekaan komposisi estetika, dan kemampuan mengonversi ide abstrak jadi karya nyata.
+                    @if($gardner)
+                        @php $gPcts = $gardner->dimension_scores['percentages'] ?? []; @endphp
+                        Skor dominan {{ $gPcts[$gardner->dominant_dimension] ?? 0 }}% • {{ $gardner->profile_label ?? 'Kecerdasan majemuk terverifikasi' }}.
+                    @else
+                        Peserta didik belum mengisi instrumen Tes Kecerdasan Majemuk Gardner.
+                    @endif
                 </p>
             </div>
         </div>
 
         @php
             $schoolRecord = $report['rekam_jejak_sekolah'] ?? [
-                'attendance_rate' => 100.0,
+                'attendance_rate' => null,
+                'attendance_total' => 0,
                 'violation_points' => 0,
                 'achievement_points' => 0,
-                'kategori' => 'Sangat Baik',
-                'keterangan' => 'Disinkronkan otomatis dari Rekam Presensi Harian dan Buku Catatan Pelanggaran Kesiswaan/BK (Bukan butir soal psikotes).'
+                'kategori' => 'Belum Tercatat',
+                'top_subjects' => [],
+                'extracurriculars' => [],
+                'keterangan' => 'Disinkronkan otomatis dari database presensi, rapor, prestasi, dan catatan tata tertib SIS-SMA1LE.'
             ];
+            $attLabel = $schoolRecord['attendance_rate'] !== null
+                ? $schoolRecord['attendance_rate'].'%'
+                : 'Belum Tercatat';
         @endphp
 
         <!-- Data Pendukung Verifikasi Perilaku Nyata di Sekolah -->
         <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
             <div class="space-y-1">
                 <div class="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                    <span>📌 Data Pendukung: Rekam Jejak Kedisiplinan & Presensi Nyata Siswa</span>
+                    <span>📌 Data Pendukung Faktual: Rekam Jejak Sekolah Nyata</span>
                 </div>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl">
-                    * Catatan: Data ini bukan berasal dari butir soal tes psikotes, melainkan disinkronkan otomatis dari sistem Absensi Digital Sekolah dan Catatan Pelanggaran Tata Tertib BK. Data ini memverifikasi bahwa potensi hasil tes ananda didukung oleh komitmen belajar nyata di kelas.
+                    {{ $schoolRecord['keterangan'] ?? 'Disinkronkan otomatis dari sistem Presensi Digital, Akademik, dan Tata Tertib BK.' }}
+                    @if(!empty($schoolRecord['top_subjects']))
+                        <br><strong>Mapel Tertinggi Tercatat:</strong> {{ collect($schoolRecord['top_subjects'])->map(fn($s) => ($s['subject'] ?? '').' ('.($s['score'] ?? '-').')')->implode(', ') }}
+                    @endif
+                    @if(!empty($schoolRecord['extracurriculars']))
+                        <br><strong>Ekstrakurikuler Aktif:</strong> {{ implode(', ', $schoolRecord['extracurriculars']) }}
+                    @endif
                 </p>
             </div>
             <div class="shrink-0 flex items-center gap-2">
                 <span class="px-3 py-1.5 rounded-xl font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-xs">
-                    Kehadiran: {{ $schoolRecord['attendance_rate'] }}% • Pelanggaran: {{ $schoolRecord['violation_points'] }} Pts ({{ $schoolRecord['kategori'] }})
+                    Kehadiran: {{ $attLabel }} &bull; Pelanggaran: {{ $schoolRecord['violation_points'] ?? 0 }} Pts &bull; Prestasi: {{ $schoolRecord['achievement_points'] ?? 0 }} Pts ({{ $schoolRecord['kategori'] }})
                 </span>
             </div>
         </div>

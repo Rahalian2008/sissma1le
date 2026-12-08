@@ -19,12 +19,34 @@
             margin: 0;
             padding: 0;
         }
-        .header-kop, .header-kop-banner {
-            margin-bottom: 6px !important;
-            padding-bottom: 3px !important;
+        .page-container {
+            page-break-after: always;
+            break-after: page;
+            position: relative;
+            padding: 3mm 5mm;
         }
-        .header-kop img, .header-kop-banner img {
-            max-height: 68px !important;
+        .page-container:last-child {
+            page-break-after: auto;
+            break-after: auto;
+        }
+        .header-kop, .header-kop-banner {
+            margin-bottom: 10px !important;
+            padding-bottom: 5px !important;
+            width: 100% !important;
+        }
+        .header-kop-banner img {
+            width: 100% !important;
+            max-width: 100% !important;
+            height: auto !important;
+            max-height: 145px !important;
+            min-height: 85px !important;
+            object-fit: contain !important;
+        }
+        .header-kop img {
+            width: 82px !important;
+            height: 82px !important;
+            max-height: 84px !important;
+            object-fit: contain !important;
         }
         .title {
             text-align: center;
@@ -68,6 +90,7 @@
             border: 1px solid #333;
             padding: 3.5px 5px;
             font-size: 8pt;
+            vertical-align: top;
         }
         table.data-table th {
             background-color: #f2f2f2;
@@ -149,6 +172,69 @@
         </button>
     </div>
 
+    @php
+        $priority = $report['prioritas_keputusan'] ?? [
+            'level' => 'PRIORITAS_2',
+            'label' => 'EVALUASI PROFIL TERPADU',
+            'deskripsi' => 'Laporan disusun hanya dari instrumen psikotes dan data sekolah yang telah terekam secara nyata.',
+            'alasan' => 'Memastikan keakuratan psikometrik tanpa estimasi fiktif.'
+        ];
+
+        $vakDom = $vak?->dominant_dimension;
+        $vakSec = $vak?->secondary_dimension;
+        $vakPct = $vakDom ? (float) (($vak->dimension_scores['percentages'] ?? [])[$vakDom] ?? 0) : null;
+        $vakRaw = $vak?->dimension_scores['raw'] ?? [];
+        $vakPcts = $vak?->dimension_scores['percentages'] ?? [];
+
+        $riasecDom = $riasec?->dominant_dimension;
+        $riasecCode = $riasec?->holland_code;
+        $riasecPct = $riasecDom ? (float) (($riasec->dimension_scores['percentages'] ?? [])[$riasecDom] ?? 0) : null;
+        $riasecRaw = $riasec?->dimension_scores['raw'] ?? [];
+        $riasecPcts = $riasec?->dimension_scores['percentages'] ?? [];
+
+        $gardnerDom = $gardner?->dominant_dimension;
+        $gardnerPct = $gardnerDom ? (float) (($gardner->dimension_scores['percentages'] ?? [])[$gardnerDom] ?? 0) : null;
+        $gardnerPcts = $gardner?->dimension_scores['percentages'] ?? [];
+
+        $normCategory = static function (?float $pct): string {
+            if ($pct === null) {
+                return 'Belum Tes';
+            }
+            return match (true) {
+                $pct >= 80 => 'Sangat Tinggi',
+                $pct >= 65 => 'Tinggi',
+                $pct >= 50 => 'Sedang',
+                default => 'Perlu Stimulasi',
+            };
+        };
+
+        $schoolRecord = $report['rekam_jejak_sekolah'] ?? [
+            'attendance_rate' => null,
+            'attendance_total' => 0,
+            'violation_points' => 0,
+            'achievement_points' => 0,
+            'kategori' => 'Belum Tercatat',
+            'top_subjects' => [],
+            'extracurriculars' => [],
+            'keterangan' => 'Disinkronkan otomatis dari database presensi, rapor, prestasi, dan tata tertib SIS-SMA1LE.'
+        ];
+        $attDisplay = $schoolRecord['attendance_rate'] !== null ? $schoolRecord['attendance_rate'].'%' : 'Belum Tercatat';
+
+        $growth = $report['kekuatan_dan_area_pengembangan'] ?? [];
+        $pendidikan = $report['rekomendasi_pendidikan'] ?? [];
+        $ptKarir = $report['rekomendasi_perguruan_tinggi_dan_karir'] ?? [];
+        $rtl = $report['rencana_tindak_lanjut'] ?? [];
+        $stakeholders = $report['rekomendasi_pihak_sekolah'] ?? [];
+
+        $latestTestDate = collect([$gardner?->taken_at, $riasec?->taken_at, $vak?->taken_at])->filter()->sortDesc()->first();
+        $completedTestsCount = ($vak ? 1 : 0) + ($riasec ? 1 : 0) + ($gardner ? 1 : 0);
+
+        $headmasterName = data_get($headmaster, 'name', 'Pian Sopian, S.Pd., M.M.Pd');
+        $headmasterNip = data_get($headmaster, 'nip', '198009132008011005');
+        $counselorName = data_get($counselor, 'name', 'Ida Marttin Maolidah SE, SP.,M.Pd.');
+        $counselorNip = data_get($counselor, 'nip', '197803102008012006');
+    @endphp
+
     <!-- ========================================== -->
     <!-- HALAMAN 1: MATRIKS & PROFIL SINTESIS 360° -->
     <!-- ========================================== -->
@@ -158,57 +244,10 @@
 
         <!-- Judul Dokumen -->
         <div class="title">
-            <h4>LAPORAN KOMPREHENSIF ASESMEN PSIKOLOGIS & PEMINATAN TERPADU</h4>
-            <p>UNIT LAYANAN BIMBINGAN DAN KONSELING (POP-BK) BERBASIS AI</p>
-            <div class="subtitle">Sintesis Terpadu Tri-Dimensi: Gaya Belajar (VAK) • Minat Karier (Holland RIASEC) • Kecerdasan Majemuk (Howard Gardner)</div>
+            <h4>LAPORAN KOMPREHENSIF ASESMEN PSIKOLOGIS &amp; PEMINATAN TERPADU</h4>
+            <p>UNIT LAYANAN BIMBINGAN DAN KONSELING (POP-BK) BERBASIS AI GROUNDED</p>
+            <div class="subtitle">Sintesis Terpadu Tri-Dimensi: Gaya Belajar (VAK) &bull; Minat Karier (Holland RIASEC) &bull; Kecerdasan Majemuk (Howard Gardner)</div>
         </div>
-
-        @php
-            $priority = $report['prioritas_keputusan'] ?? [
-                'level' => 'PRIORITAS_2',
-                'label' => 'PENGUATAN KEMAMPUAN TERPADU',
-                'deskripsi' => 'Peserta didik memiliki potensi berkembang yang seimbang dan adaptif, memerlukan pengarahan terfokus menuju perguruan tinggi.',
-                'alasan' => 'Integrasi ketiga instrumen menunjukkan keharmonisan bakat cipta dan minat interaksi sosial.'
-            ];
-
-            $vakDom = $vak?->dominant_dimension ?? 'VISUAL';
-            $vakSec = $vak?->secondary_dimension ?? 'AUDITORI';
-            $vakPct = (float) (($vak?->dimension_scores['percentages'] ?? [])[$vakDom] ?? 65.6);
-            $vakScores = $vak?->dimension_scores['raw_scores'] ?? ['VISUAL' => 21, 'AUDITORI' => 20, 'KINESTETIK' => 15];
-            $vakPcts = $vak?->dimension_scores['percentages'] ?? ['VISUAL' => 65.6, 'AUDITORI' => 62.5, 'KINESTETIK' => 46.9];
-
-            $riasecDom = $riasec?->dominant_dimension ?? 'SOCIAL';
-            $riasecCode = $riasec?->holland_code ?? 'SEC';
-            $riasecPct = (float) (($riasec?->dimension_scores['percentages'] ?? [])[$riasecDom] ?? 66.7);
-            $riasecPcts = $riasec?->dimension_scores['percentages'] ?? ['S' => 66.7, 'E' => 62.5, 'C' => 58.3, 'A' => 54.2, 'I' => 45.8, 'R' => 29.2];
-
-            $gardnerDom = $gardner?->dominant_dimension ?? 'VISUAL SPASIAL';
-            $gardnerPct = (float) (($gardner?->dimension_scores['percentages'] ?? [])[$gardnerDom] ?? 75.0);
-            $gardnerPcts = $gardner?->dimension_scores['percentages'] ?? [
-                'Visual spasial' => 75.0,
-                'Musikal' => 75.0,
-                'Intrapersonal' => 75.0,
-                'Kinestetik' => 68.8,
-                'Naturalis' => 68.8,
-                'Logis matematis' => 62.5,
-                'Interpersonal' => 62.5,
-                'Linguistik' => 43.8,
-            ];
-
-            $schoolRecord = $report['rekam_jejak_sekolah'] ?? [
-                'attendance_rate' => 100.0,
-                'violation_points' => 0,
-                'achievement_points' => 0,
-                'kategori' => 'Sangat Baik',
-                'keterangan' => 'Disinkronkan otomatis dari Rekam Presensi Harian dan Buku Catatan Pelanggaran Kesiswaan/BK (Bukan butir soal psikotes).'
-            ];
-
-            // Identitas Resmi dari Master Data Guru & PTK
-            $headmasterName = data_get($headmaster, 'name', 'Pian Sopian, S.Pd., M.M.Pd');
-            $headmasterNip = data_get($headmaster, 'nip', '198009132008011005');
-            $counselorName = data_get($counselor, 'name', 'Ida Marttin Maolidah SE, SP.,M.Pd.');
-            $counselorNip = data_get($counselor, 'nip', '197803102008012006');
-        @endphp
 
         <!-- Identitas Siswa -->
         <table class="meta">
@@ -224,120 +263,129 @@
                 <td>Nomor Induk Siswa</td>
                 <td>:</td>
                 <td>{{ $student->nisn ?? '-' }} (NIS: {{ $student->nis ?? '-' }})</td>
-                <td>Tahun Ajaran</td>
+                <td>Status Asesmen</td>
                 <td>:</td>
-                <td>{{ date('Y') }}/{{ date('Y')+1 }} (Ganjil)</td>
+                <td>{{ $completedTestsCount }}/3 Instrumen</td>
             </tr>
             <tr>
                 <td>Jenis Kelamin</td>
                 <td>:</td>
-                <td>{{ ($student->gender ?? 'P') === 'P' ? 'Perempuan' : 'Laki-laki' }}</td>
+                <td>{{ ($student->gender ?? '-') === 'P' ? 'Perempuan' : (($student->gender ?? '-') === 'L' ? 'Laki-laki' : '-') }}</td>
                 <td>Tgl Asesmen</td>
                 <td>:</td>
-                <td>{{ $gardner?->taken_at ? $gardner->taken_at->format('d/m/Y') : ($riasec?->taken_at ? $riasec->taken_at->format('d/m/Y') : date('d/m/Y')) }}</td>
-            </tr>
-            <tr>
-                <td>Cakupan Asesmen</td>
-                <td>:</td>
-                <td colspan="4">
-                    <strong>1. Gaya Belajar VAK (24 Soal)</strong> • <strong>2. Minat Karier Holland (36 Soal)</strong> • <strong>3. Kecerdasan Majemuk Gardner (32 Soal)</strong>
-                </td>
+                <td>{{ $latestTestDate ? $latestTestDate->format('d/m/Y') : '-' }}</td>
             </tr>
             <tr>
                 <td>Status Prioritas BK</td>
                 <td>:</td>
                 <td colspan="4">
-                    <span class="priority-badge">{{ $priority['level'] ?? 'PRIORITAS_2' }}: {{ $priority['label'] ?? 'PENGUATAN KEMAMPUAN TERPADU' }}</span>
-                    <span style="font-size: 7.5pt; font-style: italic;"> — {{ $priority['deskripsi'] ?? '' }}</span>
+                    <span class="priority-badge">{{ $priority['level'] ?? 'PRIORITAS_2' }}: {{ $priority['label'] ?? '-' }}</span>
+                    <span style="font-size: 7.5pt; font-style: italic;"> &mdash; {{ $priority['deskripsi'] ?? '' }}</span>
                 </td>
             </tr>
         </table>
 
         <!-- Ringkasan Eksekutif Terpadu -->
         <div class="section-box">
-            <h5>I. Ringkasan Eksekutif & Benang Merah Profil Siswa (Executive Summary & Synergic Profile)</h5>
-            <p style="margin: 0; font-size: 8pt; text-align: justify; line-height: 1.35; white-space: pre-line;">
-                {{ $report['ringkasan_eksekutif'] ?? 'Data sintesis evaluasi psikometrik terpadu sedang diproses oleh AI POP-BK SMAN 1 Lengkong.' }}
-            </p>
+            <h5>I. Ringkasan Eksekutif &amp; Benang Merah Profil Siswa</h5>
+            <p style="margin: 0; font-size: 8pt; text-align: justify; line-height: 1.35; white-space: pre-line;">{{ $report['ringkasan_eksekutif'] ?? 'Data sintesis evaluasi psikometrik belum tersedia.' }}</p>
         </div>
 
-        <!-- Tabel Matriks Pengukuran Tri-Dimensi (Murni 3 Instrumen Tes) -->
+        <!-- Tabel Matriks Pengukuran Tri-Dimensi (Murni Data Aktual dari Database) -->
         <div class="section-box">
-            <h5>II. Matriks Integrasi Hasil Pengukuran Tri-Dimensi (Gaya Belajar • Minat Karier • Kecerdasan Majemuk)</h5>
+            <h5>II. Matriks Integrasi Hasil Pengukuran Tri-Dimensi (Gaya Belajar &bull; Minat Karier &bull; Kecerdasan Majemuk)</h5>
             <p style="margin: 0 0 3px 0; font-size: 7.5pt; color: #444; font-style: italic;">
-                * Tabel berikut menyajikan data psikometrik murni dari 3 instrumen tes yang diselesaikan ananda, dirangkum berdampingan agar menghasilkan profil utuh tanpa menimbulkan keraguan:
+                * Tabel berikut menyajikan data empiris murni dari hasil jawaban siswa di database. Instrumen yang belum diisi ditampilkan apa adanya.
             </p>
             <table class="data-table">
                 <thead>
                     <tr>
-                        <th style="width: 17%;">Pilar Asesmen</th>
-                        <th style="width: 25%;">Hasil Dominan & Rincian Skor</th>
+                        <th style="width: 18%;">Pilar Asesmen</th>
+                        <th style="width: 31%;">Hasil Dominan &amp; Rincian Skor Aktual</th>
                         <th style="width: 13%;">Kategori Norma</th>
-                        <th style="width: 45%;">Fungsi Fungsional dalam Belajar & Pemilihan Karier</th>
+                        <th style="width: 38%;">Makna Fungsional &amp; Strategi Tepat</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
                         <td>
                             <strong>1. Gaya Belajar</strong><br>
-                            <span style="font-size: 7pt; color: #555;">(Modalitas VAK - 24 Soal)</span>
+                            <span style="font-size: 7pt; color: #555;">(Modalitas VAK)</span>
                         </td>
                         <td>
-                            <span class="badge-dim">Multimodal</span> <strong>{{ $vakDom }} - {{ $vakSec }}</strong><br>
-                            <div class="sub-score">
-                                • Visual: {{ $vakPcts['VISUAL'] ?? $vakPcts['Visual'] ?? '65.6' }}% ({{ $vakScores['VISUAL'] ?? 21 }} pts)<br>
-                                • Auditori: {{ $vakPcts['AUDITORI'] ?? $vakPcts['Auditori'] ?? '62.5' }}% ({{ $vakScores['AUDITORI'] ?? 20 }} pts)<br>
-                                • Kinestetik: {{ $vakPcts['KINESTETIK'] ?? $vakPcts['Kinestetik'] ?? '46.9' }}% ({{ $vakScores['KINESTETIK'] ?? 15 }} pts)
-                            </div>
+                            @if($vak)
+                                <span class="badge-dim">{{ $vakSec ? 'Sekunder: '.$vakSec : 'Profil Utama' }}</span>
+                                <strong>{{ $vakDom }}</strong>
+                                <div class="sub-score">
+                                    @foreach($vakPcts as $dimKey => $dimPctVal)
+                                        &bull; {{ ucfirst(strtolower((string) $dimKey)) }}: {{ $dimPctVal }}% ({{ $vakRaw[$dimKey] ?? 0 }} pts)@if(!$loop->last)<br>@endif
+                                    @endforeach
+                                </div>
+                            @else
+                                <span class="badge-dim">Belum Dilaksanakan</span>
+                                <div class="sub-score">Belum ada jawaban tes Gaya Belajar VAK untuk siswa ini.</div>
+                            @endif
                         </td>
                         <td style="text-align: center;">
-                            <span class="score-pill">{{ $vakPct }}%</span><br>
-                            <span style="font-size: 7.5pt; color: #047857; font-weight: bold;">Tinggi</span>
+                            <span class="score-pill">{{ $vakPct !== null ? $vakPct.'%' : '-' }}</span><br>
+                            <span style="font-size: 7.5pt; color: {{ $vakPct !== null ? '#047857' : '#64748b' }}; font-weight: bold;">{{ $normCategory($vakPct) }}</span>
                         </td>
                         <td>
-                            <strong>Cara Otak Menyerap Ilmu:</strong> Memproses materi paling cepat melalui visualisasi skema grafis, bagan warna, peta konsep, serta dialog konseptual dan diskusi kelompok terarah.
+                            {{ $pendidikan['strategi_belajar_efektif'] ?? ($vak ? 'Optimalkan cara belajar sesuai modalitas dominan hasil asesmen.' : 'Menunggu pengisian tes VAK agar gaya serap belajar terpetakan akurat.') }}
                         </td>
                     </tr>
                     <tr>
                         <td>
                             <strong>2. Minat Karier</strong><br>
-                            <span style="font-size: 7pt; color: #555;">(Holland RIASEC - 36 Soal)</span>
+                            <span style="font-size: 7pt; color: #555;">(Holland RIASEC)</span>
                         </td>
                         <td>
-                            <span class="badge-dim">Kode: {{ $riasecCode }}</span> <strong>{{ $riasecDom }} (Social)</strong><br>
-                            <div class="sub-score">
-                                • Social (S): {{ $riasecPcts['S'] ?? '66.7' }}% (16 pts)<br>
-                                • Enterprising (E): {{ $riasecPcts['E'] ?? '62.5' }}% (15 pts)<br>
-                                • Conventional (C): {{ $riasecPcts['C'] ?? '58.3' }}% (14 pts)
-                            </div>
+                            @if($riasec)
+                                <span class="badge-dim">Kode: {{ $riasecCode ?: $riasecDom }}</span>
+                                <strong>Dominan {{ $riasecDom }}</strong>
+                                <div class="sub-score">
+                                    @foreach(array_slice($riasecPcts, 0, 4, true) as $dimKey => $dimPctVal)
+                                        &bull; {{ $dimKey }}: {{ $dimPctVal }}% ({{ $riasecRaw[$dimKey] ?? 0 }} pts)@if(!$loop->last) | @endif
+                                    @endforeach
+                                </div>
+                            @else
+                                <span class="badge-dim">Belum Dilaksanakan</span>
+                                <div class="sub-score">Belum ada kode Holland RIASEC yang diukur untuk siswa ini.</div>
+                            @endif
                         </td>
                         <td style="text-align: center;">
-                            <span class="score-pill">{{ $riasecPct }}%</span><br>
-                            <span style="font-size: 7.5pt; color: #047857; font-weight: bold;">Tinggi</span>
+                            <span class="score-pill">{{ $riasecPct !== null ? $riasecPct.'%' : '-' }}</span><br>
+                            <span style="font-size: 7.5pt; color: {{ $riasecPct !== null ? '#047857' : '#64748b' }}; font-weight: bold;">{{ $normCategory($riasecPct) }}</span>
                         </td>
                         <td>
-                            <strong>Arah Motivasi & Lingkungan Kerja:</strong> Sangat termotivasi pada lingkungan kerja interaktif yang melibatkan pelayanan sosial, pembinaan/edukasi sesama, manajemen proyek, dan keteraturan prosedur kerja.
+                            {{ $report['profil_potensi']['pengembangan_karier'] ?? ($riasec ? 'Menunjukkan preferensi lingkungan kerja sesuai kode Holland.' : 'Menunggu pengisian tes RIASEC untuk memetakan minat karier.') }}
                         </td>
                     </tr>
                     <tr>
                         <td>
                             <strong>3. Kecerdasan Majemuk</strong><br>
-                            <span style="font-size: 7pt; color: #555;">(Howard Gardner - 32 Soal)</span>
+                            <span style="font-size: 7pt; color: #555;">(Howard Gardner)</span>
                         </td>
                         <td>
-                            <span class="badge-dim">Potensi Utama</span> <strong>{{ $gardnerDom }}</strong><br>
-                            <div class="sub-score">
-                                • Visual Spasial: {{ $gardnerPcts['Visual spasial'] ?? '75' }}% | Musikal: {{ $gardnerPcts['Musikal'] ?? '75' }}%<br>
-                                • Intrapersonal: {{ $gardnerPcts['Intrapersonal'] ?? '75' }}% | Kinestetik: {{ $gardnerPcts['Kinestetik'] ?? '68.8' }}%<br>
-                                • Linguistik: {{ $gardnerPcts['Linguistik'] ?? '43.8' }}% (Perlu Stimulasi)
-                            </div>
+                            @if($gardner)
+                                <span class="badge-dim">Dominan Utama</span>
+                                <strong>{{ str_replace('_', ' ', (string) $gardnerDom) }}</strong>
+                                <div class="sub-score">
+                                    @foreach(array_slice($gardnerPcts, 0, 4, true) as $dimKey => $dimPctVal)
+                                        &bull; {{ ucwords(strtolower(str_replace('_', ' ', (string) $dimKey))) }}: {{ $dimPctVal }}%@if(!$loop->last)<br>@endif
+                                    @endforeach
+                                </div>
+                            @else
+                                <span class="badge-dim">Belum Dilaksanakan</span>
+                                <div class="sub-score">Belum ada jawaban tes Kecerdasan Majemuk Gardner.</div>
+                            @endif
                         </td>
                         <td style="text-align: center;">
-                            <span class="score-pill">{{ $gardnerPct }}%</span><br>
-                            <span style="font-size: 7.5pt; color: #047857; font-weight: bold;">Tinggi</span>
+                            <span class="score-pill">{{ $gardnerPct !== null ? $gardnerPct.'%' : '-' }}</span><br>
+                            <span style="font-size: 7.5pt; color: {{ $gardnerPct !== null ? '#047857' : '#64748b' }}; font-weight: bold;">{{ $normCategory($gardnerPct) }}</span>
                         </td>
                         <td>
-                            <strong>Alat Kognitif & Daya Cipta Bawaan:</strong> Memiliki keunggulan dalam persepsi ruang, komposisi estetika, kepekaan ritmik, dan refleksi mandiri untuk merancang media komunikasi fungsional.
+                            {{ $report['profil_potensi']['potensi_bakat'] ?? ($gardner ? 'Alat kognitif dan bakat alami sesuai profil dominan.' : 'Menunggu pengisian tes Gardner untuk pemetaan 8 kecerdasan.') }}
                         </td>
                     </tr>
                 </tbody>
@@ -348,15 +396,21 @@
                 <table style="width: 100%; border-collapse: collapse;">
                     <tr>
                         <td style="width: 74%; vertical-align: middle; padding: 0;">
-                            <strong style="color: #0f172a; text-transform: uppercase;">📌 Data Pendukung: Rekam Jejak Kedisiplinan & Presensi Nyata Siswa di Sekolah</strong><br>
+                            <strong style="color: #0f172a; text-transform: uppercase;">📌 Data Pendukung Faktual Database Sekolah (Non-Psikotes)</strong><br>
                             <span style="font-size: 7pt; color: #475569; line-height: 1.25; display: block; margin-top: 1px;">
-                                * <em>Catatan: Data ini bukan berasal dari butir pertanyaan tes psikotes, melainkan disinkronkan otomatis dari Rekam Presensi Digital SMAN 1 Lengkong (Kehadiran: <strong>{{ $schoolRecord['attendance_rate'] }}%</strong>) dan Buku Catatan Tata Tertib Kesiswaan/BK (Pelanggaran: <strong>{{ $schoolRecord['violation_points'] }} Pts</strong>). Data ini membuktikan bahwa potensi psikologis ananda selaras dengan komitmen dan stabilitas belajar nyata di kelas.</em>
+                                Disinkronkan dari database SIS-SMA1LE: Kehadiran <strong>{{ $attDisplay }}</strong> &bull; Pelanggaran: <strong>{{ $schoolRecord['violation_points'] ?? 0 }} Pts</strong> &bull; Prestasi: <strong>{{ $schoolRecord['achievement_points'] ?? 0 }} Pts</strong>.
+                                @if(!empty($schoolRecord['top_subjects']))
+                                    <br>Mapel Unggulan Tercatat: <strong>{{ collect($schoolRecord['top_subjects'])->take(3)->map(fn($s) => ($s['subject'] ?? '').' ('.($s['score'] ?? '-').')')->implode(', ') }}</strong>.
+                                @endif
+                                @if(!empty($schoolRecord['extracurriculars']))
+                                    <br>Ekskul Terdaftar: <strong>{{ implode(', ', $schoolRecord['extracurriculars']) }}</strong>.
+                                @endif
                             </span>
                         </td>
                         <td style="width: 26%; vertical-align: middle; text-align: right; padding: 0;">
                             <span style="display: inline-block; padding: 2.5px 7px; font-size: 7.5pt; font-weight: bold; color: #047857; background: #e6f4ea; border: 1px solid #059669; border-radius: 3px; text-align: center;">
-                                Kehadiran: {{ $schoolRecord['attendance_rate'] }}%<br>
-                                <span style="font-size: 6.5pt; font-weight: normal; color: #065f46;">Kedisiplinan: {{ $schoolRecord['kategori'] }}</span>
+                                Kehadiran: {{ $attDisplay }}<br>
+                                <span style="font-size: 6.5pt; font-weight: normal; color: #065f46;">Status: {{ $schoolRecord['kategori'] }}</span>
                             </span>
                         </td>
                     </tr>
@@ -365,7 +419,7 @@
         </div>
 
         <div style="text-align: right; font-size: 7pt; color: #777; font-style: italic; margin-top: 2px;">
-            Halaman 1 dari 2 &bull; Dokumen Resmi Unit Layanan Bimbingan & Konseling SMAN 1 Lengkong (SIS-SMA1LE)
+            Halaman 1 dari 2 &bull; Dokumen Resmi Unit Layanan Bimbingan &amp; Konseling SMAN 1 Lengkong (SIS-SMA1LE)
         </div>
     </div>
 
@@ -379,41 +433,40 @@
         <x-print-kop :school="$school" />
 
         <div class="title">
-            <h4>REKOMENDASI PROGRAM STUDI PERGURUAN TINGGI, KARIER, & RENCANA TINDAK LANJUT</h4>
+            <h4>REKOMENDASI PROGRAM STUDI PERGURUAN TINGGI, KARIER, &amp; RENCANA TINDAK LANJUT</h4>
             <p>SINTESIS LANJUTAN BIMBINGAN KONSELING - {{ $student->name }} ({{ $student->schoolClass?->name ?? '-' }})</p>
-            <div class="subtitle">Panduan Terintegrasi Seleksi Masuk Perguruan Tinggi (SNBP / SNBT / Jalur Prestasi Mandiri)</div>
+            <div class="subtitle">Panduan Terintegrasi Kurikulum Nasional (Fase E/F) &amp; Seleksi Perguruan Tinggi (SNBP / SNBT / Vokasi)</div>
         </div>
 
         <!-- Peta Kekuatan & Area Pertumbuhan -->
         <div class="section-box">
-            <h5>III. Profil Potensi, Karakteristik Belajar & Peta Perkembangan Siswa</h5>
+            <h5>III. Profil Potensi, Karakteristik Belajar &amp; Peta Perkembangan Siswa</h5>
             <table style="width: 100%; border-collapse: collapse;">
                 <tr>
                     <td style="width: 50%; vertical-align: top; padding-right: 6px;">
-                        <strong style="font-size: 8pt; color: #065f46;">1. Kekuatan Otentik Siswa (Strength Zone):</strong>
+                        <strong style="font-size: 8pt; color: #065f46;">1. Kekuatan Terukur Siswa (Strength Zone):</strong>
                         <ul style="margin: 1.5px 0 4px 12px; padding: 0; font-size: 7.5pt; line-height: 1.25;">
-                            <li><strong>Daya Visual-Spasial Tajam:</strong> Mampu memvisualisasikan ide abstrak menjadi bentuk tata letak grafis yang rapi dan komunikatif.</li>
-                            <li><strong>Empati & Kepedulian Sosial:</strong> Dorongan alami untuk membantu rekan, memfasilitasi kebutuhan kelompok, dan bersikap inklusif.</li>
-                            <li><strong>Kemandirian & Regulasi Diri:</strong> Refleksi intrapersonal yang baik, tidak mudah terbawa arus negatif lingkungan sebaya.</li>
-                            <li><strong>Sensitivitas Harmoni:</strong> Kepekaan musikal dan ritmik memperkuat daya rasa seni serta kreativitas presentasi.</li>
+                            @foreach($growth['kekuatan_utama'] ?? ['Profil menunggu kelengkapan hasil asesmen.'] as $item)
+                                <li>{{ $item }}</li>
+                            @endforeach
                         </ul>
-                        <strong style="font-size: 8pt; color: #1e3a8a;">2. Modalitas & Strategi Belajar di Kelas:</strong>
-                        <ul style="margin: 1.5px 0 0 12px; padding: 0; font-size: 7.5pt; line-height: 1.25;">
-                            <li>Belajar paling cepat jika materi dilengkapi rangkuman grafis, bagan warna, atau slide animasi.</li>
-                            <li>Daya ingat materi meningkat pesat melalui diskusi lisan dua arah dan saling bertukar penjelasan konsep.</li>
-                        </ul>
+                        <strong style="font-size: 8pt; color: #1e3a8a;">2. Strategi &amp; Mapel Pendukung Disarankan:</strong>
+                        <p style="margin: 1.5px 0 0 0; font-size: 7.5pt; line-height: 1.25;">
+                            {{ $pendidikan['strategi_belajar_efektif'] ?? '-' }}<br>
+                            <strong>Mapel Relevan:</strong> {{ implode(', ', $pendidikan['mata_pelajaran_relevan'] ?? ['-']) }}
+                        </p>
                     </td>
                     <td style="width: 50%; vertical-align: top; padding-left: 6px; border-left: 1px solid #ccc;">
-                        <strong style="font-size: 8pt; color: #b45309;">3. Area yang Memerlukan Stimulasi & Latihan (Growth Zone):</strong>
+                        <strong style="font-size: 8pt; color: #b45309;">3. Area Penguatan &amp; Fokus Pembinaan (Growth Zone):</strong>
                         <ul style="margin: 1.5px 0 4px 12px; padding: 0; font-size: 7.5pt; line-height: 1.25;">
-                            <li><strong>Stimulasi Linguistik Verbal:</strong> Melatih keberanian dan artikulasi saat berbicara di forum resmi atau presentasi kelas (Skor: 43.8%).</li>
-                            <li><strong>Manajemen Beban Puncak:</strong> Membiasakan penyusunan jadwal harian tertulis agar tidak panik saat tugas akademik bersamaan.</li>
-                            <li><strong>Ketahanan Fisik-Kinestetik:</strong> Mengimbangi jam duduk menggambar/desain dengan olahraga rutin untuk menjaga stamina.</li>
+                            @foreach($growth['area_pengembangan'] ?? ['Penguatan manajemen waktu belajar.'] as $item)
+                                <li>{{ $item }}</li>
+                            @endforeach
                         </ul>
-                        <strong style="font-size: 8pt; color: #4338ca;">4. Rekomendasi Wadah Eksplorasi di Sekolah:</strong>
+                        <strong style="font-size: 8pt; color: #4338ca;">4. Rekomendasi Ekstrakurikuler &amp; Pengembangan:</strong>
                         <ul style="margin: 1.5px 0 0 12px; padding: 0; font-size: 7.5pt; line-height: 1.25;">
-                            <li><strong>Ekstrakurikuler:</strong> Jurnalistik & Mading Sekolah, Paduan Suara / Musik, PMR / KKR (Kesehatan Remaja).</li>
-                            <li><strong>Peran Organisasi:</strong> Divisi Publikasi, Dokumentasi & Desain Kreatif OSIS/Kepanitiaan Sekolah.</li>
+                            <li><strong>Ekstrakurikuler:</strong> {{ implode(', ', $pendidikan['ekstrakurikuler_relevan'] ?? ['-']) }}</li>
+                            <li><strong>Program Kompetensi:</strong> {{ $pendidikan['program_kompetensi'] ?? '-' }}</li>
                         </ul>
                     </td>
                 </tr>
@@ -422,110 +475,72 @@
 
         <!-- Rekomendasi PTN/PTS Detail -->
         <div class="section-box">
-            <h5>IV. Rekomendasi Terpadu Program Studi Perguruan Tinggi & Lapangan Karier Masa Depan</h5>
+            <h5>IV. Rekomendasi Terpadu Program Studi Perguruan Tinggi &amp; Arah Karier</h5>
             <p style="margin: 0 0 3px 0; font-size: 7.5pt; color: #444;">
-                Rekomendasi di bawah ini telah mengintegrasikan secara harmonis antara <strong>Daya Visual-Spasial (Gardner 75%)</strong>, <strong>Minat Sosial-Enterprising (Holland SEC 66.7%)</strong>, dan <strong>Gaya Belajar Visual-Auditori (VAK 65.6%)</strong>:
+                Bidang Unggulan: <strong>{{ implode(' | ', $ptKarir['alternatif_bidang'] ?? ['-']) }}</strong> &bull;
+                Opsi Jalur Alternatif: {{ $ptKarir['opsi_alternatif'] ?? 'Jalur SNBT/Vokasi terapan' }}
             </p>
             <table class="data-table">
                 <thead>
                     <tr>
-                        <th style="width: 27%;">Program Studi / Jurusan Kuliah</th>
-                        <th style="width: 21%;">Rumpun Keilmuan / Fakultas</th>
-                        <th style="width: 23%;">Mapel Pendukung SMA (Fokus SNBP)</th>
-                        <th style="width: 29%;">Prospek Karier & Alasan Integratif (3-in-1)</th>
+                        <th style="width: 30%;">Program Studi / Jurusan Kuliah</th>
+                        <th style="width: 24%;">Rumpun Keilmuan / Fakultas</th>
+                        <th style="width: 46%;">Alasan Kesesuaian Berbasis Profil Siswa</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr>
-                        <td>
-                            <strong>1. Desain Komunikasi Visual (DKV) / Multimedia Kreatif</strong>
-                        </td>
-                        <td>Fakultas Seni Rupa & Desain (FSRD)</td>
-                        <td>Seni Budaya, Informatika, Bahasa Inggris</td>
-                        <td>
-                            <strong>Karier:</strong> Creative Director, UI/UX Designer, Motion Designer, Content Strategist.<br>
-                            <em>Alasan:</em> Menyalurkan imajinasi visual untuk kampanye edukasi dan publik.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <strong>2. Sistem Informasi / Desain Produk Digital (UI/UX)</strong>
-                        </td>
-                        <td>Fakultas Ilmu Komputer / Teknologi Informasi</td>
-                        <td>Matematika, Informatika, Sosiologi</td>
-                        <td>
-                            <strong>Karier:</strong> Product Designer, UI/UX Researcher, Information Architect.<br>
-                            <em>Alasan:</em> Memadukan tata letak visual dengan empati kebutuhan pengguna (Social).
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <strong>3. Ilmu Komunikasi (Peminatan Public Relations & Media Massa)</strong>
-                        </td>
-                        <td>Fakultas Ilmu Sosial & Ilmu Politik (FISIP)</td>
-                        <td>Sosiologi, Bahasa Indonesia, Bahasa Inggris</td>
-                        <td>
-                            <strong>Karier:</strong> Public Relations Specialist, Media Planner, Corporate Communication.<br>
-                            <em>Alasan:</em> Mengakomodasi minat interaksi sosial dengan senjata konten visual.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <strong>4. Teknologi Pendidikan / Kependidikan Seni Budaya</strong>
-                        </td>
-                        <td>Fakultas Ilmu Pendidikan & Keguruan (FKIP)</td>
-                        <td>Seni Budaya, Sosiologi, Informatika</td>
-                        <td>
-                            <strong>Karier:</strong> Instructional Designer, Pengembang Media Belajar Digital, Edukator.<br>
-                            <em>Alasan:</em> Menyalurkan hasrat membimbing orang lain melalui media ajar kreatif.
-                        </td>
-                    </tr>
+                    @foreach($ptKarir['program_studi'] ?? [] as $idx => $ps)
+                        <tr>
+                            <td><strong>{{ $idx + 1 }}. {{ $ps['jurusan'] ?? ($ps['major'] ?? '-') }}</strong></td>
+                            <td>{{ $ps['fakultas'] ?? ($ps['field'] ?? '-') }}</td>
+                            <td>{{ $ps['alasan'] ?? ($ps['prospect'] ?? '-') }}</td>
+                        </tr>
+                    @endforeach
                 </tbody>
             </table>
+            @if(!empty($ptKarir['profesi_rekomendasi']))
+                <p style="margin: 2px 0 0 0; font-size: 7.5pt; color: #222;">
+                    <strong>Prospek Profesi Terkait:</strong>
+                    {{ collect($ptKarir['profesi_rekomendasi'])->map(fn($pr) => $pr['profesi'] ?? '-')->implode(' • ') }}
+                </p>
+            @endif
         </div>
 
         <!-- Rencana Tindak Lanjut (RTL) Komplit -->
         <div class="section-box">
-            <h5>V. Rencana Tindak Lanjut (RTL) & Panduan Operasional Kolaboratif</h5>
+            <h5>V. Rencana Tindak Lanjut (RTL) &amp; Panduan Operasional Kolaboratif</h5>
             <table style="width: 100%; border-collapse: collapse; margin-bottom: 4px;">
                 <tr>
                     <td style="width: 33.3%; vertical-align: top; border: 1px solid #ddd; padding: 3px 5px; font-size: 7.5pt; background: #fafafa;">
                         <strong>Bulan Ke-1 (Jangka Pendek):</strong><br>
-                        • Sesi konseling 1-on-1 bersama Koordinator BK membedah laporan ini.<br>
-                        • Konfirmasi pilihan prodi dan penyusunan <em>Personal Career Roadmap</em>.<br>
-                        <span style="font-size: 7pt; color: #555;">PIC: Koordinator BK & Siswa</span>
+                        {{ $rtl['jangka_pendek_1_bulan'][0]['aktivitas'] ?? '-' }}<br>
+                        <span style="font-size: 7pt; color: #555;">PIC: {{ $rtl['jangka_pendek_1_bulan'][0]['pic'] ?? 'Guru BK' }}</span>
                     </td>
                     <td style="width: 33.3%; vertical-align: top; border: 1px solid #ddd; padding: 3px 5px; font-size: 7.5pt; background: #fafafa;">
                         <strong>Bulan Ke-3 (Jangka Menengah):</strong><br>
-                        • Simulasi presentasi tugas visual di kelas untuk stimulasi linguistik.<br>
-                        • Mengikuti Edu-Fair kampus dan pendampingan mapel pilihan Fase F.<br>
-                        <span style="font-size: 7pt; color: #555;">PIC: Wali Kelas & Koordinator BK</span>
+                        {{ $rtl['jangka_menengah_3_bulan'][0]['aktivitas'] ?? '-' }}<br>
+                        <span style="font-size: 7pt; color: #555;">PIC: {{ $rtl['jangka_menengah_3_bulan'][0]['pic'] ?? 'Wali Kelas & Guru BK' }}</span>
                     </td>
                     <td style="width: 33.3%; vertical-align: top; border: 1px solid #ddd; padding: 3px 5px; font-size: 7.5pt; background: #fafafa;">
                         <strong>Bulan Ke-6 (Jangka Panjang):</strong><br>
-                        • Evaluasi kemajuan nilai rapor semester berjalan.<br>
-                        • Kurasi portofolio karya desain untuk syarat seleksi SNBP/SNBT.<br>
-                        <span style="font-size: 7pt; color: #555;">PIC: Wali Kelas, Koordinator BK, & Orang Tua</span>
+                        {{ $rtl['jangka_panjang_6_bulan'][0]['aktivitas'] ?? '-' }}<br>
+                        <span style="font-size: 7pt; color: #555;">PIC: {{ $rtl['jangka_panjang_6_bulan'][0]['pic'] ?? 'Sekolah & Orang Tua' }}</span>
                     </td>
                 </tr>
             </table>
-            
+
             <table style="width: 100%; border-collapse: collapse; font-size: 7.5pt; line-height: 1.25;">
                 <tr>
                     <td style="width: 50%; vertical-align: top; padding-right: 5px;">
-                        <strong>🏡 Panduan Pendampingan Orang Tua di Rumah:</strong>
-                        <ul style="margin: 1.5px 0 0 12px; padding: 0;">
-                            <li>Ciptakan suasana dialog yang hangat dan apresiatif terhadap karya seni/desain ananda.</li>
-                            <li>Dukung ketertarikan ananda pada bidang multimedia/komunikasi tanpa memaksakan jurusan tertentu.</li>
-                            <li>Fasilitasi sarana belajar digital (laptop/koneksi internet) yang memadai dan aman.</li>
-                        </ul>
+                        <strong>🏡 Panduan Pendampingan Orang Tua:</strong>
+                        <p style="margin: 1.5px 0 0 0;">{{ $stakeholders['orang_tua'] ?? '-' }}</p>
                     </td>
                     <td style="width: 50%; vertical-align: top; padding-left: 5px; border-left: 1px solid #ddd;">
-                        <strong>🏫 Rekomendasi untuk Pendidik di Sekolah:</strong>
+                        <strong>🏫 Rekomendasi Pendidik di Sekolah:</strong>
                         <ul style="margin: 1.5px 0 0 12px; padding: 0;">
-                            <li><strong>Guru Mapel:</strong> Beri opsi tugas unjuk kerja berbasis visual grafis atau video edukasi.</li>
-                            <li><strong>Wali Kelas:</strong> Tempatkan ananda dalam kelompok belajar yang dinamis dan berikan peran kreatif.</li>
-                            <li><strong>Koordinator BK:</strong> Pantau konsistensi nilai rapor dan fasilitasi konsultasi peminatan kampus.</li>
+                            <li><strong>Guru Mapel:</strong> {{ $stakeholders['guru_mata_pelajaran'] ?? '-' }}</li>
+                            <li><strong>Wali Kelas:</strong> {{ $stakeholders['wali_kelas'] ?? '-' }}</li>
+                            <li><strong>Koordinator BK:</strong> {{ $stakeholders['guru_bk'] ?? '-' }}</li>
                         </ul>
                     </td>
                 </tr>
@@ -536,11 +551,11 @@
         <div class="section-box" style="background: #fdfdfd; margin-bottom: 5px;">
             <h5>VI. Kesimpulan Akhir Konselor Pendidikan</h5>
             <p style="margin: 0; font-size: 8pt; text-align: justify; line-height: 1.3;">
-                {{ $report['kesimpulan_akhir'] ?? "Ananda {$student->name} adalah peserta didik dengan potensi seimbang antara daya kreasi visual dan kepekaan sosial. Dengan pendampingan terarah dan iklim belajar yang apresiatif, ananda diproyeksikan meraih prestasi gemilang pada perguruan tinggi dan karier di bidang komunikasi kreatif, desain produk digital, dan pemberdayaan masyarakat." }}
+                {{ is_array($report['kesimpulan_akhir'] ?? null) ? ($report['kesimpulan_akhir']['gambaran_umum'] ?? '-') : ($report['kesimpulan_akhir'] ?? '-') }}
             </p>
         </div>
 
-        <!-- Tanda Tangan 3 Pihak Resmi (Posisi Ditukar Sesuai Permintaan: Kepsek di Tengah, Koordinator BK di Kanan) -->
+        <!-- Tanda Tangan 3 Pihak Resmi (Kepsek di Tengah, Koordinator BK di Kanan) -->
         <table class="signature-table">
             <tr>
                 <td style="width: 32%;">
@@ -567,7 +582,7 @@
         </table>
 
         <div style="margin-top: 8px; text-align: center; font-size: 7pt; color: #666; border-top: 1px dashed #ccc; padding-top: 2px;">
-            Halaman 2 dari 2 &bull; Dokumen resmi diterbitkan oleh Sistem Informasi Akademik SMAN 1 Lengkong (SIS-SMA1LE) berbasis Grand Asesmen Terpadu 360° POP-BK ({{ $provider }}).
+            Halaman 2 dari 2 &bull; Dokumen resmi diterbitkan oleh Sistem Informasi Akademik SMAN 1 Lengkong (SIS-SMA1LE) berbasis {{ $provider }}.
         </div>
     </div>
 </body>

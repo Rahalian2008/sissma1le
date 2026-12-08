@@ -229,9 +229,9 @@ class BkPsychologicalTestController extends Controller
         }
 
         $student->load(['schoolClass', 'psychologicalResults.test']);
-        $vak = $student->psychologicalResults->first(fn ($r) => $r->test?->slug === 'vak');
-        $riasec = $student->psychologicalResults->first(fn ($r) => $r->test?->slug === 'riasec');
-        $gardner = $student->psychologicalResults->first(fn ($r) => $r->test?->slug === 'gardner');
+        $vak = $student->psychologicalResults->filter(fn ($r): bool => $r->test?->slug === 'vak')->sortByDesc('taken_at')->first();
+        $riasec = $student->psychologicalResults->filter(fn ($r): bool => $r->test?->slug === 'riasec')->sortByDesc('taken_at')->first();
+        $gardner = $student->psychologicalResults->filter(fn ($r): bool => $r->test?->slug === 'gardner')->sortByDesc('taken_at')->first();
 
         $synthesis = $aiService->analyzeHolistic360($student);
         $report = $synthesis['report'] ?? [];
@@ -264,9 +264,9 @@ class BkPsychologicalTestController extends Controller
         }
 
         $student->load(['schoolClass', 'psychologicalResults.test']);
-        $vak = $student->psychologicalResults->first(fn ($r) => $r->test?->slug === 'vak');
-        $riasec = $student->psychologicalResults->first(fn ($r) => $r->test?->slug === 'riasec');
-        $gardner = $student->psychologicalResults->first(fn ($r) => $r->test?->slug === 'gardner');
+        $vak = $student->psychologicalResults->filter(fn ($r): bool => $r->test?->slug === 'vak')->sortByDesc('taken_at')->first();
+        $riasec = $student->psychologicalResults->filter(fn ($r): bool => $r->test?->slug === 'riasec')->sortByDesc('taken_at')->first();
+        $gardner = $student->psychologicalResults->filter(fn ($r): bool => $r->test?->slug === 'gardner')->sortByDesc('taken_at')->first();
 
         $synthesis = $aiService->analyzeHolistic360($student);
         $report = $synthesis['report'] ?? [];

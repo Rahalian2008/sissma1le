@@ -7,6 +7,7 @@ use App\Models\SchoolClass;
 use App\Models\SchoolExitPermit;
 use App\Models\SchoolIdentity;
 use App\Models\Student;
+use App\Models\Teacher;
 use App\Models\User;
 use App\Services\AuditTrailService;
 use Carbon\Carbon;
@@ -274,17 +275,69 @@ class SchoolExitPermitController extends Controller
     }
 
     /**
-     * Cetak Surat Izin Keluar Lingkungan Sekolah Resmi (Ber-Kop Sekolah dari Master Data)
+     * Cetak Surat Izin Keluar Lingkungan Sekolah Resmi (Ukuran 1/2 Kertas A4 & Opsi 2 Surat dalam 1 Lembar A4)
      */
-    public function printLetter(SchoolExitPermit $permit): View
+    public function printLetter(Request $request, SchoolExitPermit $permit): View
     {
         $school = SchoolIdentity::current();
-        $permit->load(['students.schoolClass.homeroomTeacher', 'approver.teacher', 'creator.teacher']);
+        $primarySlip = $this->buildSlipData($permit);
+        $firstStudent = $primarySlip['firstStudent'];
+        $homeroomTeacher = $primarySlip['homeroomTeacher'];
+        $picketOfficer = $primarySlip['picketOfficer'];
+        $todayPickets = $primarySlip['todayPickets'];
 
+        $layout = $request->query('layout', 'half') === 'double' ? 'double' : 'half';
+        $secondSlip = null;
+
+        if ($request->filled('second_id') && (int) $request->query('second_id') !== (int) $permit->id) {
+            $secondRecord = SchoolExitPermit::find((int) $request->query('second_id'));
+            if ($secondRecord) {
+                $secondSlip = $this->buildSlipData($secondRecord);
+                $layout = 'double';
+            }
+        }
+
+        $slips = $layout === 'double'
+            ? [$primarySlip, $secondSlip ?? $primarySlip]
+            : [$primarySlip];
+
+        $otherPermits = SchoolExitPermit::with('students.schoolClass')
+            ->where('id', '!=', $permit->id)
+            ->whereIn('status', ['APPROVED', 'RETURNED'])
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->limit(30)
+            ->get();
+
+        $secondId = $secondSlip ? $secondSlip['permit']->id : null;
+
+        AuditTrailService::log('print', 'school_exit_permit', "Mencetak Surat Izin Keluar Lingkungan Sekolah ukuran 1/2 A4 ({$layout}) siswa {$firstStudent?->name}");
+
+        return view('attendance.school_pass.print_letter', compact(
+            'permit',
+            'school',
+            'homeroomTeacher',
+            'picketOfficer',
+            'todayPickets',
+            'firstStudent',
+            'slips',
+            'layout',
+            'otherPermits',
+            'secondId'
+        ));
+    }
+
+    /**
+     * Siapkan data lengkap satu slip ½ A4 Surat Izin Keluar Sekolah beserta resolver petugas piket.
+     *
+     * @return array<string, mixed>
+     */
+    protected function buildSlipData(SchoolExitPermit $permit): array
+    {
+        $permit->load(['students.schoolClass.homeroomTeacher', 'approver.teacher', 'creator.teacher']);
         $firstStudent = $permit->students->first();
         $homeroomTeacher = $firstStudent?->schoolClass?->homeroomTeacher;
 
-        // Ambil Petugas Piket yang bertugas pada hari tersebut
         $picketDayName = PicketSchedule::indonesianDayName($permit->date);
         $todayPickets = PicketSchedule::active()
             ->with(['teacher', 'user.teacher'])
@@ -295,9 +348,29 @@ class SchoolExitPermitController extends Controller
             ?? $todayPickets->first()
             ?? ($permit->approver?->hasAnyRole(['guru_piket', 'tu_piket', 'petugas_piket']) ? $permit->approver : null);
 
-        AuditTrailService::log('print', 'school_exit_permit', "Mencetak Surat Izin Keluar Lingkungan Sekolah siswa {$firstStudent?->name}");
+        $resolvedPicketOfficerName = $picketOfficer?->person_name
+            ?? ($picketOfficer?->name ?? ($permit->approver?->name ?? 'Petugas Piket'));
 
-        return view('attendance.school_pass.print_letter', compact('permit', 'school', 'homeroomTeacher', 'picketOfficer', 'todayPickets', 'firstStudent'));
+        $resolvedPicketOfficerNip = $picketOfficer?->nip
+            ?? $picketOfficer?->teacher?->nip
+            ?? $picketOfficer?->teacher?->nuptk
+            ?? $picketOfficer?->user?->teacher?->nip
+            ?? $picketOfficer?->user?->teacher?->nuptk
+            ?? $picketOfficer?->user?->nip
+            ?? Teacher::where('name', $resolvedPicketOfficerName)->orWhere('name', 'like', "%{$resolvedPicketOfficerName}%")->value('nip')
+            ?? Teacher::where('name', $resolvedPicketOfficerName)->orWhere('name', 'like', "%{$resolvedPicketOfficerName}%")->value('nuptk')
+            ?? User::where('name', $resolvedPicketOfficerName)->orWhere('name', 'like', "%{$resolvedPicketOfficerName}%")->value('nip')
+            ?? ($permit->approver?->teacher?->nip ?? ($permit->approver?->nip ?? '-'));
+
+        return [
+            'permit' => $permit,
+            'firstStudent' => $firstStudent,
+            'homeroomTeacher' => $homeroomTeacher,
+            'picketOfficer' => $picketOfficer,
+            'todayPickets' => $todayPickets,
+            'resolvedPicketOfficerName' => $resolvedPicketOfficerName,
+            'resolvedPicketOfficerNip' => $resolvedPicketOfficerNip,
+        ];
     }
 
     /**

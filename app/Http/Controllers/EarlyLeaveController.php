@@ -8,6 +8,7 @@ use App\Models\PicketSchedule;
 use App\Models\SchoolClass;
 use App\Models\SchoolIdentity;
 use App\Models\Student;
+use App\Models\Teacher;
 use App\Models\User;
 use App\Services\AuditTrailService;
 use Carbon\Carbon;
@@ -257,16 +258,66 @@ class EarlyLeaveController extends Controller
     }
 
     /**
-     * Cetak Surat Keterangan Pulang Cepat Resmi Sekolah (Ber-Kop Sekolah dari Master Data)
+     * Cetak Surat Keterangan Pulang Cepat Resmi Sekolah (Ukuran 1/2 Kertas A4 & Opsi 2 Surat dalam 1 Lembar A4)
      */
-    public function printLetter(EarlyLeaveRequest $earlyLeave): View
+    public function printLetter(Request $request, EarlyLeaveRequest $earlyLeave): View
     {
         $school = SchoolIdentity::current();
-        $earlyLeave->load(['student.schoolClass.homeroomTeacher', 'approver.teacher', 'creator.teacher']);
+        $primarySlip = $this->buildSlipData($earlyLeave);
+        $homeroomTeacher = $primarySlip['homeroomTeacher'];
+        $picketOfficer = $primarySlip['picketOfficer'];
+        $todayPickets = $primarySlip['todayPickets'];
 
+        $layout = $request->query('layout', 'half') === 'double' ? 'double' : 'half';
+        $secondSlip = null;
+
+        if ($request->filled('second_id') && (int) $request->query('second_id') !== (int) $earlyLeave->id) {
+            $secondRecord = EarlyLeaveRequest::find((int) $request->query('second_id'));
+            if ($secondRecord) {
+                $secondSlip = $this->buildSlipData($secondRecord);
+                $layout = 'double';
+            }
+        }
+
+        $slips = $layout === 'double'
+            ? [$primarySlip, $secondSlip ?? $primarySlip]
+            : [$primarySlip];
+
+        $otherRequests = EarlyLeaveRequest::with('student.schoolClass')
+            ->where('id', '!=', $earlyLeave->id)
+            ->where('status', 'APPROVED')
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->limit(30)
+            ->get();
+
+        $secondId = $secondSlip ? $secondSlip['earlyLeave']->id : null;
+
+        AuditTrailService::log('print', 'early_leave', "Mencetak Surat Keterangan Pulang Cepat ukuran 1/2 A4 ({$layout}) siswa {$earlyLeave->student?->name}");
+
+        return view('attendance.early_leave.print_letter', compact(
+            'earlyLeave',
+            'school',
+            'homeroomTeacher',
+            'picketOfficer',
+            'todayPickets',
+            'slips',
+            'layout',
+            'otherRequests',
+            'secondId'
+        ));
+    }
+
+    /**
+     * Siapkan data lengkap satu lembar slip ½ A4 Surat Izin Pulang Cepat beserta resolver petugas piket.
+     *
+     * @return array<string, mixed>
+     */
+    protected function buildSlipData(EarlyLeaveRequest $earlyLeave): array
+    {
+        $earlyLeave->load(['student.schoolClass.homeroomTeacher', 'approver.teacher', 'creator.teacher']);
         $homeroomTeacher = $earlyLeave->student?->schoolClass?->homeroomTeacher;
 
-        // Ambil Petugas Piket yang bertugas pada hari tersebut
         $picketDayName = PicketSchedule::indonesianDayName($earlyLeave->date);
         $todayPickets = PicketSchedule::active()
             ->with(['teacher', 'user.teacher'])
@@ -277,9 +328,28 @@ class EarlyLeaveController extends Controller
             ?? $todayPickets->first()
             ?? ($earlyLeave->approver?->hasAnyRole(['guru_piket', 'tu_piket', 'petugas_piket']) ? $earlyLeave->approver : null);
 
-        AuditTrailService::log('print', 'early_leave', "Mencetak Surat Keterangan Pulang Cepat siswa {$earlyLeave->student?->name}");
+        $resolvedPicketOfficerName = $picketOfficer?->person_name
+            ?? ($picketOfficer?->name ?? ($earlyLeave->approver?->name ?? 'Petugas Piket'));
 
-        return view('attendance.early_leave.print_letter', compact('earlyLeave', 'school', 'homeroomTeacher', 'picketOfficer', 'todayPickets'));
+        $resolvedPicketOfficerNip = $picketOfficer?->nip
+            ?? $picketOfficer?->teacher?->nip
+            ?? $picketOfficer?->teacher?->nuptk
+            ?? $picketOfficer?->user?->teacher?->nip
+            ?? $picketOfficer?->user?->teacher?->nuptk
+            ?? $picketOfficer?->user?->nip
+            ?? Teacher::where('name', $resolvedPicketOfficerName)->orWhere('name', 'like', "%{$resolvedPicketOfficerName}%")->value('nip')
+            ?? Teacher::where('name', $resolvedPicketOfficerName)->orWhere('name', 'like', "%{$resolvedPicketOfficerName}%")->value('nuptk')
+            ?? User::where('name', $resolvedPicketOfficerName)->orWhere('name', 'like', "%{$resolvedPicketOfficerName}%")->value('nip')
+            ?? ($earlyLeave->approver?->teacher?->nip ?? ($earlyLeave->approver?->nip ?? '-'));
+
+        return [
+            'earlyLeave' => $earlyLeave,
+            'homeroomTeacher' => $homeroomTeacher,
+            'picketOfficer' => $picketOfficer,
+            'todayPickets' => $todayPickets,
+            'resolvedPicketOfficerName' => $resolvedPicketOfficerName,
+            'resolvedPicketOfficerNip' => $resolvedPicketOfficerNip,
+        ];
     }
 
     /**

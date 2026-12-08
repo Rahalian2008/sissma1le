@@ -30,11 +30,23 @@
             break-after: auto;
         }
         .header-kop, .header-kop-banner {
-            margin-bottom: 6px !important;
-            padding-bottom: 3px !important;
+            margin-bottom: 10px !important;
+            padding-bottom: 5px !important;
+            width: 100% !important;
         }
-        .header-kop img, .header-kop-banner img {
-            max-height: 68px !important;
+        .header-kop-banner img {
+            width: 100% !important;
+            max-width: 100% !important;
+            height: auto !important;
+            max-height: 145px !important;
+            min-height: 85px !important;
+            object-fit: contain !important;
+        }
+        .header-kop img {
+            width: 82px !important;
+            height: 82px !important;
+            max-height: 84px !important;
+            object-fit: contain !important;
         }
         .title {
             text-align: center;

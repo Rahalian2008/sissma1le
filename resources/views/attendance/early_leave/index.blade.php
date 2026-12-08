@@ -54,6 +54,10 @@
                 <span>Kios Satpam</span>
                 <span class="text-xs">&nearr;</span>
             </a>
+            <button type="button" id="btn-print-pair-el" onclick="printSelectedEarlyLeavePair()"
+                class="hidden px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer">
+                <span>🖨️ Cetak <span id="pair-el-count">0</span> Surat (1 A4)</span>
+            </button>
             <button type="button" onclick="openRecapEarlyLeaveModal()"
                 class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5 shadow-2xs cursor-pointer">
                 <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
@@ -178,7 +182,13 @@
                     @forelse($requests as $index => $req)
                         <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
                             <td class="py-3 px-4 text-center font-semibold text-slate-400">
-                                {{ $requests->firstItem() + $index }}
+                                <div class="flex flex-col items-center gap-1">
+                                    <span>{{ $requests->firstItem() + $index }}</span>
+                                    @if($req->status === 'APPROVED')
+                                        <input type="checkbox" class="print-pair-el-checkbox w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                                            value="{{ $req->id }}" onchange="updateEarlyLeavePairButton()" title="Pilih maks. 2 surat untuk dicetak dalam 1 lembar A4">
+                                    @endif
+                                </div>
                             </td>
                             <td class="py-3 px-4">
                                 @if($req->status === 'APPROVED')
@@ -599,6 +609,27 @@
     function closeRejectEarlyLeaveModal() {
         const modal = document.getElementById('early-leave-reject-modal');
         if (modal) modal.classList.add('hidden');
+    }
+    function updateEarlyLeavePairButton() {
+        const checked = Array.from(document.querySelectorAll('.print-pair-el-checkbox:checked'));
+        if (checked.length > 2) {
+            checked[0].checked = false;
+        }
+        const selected = Array.from(document.querySelectorAll('.print-pair-el-checkbox:checked'));
+        const btn = document.getElementById('btn-print-pair-el');
+        const cnt = document.getElementById('pair-el-count');
+        if (btn && cnt) {
+            cnt.textContent = selected.length;
+            btn.classList.toggle('hidden', selected.length === 0);
+        }
+    }
+    function printSelectedEarlyLeavePair() {
+        const selected = Array.from(document.querySelectorAll('.print-pair-el-checkbox:checked')).map(el => el.value);
+        if (selected.length === 0) return;
+        const basePrint = @json(route('attendance.early-leave.print', '__ID__'));
+        let url = basePrint.replace('__ID__', selected[0]);
+        url += selected.length >= 2 ? `?second_id=${selected[1]}` : '?layout=double';
+        window.open(url, '_blank');
     }
 
     document.addEventListener('DOMContentLoaded', function() {
