@@ -204,6 +204,9 @@
             padding-right: 0.3rem;
             font-size: 10px;
         }
+        .aside-pill-collapsed {
+            display: none !important;
+        }
         @media (max-width: 639px) {
             html {
                 scroll-padding-top: var(--website-sticky-offset, 148px);
@@ -215,76 +218,81 @@
 
     <!-- ==================== 1 & 2. STICKY TOP HEADER & NAVIGATION WRAPPER ==================== -->
     <div id="sticky-header-wrapper" class="sticky top-0 z-50 w-full transition-all duration-300 shadow-md bg-gradient-to-r from-indigo-700 via-indigo-600 to-blue-700 dark:from-slate-950 dark:via-indigo-950 dark:to-slate-950">
-        <!-- 1. TOP ANNOUNCEMENT TICKER (Proporsional, Presisi di Tengah & Terpadu) -->
-        <aside aria-label="Pengumuman Resmi Sekolah" class="w-full bg-gradient-to-r from-indigo-700/95 via-indigo-600/95 to-blue-700/95 dark:from-indigo-950/95 dark:via-slate-900/95 dark:to-indigo-950/95 backdrop-blur-md text-white py-1.5 sm:py-2 shadow-xs border-b border-indigo-500/30 dark:border-indigo-900/50 pt-[env(safe-area-inset-top,0px)]">
+        <!-- 1. TOP ANNOUNCEMENT TICKER (Proporsional, Auto-Fit Tanpa Terpotong & Terpadu) -->
+        <aside id="website-top-bar" aria-label="Pengumuman Resmi Sekolah" class="w-full bg-gradient-to-r from-indigo-700/95 via-indigo-600/95 to-blue-700/95 dark:from-indigo-950/95 dark:via-slate-900/95 dark:to-indigo-950/95 backdrop-blur-md text-white py-1.5 sm:py-2 shadow-xs border-b border-indigo-500/30 dark:border-indigo-900/50 pt-[env(safe-area-inset-top,0px)]">
             <div class="w-full max-w-7xl 2xl:max-w-[96rem] mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
                 
                 <!-- Left: Identitas Resmi & Akreditasi Sekolah (Sejajar Logo Navbar) -->
-                <div class="flex items-center justify-start gap-1.5 sm:gap-2 min-w-0 shrink-0">
+                <div class="flex items-center justify-start gap-1.5 sm:gap-2 min-w-0 shrink sm:shrink-0">
                     <span class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] sm:text-[10px] font-black uppercase tracking-wider shrink-0 shadow-xs">
                         <span class="w-1.5 h-1.5 rounded-full bg-slate-950 animate-ping"></span>
                         Resmi
                     </span>
-                    <div class="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-indigo-100 font-medium whitespace-nowrap">
-                        <span class="font-bold text-white">{{ $settings['school_name'] ?? 'SMAN 1 Lengkong' }}</span>
+                    <div class="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-indigo-100 font-medium whitespace-nowrap min-w-0">
+                        <span class="font-bold text-white truncate max-w-[115px] xs:max-w-[165px] sm:max-w-none">{{ $settings['school_name'] ?? 'SMAN 1 Lengkong' }}</span>
                         <span class="hidden sm:inline text-indigo-300/60">•</span>
-                        <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold text-emerald-300 bg-emerald-400/15 border border-emerald-300/25">Akreditasi A</span>
+                        <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold text-emerald-300 bg-emerald-400/15 border border-emerald-300/25 shrink-0">Akreditasi A</span>
                         <span class="hidden 2xl:inline text-indigo-300/60">•</span>
-                        <span class="hidden 2xl:inline text-indigo-200 text-[11px]">NPSN: {{ $settings['school_npsn'] ?? '20202265' }}</span>
+                        <span class="hidden 2xl:inline text-indigo-200 text-[11px] shrink-0">NPSN: {{ $settings['school_npsn'] ?? '20202265' }}</span>
                     </div>
                 </div>
 
-                <!-- Center: Menu Cepat Layanan Publik & Ekosistem Sekolah (Fleksibel Scrollable Tanpa Memotong Kanan) -->
-                <div class="flex-1 min-w-0 flex items-center justify-start 2xl:justify-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar scroll-smooth py-0.5">
+                <!-- Center: Menu Cepat Layanan Publik & Ekosistem Sekolah (Auto-Fit Terkendali Tanpa Terpotong Setengah) -->
+                <div id="website-top-pills" class="flex-1 min-w-0 flex items-center justify-start 2xl:justify-center gap-1 sm:gap-1.5 overflow-hidden py-0.5">
                     <!-- Quick Kios Launcher Button (Di Ponsel & Layar Kecil) -->
-                    <button type="button" onclick="openPortalModal()" class="inline-flex lg:hidden items-center gap-1 px-2 py-0.5 sm:py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-[10px] sm:text-[11px] transition border border-white/20 shadow-2xs whitespace-nowrap shrink-0" title="Buka Ekosistem Kios Digital Mandiri">
+                    <button type="button" onclick="openPortalModal()" data-aside-pill="1" class="inline-flex lg:hidden items-center gap-1 px-2 py-0.5 sm:py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-[10px] sm:text-[11px] transition border border-white/20 shadow-2xs whitespace-nowrap shrink-0 cursor-pointer" title="Buka Ekosistem Kios Digital Mandiri">
                         <span>🏛️ Kios</span>
                     </button>
 
                     <!-- Portal Orang Tua (Monitoring Siswa Tanpa Login) -->
-                    <a href="{{ route('parent.portal') }}" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-indigo-500/25 hover:bg-indigo-500/40 text-indigo-100 hover:text-white font-semibold text-[10px] sm:text-[11px] transition border border-indigo-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Portal Orang Tua Siswa (Cek NISN Tanpa Login)">
+                    <a href="{{ route('parent.portal') }}" data-aside-pill="2" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-indigo-500/25 hover:bg-indigo-500/40 text-indigo-100 hover:text-white font-semibold text-[10px] sm:text-[11px] transition border border-indigo-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Portal Orang Tua Siswa (Cek NISN Tanpa Login)">
                         <span>👨‍👩‍👧‍👦 <span class="hidden xs:inline">Portal </span>Ortu</span>
                     </a>
 
                     <!-- Kanal Pengaduan & Aspirasi Publik -->
-                    <a href="{{ url('/pengaduan') }}" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-rose-500/25 hover:bg-rose-500/40 text-rose-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-rose-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Kanal Aspirasi & Pengaduan Publik SMAN 1 Lengkong">
+                    <a href="{{ url('/pengaduan') }}" data-aside-pill="3" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-rose-500/25 hover:bg-rose-500/40 text-rose-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-rose-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Kanal Aspirasi & Pengaduan Publik SMAN 1 Lengkong">
                         <span>📢 Pengaduan</span>
                     </a>
 
-                    <!-- Tracer Alumni -->
-                    <a href="{{ route('bk.tracer.public_form') }}" class="hidden sm:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-amber-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Kuesioner Penelusuran Tamatan & Alumni SMAN 1 Lengkong">
-                        <span>🎓 Tracer Alumni</span>
-                    </a>
-
                     <!-- Al-Qur'an Digital 30 Juz & Audio Murottal -->
-                    <a href="{{ route('quran.index') }}" target="_blank" class="hidden sm:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-emerald-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Al-Qur'an Digital 30 Juz, Tadarus & Audio Murottal SMAN 1 Lengkong">
+                    <a href="{{ route('quran.index') }}" target="_blank" data-aside-pill="4" class="hidden sm:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-emerald-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Al-Qur'an Digital 30 Juz, Tadarus & Audio Murottal SMAN 1 Lengkong">
                         <span>📖 Al-Qur'an</span>
                     </a>
 
+                    <!-- Tracer Alumni -->
+                    <a href="{{ route('bk.tracer.public_form') }}" data-aside-pill="5" class="hidden sm:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-amber-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Kuesioner Penelusuran Tamatan & Alumni SMAN 1 Lengkong">
+                        <span>🎓 Tracer Alumni</span>
+                    </a>
+
                     <!-- Kios TV Display Lobby -->
-                    <a href="{{ route('kiosk.index') }}" target="_blank" class="hidden md:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-sky-500/25 hover:bg-sky-500/40 text-sky-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-sky-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Layar Display TV Informasi Lobby Sekolah">
+                    <a href="{{ route('kiosk.index') }}" target="_blank" data-aside-pill="6" class="hidden md:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-sky-500/25 hover:bg-sky-500/40 text-sky-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-sky-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Layar Display TV Informasi Lobby Sekolah">
                         <span>📺 Kios TV</span>
                     </a>
 
                     <!-- Monitor Live E-Voting OSIS/MPK -->
-                    <a href="{{ route('public.elections.monitor') }}" target="_blank" class="hidden lg:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-violet-500/25 hover:bg-violet-500/40 text-violet-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-violet-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Monitor Real-Time & Bilik Suara E-Voting OSIS/MPK">
+                    <a href="{{ route('public.elections.monitor') }}" target="_blank" data-aside-pill="7" class="hidden lg:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-violet-500/25 hover:bg-violet-500/40 text-violet-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-violet-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Monitor Real-Time & Bilik Suara E-Voting OSIS/MPK">
                         <span>🗳️ E-Voting</span>
                     </a>
 
                     <!-- Perpustakaan Digital -->
-                    <a href="{{ route('library.guest_book.index') }}" target="_blank" class="hidden xl:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-purple-500/25 hover:bg-purple-500/40 text-purple-200 hover:text-white font-medium text-[10px] sm:text-[11px] transition border border-purple-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Kios Buku Tamu & Katalog Perpustakaan">
+                    <a href="{{ route('library.guest_book.index') }}" target="_blank" data-aside-pill="8" class="hidden xl:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-purple-500/25 hover:bg-purple-500/40 text-purple-200 hover:text-white font-medium text-[10px] sm:text-[11px] transition border border-purple-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Kios Buku Tamu & Katalog Perpustakaan">
                         <span>📚 Perpus</span>
                     </a>
 
                     <!-- Bel Sekolah Digital -->
-                    <a href="{{ route('school_bell.index') }}" target="_blank" class="hidden xl:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-amber-400/20 hover:bg-amber-400/35 text-amber-300 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-amber-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Bel Sekolah Digital Otomatis & Suara Pelajaran">
+                    <a href="{{ route('school_bell.index') }}" target="_blank" data-aside-pill="9" class="hidden xl:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-amber-400/20 hover:bg-amber-400/35 text-amber-300 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-amber-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Bel Sekolah Digital Otomatis & Suara Pelajaran">
                         <span>🔔 Bel</span>
                     </a>
 
                     <!-- Kios Buku Tamu Resepsionis -->
-                    <a href="{{ route('guests.kiosk') }}" target="_blank" class="hidden 2xl:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-white/10 hover:bg-white/20 text-white font-medium text-[10px] sm:text-[11px] transition border border-white/15 shadow-2xs whitespace-nowrap shrink-0" title="Kios Buku Tamu Resepsionis Mandiri">
+                    <a href="{{ route('guests.kiosk') }}" target="_blank" data-aside-pill="10" class="hidden 2xl:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-white/10 hover:bg-white/20 text-white font-medium text-[10px] sm:text-[11px] transition border border-white/15 shadow-2xs whitespace-nowrap shrink-0" title="Kios Buku Tamu Resepsionis Mandiri">
                         <span>👥 Buku Tamu</span>
                     </a>
+
+                    <!-- Auto-Overflow Pill Launcher (Otomatis Muncul Bila Sebagian Pill Disembunyikan Agar Tidak Terpotong) -->
+                    <button id="btnAsideOverflowPills" type="button" onclick="openPortalModal()" class="hidden items-center gap-1 px-2 py-0.5 sm:py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-[10px] sm:text-[11px] transition border border-white/25 shadow-2xs whitespace-nowrap shrink-0 cursor-pointer" title="Lihat Semua Kios & Layanan Lainnya">
+                        <span>🏛️ +<span id="asideHiddenCount"></span></span>
+                    </button>
                 </div>
 
                 <!-- Right: Status Online & CTA SPMB (Sejajar Tombol Masuk/Dashboard Navbar) -->
@@ -3987,7 +3995,64 @@
             }
         } catch (e) {}
 
+        function adjustWebsiteTopBar() {
+            const topBar = document.getElementById('website-top-bar');
+            const pillsContainer = document.getElementById('website-top-pills');
+            const overflowBtn = document.getElementById('btnAsideOverflowPills');
+            const hiddenCountEl = document.getElementById('asideHiddenCount');
+            if (!topBar || !pillsContainer) return;
+
+            const pills = Array.from(pillsContainer.querySelectorAll('[data-aside-pill]'));
+            pills.forEach(pill => pill.classList.remove('aside-pill-collapsed'));
+            if (overflowBtn) {
+                overflowBtn.classList.add('hidden');
+                overflowBtn.classList.remove('inline-flex');
+            }
+
+            const sortedForHide = pills
+                .filter(pill => window.getComputedStyle(pill).display !== 'none')
+                .sort((a, b) => Number(b.getAttribute('data-aside-pill')) - Number(a.getAttribute('data-aside-pill')));
+
+            const needsTrim = () => {
+                const containerRect = pillsContainer.getBoundingClientRect();
+                if (containerRect.width <= 0) return false;
+                if (pillsContainer.scrollWidth > pillsContainer.clientWidth + 1) return true;
+                const visibleNow = pills.filter(p => !p.classList.contains('aside-pill-collapsed') && window.getComputedStyle(p).display !== 'none');
+                return visibleNow.some(p => p.getBoundingClientRect().right > containerRect.right - 2);
+            };
+
+            let collapsedCount = 0;
+            for (const pill of sortedForHide) {
+                if (!needsTrim()) break;
+                pill.classList.add('aside-pill-collapsed');
+                collapsedCount++;
+                if (overflowBtn && collapsedCount === 1) {
+                    overflowBtn.classList.remove('hidden');
+                    overflowBtn.classList.add('inline-flex');
+                }
+            }
+
+            if (overflowBtn && collapsedCount > 0) {
+                if (hiddenCountEl) {
+                    hiddenCountEl.textContent = String(collapsedCount);
+                }
+                const overflowExceeds = () => overflowBtn.getBoundingClientRect().right > pillsContainer.getBoundingClientRect().right - 2;
+                for (const pill of sortedForHide) {
+                    if (!overflowExceeds()) break;
+                    if (!pill.classList.contains('aside-pill-collapsed')) {
+                        pill.classList.add('aside-pill-collapsed');
+                        collapsedCount++;
+                        if (hiddenCountEl) {
+                            hiddenCountEl.textContent = String(collapsedCount);
+                        }
+                    }
+                }
+            }
+        }
+
         function adjustWebsiteHeaderLayout() {
+            adjustWebsiteTopBar();
+
             const stickyWrapper = document.getElementById('sticky-header-wrapper');
             if (stickyWrapper) {
                 const offset = Math.ceil(stickyWrapper.getBoundingClientRect().height) + 12;
@@ -4101,6 +4166,7 @@
 
         (function initWebsiteResponsiveEngine() {
             applyWebsiteAutoScaling();
+            adjustWebsiteHeaderLayout();
             window.addEventListener('resize', applyWebsiteAutoScaling, { passive: true });
             window.addEventListener('orientationchange', () => setTimeout(applyWebsiteAutoScaling, 140), { passive: true });
             document.addEventListener('fullscreenchange', () => {
@@ -4118,8 +4184,11 @@
                 setTimeout(applyWebsiteAutoScaling, 100);
             });
             const headerEl = document.getElementById('main-header');
-            if (headerEl && typeof ResizeObserver === 'function') {
-                new ResizeObserver(() => adjustWebsiteHeaderLayout()).observe(headerEl);
+            const topBarEl = document.getElementById('website-top-bar');
+            if (typeof ResizeObserver === 'function') {
+                const ro = new ResizeObserver(() => adjustWebsiteHeaderLayout());
+                if (headerEl) ro.observe(headerEl);
+                if (topBarEl) ro.observe(topBarEl);
             }
             if (document.fonts && document.fonts.ready) {
                 document.fonts.ready.then(() => applyWebsiteAutoScaling()).catch(() => {});

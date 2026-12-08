@@ -15,6 +15,9 @@ test('public school website renders adaptive auto-scaling engine like kiosk tv a
     $response->assertSee('applyWebsiteAutoScaling()', false);
     $response->assertSee('cycleWebsiteDisplayZoom()', false);
     $response->assertSee('adjustWebsiteHeaderLayout()', false);
+    $response->assertSee('adjustWebsiteTopBar()', false);
+    $response->assertSee('website-top-pills', false);
+    $response->assertSee('btnAsideOverflowPills', false);
     $response->assertSee('toggleWebsiteFullscreen()', false);
     $response->assertSee('website_display_zoom_mode', false);
     $response->assertSee('2xl:max-w-[96rem]', false);
