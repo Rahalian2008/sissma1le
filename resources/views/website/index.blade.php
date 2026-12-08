@@ -173,7 +173,7 @@
             animation-play-state: paused !important;
         }
         html {
-            scroll-padding-top: 135px;
+            scroll-padding-top: var(--website-sticky-offset, 135px);
             overflow-x: clip;
         }
         body {
@@ -185,6 +185,30 @@
             top: 0;
             z-index: 50;
         }
+        /* Anti-Clipping Header Adaptive Rules (Mengikuti Standar Dashboard & Kios TV SIS-SMA1LE) */
+        header#main-header[data-header-compact="true"] nav#website-desktop-nav a {
+            padding-left: 0.375rem;
+            padding-right: 0.375rem;
+            font-size: 10.5px;
+        }
+        header#main-header[data-header-tight="true"] .website-brand-loc {
+            display: none;
+        }
+        header#main-header[data-header-tight="true"] nav#website-desktop-nav {
+            gap: 0.125rem;
+            padding-left: 0.25rem;
+            padding-right: 0.25rem;
+        }
+        header#main-header[data-header-tight="true"] nav#website-desktop-nav a {
+            padding-left: 0.3rem;
+            padding-right: 0.3rem;
+            font-size: 10px;
+        }
+        @media (max-width: 639px) {
+            html {
+                scroll-padding-top: var(--website-sticky-offset, 148px);
+            }
+        }
     </style>
 </head>
 <body class="min-h-full flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 antialiased selection:bg-indigo-600 selection:text-white transition-colors duration-300 overflow-x-clip">
@@ -193,15 +217,15 @@
     <div id="sticky-header-wrapper" class="sticky top-0 z-50 w-full transition-all duration-300 shadow-md bg-gradient-to-r from-indigo-700 via-indigo-600 to-blue-700 dark:from-slate-950 dark:via-indigo-950 dark:to-slate-950">
         <!-- 1. TOP ANNOUNCEMENT TICKER (Proporsional, Presisi di Tengah & Terpadu) -->
         <aside aria-label="Pengumuman Resmi Sekolah" class="w-full bg-gradient-to-r from-indigo-700/95 via-indigo-600/95 to-blue-700/95 dark:from-indigo-950/95 dark:via-slate-900/95 dark:to-indigo-950/95 backdrop-blur-md text-white py-1.5 sm:py-2 shadow-xs border-b border-indigo-500/30 dark:border-indigo-900/50 pt-[env(safe-area-inset-top,0px)]">
-            <div class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+            <div class="w-full max-w-7xl 2xl:max-w-[96rem] mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
                 
                 <!-- Left: Identitas Resmi & Akreditasi Sekolah (Sejajar Logo Navbar) -->
-                <div class="flex-1 flex items-center justify-start gap-1.5 sm:gap-2 min-w-0 shrink-0">
+                <div class="flex items-center justify-start gap-1.5 sm:gap-2 min-w-0 shrink-0">
                     <span class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] sm:text-[10px] font-black uppercase tracking-wider shrink-0 shadow-xs">
                         <span class="w-1.5 h-1.5 rounded-full bg-slate-950 animate-ping"></span>
                         Resmi
                     </span>
-                    <div class="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-indigo-100 font-medium whitespace-nowrap truncate">
+                    <div class="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-indigo-100 font-medium whitespace-nowrap">
                         <span class="font-bold text-white">{{ $settings['school_name'] ?? 'SMAN 1 Lengkong' }}</span>
                         <span class="hidden sm:inline text-indigo-300/60">•</span>
                         <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold text-emerald-300 bg-emerald-400/15 border border-emerald-300/25">Akreditasi A</span>
@@ -210,56 +234,61 @@
                     </div>
                 </div>
 
-                <!-- Center: Menu Cepat Layanan Publik & Ekosistem Sekolah (Tepat di Tengah Layar) -->
-                <div class="flex items-center justify-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar scroll-smooth shrink-0 py-0.5">
+                <!-- Center: Menu Cepat Layanan Publik & Ekosistem Sekolah (Fleksibel Scrollable Tanpa Memotong Kanan) -->
+                <div class="flex-1 min-w-0 flex items-center justify-start 2xl:justify-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar scroll-smooth py-0.5">
                     <!-- Quick Kios Launcher Button (Di Ponsel & Layar Kecil) -->
-                    <button type="button" onclick="openPortalModal()" class="inline-flex lg:hidden items-center gap-1 px-2 py-0.5 sm:py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-[10px] sm:text-[11px] transition border border-white/20 shadow-2xs whitespace-nowrap" title="Buka Ekosistem Kios Digital Mandiri">
+                    <button type="button" onclick="openPortalModal()" class="inline-flex lg:hidden items-center gap-1 px-2 py-0.5 sm:py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-[10px] sm:text-[11px] transition border border-white/20 shadow-2xs whitespace-nowrap shrink-0" title="Buka Ekosistem Kios Digital Mandiri">
                         <span>🏛️ Kios</span>
                     </button>
 
                     <!-- Portal Orang Tua (Monitoring Siswa Tanpa Login) -->
-                    <a href="{{ route('parent.portal') }}" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-indigo-500/25 hover:bg-indigo-500/40 text-indigo-100 hover:text-white font-semibold text-[10px] sm:text-[11px] transition border border-indigo-400/30 shadow-2xs whitespace-nowrap" title="Portal Orang Tua Siswa (Cek NISN Tanpa Login)">
+                    <a href="{{ route('parent.portal') }}" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-indigo-500/25 hover:bg-indigo-500/40 text-indigo-100 hover:text-white font-semibold text-[10px] sm:text-[11px] transition border border-indigo-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Portal Orang Tua Siswa (Cek NISN Tanpa Login)">
                         <span>👨‍👩‍👧‍👦 <span class="hidden xs:inline">Portal </span>Ortu</span>
                     </a>
 
                     <!-- Kanal Pengaduan & Aspirasi Publik -->
-                    <a href="{{ url('/pengaduan') }}" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-rose-500/25 hover:bg-rose-500/40 text-rose-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-rose-400/30 shadow-2xs whitespace-nowrap" title="Kanal Aspirasi & Pengaduan Publik SMAN 1 Lengkong">
+                    <a href="{{ url('/pengaduan') }}" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-rose-500/25 hover:bg-rose-500/40 text-rose-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-rose-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Kanal Aspirasi & Pengaduan Publik SMAN 1 Lengkong">
                         <span>📢 Pengaduan</span>
                     </a>
 
                     <!-- Tracer Alumni -->
-                    <a href="{{ route('bk.tracer.public_form') }}" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-amber-400/30 shadow-2xs whitespace-nowrap" title="Kuesioner Penelusuran Tamatan & Alumni SMAN 1 Lengkong">
+                    <a href="{{ route('bk.tracer.public_form') }}" class="hidden sm:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-amber-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Kuesioner Penelusuran Tamatan & Alumni SMAN 1 Lengkong">
                         <span>🎓 Tracer Alumni</span>
                     </a>
 
                     <!-- Al-Qur'an Digital 30 Juz & Audio Murottal -->
-                    <a href="{{ route('quran.index') }}" target="_blank" class="hidden sm:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-emerald-400/30 shadow-2xs whitespace-nowrap" title="Al-Qur'an Digital 30 Juz & Audio Murottal SMAN 1 Lengkong">
+                    <a href="{{ route('quran.index') }}" target="_blank" class="hidden sm:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-emerald-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Al-Qur'an Digital 30 Juz, Tadarus & Audio Murottal SMAN 1 Lengkong">
                         <span>📖 Al-Qur'an</span>
                     </a>
 
                     <!-- Kios TV Display Lobby -->
-                    <a href="{{ route('kiosk.index') }}" target="_blank" class="hidden md:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-sky-500/25 hover:bg-sky-500/40 text-sky-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-sky-400/30 shadow-2xs whitespace-nowrap" title="Layar Display TV Informasi Lobby Sekolah">
+                    <a href="{{ route('kiosk.index') }}" target="_blank" class="hidden md:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-sky-500/25 hover:bg-sky-500/40 text-sky-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-sky-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Layar Display TV Informasi Lobby Sekolah">
                         <span>📺 Kios TV</span>
                     </a>
 
+                    <!-- Monitor Live E-Voting OSIS/MPK -->
+                    <a href="{{ route('public.elections.monitor') }}" target="_blank" class="hidden lg:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-violet-500/25 hover:bg-violet-500/40 text-violet-200 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-violet-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Monitor Real-Time & Bilik Suara E-Voting OSIS/MPK">
+                        <span>🗳️ E-Voting</span>
+                    </a>
+
                     <!-- Perpustakaan Digital -->
-                    <a href="{{ route('library.guest_book.index') }}" target="_blank" class="hidden lg:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-purple-500/25 hover:bg-purple-500/40 text-purple-200 hover:text-white font-medium text-[10px] sm:text-[11px] transition border border-purple-400/30 shadow-2xs whitespace-nowrap" title="Kios Buku Tamu & Katalog Perpustakaan">
+                    <a href="{{ route('library.guest_book.index') }}" target="_blank" class="hidden xl:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-purple-500/25 hover:bg-purple-500/40 text-purple-200 hover:text-white font-medium text-[10px] sm:text-[11px] transition border border-purple-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Kios Buku Tamu & Katalog Perpustakaan">
                         <span>📚 Perpus</span>
                     </a>
 
                     <!-- Bel Sekolah Digital -->
-                    <a href="{{ route('school_bell.index') }}" target="_blank" class="hidden xl:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-amber-400/20 hover:bg-amber-400/35 text-amber-300 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-amber-400/30 shadow-2xs whitespace-nowrap" title="Bel Sekolah Digital Otomatis & Suara Pelajaran">
-                        <span>🔔 Bel Sekolah</span>
+                    <a href="{{ route('school_bell.index') }}" target="_blank" class="hidden xl:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-amber-400/20 hover:bg-amber-400/35 text-amber-300 hover:text-white font-bold text-[10px] sm:text-[11px] transition border border-amber-400/30 shadow-2xs whitespace-nowrap shrink-0" title="Bel Sekolah Digital Otomatis & Suara Pelajaran">
+                        <span>🔔 Bel</span>
                     </a>
 
                     <!-- Kios Buku Tamu Resepsionis -->
-                    <a href="{{ route('guests.kiosk') }}" target="_blank" class="hidden 2xl:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-white/10 hover:bg-white/20 text-white font-medium text-[10px] sm:text-[11px] transition border border-white/15 shadow-2xs whitespace-nowrap" title="Kios Buku Tamu Resepsionis Mandiri">
+                    <a href="{{ route('guests.kiosk') }}" target="_blank" class="hidden 2xl:inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-white/10 hover:bg-white/20 text-white font-medium text-[10px] sm:text-[11px] transition border border-white/15 shadow-2xs whitespace-nowrap shrink-0" title="Kios Buku Tamu Resepsionis Mandiri">
                         <span>👥 Buku Tamu</span>
                     </a>
                 </div>
 
                 <!-- Right: Status Online & CTA SPMB (Sejajar Tombol Masuk/Dashboard Navbar) -->
-                <div class="flex-1 flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
+                <div class="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
                     <!-- Status Online Indikator -->
                     <span class="hidden sm:inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] text-emerald-300 font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 whitespace-nowrap">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -278,12 +307,12 @@
 
         <!-- 2. FLOATING HEADER / NAVBAR -->
         <header id="main-header" class="w-full transition-all duration-300 glass-nav border-b border-slate-200/70 dark:border-slate-800/80 shadow-xs">
-        <div class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
+        <div class="w-full max-w-7xl 2xl:max-w-[96rem] mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-4">
             
             <!-- Left: School Brand Identity -->
-            <div class="flex-1 flex items-center justify-start min-w-0">
-                <a href="#hero" class="flex items-center gap-2 sm:gap-3 group shrink-0 min-w-0">
-                    <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-emerald-400 p-0.5 shadow-md shadow-indigo-600/25 group-hover:scale-105 transition-transform duration-300 shrink-0">
+            <div class="website-header-left flex items-center justify-start min-w-0 lg:shrink-0">
+                <a href="#hero" class="flex items-center gap-2 sm:gap-2.5 group min-w-0">
+                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-emerald-400 p-0.5 shadow-md shadow-indigo-600/25 group-hover:scale-105 transition-transform duration-300 shrink-0">
                         <div class="w-full h-full bg-white dark:bg-slate-900 rounded-[10px] sm:rounded-[14px] flex items-center justify-center overflow-hidden">
                             @if(!empty($appLogoUrl))
                                 <img src="{{ $appLogoUrl }}" alt="Logo {{ $settings['school_name'] ?? 'SMAN 1 Lengkong' }}" class="w-full h-full object-contain p-0.5 sm:p-1">
@@ -292,51 +321,72 @@
                             @endif
                         </div>
                     </div>
-                    <div class="min-w-0 flex-1 max-w-[210px] xs:max-w-[280px] sm:max-w-none">
-                        <h1 class="font-heading font-black text-slate-900 dark:text-white text-xs sm:text-base lg:text-lg tracking-tight leading-none group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">
+                    <div class="min-w-0 lg:shrink-0">
+                        <h1 class="font-heading font-black text-slate-900 dark:text-white text-xs sm:text-sm xl:text-base tracking-tight leading-none group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate lg:whitespace-nowrap">
                             {{ $settings['school_name'] ?? 'SMAN 1 LENGKONG' }}
                         </h1>
-                        <p class="text-[9px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 flex items-center gap-1 sm:gap-1.5 truncate">
+                        <p class="text-[9px] sm:text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 flex items-center gap-1 sm:gap-1.5 truncate">
                             <span class="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-                            <span class="font-bold text-indigo-600 dark:text-indigo-400">{{ $settings['app_name'] ?? 'SIS-SMA1LE' }}</span>
-                            <span class="text-slate-400 font-normal truncate">• Sukabumi<span class="hidden xs:inline">, Jawa Barat</span></span>
+                            <span class="font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{{ $settings['app_name'] ?? 'SIS-SMA1LE' }}</span>
+                            <span class="website-brand-loc text-slate-400 font-normal truncate">• Sukabumi<span class="hidden 2xl:inline">, Jawa Barat</span></span>
                         </p>
                     </div>
                 </a>
             </div>
 
             <!-- Center: Desktop Center Navigation Pill Bar (Tepat di Tengah Layar) -->
-            <nav class="hidden lg:flex items-center justify-center gap-1 xl:gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-full bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/80 shadow-xs backdrop-blur-md shrink-0">
-                <a href="#hero" class="px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs whitespace-nowrap">
+            <nav id="website-desktop-nav" class="hidden lg:flex items-center justify-center gap-0.5 xl:gap-1 px-1.5 xl:px-2.5 py-1.5 rounded-full bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/80 shadow-xs backdrop-blur-md shrink min-w-0">
+                <a href="#hero" class="px-2 xl:px-2.5 py-1.5 rounded-full text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs whitespace-nowrap">
                     Beranda
                 </a>
-                <a href="#sambutan" class="px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs whitespace-nowrap">
+                <a href="#sambutan" class="px-2 xl:px-2.5 py-1.5 rounded-full text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs whitespace-nowrap">
                     Sambutan
                 </a>
-                <a href="#profil" class="px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs whitespace-nowrap">
+                <a href="#profil" class="px-2 xl:px-2.5 py-1.5 rounded-full text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs whitespace-nowrap">
                     Profil
                 </a>
-                <a href="#berita" class="px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs whitespace-nowrap">
+                <a href="#berita" class="px-2 xl:px-2.5 py-1.5 rounded-full text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs whitespace-nowrap">
                     Berita
                 </a>
-                <a href="#guru-staf" class="px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs whitespace-nowrap">
+                <a href="#guru-staf" class="px-2 xl:px-2.5 py-1.5 rounded-full text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs whitespace-nowrap">
                     Guru &amp; Staf
                 </a>
-                <a href="#agenda" class="px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs whitespace-nowrap">
+                <a href="#agenda" class="px-2 xl:px-2.5 py-1.5 rounded-full text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs whitespace-nowrap">
                     Agenda
                 </a>
-                <a href="#prestasi" class="px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs whitespace-nowrap">
+                <a href="#prestasi" class="px-2 xl:px-2.5 py-1.5 rounded-full text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs whitespace-nowrap">
                     Prestasi
                 </a>
-                <a href="#ekosistem-sis" class="px-2.5 xl:px-3.5 py-1.5 rounded-full text-[11px] xl:text-xs font-extrabold text-indigo-600 dark:text-indigo-300 bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/80 transition shadow-xs flex items-center gap-1.5 whitespace-nowrap">
+                <a href="#ekosistem-sis" class="px-2 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-extrabold text-indigo-600 dark:text-indigo-300 bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/80 transition shadow-xs flex items-center gap-1.5 whitespace-nowrap">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                     <span>SIS-SMA1LE</span>
                 </a>
             </nav>
 
-            <!-- Right: Actions: Dark Mode & Gateways -->
-            <div class="flex-1 flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
-                <button type="button" id="theme-toggle" class="p-1.5 sm:p-2.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-slate-200/60 dark:border-slate-800 transition shrink-0" aria-label="Ganti Tema">
+            <!-- Right: Actions: Auto Scaler, Fullscreen, Dark Mode & Gateways -->
+            <div class="website-header-actions flex items-center justify-end gap-1 sm:gap-1.5 shrink-0">
+                <!-- Auto Device Display Scaler Button (Mengadopsi Fitur Auto Kios TV) -->
+                <button onclick="cycleWebsiteDisplayZoom()" type="button" id="btnWebsiteDisplayZoom"
+                    aria-label="Skala Tampilan Otomatis"
+                    title="Skala Tampilan Otomatis Menyesuaikan Perangkat (Klik: Auto / 85% / 95% / 100% / 115% / 130% / 145%)"
+                    class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-100/80 dark:bg-slate-800/80 hover:border-indigo-400 text-slate-700 dark:text-slate-200 transition text-[11px] font-bold cursor-pointer active:scale-95 shrink-0 whitespace-nowrap">
+                    <span class="text-xs leading-none">📐</span>
+                    <span id="websiteZoomLabel" class="font-mono text-[10px] sm:text-[11px] font-extrabold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">Auto</span>
+                </button>
+
+                <!-- Fullscreen Toggle Button untuk Smart TV, Proyektor & Kiosk -->
+                <button onclick="toggleWebsiteFullscreen()" type="button" id="btnWebsiteFullscreen"
+                    aria-label="Layar Penuh" title="Layar Penuh / Mode Presentasi TV & Proyektor"
+                    class="hidden md:inline-flex items-center justify-center p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-slate-200/60 dark:border-slate-800 transition cursor-pointer shrink-0">
+                    <svg id="website-fs-expand" class="w-4 h-4 sm:w-4.5 sm:h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0-4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+                    </svg>
+                    <svg id="website-fs-compress" class="hidden w-4 h-4 sm:w-4.5 sm:h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 14h6m0 0v6m0-6l-7 7m17-7h-6m0 0v6m0-6l7 7M10 4v6m0 0H4m6 0L3 3m14 7h6m-6 0V4m0 6l7-7"/>
+                    </svg>
+                </button>
+
+                <button type="button" id="theme-toggle" class="p-1.5 sm:p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-slate-200/60 dark:border-slate-800 transition shrink-0" aria-label="Ganti Tema">
                     <svg id="theme-toggle-light-icon" class="hidden w-4 h-4 sm:w-5 sm:h-5 text-amber-500" fill="currentColor" viewBox="0 0 20 20">
                         <path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clip-rule="evenodd"/>
                     </svg>
@@ -347,15 +397,15 @@
 
                 <!-- Primary Portal Auth Button (Kuat, Responsif, Tidak Pernah Terpotong) -->
                 @auth
-                    <a href="{{ route('dashboard') }}" class="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-700 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-bold text-xs sm:text-sm shadow-md shadow-indigo-600/30 transition-all hover:scale-[1.02] shrink-0 whitespace-nowrap">
+                    <a href="{{ route('dashboard') }}" class="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-700 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-bold text-xs sm:text-sm shadow-md shadow-indigo-600/30 transition-all hover:scale-[1.02] shrink-0 whitespace-nowrap">
                         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0"></span>
                         <span>Dashboard</span>
-                        <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 hidden sm:block shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 hidden xl:block shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
                         </svg>
                     </a>
                 @else
-                    <a href="{{ route('login') }}" class="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-700 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-bold text-xs sm:text-sm shadow-md shadow-indigo-600/30 transition-all hover:scale-[1.02] shrink-0 whitespace-nowrap">
+                    <a href="{{ route('login') }}" class="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-700 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-bold text-xs sm:text-sm shadow-md shadow-indigo-600/30 transition-all hover:scale-[1.02] shrink-0 whitespace-nowrap">
                         <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/>
                         </svg>
@@ -364,7 +414,7 @@
                 @endauth
 
                 <!-- Mobile Hamburger Button -->
-                <button type="button" id="mobile-menu-btn" class="lg:hidden p-1.5 sm:p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer" aria-label="Buka Menu Lengkap">
+                <button type="button" id="mobile-menu-btn" class="lg:hidden p-1.5 sm:p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0" aria-label="Buka Menu Lengkap">
                     <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
                     </svg>
@@ -420,7 +470,7 @@
             };
         @endphp
         <div class="w-full bg-slate-100/95 dark:bg-slate-900/95 border-t border-slate-200/80 dark:border-slate-800/80 backdrop-blur-md shadow-xs select-none">
-            <div class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 sm:py-2 flex items-center gap-2 sm:gap-3">
+            <div class="w-full max-w-7xl 2xl:max-w-[96rem] mx-auto px-3 sm:px-6 lg:px-8 py-1.5 sm:py-2 flex items-center gap-2 sm:gap-3">
                 <div class="shrink-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-lg sm:rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 text-white font-black text-[9px] sm:text-[11px] shadow-sm uppercase tracking-wider select-none">
                     <span class="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-white animate-pulse"></span>
                     <span>{{ $runningBadge }}</span>
@@ -538,7 +588,7 @@
                 <a href="{{ route('parent.portal') }}" class="w-full text-center py-2.5 px-4 rounded-xl font-bold text-xs bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                     👨‍👩‍👧‍👦 Buka Portal Orang Tua Siswa (Tanpa Login)
                 </a>
-                <div class="grid grid-cols-3 gap-1.5 pt-1">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
                     <a href="{{ route('school_bell.index') }}" target="_blank" class="text-center py-2 px-1 rounded-xl font-bold text-[10px] bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                         🔔 Bel
                     </a>
@@ -548,7 +598,14 @@
                     <a href="{{ route('library.guest_book.index') }}" target="_blank" class="text-center py-2 px-1 rounded-xl font-bold text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                         📚 Perpus
                     </a>
+                    <a href="{{ route('public.elections.monitor') }}" target="_blank" class="text-center py-2 px-1 rounded-xl font-bold text-[10px] bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">
+                        🗳️ E-Voting
+                    </a>
                 </div>
+                <button type="button" onclick="cycleWebsiteDisplayZoom()" class="w-full py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[11px] flex items-center justify-between">
+                    <span>📐 Skala Tampilan Otomatis (Auto Kios)</span>
+                    <span class="font-mono text-indigo-600 dark:text-indigo-400" id="mobileZoomLabel">Auto</span>
+                </button>
             </div>
         </div>
     </div>
@@ -561,7 +618,7 @@
             <div class="absolute inset-0 bg-radial-[at_top] from-indigo-600/25 via-transparent to-slate-950/90"></div>
         </div>
 
-        <div class="relative z-10 max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="relative z-10 max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 sm:px-6 lg:px-8">
             <div class="max-w-4xl mx-auto text-center space-y-4 sm:space-y-6">
                 <!-- Badges -->
                 <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
@@ -597,40 +654,83 @@
 
                 <!-- Subtitle -->
                 <p class="text-xs sm:text-base lg:text-lg text-slate-300 leading-relaxed font-normal max-w-2xl mx-auto px-2">
-                    {{ $settings['website_hero_subheadline'] ?? ('Selamat datang di Official Portal ' . ($settings['school_name'] ?? 'SMAN 1 Lengkong') . ' Sukabumi. Pusat ekosistem pendidikan cerdas terpadu yang memadukan sistem kehadiran multi-metode, LMS berbasis AI, dan transparansi portal orang tua tanpa batas.') }}
+                    {{ $settings['website_hero_subheadline'] ?? ('Selamat datang di Official Portal ' . ($settings['school_name'] ?? 'SMAN 1 Lengkong') . ' Sukabumi. Ekosistem pendidikan digital SIS-SMA1LE: Presensi 5 Metode, LMS & CBT Anti-Curang, Tadarus Al-Qur\'an 30 Juz, Rapor Kurnas 2025, E-Voting, & Portal Orang Tua Tanpa Login.') }}
                 </p>
 
+                <!-- Quick Access SIS-SMA1LE Gateway Bar -->
+                <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 pt-1">
+                    <a href="{{ route('parent.portal') }}" class="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition hover:scale-[1.02] whitespace-nowrap">
+                        <span>👨‍👩‍👧‍👦 Portal Orang Tua (Cek NISN)</span>
+                    </a>
+                    @auth
+                        <a href="{{ route('dashboard') }}" class="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-indigo-600/30 border border-indigo-400/40 transition hover:scale-[1.02] whitespace-nowrap">
+                            <span>⚡ Buka Dashboard SIS</span>
+                        </a>
+                    @else
+                        <a href="{{ route('login') }}" class="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-indigo-600/30 border border-indigo-400/40 transition hover:scale-[1.02] whitespace-nowrap">
+                            <span>🔐 Login SIS-SMA1LE</span>
+                        </a>
+                    @endauth
+                    <a href="{{ route('quran.index') }}" target="_blank" class="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-emerald-200 hover:text-white font-bold text-xs sm:text-sm border border-emerald-400/30 backdrop-blur-md transition whitespace-nowrap">
+                        <span>📖 Al-Qur'an 30 Juz ↗</span>
+                    </a>
+                    <button type="button" onclick="openPortalModal()" class="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm border border-white/20 backdrop-blur-md transition cursor-pointer whitespace-nowrap">
+                        <span>🏛️ Pusat Kios &amp; Layanan</span>
+                    </button>
+                </div>
+
                 <!-- Live Dynamic Counters Grid (Sync to SIS-SMA1LE Database) -->
-                <div class="pt-4 sm:pt-6 border-t border-slate-800/80 max-w-3xl mx-auto">
+                <div class="pt-4 sm:pt-6 border-t border-slate-800/80 max-w-4xl mx-auto">
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-                        <div class="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-slate-900/70 border border-slate-800/80 backdrop-blur-xs">
+                        <div class="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-slate-900/75 border border-slate-800/80 backdrop-blur-xs">
                             <div class="text-xl sm:text-3xl font-heading font-black text-indigo-400 counter-value transition-all duration-300" id="live-stat-student" data-target="{{ $studentCount }}">
                                 {{ $studentCount }}
                             </div>
                             <div class="text-[10px] sm:text-[11px] text-slate-400 font-medium mt-0.5">Siswa Terdaftar</div>
                         </div>
-                        <div class="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-slate-900/70 border border-slate-800/80 backdrop-blur-xs">
+                        <div class="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-slate-900/75 border border-slate-800/80 backdrop-blur-xs">
                             <div class="text-xl sm:text-3xl font-heading font-black text-emerald-400 counter-value transition-all duration-300" id="live-stat-teacher" data-target="{{ $teacherCount }}">
                                 {{ $teacherCount }}
                             </div>
                             <div class="text-[10px] sm:text-[11px] text-slate-400 font-medium mt-0.5">Guru & Tendik</div>
                         </div>
-                        <div class="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-slate-900/70 border border-slate-800/80 backdrop-blur-xs">
+                        <div class="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-slate-900/75 border border-slate-800/80 backdrop-blur-xs">
                             <div class="text-xl sm:text-3xl font-heading font-black text-sky-400 counter-value transition-all duration-300" id="live-stat-class" data-target="{{ $classCount }}">
                                 {{ $classCount }}
                             </div>
                             <div class="text-[10px] sm:text-[11px] text-slate-400 font-medium mt-0.5">Rombel Kelas</div>
                         </div>
-                        <div class="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-slate-900/70 border border-slate-800/80 backdrop-blur-xs">
+                        <div class="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-slate-900/75 border border-slate-800/80 backdrop-blur-xs">
                             <div class="text-xl sm:text-3xl font-heading font-black text-amber-400 counter-value transition-all duration-300" id="live-stat-ekskul" data-target="{{ $extracurricularCount }}">
                                 {{ $extracurricularCount }}
                             </div>
                             <div class="text-[10px] sm:text-[11px] text-slate-400 font-medium mt-0.5">Ekstrakurikuler</div>
                         </div>
                     </div>
+
+                    <!-- Secondary Real-Time SIS-SMA1LE Ecosystem Metrics Strip -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-2 sm:mt-2.5">
+                        <div class="px-3 py-2 rounded-xl bg-slate-900/60 border border-indigo-500/20 flex items-center justify-between gap-2 text-left">
+                            <span class="text-[10px] sm:text-[11px] text-slate-400 truncate">Ujian CBT &amp; LMS</span>
+                            <span class="text-xs sm:text-sm font-black text-indigo-300 font-mono shrink-0" id="live-hero-cbt">{{ number_format(($cbtExamCount ?? 0) + ($quizCount ?? 0)) }}</span>
+                        </div>
+                        <div class="px-3 py-2 rounded-xl bg-slate-900/60 border border-emerald-500/20 flex items-center justify-between gap-2 text-left">
+                            <span class="text-[10px] sm:text-[11px] text-slate-400 truncate">Ayat Tadarus Valid</span>
+                            <span class="text-xs sm:text-sm font-black text-emerald-300 font-mono shrink-0" id="live-hero-tadarus">{{ number_format($tadarusVerseCount ?? 0) }}</span>
+                        </div>
+                        <div class="px-3 py-2 rounded-xl bg-slate-900/60 border border-cyan-500/20 flex items-center justify-between gap-2 text-left">
+                            <span class="text-[10px] sm:text-[11px] text-slate-400 truncate">Koleksi Pustaka 3D</span>
+                            <span class="text-xs sm:text-sm font-black text-cyan-300 font-mono shrink-0" id="live-hero-books">{{ number_format($libraryBookCount ?? 0) }}</span>
+                        </div>
+                        <div class="px-3 py-2 rounded-xl bg-slate-900/60 border border-violet-500/20 flex items-center justify-between gap-2 text-left">
+                            <span class="text-[10px] sm:text-[11px] text-slate-400 truncate">E-Voting &amp; Supervisi</span>
+                            <span class="text-xs sm:text-sm font-black text-violet-300 font-mono shrink-0" id="live-hero-elections">{{ number_format(($electionCount ?? 0) + ($supervisionCount ?? 0)) }}</span>
+                        </div>
+                    </div>
+
                     <div class="mt-2.5 sm:mt-3 flex items-center justify-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] font-medium text-emerald-400/90 select-none">
                         <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                        <span>Tersinkronisasi Otomatis & Real-Time dengan Database SIS-SMA1LE</span>
+                        <span>Tersinkronisasi Otomatis &amp; Real-Time dengan Database SIS-SMA1LE • Layar Adaptif Multi-Perangkat</span>
                     </div>
                 </div>
             </div>
@@ -650,7 +750,7 @@
         $speechPhoto = !empty($speechToShow['photo']) ? $speechToShow['photo'] : ($settings['website_headmaster_photo'] ?? 'images/website/headmaster.jpg');
     @endphp
     <section id="sambutan" class="py-12 sm:py-16 md:py-24 relative bg-white dark:bg-slate-900/60 border-b border-slate-200/60 dark:border-slate-800/60">
-        <div class="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 sm:px-6 lg:px-8">
             <div class="glass-card rounded-3xl p-6 sm:p-10 lg:p-12 border border-slate-200/80 dark:border-slate-800/80 shadow-xl overflow-hidden relative">
                 <div class="absolute -right-20 -top-20 w-80 h-80 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
@@ -733,7 +833,7 @@
 
     <!-- ==================== 2. PROFIL LEMBAGA ==================== -->
     <section id="profil" class="py-12 sm:py-16 md:py-24 bg-slate-100/60 dark:bg-slate-900/40 border-b border-slate-200/60 dark:border-slate-800/60">
-        <div class="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 sm:px-6 lg:px-8">
             
             <div class="text-center max-w-2xl mx-auto mb-12">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 mb-3">
@@ -778,7 +878,7 @@
 
     <!-- ==================== 3. KABAR & WARTA SEKOLAH ==================== -->
     <section id="berita" class="py-12 sm:py-16 md:py-24 relative bg-white dark:bg-slate-900/60 border-b border-slate-200/60 dark:border-slate-800/60">
-        <div class="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 sm:px-6 lg:px-8">
             
             <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
                 <div>
@@ -897,7 +997,7 @@
 
     <!-- ==================== 4. TENAGA PENDIDIK & KEPENDIDIKAN ==================== -->
     <section id="guru-staf" class="py-12 sm:py-16 md:py-24 relative bg-slate-100/60 dark:bg-slate-900/40 border-b border-slate-200/60 dark:border-slate-800/60">
-        <div class="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 sm:px-6 lg:px-8">
             
             @php
                 $staffList = $staffMembers ?? [];
@@ -1164,7 +1264,7 @@
 
     <!-- ==================== 5. SARANA & LINGKUNGAN BELAJAR ==================== -->
     <section id="fasilitas" class="py-12 sm:py-16 md:py-24 bg-white dark:bg-slate-900/60 border-b border-slate-200/60 dark:border-slate-800/60">
-        <div class="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 sm:px-6 lg:px-8">
             
             <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
                 <div>
@@ -1264,7 +1364,7 @@
 
     <!-- ==================== 6. KALENDER AKADEMIK ==================== -->
     <section id="agenda" class="py-12 sm:py-16 md:py-24 relative bg-slate-100/60 dark:bg-slate-900/40 border-b border-slate-200/60 dark:border-slate-800/60">
-        <div class="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 sm:px-6 lg:px-8">
             
             <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
                 <div>
@@ -1370,7 +1470,7 @@
 
     <!-- ==================== 7. MINAT, BAKAT & KEPEMIMPINAN ==================== -->
     <section id="ekstrakurikuler" class="py-12 sm:py-16 md:py-24 bg-white dark:bg-slate-900/60 border-b border-slate-200/60 dark:border-slate-800/60">
-        <div class="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 sm:px-6 lg:px-8">
             
             <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
                 <div>
@@ -1612,7 +1712,7 @@
         <div class="absolute -top-24 -left-24 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
         <div class="absolute -bottom-24 -right-24 w-96 h-96 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none"></div>
 
-        <div class="relative z-10 max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="relative z-10 max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 sm:px-6 lg:px-8">
             
             <div class="text-center max-w-3xl mx-auto mb-12">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 backdrop-blur-md mb-3">
@@ -1626,29 +1726,41 @@
                 </p>
             </div>
 
-            <!-- Live Stats Row From Database -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10 max-w-4xl mx-auto">
-                <div class="p-5 rounded-3xl bg-white/5 border border-white/10 backdrop-blur-md flex items-center gap-4">
+            <!-- Live Stats Row From Database (Balanced 4-Column) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-10 max-w-6xl mx-auto">
+                <div class="p-5 rounded-3xl bg-white/5 border border-emerald-400/20 backdrop-blur-md flex items-center gap-4">
                     <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-2xl shrink-0">
+                        🕌
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-2xl font-black text-emerald-300 font-mono" id="live-stat-tadarus">
+                            {{ number_format($tadarusVerseCount ?? 0) }}+
+                        </div>
+                        <div class="text-xs text-indigo-200 font-medium truncate">Ayat Tadarus Terverifikasi</div>
+                    </div>
+                </div>
+
+                <div class="p-5 rounded-3xl bg-white/5 border border-white/10 backdrop-blur-md flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-2xl bg-teal-500/20 text-teal-300 flex items-center justify-center text-2xl shrink-0">
                         📖
                     </div>
-                    <div>
-                        <div class="text-2xl font-black text-emerald-300" id="live-stat-tahfidz">
+                    <div class="min-w-0">
+                        <div class="text-2xl font-black text-teal-300 font-mono" id="live-stat-tahfidz">
                             {{ number_format($habitStats['total_tahfidz_records'] ?? $habitStats['tahfidz_records'] ?? 0) }}+
                         </div>
-                        <div class="text-xs text-indigo-200 font-medium">Catatan Tahfidz Qur'an Siswa</div>
+                        <div class="text-xs text-indigo-200 font-medium truncate">Catatan Tahfidz Juz 30</div>
                     </div>
                 </div>
 
                 <div class="p-5 rounded-3xl bg-white/5 border border-white/10 backdrop-blur-md flex items-center gap-4">
                     <div class="w-12 h-12 rounded-2xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-2xl shrink-0">
-                        🕌
+                        🤲
                     </div>
-                    <div>
-                        <div class="text-2xl font-black text-indigo-300" id="live-stat-worship">
+                    <div class="min-w-0">
+                        <div class="text-2xl font-black text-indigo-300 font-mono" id="live-stat-worship">
                             {{ number_format($habitStats['total_worship_records'] ?? $habitStats['worship_attendance'] ?? 0) }}+
                         </div>
-                        <div class="text-xs text-indigo-200 font-medium">Presensi Shalat Berjamaah</div>
+                        <div class="text-xs text-indigo-200 font-medium truncate">Presensi Shalat Berjamaah</div>
                     </div>
                 </div>
 
@@ -1656,11 +1768,11 @@
                     <div class="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-300 flex items-center justify-center text-2xl shrink-0">
                         🛡️
                     </div>
-                    <div>
-                        <div class="text-2xl font-black text-amber-300" id="live-stat-dailylogs">
+                    <div class="min-w-0">
+                        <div class="text-2xl font-black text-amber-300 font-mono" id="live-stat-dailylogs">
                             {{ number_format($habitStats['daily_logs'] ?? 0) }}+
                         </div>
-                        <div class="text-xs text-indigo-200 font-medium">Jurnal Harian Karakter Pelajar</div>
+                        <div class="text-xs text-indigo-200 font-medium truncate">Jurnal Karakter 7 KAIH</div>
                     </div>
                 </div>
             </div>
@@ -1711,14 +1823,19 @@
             </div>
 
             <!-- Transparency & Parental Integration Note -->
-            <div class="p-5 rounded-2xl bg-white/5 border border-white/10 text-center max-w-2xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-                <div class="text-left text-xs text-indigo-200">
-                    <strong class="text-white block font-bold">Terhubung ke Portal Orang Tua:</strong>
-                    Setiap pencapaian tahfidz, kehadiran shalat, dan kendali kebiasaan harian dapat dipantau langsung oleh orang tua tanpa login.
+            <div class="p-5 rounded-2xl bg-white/5 border border-white/10 max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="text-center sm:text-left text-xs text-indigo-200">
+                    <strong class="text-white block font-bold mb-0.5">Terhubung ke Tadarus 30 Juz, Piagam Penghargaan &amp; Portal Orang Tua:</strong>
+                    Setiap capaian tadarus Al-Qur'an, tahfidz Juz 30, kehadiran shalat Dhuha/Dzuhur/Keputrian, serta jurnal 7 KAIH terverifikasi oleh Wali Kelas &amp; Pimpinan dan dapat dipantau langsung oleh orang tua tanpa login.
                 </div>
-                <a href="{{ route('parent.portal') }}" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shrink-0 transition">
-                    Cek Portal Ortu →
-                </a>
+                <div class="flex flex-wrap items-center justify-center gap-2 shrink-0">
+                    <a href="{{ route('quran.index') }}" target="_blank" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-emerald-300 border border-emerald-400/30 font-bold text-xs transition whitespace-nowrap">
+                        📖 Al-Qur'an 30 Juz ↗
+                    </a>
+                    <a href="{{ route('parent.portal') }}" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition whitespace-nowrap">
+                        Cek Portal Ortu →
+                    </a>
+                </div>
             </div>
 
         </div>
@@ -1726,7 +1843,7 @@
 
     <!-- ==================== 9. KLASEMEN & TOREHAN PRESTASI SISWA ==================== -->
     <section id="prestasi" class="py-12 sm:py-16 md:py-24 relative bg-slate-100/60 dark:bg-slate-900/40 border-b border-slate-200/60 dark:border-slate-800/60">
-        <div class="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 sm:px-6 lg:px-8">
             
             <div class="text-center max-w-3xl mx-auto mb-10">
                 <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800 mb-2">
@@ -1991,7 +2108,7 @@
     <section id="ekosistem-sis" class="py-12 sm:py-16 md:py-24 bg-gradient-to-b from-slate-900 via-indigo-950/70 to-slate-950 text-white relative overflow-hidden border-b border-indigo-900/60">
         <div class="absolute inset-0 bg-radial-[at_top] from-indigo-500/15 via-transparent to-slate-950/80 pointer-events-none"></div>
 
-        <div class="relative z-10 max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="relative z-10 max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 sm:px-6 lg:px-8">
             <!-- Header Section -->
             <div class="text-center max-w-3xl mx-auto mb-10 sm:mb-16 space-y-3">
                 <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 backdrop-blur-md uppercase tracking-wider">
@@ -1999,17 +2116,17 @@
                     Transformasi Digital Terpadu
                 </span>
                 <h2 class="font-heading font-black text-2xl sm:text-4xl lg:text-5xl tracking-tight text-white leading-tight">
-                    Ekosistem Aplikasi Mandiri <span class="bg-gradient-to-r from-indigo-300 via-sky-300 to-emerald-300 bg-clip-text text-transparent">SIS-SMA1LE</span>
+                    Ekosistem Aplikasi Mandiri <span class="bg-gradient-to-r from-indigo-300 via-sky-300 to-emerald-300 bg-clip-text text-transparent whitespace-nowrap">SIS-SMA1LE</span>
                 </h2>
                 <p class="text-xs sm:text-sm md:text-base text-slate-300 leading-relaxed font-normal">
-                    Platform tata kelola sekolah mandiri berstandar nasional yang mengintegrasikan Kurikulum Nasional, Kesiswaan Berkarakter, Perpustakaan Interaktif, dan Administrasi Ketatausahaan tanpa ketergantungan sistem eksternal.
+                    Platform tata kelola sekolah mandiri berstandar nasional yang menyatukan Kurikulum Nasional 2025 &amp; CBT Anti-Curang, Presensi 5 Metode &amp; Izin Gerbang, Al-Qur'an 30 Juz &amp; Tadarus Terverifikasi, Perpustakaan 3D Flip, E-Voting OSIS/MPK, Supervisi 6 Bidang, serta Ketatausahaan BOSP.
                 </p>
             </div>
 
-            <!-- 7 Grand Pillars of SIS-SMA1LE Grid -->
+            <!-- 8 Symmetrical Grand Pillars of SIS-SMA1LE Grid -->
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6 items-stretch mb-12">
                 
-                <!-- Pilar 1: KURIKULUM & LMS TERPADU -->
+                <!-- Pilar 1: KURIKULUM, LMS, CBT & RAPOR KURNAS 2025 -->
                 <div class="p-6 rounded-3xl bg-slate-900/80 border border-indigo-500/30 hover:border-indigo-400 transition-all duration-300 hover:shadow-2xl hover:shadow-indigo-500/20 flex flex-col justify-between group backdrop-blur-md">
                     <div>
                         <div class="flex items-center justify-between mb-4">
@@ -2017,45 +2134,45 @@
                                 📘
                             </span>
                             <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 uppercase tracking-wider">
-                                KURIKULUM
+                                KURIKULUM &amp; CBT
                             </span>
                         </div>
                         <h3 class="font-heading font-black text-lg sm:text-xl text-white mb-2">
-                            Kurikulum LMS: Pembelajaran & Rapor Kurnas
+                            LMS, CBT Anti-Curang &amp; Rapor Kurnas
                         </h3>
                         <p class="text-xs text-slate-400 leading-relaxed mb-4">
-                            Implementasi standar resmi <strong>Permendikdasmen No. 13 Tahun 2025</strong> & Panduan e-Rapor SMA Versi 2025 untuk pembelajaran bermakna (Deep Learning).
+                            Standar resmi <strong>Permendikdasmen No. 13 Tahun 2025</strong> &amp; e-Rapor SMA dengan dukungan AI Modul Ajar, Ujian CBT ber-geofencing, serta <strong>Supervisi 6 Bidang</strong>.
                         </p>
                         
                         <ul class="space-y-2.5 text-xs text-slate-300 mb-6 border-t border-slate-800 pt-4">
                             <li class="flex items-start gap-2">
                                 <span class="text-indigo-400 mt-0.5 font-bold">✓</span>
                                 <div>
-                                    <strong class="text-white">LMS & Modul Ajar:</strong>
-                                    <p class="text-[11px] text-slate-400">Modul ajar interaktif, bank soal CBT anti-cheat, jurnal mengajar, dan supervisi akademik.</p>
+                                    <strong class="text-white">LMS, Jurnal Mengajar &amp; CBT:</strong>
+                                    <p class="text-[11px] text-slate-400">Bank soal AI, ujian CBT anti-switch tab/geofence, jurnal KBM kelas, dan supervisi 6 bidang.</p>
                                 </div>
                             </li>
                             <li class="flex items-start gap-2">
                                 <span class="text-indigo-400 mt-0.5 font-bold">✓</span>
                                 <div>
                                     <strong class="text-white">Rapor Kurnas 2025:</strong>
-                                    <p class="text-[11px] text-slate-400">Penilaian KKTP, Formatif, Sumatif Fase E & F, Cetak Cover, Identitas, Rapor, Buku Induk, & Transkrip.</p>
+                                    <p class="text-[11px] text-slate-400">Penilaian KKTP, Formatif, Sumatif Fase E &amp; F, kokurikuler P5, serta cetak rapor &amp; transkrip mandiri.</p>
                                 </div>
                             </li>
                         </ul>
                     </div>
 
                     <div class="pt-4 border-t border-slate-800/80 flex items-center justify-between gap-2">
-                        <a href="{{ route('lms.index') }}" class="flex-1 text-center py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition shadow-md shadow-indigo-600/30">
+                        <a href="{{ route('lms.index') }}" class="flex-1 text-center py-2 px-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] xl:text-xs transition shadow-md shadow-indigo-600/30 whitespace-nowrap">
                             Buka LMS →
                         </a>
-                        <a href="{{ route('rapor_kurnas.index') }}" class="flex-1 text-center py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-indigo-500/30 font-bold text-xs transition">
+                        <a href="{{ route('rapor_kurnas.index') }}" class="flex-1 text-center py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-indigo-500/30 font-bold text-[11px] xl:text-xs transition whitespace-nowrap">
                             Rapor Kurnas
                         </a>
                     </div>
                 </div>
 
-                <!-- Pilar 2: KESISWAAN & PRESENSI MULTI-METODE -->
+                <!-- Pilar 2: KESISWAAN, PRESENSI 5 METODE & KIOS GERBANG -->
                 <div class="p-6 rounded-3xl bg-slate-900/80 border border-emerald-500/30 hover:border-emerald-400 transition-all duration-300 hover:shadow-2xl hover:shadow-emerald-500/20 flex flex-col justify-between group backdrop-blur-md">
                     <div>
                         <div class="flex items-center justify-between mb-4">
@@ -2067,10 +2184,10 @@
                             </span>
                         </div>
                         <h3 class="font-heading font-black text-lg sm:text-xl text-white mb-2">
-                            Presensi & Ketertiban Siswa
+                            Presensi 5 Metode &amp; Izin Gerbang
                         </h3>
                         <p class="text-xs text-slate-400 leading-relaxed mb-4">
-                            Presensi harian multi-metode real-time, izin keluar/pulang cepat terpadu, penugasan petugas piket, dan pembinaan karakter disiplin.
+                            Presensi harian real-time, surat izin keluar sekolah &amp; pulang cepat terpadu piket, serta kontrol <strong>Kios Pos Satpam</strong>.
                         </p>
                         
                         <ul class="space-y-2.5 text-xs text-slate-300 mb-6 border-t border-slate-800 pt-4">
@@ -2078,83 +2195,122 @@
                                 <span class="text-emerald-400 mt-0.5 font-bold">✓</span>
                                 <div>
                                     <strong class="text-white">Presensi 5 Metode:</strong>
-                                    <p class="text-[11px] text-slate-400">RFID IoT Kartu, QR Scanner, Selfie GPS, Manual Rombel, & Izin Sakit.</p>
+                                    <p class="text-[11px] text-slate-400">RFID IoT Kartu, QR Scanner, Selfie GPS Geofence, Manual Rombel, &amp; Izin Sakit.</p>
                                 </div>
                             </li>
                             <li class="flex items-start gap-2">
                                 <span class="text-emerald-400 mt-0.5 font-bold">✓</span>
                                 <div>
-                                    <strong class="text-white">Izin Pulang & Keluar Sekolah:</strong>
-                                    <p class="text-[11px] text-slate-400">Surat izin pulang cepat, surat izin keluar sementara, jadwal piket harian, dan cetak dokumen resmi ber-Kop.</p>
-                                </div>
-                            </li>
-                            <li class="flex items-start gap-2">
-                                <span class="text-emerald-400 mt-0.5 font-bold">✓</span>
-                                <div>
-                                    <strong class="text-white">Tata Tertib & Ekstrakurikuler:</strong>
-                                    <p class="text-[11px] text-slate-400">Poin pembinaan, verifikasi prestasi, presensi ekskul & pembina.</p>
+                                    <strong class="text-white">Izin Keluar &amp; Pulang Cepat:</strong>
+                                    <p class="text-[11px] text-slate-400">Pencarian kelas terpadu, cetak surat izin resmi, ekskul, &amp; sinkron Kios Pos Satpam.</p>
                                 </div>
                             </li>
                         </ul>
                     </div>
 
                     <div class="pt-4 border-t border-slate-800/80 flex items-center justify-between gap-2">
-                        <a href="{{ route('attendance.index') }}" class="flex-1 text-center py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition shadow-md shadow-emerald-600/30">
-                            Presensi Online →
+                        <a href="{{ route('attendance.index') }}" class="flex-1 text-center py-2 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] xl:text-xs transition shadow-md shadow-emerald-600/30 whitespace-nowrap">
+                            Presensi →
                         </a>
-                        <a href="{{ route('extracurricular.index') }}" class="flex-1 text-center py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 font-bold text-xs transition">
-                            Ekstrakurikuler
+                        <a href="{{ route('attendance.kiosk-satpam') }}" target="_blank" class="flex-1 text-center py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 font-bold text-[11px] xl:text-xs transition whitespace-nowrap">
+                            Kios Satpam ↗
                         </a>
                     </div>
                 </div>
 
-                <!-- Pilar 3: SPMB BARU & SELEKSI TKA -->
-                <div class="p-6 rounded-3xl bg-slate-900/80 border border-amber-500/30 hover:border-amber-400 transition-all duration-300 hover:shadow-2xl hover:shadow-amber-500/20 flex flex-col justify-between group backdrop-blur-md">
+                <!-- Pilar 3: AL-QUR'AN 30 JUZ, TADARUS TERVERIFIKASI & 7 KAIH -->
+                <div class="p-6 rounded-3xl bg-slate-900/80 border border-teal-500/30 hover:border-teal-400 transition-all duration-300 hover:shadow-2xl hover:shadow-teal-500/20 flex flex-col justify-between group backdrop-blur-md">
                     <div>
                         <div class="flex items-center justify-between mb-4">
-                            <span class="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center text-2xl shadow-inner group-hover:scale-110 transition-transform">
-                                🎓
+                            <span class="w-12 h-12 rounded-2xl bg-teal-500/20 text-teal-400 border border-teal-500/30 flex items-center justify-center text-2xl shadow-inner group-hover:scale-110 transition-transform">
+                                🕌
                             </span>
-                            <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40 uppercase tracking-wider">
-                                SPMB & TKA
+                            <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-teal-500/20 text-teal-300 border border-teal-500/40 uppercase tracking-wider">
+                                RELIGI &amp; KARAKTER
                             </span>
                         </div>
                         <h3 class="font-heading font-black text-lg sm:text-xl text-white mb-2">
-                            SPMB Baru & Seleksi TKA
+                            Tadarus 30 Juz, Tahfidz &amp; 7 KAIH
                         </h3>
                         <p class="text-xs text-slate-400 leading-relaxed mb-4">
-                            Sistem Penerimaan Murid Baru digital terpadu per gelombang dengan seleksi Tes Kemampuan Akademik (TKA) dan verifikasi berkas lengkap.
+                            Mushaf Al-Qur'an Digital 114 Surah lengkap murottal &amp; tafsir, pelacakan tadarus terverifikasi, hafalan Juz 30, dan 7 Kebiasaan Anak Hebat.
                         </p>
                         
                         <ul class="space-y-2.5 text-xs text-slate-300 mb-6 border-t border-slate-800 pt-4">
                             <li class="flex items-start gap-2">
-                                <span class="text-amber-400 mt-0.5 font-bold">✓</span>
+                                <span class="text-teal-400 mt-0.5 font-bold">✓</span>
                                 <div>
-                                    <strong class="text-white">Gelombang & Kuota Fleksibel:</strong>
-                                    <p class="text-[11px] text-slate-400">Jadwal gelombang buka/tutup, jalur Zonasi, Prestasi, Afirmasi, Mutasi, dan TKA.</p>
+                                    <strong class="text-white">Tadarus Validasi Berjenjang &amp; Piagam:</strong>
+                                    <p class="text-[11px] text-slate-400">Validasi wali kelas &amp; pimpinan plus cetak Piagam Tadarus (Siswa, Guru &amp; TU) berbasis rentang tanggal.</p>
                                 </div>
                             </li>
                             <li class="flex items-start gap-2">
-                                <span class="text-amber-400 mt-0.5 font-bold">✓</span>
+                                <span class="text-teal-400 mt-0.5 font-bold">✓</span>
                                 <div>
-                                    <strong class="text-white">Upload Berkas Lengkap:</strong>
-                                    <p class="text-[11px] text-slate-400">KTP Ortu, KK, Akte Kelahiran, PIP/KIP/PKH, Rapor SMP Semester 1-5, dan Sertifikat TKA.</p>
+                                    <strong class="text-white">Tahfidz, Ibadah &amp; Keputrian:</strong>
+                                    <p class="text-[11px] text-slate-400">Setoran Juz 30, presensi shalat Dhuha/Dzuhur berjamaah, keputrian, &amp; jurnal harian 7 KAIH.</p>
                                 </div>
                             </li>
                         </ul>
                     </div>
 
                     <div class="pt-4 border-t border-slate-800/80 flex items-center justify-between gap-2">
-                        <a href="{{ route('spmb.public.register') }}" class="flex-1 text-center py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs transition shadow-md shadow-amber-600/30">
-                            Daftar Online →
+                        <a href="{{ route('quran.index') }}" target="_blank" class="flex-1 text-center py-2 px-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-[11px] xl:text-xs transition shadow-md shadow-teal-600/30 whitespace-nowrap">
+                            Al-Qur'an ↗
                         </a>
-                        <a href="{{ route('spmb.index') }}" class="flex-1 text-center py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 font-bold text-xs transition">
-                            Info Gelombang
+                        <a href="{{ route('tahfidz.index') }}" class="flex-1 text-center py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-teal-300 border border-teal-500/30 font-bold text-[11px] xl:text-xs transition whitespace-nowrap">
+                            Tahfidz Juz 30
                         </a>
                     </div>
                 </div>
 
-                <!-- Pilar 4: BIMBINGAN KONSELING 360° & PSIKOTES -->
+                <!-- Pilar 4: PERPUSTAKAAN DIGITAL, E-BOOK 3D FLIP & PIAGAM LITERASI -->
+                <div class="p-6 rounded-3xl bg-slate-900/80 border border-cyan-500/30 hover:border-cyan-400 transition-all duration-300 hover:shadow-2xl hover:shadow-cyan-500/20 flex flex-col justify-between group backdrop-blur-md">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="w-12 h-12 rounded-2xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center text-2xl shadow-inner group-hover:scale-110 transition-transform">
+                                📚
+                            </span>
+                            <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 uppercase tracking-wider">
+                                PERPUSTAKAAN
+                            </span>
+                        </div>
+                        <h3 class="font-heading font-black text-lg sm:text-xl text-white mb-2">
+                            Pustaka 3D Flip &amp; Duta Literasi
+                        </h3>
+                        <p class="text-xs text-slate-400 leading-relaxed mb-4">
+                            Katalog buku DDC &amp; E-Reader 3D Flip interaktif hemat kuota, sirkulasi barcode, serta apresiasi <strong>Piagam Duta Literasi</strong> modern.
+                        </p>
+                        
+                        <ul class="space-y-2.5 text-xs text-slate-300 mb-6 border-t border-slate-800 pt-4">
+                            <li class="flex items-start gap-2">
+                                <span class="text-cyan-400 mt-0.5 font-bold">✓</span>
+                                <div>
+                                    <strong class="text-white">Koleksi Cetak &amp; E-Book 3D Flip:</strong>
+                                    <p class="text-[11px] text-slate-400">Katalog terpadu, peminjaman barcode, dan pembaca flip per halaman langsung di browser.</p>
+                                </div>
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <span class="text-cyan-400 mt-0.5 font-bold">✓</span>
+                                <div>
+                                    <strong class="text-white">Kios Tamu &amp; Piagam Duta Literasi:</strong>
+                                    <p class="text-[11px] text-slate-400">Presensi pemustaka mandiri &amp; pemeringkatan Piagam Duta Literasi rentang tanggal (Siswa, Guru, TU).</p>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                        <a href="{{ route('library.index') }}" class="flex-1 text-center py-2 px-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-[11px] xl:text-xs transition shadow-md shadow-cyan-600/30 whitespace-nowrap">
+                            Pustaka →
+                        </a>
+                        <a href="{{ route('library.guest_book.index') }}" target="_blank" class="flex-1 text-center py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 font-bold text-[11px] xl:text-xs transition whitespace-nowrap">
+                            Kios Perpus ↗
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Pilar 5: BIMBINGAN KONSELING 360° & PSIKOTES -->
                 <div class="p-6 rounded-3xl bg-slate-900/80 border border-pink-500/30 hover:border-pink-400 transition-all duration-300 hover:shadow-2xl hover:shadow-pink-500/20 flex flex-col justify-between group backdrop-blur-md">
                     <div>
                         <div class="flex items-center justify-between mb-4">
@@ -2169,171 +2325,171 @@
                             Bimbingan Konseling 360°
                         </h3>
                         <p class="text-xs text-slate-400 leading-relaxed mb-4">
-                            Layanan holistik pendampingan siswa, asesmen kebutuhan (AKPD/AUM), psikotes minat bakat, karir kuliah, dan penanganan kasus terpadu.
+                            Pendampingan holistik: asesmen AKPD Fase E, psikotes minat bakat (VAK, RIASEC, Gardner), RPL 1 Lembar, dan <strong>Tracer Alumni</strong>.
                         </p>
                         
                         <ul class="space-y-2.5 text-xs text-slate-300 mb-6 border-t border-slate-800 pt-4">
                             <li class="flex items-start gap-2">
                                 <span class="text-pink-400 mt-0.5 font-bold">✓</span>
                                 <div>
-                                    <strong class="text-white">Konseling & Sosiometri:</strong>
-                                    <p class="text-[11px] text-slate-400">Sesi konseling individu/kelompok, dinamika relasi kelas, dan deteksi dini masalah.</p>
+                                    <strong class="text-white">Konseling, Psikotes &amp; Sosiometri:</strong>
+                                    <p class="text-[11px] text-slate-400">Ruang curhat terlindungi, pemetaan karir kuliah, &amp; analisis dinamika relasi kelas.</p>
                                 </div>
                             </li>
                             <li class="flex items-start gap-2">
                                 <span class="text-pink-400 mt-0.5 font-bold">✓</span>
                                 <div>
-                                    <strong class="text-white">Home Visit & Panggilan Ortu:</strong>
-                                    <p class="text-[11px] text-slate-400">Arsip resmi berita acara kunjungan rumah, pemanggilan orang tua, dan konferensi kasus.</p>
+                                    <strong class="text-white">Home Visit &amp; Tracer Study Alumni:</strong>
+                                    <p class="text-[11px] text-slate-400">Berita acara kunjungan rumah, panggilan orang tua, &amp; penelusuran rekam jejak lulusan.</p>
                                 </div>
                             </li>
                         </ul>
                     </div>
 
                     <div class="pt-4 border-t border-slate-800/80 flex items-center justify-between gap-2">
-                        <a href="{{ route('bk.dashboard') }}" class="flex-1 text-center py-2 px-3 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-bold text-xs transition shadow-md shadow-pink-600/30">
-                            Dashboard BK →
+                        <a href="{{ route('bk.dashboard') }}" class="flex-1 text-center py-2 px-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-bold text-[11px] xl:text-xs transition shadow-md shadow-pink-600/30 whitespace-nowrap">
+                            Dasbor BK →
                         </a>
-                        <a href="{{ route('bk.psychological.index') }}" class="flex-1 text-center py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-pink-300 border border-pink-500/30 font-bold text-xs transition">
-                            Psikotes & Karir
+                        <a href="{{ route('bk.tracer.public_form') }}" class="flex-1 text-center py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-pink-300 border border-pink-500/30 font-bold text-[11px] xl:text-xs transition whitespace-nowrap">
+                            Tracer Alumni
                         </a>
                     </div>
                 </div>
 
-                <!-- Pilar 5: PERPUSTAKAAN DIGITAL & E-BOOK 3D FLIP -->
-                <div class="p-6 rounded-3xl bg-slate-900/80 border border-cyan-500/30 hover:border-cyan-400 transition-all duration-300 hover:shadow-2xl hover:shadow-cyan-500/20 flex flex-col justify-between group backdrop-blur-md">
+                <!-- Pilar 6: DEMOKRASI SEKOLAH (E-VOTING OSIS, MPK & EKSKUL LIVE) -->
+                <div class="p-6 rounded-3xl bg-slate-900/80 border border-violet-500/30 hover:border-violet-400 transition-all duration-300 hover:shadow-2xl hover:shadow-violet-500/20 flex flex-col justify-between group backdrop-blur-md">
                     <div>
                         <div class="flex items-center justify-between mb-4">
-                            <span class="w-12 h-12 rounded-2xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center text-2xl shadow-inner group-hover:scale-110 transition-transform">
-                                📚
+                            <span class="w-12 h-12 rounded-2xl bg-violet-500/20 text-violet-400 border border-violet-500/30 flex items-center justify-center text-2xl shadow-inner group-hover:scale-110 transition-transform">
+                                🗳️
                             </span>
-                            <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 uppercase tracking-wider">
-                                PERPUSTAKAAN
+                            <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-violet-500/20 text-violet-300 border border-violet-500/40 uppercase tracking-wider">
+                                E-VOTING LIVE
                             </span>
                         </div>
                         <h3 class="font-heading font-black text-lg sm:text-xl text-white mb-2">
-                            Perpustakaan: Literasi & E-Book 3D Flip
+                            E-Voting OSIS, MPK &amp; Bilik Suara
                         </h3>
                         <p class="text-xs text-slate-400 leading-relaxed mb-4">
-                            Koleksi buku teks dan referensi lengkap dengan E-Reader 3D Flip realistis ramah kuota, barcode peminjaman, serta kios buku tamu pemustaka mandiri.
+                            Sistem pemilu demokratis berbasis digital terverifikasi DPT untuk pemilihan Ketua OSIS, MPK, dan Ketua Ekstrakurikuler secara transparan.
                         </p>
                         
                         <ul class="space-y-2.5 text-xs text-slate-300 mb-6 border-t border-slate-800 pt-4">
                             <li class="flex items-start gap-2">
-                                <span class="text-cyan-400 mt-0.5 font-bold">✓</span>
+                                <span class="text-violet-400 mt-0.5 font-bold">✓</span>
                                 <div>
-                                    <strong class="text-white">Koleksi Cetak & Digital:</strong>
-                                    <p class="text-[11px] text-slate-400">Katalog terpadu, stok buku riil, dan pembaca flip per lembar tanpa unduh paksa.</p>
+                                    <strong class="text-white">Bilik Suara NISN / NIP / RFID:</strong>
+                                    <p class="text-[11px] text-slate-400">Terminal pencoblosan layar sentuh aman anti-suara ganda dengan cetak kartu DPT &amp; Berita Acara.</p>
                                 </div>
                             </li>
                             <li class="flex items-start gap-2">
-                                <span class="text-cyan-400 mt-0.5 font-bold">✓</span>
+                                <span class="text-violet-400 mt-0.5 font-bold">✓</span>
                                 <div>
-                                    <strong class="text-white">Kios Buku Tamu Pemustaka:</strong>
-                                    <p class="text-[11px] text-slate-400">Terminal presensi pengunjung perpustakaan mandiri tanpa antrean.</p>
+                                    <strong class="text-white">Monitor Real-Time Layar Lebar:</strong>
+                                    <p class="text-[11px] text-slate-400">Visualisasi grafik perolehan suara langsung untuk proyektor aula, TV sekolah, &amp; publik.</p>
                                 </div>
                             </li>
                         </ul>
                     </div>
 
                     <div class="pt-4 border-t border-slate-800/80 flex items-center justify-between gap-2">
-                        <a href="{{ route('library.index') }}" class="flex-1 text-center py-2 px-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs transition shadow-md shadow-cyan-600/30">
-                            Jelajah Buku →
+                        <a href="{{ route('public.elections.monitor') }}" target="_blank" class="flex-1 text-center py-2 px-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-[11px] xl:text-xs transition shadow-md shadow-violet-600/30 whitespace-nowrap">
+                            Live Monitor ↗
                         </a>
-                        <a href="{{ route('library.guest_book.index') }}" target="_blank" class="flex-1 text-center py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 font-bold text-xs transition">
-                            Kios Perpus ↗
+                        <a href="{{ route('public.elections.booth') }}" target="_blank" class="flex-1 text-center py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-violet-300 border border-violet-500/30 font-bold text-[11px] xl:text-xs transition whitespace-nowrap">
+                            Bilik Suara ↗
                         </a>
                     </div>
                 </div>
 
-                <!-- Pilar 6: PEMBIASAAN 7 KARAKTER & TAHFIDZ AL-QUR'AN -->
-                <div class="p-6 rounded-3xl bg-slate-900/80 border border-teal-500/30 hover:border-teal-400 transition-all duration-300 hover:shadow-2xl hover:shadow-teal-500/20 flex flex-col justify-between group backdrop-blur-md">
+                <!-- Pilar 7: SPMB BARU & SELEKSI TKA -->
+                <div class="p-6 rounded-3xl bg-slate-900/80 border border-amber-500/30 hover:border-amber-400 transition-all duration-300 hover:shadow-2xl hover:shadow-amber-500/20 flex flex-col justify-between group backdrop-blur-md">
                     <div>
                         <div class="flex items-center justify-between mb-4">
-                            <span class="w-12 h-12 rounded-2xl bg-teal-500/20 text-teal-400 border border-teal-500/30 flex items-center justify-center text-2xl shadow-inner group-hover:scale-110 transition-transform">
-                                🕌
+                            <span class="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center text-2xl shadow-inner group-hover:scale-110 transition-transform">
+                                🎓
                             </span>
-                            <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-teal-500/20 text-teal-300 border border-teal-500/40 uppercase tracking-wider">
-                                KARAKTER & RELIGI
+                            <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40 uppercase tracking-wider">
+                                SPMB &amp; TKA
                             </span>
                         </div>
                         <h3 class="font-heading font-black text-lg sm:text-xl text-white mb-2">
-                            7 Karakter & Tahfidz Qur'an
+                            SPMB Baru &amp; Seleksi TKA
                         </h3>
                         <p class="text-xs text-slate-400 leading-relaxed mb-4">
-                            Penguatan nilai spiritual dan budi pekerti: setoran tahfidz Juz 30, mutaba'ah yaumiyah, presensi shalat dhuha/dzuhur berjamaah, dan keputrian.
+                            Sistem Penerimaan Murid Baru digital terpadu per gelombang dengan seleksi Tes Kemampuan Akademik (TKA) dan verifikasi berkas lengkap.
                         </p>
                         
                         <ul class="space-y-2.5 text-xs text-slate-300 mb-6 border-t border-slate-800 pt-4">
                             <li class="flex items-start gap-2">
-                                <span class="text-teal-400 mt-0.5 font-bold">✓</span>
+                                <span class="text-amber-400 mt-0.5 font-bold">✓</span>
                                 <div>
-                                    <strong class="text-white">Tahfidz Juz 30 & Mutaba'ah:</strong>
-                                    <p class="text-[11px] text-slate-400">Monitoring progres per surat/ayat Al-Qur'an dan sertifikasi hafalan.</p>
+                                    <strong class="text-white">Gelombang &amp; Kuota Fleksibel:</strong>
+                                    <p class="text-[11px] text-slate-400">Jadwal gelombang buka/tutup, jalur Domisili/Zonasi, Prestasi, Afirmasi, Mutasi, dan TKA.</p>
                                 </div>
                             </li>
                             <li class="flex items-start gap-2">
-                                <span class="text-teal-400 mt-0.5 font-bold">✓</span>
+                                <span class="text-amber-400 mt-0.5 font-bold">✓</span>
                                 <div>
-                                    <strong class="text-white">Presensi Ibadah & Keputrian:</strong>
-                                    <p class="text-[11px] text-slate-400">Shalat dhuha pagi, dzuhur/jum'at berjamaah, dan materi keputrian mingguan.</p>
+                                    <strong class="text-white">Upload Berkas &amp; Kartu Otomatis:</strong>
+                                    <p class="text-[11px] text-slate-400">KTP Ortu, KK, Akta, KIP/PKH, Rapor SMP Semester 1-5, Sertifikat TKA &amp; bukti pendaftaran PDF.</p>
                                 </div>
                             </li>
                         </ul>
                     </div>
 
                     <div class="pt-4 border-t border-slate-800/80 flex items-center justify-between gap-2">
-                        <a href="{{ route('habits.journal') }}" class="flex-1 text-center py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs transition shadow-md shadow-teal-600/30">
-                            Jurnal Karakter →
+                        <a href="{{ route('spmb.public.register') }}" class="flex-1 text-center py-2 px-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px] xl:text-xs transition shadow-md shadow-amber-600/30 whitespace-nowrap">
+                            Daftar Online →
                         </a>
-                        <a href="{{ route('tahfidz.index') }}" class="flex-1 text-center py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-teal-300 border border-teal-500/30 font-bold text-xs transition">
-                            Hafalan Tahfidz
+                        <a href="{{ route('spmb.index') }}" class="flex-1 text-center py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 font-bold text-[11px] xl:text-xs transition whitespace-nowrap">
+                            Gelombang
                         </a>
                     </div>
                 </div>
 
-                {{-- Pilar 7: LAYANAN PUBLIK TATA USAHA & EKOSISTEM KIOS (Col-span 2 on wide screens) --}}
-                <div class="p-6 rounded-3xl bg-slate-900/80 border border-sky-500/30 hover:border-sky-400 transition-all duration-300 hover:shadow-2xl hover:shadow-sky-500/20 flex flex-col justify-between group backdrop-blur-md md:col-span-2">
+                <!-- Pilar 8: KETATAUSAHAAN, KIOS DIGITAL & PORTAL ORANG TUA -->
+                <div class="p-6 rounded-3xl bg-slate-900/80 border border-sky-500/30 hover:border-sky-400 transition-all duration-300 hover:shadow-2xl hover:shadow-sky-500/20 flex flex-col justify-between group backdrop-blur-md">
                     <div>
                         <div class="flex items-center justify-between mb-4">
                             <span class="w-12 h-12 rounded-2xl bg-sky-500/20 text-sky-400 border border-sky-500/30 flex items-center justify-center text-2xl shadow-inner group-hover:scale-110 transition-transform">
                                 🏢
                             </span>
                             <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-sky-500/20 text-sky-300 border border-sky-500/40 uppercase tracking-wider">
-                                TATA USAHA & KIOS PUBLIK
+                                TU, KIOS &amp; ORTU
                             </span>
                         </div>
                         <h3 class="font-heading font-black text-lg sm:text-xl text-white mb-2">
-                            Ketatausahaan & SIP-Ortu: Layanan Tata Usaha & Kios
+                            TU BOSP, Kios TV &amp; Portal Ortu
                         </h3>
                         <p class="text-xs text-slate-400 leading-relaxed mb-4">
-                            Layanan administrasi ketatausahaan terpadu (TU Terpadu), persuratan kedinasan, arsip dossier, display TV lobby, kios resepsionis tamu selfie & TTD digital, serta portal orang tua tanpa login.
+                            Tata Usaha persuratan, SPPD, BKU BOSP &amp; aset sarpras terpadu dengan <strong>Kios TV Lobby Auto-Scale</strong>, Kios Tamu Webcam+TTD, Bel Sekolah &amp; Portal Ortu.
                         </p>
                         
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-slate-300 mb-6 border-t border-slate-800 pt-4">
-                            <div class="flex items-start gap-2">
+                        <ul class="space-y-2.5 text-xs text-slate-300 mb-6 border-t border-slate-800 pt-4">
+                            <li class="flex items-start gap-2">
                                 <span class="text-sky-400 mt-0.5 font-bold">✓</span>
                                 <div>
-                                    <strong class="text-white">Ekosistem Kios Mandiri:</strong>
-                                    <p class="text-[11px] text-slate-400">Display TV Lobby real-time, Kios Buku Tamu selfie webcam & tanda tangan digital, dan Kios Perpus.</p>
+                                    <strong class="text-white">TU, Kios TV &amp; Bel 114 Surah:</strong>
+                                    <p class="text-[11px] text-slate-400">Display Kios TV otomatis menyesuaikan layar, Buku Tamu e-Sign, &amp; Bel Sekolah otomatis.</p>
                                 </div>
-                            </div>
-                            <div class="flex items-start gap-2">
+                            </li>
+                            <li class="flex items-start gap-2">
                                 <span class="text-sky-400 mt-0.5 font-bold">✓</span>
                                 <div>
-                                    <strong class="text-white">Portal Publik Orang Tua (SIP-Ortu):</strong>
-                                    <p class="text-[11px] text-slate-400">Akses instan tanpa login hanya dengan memasukkan NISN anak untuk cek kehadiran, izin, dan poin karakter.</p>
+                                    <strong class="text-white">Portal Ortu 360° Tanpa Login (NISN):</strong>
+                                    <p class="text-[11px] text-slate-400">Cek kehadiran &amp; foto selfie, izin keluar/pulang cepat, LMS/CBT, 7 KAIH, Tadarus, Literasi &amp; Rapor.</p>
                                 </div>
-                            </div>
-                        </div>
+                            </li>
+                        </ul>
                     </div>
 
-                    <div class="pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
-                        <a href="{{ route('guests.kiosk') }}" target="_blank" class="flex-1 min-w-[130px] text-center py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition shadow-md shadow-emerald-600/30">
-                            👥 Kios Buku Tamu ↗
+                    <div class="pt-4 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                        <a href="{{ route('parent.portal') }}" class="flex-1 text-center py-2 px-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px] xl:text-xs transition shadow-md shadow-sky-600/30 whitespace-nowrap">
+                            Portal Ortu →
                         </a>
-                        <a href="{{ route('parent.portal') }}" class="flex-1 min-w-[140px] text-center py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs transition shadow-md shadow-sky-600/30">
-                            👨‍👩‍👧 Portal Orang Tua →
+                        <a href="{{ route('kiosk.index') }}" target="_blank" class="flex-1 text-center py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 font-bold text-[11px] xl:text-xs transition whitespace-nowrap">
+                            Kios TV ↗
                         </a>
                     </div>
                 </div>
@@ -2345,7 +2501,7 @@
 
     <!-- ==================== 11. AKSES FLEKSIBEL BERDASARKAN KEBUTUHAN ==================== -->
     <section id="layanan-peran" class="py-12 sm:py-16 md:py-24 bg-white dark:bg-slate-900/60 border-b border-slate-200/60 dark:border-slate-800/60">
-        <div class="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center max-w-2xl mx-auto mb-10">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 mb-3">
                     ⚡ Akses Fleksibel Berdasarkan Kebutuhan
@@ -2358,23 +2514,23 @@
                 </p>
             </div>
 
-            <!-- Role Selector Tabs -->
-            <div class="flex items-center justify-center gap-2 mb-8 no-scrollbar overflow-x-auto pb-1" id="role-hub-tabs">
-                <button type="button" onclick="switchRoleHub('siswa', this)" class="role-tab-btn px-4 sm:px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-md shadow-indigo-600/25 transition whitespace-nowrap">
+            <!-- Role Selector Tabs (Flex-Wrap Centered agar Tidak Terpotong di Ponsel & Tablet) -->
+            <div class="flex flex-wrap items-center justify-center gap-2 mb-8 pb-1" id="role-hub-tabs">
+                <button type="button" onclick="switchRoleHub('siswa', this)" class="role-tab-btn px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-md shadow-indigo-600/25 transition whitespace-nowrap">
                     🎓 Siswa
                 </button>
-                <button type="button" onclick="switchRoleHub('ortu', this)" class="role-tab-btn px-4 sm:px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition whitespace-nowrap">
+                <button type="button" onclick="switchRoleHub('ortu', this)" class="role-tab-btn px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition whitespace-nowrap">
                     👨‍👩‍👧 Orang Tua / Wali
                 </button>
-                <button type="button" onclick="switchRoleHub('guru', this)" class="role-tab-btn px-4 sm:px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition whitespace-nowrap">
-                    👨‍🏫 Guru & Tenaga Kependidikan
+                <button type="button" onclick="switchRoleHub('guru', this)" class="role-tab-btn px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition whitespace-nowrap">
+                    👨‍🏫 Guru &amp; Tenaga Kependidikan
                 </button>
-                <button type="button" onclick="switchRoleHub('tamu', this)" class="role-tab-btn px-4 sm:px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition whitespace-nowrap">
-                    🌐 Alumni & Tamu
+                <button type="button" onclick="switchRoleHub('tamu', this)" class="role-tab-btn px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition whitespace-nowrap">
+                    🌐 Alumni &amp; Tamu
                 </button>
-                <button type="button" onclick="switchRoleHub('kiosk', this)" class="role-tab-btn px-4 sm:px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition whitespace-nowrap flex items-center gap-1.5">
+                <button type="button" onclick="switchRoleHub('kiosk', this)" class="role-tab-btn px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition whitespace-nowrap flex items-center gap-1.5">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span>🏛️ Ekosistem Kios Digital (5)</span>
+                    <span>🏛️ Ekosistem Kios Digital (7)</span>
                 </button>
             </div>
 
@@ -2382,27 +2538,27 @@
             <div id="role-pane-siswa" class="role-pane grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="p-5 rounded-3xl glass-card border border-slate-200 dark:border-slate-800">
                     <span class="text-2xl block mb-2">📚</span>
-                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">LMS & Modul Ajar</h4>
-                    <p class="text-xs text-slate-500 mb-3">Unduh materi pelajaran, rangkuman, dan diskusi interaktif.</p>
-                    <a href="{{ route('lms.index') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Buka LMS →</a>
-                </div>
-                <div class="p-5 rounded-3xl glass-card border border-slate-200 dark:border-slate-800">
-                    <span class="text-2xl block mb-2">🎯</span>
-                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">CBT Ujian & Kuis</h4>
-                    <p class="text-xs text-slate-500 mb-3">Kerjakan asesmen sumatif dan kuis formatif berbatas waktu.</p>
-                    <a href="{{ route('lms.index') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Masuk Ujian →</a>
+                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">LMS, CBT &amp; Modul Ajar</h4>
+                    <p class="text-xs text-slate-500 mb-3">Materi pelajaran interaktif, tugas online, &amp; Ujian CBT Anti-Curang berbatas waktu.</p>
+                    <a href="{{ route('lms.index') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Buka LMS &amp; CBT →</a>
                 </div>
                 <div class="p-5 rounded-3xl glass-card border border-slate-200 dark:border-slate-800">
                     <span class="text-2xl block mb-2">📸</span>
-                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Presensi Mandiri</h4>
-                    <p class="text-xs text-slate-500 mb-3">Presensi selfie kamera langsung dengan validasi radius GPS sekolah.</p>
+                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Presensi &amp; Izin Keluar</h4>
+                    <p class="text-xs text-slate-500 mb-3">Presensi 5 metode (Selfie GPS, QR, RFID), izin pulang cepat, &amp; keikutsertaan ekskul.</p>
                     <a href="{{ route('attendance.index') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Ambil Presensi →</a>
                 </div>
                 <div class="p-5 rounded-3xl glass-card border border-slate-200 dark:border-slate-800">
-                    <span class="text-2xl block mb-2">📖</span>
-                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Tahfidz Qur'an</h4>
-                    <p class="text-xs text-slate-500 mb-3">Pantau hafalan Juz 30 dan rekap pembiasaan ibadah harian.</p>
-                    <a href="{{ route('login') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Buku Tahfidz →</a>
+                    <span class="text-2xl block mb-2">🕌</span>
+                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Tadarus, Tahfidz &amp; 7 KAIH</h4>
+                    <p class="text-xs text-slate-500 mb-3">Tadarus Al-Qur'an 30 Juz, hafalan Juz 30, ibadah harian &amp; Piagam Tadarus / Literasi.</p>
+                    <a href="{{ route('quran.index') }}" target="_blank" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline">Buka Al-Qur'an ↗</a>
+                </div>
+                <div class="p-5 rounded-3xl glass-card border border-slate-200 dark:border-slate-800">
+                    <span class="text-2xl block mb-2">🗳️</span>
+                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">E-Voting &amp; Pustaka 3D</h4>
+                    <p class="text-xs text-slate-500 mb-3">Gunakan hak pilih OSIS/MPK di Bilik Suara Digital &amp; baca E-Book 3D Flip tanpa login.</p>
+                    <a href="{{ route('public.elections.booth') }}" target="_blank" class="text-xs font-bold text-violet-600 dark:text-violet-400 hover:underline">Bilik Suara &amp; Pustaka ↗</a>
                 </div>
             </div>
 
@@ -2410,27 +2566,27 @@
             <div id="role-pane-ortu" class="role-pane hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="p-5 rounded-3xl glass-card border border-emerald-500/30">
                     <span class="text-2xl block mb-2">🔍</span>
-                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Cek Absensi Harian</h4>
-                    <p class="text-xs text-slate-500 mb-3">Pantau jam kedatangan dan jam pulang putra-putri Anda secara live.</p>
+                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Presensi, Selfie &amp; Izin Gerbang</h4>
+                    <p class="text-xs text-slate-500 mb-3">Pantau jam datang/pulang, foto verifikasi gerbang, serta surat izin keluar/pulang cepat cukup via NISN.</p>
                     <a href="{{ route('parent.portal') }}" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline">Buka Portal Ortu →</a>
                 </div>
                 <div class="p-5 rounded-3xl glass-card border border-emerald-500/30">
-                    <span class="text-2xl block mb-2">📜</span>
-                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Cetak e-Raport</h4>
-                    <p class="text-xs text-slate-500 mb-3">Unduh dan cetak rekap nilai capaian kompetensi semester siswa.</p>
-                    <a href="{{ route('parent.portal') }}" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline">Cek Nilai →</a>
+                    <span class="text-2xl block mb-2">📊</span>
+                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Rapor Kurnas, LMS &amp; CBT</h4>
+                    <p class="text-xs text-slate-500 mb-3">Lihat ringkasan hasil belajar Rapor Kurnas 2025, progres tugas LMS, dan rekap ujian CBT anak.</p>
+                    <a href="{{ route('parent.portal') }}" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline">Cek Akademik →</a>
+                </div>
+                <div class="p-5 rounded-3xl glass-card border border-emerald-500/30">
+                    <span class="text-2xl block mb-2">🕌</span>
+                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Tadarus, Tahfidz, 7 KAIH &amp; Literasi</h4>
+                    <p class="text-xs text-slate-500 mb-3">Pantau rekap ayat tadarus, setoran tahfidz, shalat jamaah, jurnal 7 KAIH, &amp; pinjaman pustaka anak.</p>
+                    <a href="{{ route('parent.portal') }}" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline">Lihat Karakter →</a>
                 </div>
                 <div class="p-5 rounded-3xl glass-card border border-emerald-500/30">
                     <span class="text-2xl block mb-2">⚖️</span>
-                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Buku Disiplin & Prestasi</h4>
-                    <p class="text-xs text-slate-500 mb-3">Pantau poin penghargaan prestasi dan catatan kedisiplinan siswa.</p>
-                    <a href="{{ route('parent.portal') }}" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline">Lihat Catatan →</a>
-                </div>
-                <div class="p-5 rounded-3xl glass-card border border-emerald-500/30">
-                    <span class="text-2xl block mb-2">💬</span>
-                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Konseling & Wali Kelas</h4>
-                    <p class="text-xs text-slate-500 mb-3">Hubungi wali kelas dan guru BK untuk konsultasi perkembangan anak.</p>
-                    <a href="#kontak" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline">Kontak Sekolah →</a>
+                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Prestasi, BK &amp; Wali Kelas</h4>
+                    <p class="text-xs text-slate-500 mb-3">Pantau poin prestasi penghargaan, catatan kedisiplinan, layanan BK, &amp; kontak sekolah terpadu.</p>
+                    <a href="{{ route('parent.portal') }}" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline">Portal Lengkap →</a>
                 </div>
             </div>
 
@@ -2438,27 +2594,27 @@
             <div id="role-pane-guru" class="role-pane hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="p-5 rounded-3xl glass-card border border-indigo-500/30">
                     <span class="text-2xl block mb-2">🤖</span>
-                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">LMS & CBT Ujian</h4>
-                    <p class="text-xs text-slate-500 mb-3">Kelola materi kurikulum, bank soal CBT anti-cheat, dan asisten AI pembelajaran.</p>
+                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">LMS, CBT &amp; Jurnal Mengajar</h4>
+                    <p class="text-xs text-slate-500 mb-3">Kelola modul ajar, generate soal CBT AI Anti-Curang, refleksi guru &amp; jurnal KBM digital.</p>
                     <a href="{{ route('login') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Masuk LMS Guru →</a>
                 </div>
                 <div class="p-5 rounded-3xl glass-card border border-indigo-500/30">
-                    <span class="text-2xl block mb-2">📋</span>
-                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Presensi Kelas & Mapel</h4>
-                    <p class="text-xs text-slate-500 mb-3">Input absensi jam KBM terpadu dan monitoring kehadiran siswa 5 metode.</p>
-                    <a href="{{ route('login') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Input Presensi →</a>
+                    <span class="text-2xl block mb-2">✅</span>
+                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Validasi Tadarus, Piket &amp; Izin</h4>
+                    <p class="text-xs text-slate-500 mb-3">Validasi tadarus siswa binaan, penerbitan izin keluar/pulang cepat per kelas &amp; piket harian.</p>
+                    <a href="{{ route('login') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Buka Menu Guru →</a>
                 </div>
                 <div class="p-5 rounded-3xl glass-card border border-indigo-500/30">
                     <span class="text-2xl block mb-2">📊</span>
-                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Rapor Kurnas 2025</h4>
-                    <p class="text-xs text-slate-500 mb-3">Input KKTP, asesmen formatif/sumatif Fase E/F, dan cetak rapor terstandar.</p>
+                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Rapor Kurnas &amp; Supervisi 6 Bidang</h4>
+                    <p class="text-xs text-slate-500 mb-3">Input KKTP, sumatif/formatif Fase E/F, cetak Rapor 2025, serta instrumen Supervisi 6 Bidang.</p>
                     <a href="{{ route('login') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Kelola Rapor Kurnas →</a>
                 </div>
                 <div class="p-5 rounded-3xl glass-card border border-indigo-500/30">
-                    <span class="text-2xl block mb-2">📖</span>
-                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">Perpustakaan & Jurnal</h4>
-                    <p class="text-xs text-slate-500 mb-3">Akses buku teks digital 3D Flip, referensi ajar, dan catat jurnal harian mengajar.</p>
-                    <a href="{{ route('login') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Buka Pustaka & Jurnal →</a>
+                    <span class="text-2xl block mb-2">🏢</span>
+                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm mb-1">TU, BOSP, Piagam &amp; Konten Web</h4>
+                    <p class="text-xs text-slate-500 mb-3">Kelola persuratan TU, Piagam Tadarus/Duta Literasi modern, berita &amp; agenda website sekolah.</p>
+                    <a href="{{ route('login') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Masuk Tata Usaha →</a>
                 </div>
             </div>
 
@@ -2467,9 +2623,18 @@
                 <div class="p-5 rounded-3xl glass-card border border-sky-400/50 bg-gradient-to-b from-sky-500/10 to-indigo-500/10 text-center hover:border-sky-400 hover:shadow-xl transition-all duration-300">
                     <span class="text-3xl block mb-2">🎓</span>
                     <h4 class="font-heading font-bold text-slate-900 dark:text-white text-base mb-1">Tracer Alumni Resmi</h4>
-                    <p class="text-xs text-slate-500 mb-4 leading-relaxed">Form penelusuran rekam jejak lulusan: perguruan tinggi, dunia kerja, wirausaha, & kemitraan alumni.</p>
+                    <p class="text-xs text-slate-500 mb-4 leading-relaxed">Form penelusuran rekam jejak lulusan: perguruan tinggi, dunia kerja, wirausaha, &amp; kemitraan alumni.</p>
                     <a href="{{ route('bk.tracer.public_form') }}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white text-xs font-bold transition shadow-md shadow-sky-600/25">
                         <span>Isi Tracer Alumni</span>
+                        <span>↗</span>
+                    </a>
+                </div>
+                <div class="p-5 rounded-3xl glass-card border border-violet-400/40 text-center hover:border-violet-400 hover:shadow-xl transition-all duration-300">
+                    <span class="text-3xl block mb-2">🗳️</span>
+                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-base mb-1">Monitor Live E-Voting</h4>
+                    <p class="text-xs text-slate-500 mb-4 leading-relaxed">Pantau langsung grafik perolehan suara pemilihan OSIS, MPK, &amp; ekskul tanpa login.</p>
+                    <a href="{{ route('public.elections.monitor') }}" target="_blank" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition shadow-md shadow-violet-600/20">
+                        <span>Buka Live Count</span>
                         <span>↗</span>
                     </a>
                 </div>
@@ -2485,7 +2650,7 @@
                 <div class="p-5 rounded-3xl glass-card border border-slate-200 dark:border-slate-800 text-center hover:border-indigo-500/50 hover:shadow-xl transition-all duration-300">
                     <span class="text-3xl block mb-2">📺</span>
                     <h4 class="font-heading font-bold text-slate-900 dark:text-white text-base mb-1">Display Informasi Kios TV</h4>
-                    <p class="text-xs text-slate-500 mb-4 leading-relaxed">Siaran display monitor interaktif lobby sekolah secara real-time.</p>
+                    <p class="text-xs text-slate-500 mb-4 leading-relaxed">Siaran display monitor interaktif lobby sekolah secara real-time dengan auto-scaling.</p>
                     <a href="{{ route('kiosk.index') }}" target="_blank" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-md shadow-indigo-600/20">
                         <span>Buka Kios TV</span>
                         <span>↗</span>
@@ -2494,25 +2659,16 @@
                 <div class="p-5 rounded-3xl glass-card border border-slate-200 dark:border-slate-800 text-center hover:border-emerald-500/50 hover:shadow-xl transition-all duration-300">
                     <span class="text-3xl block mb-2">👨‍👩‍👧</span>
                     <h4 class="font-heading font-bold text-slate-900 dark:text-white text-base mb-1">Portal Publik Orang Tua</h4>
-                    <p class="text-xs text-slate-500 mb-4 leading-relaxed">Pantau jam presensi, riwayat nilai, dan catatan siswa cukup dengan nomor NISN.</p>
+                    <p class="text-xs text-slate-500 mb-4 leading-relaxed">Pantau presensi, izin keluar, nilai, 7 KAIH &amp; tadarus anak cukup dengan NISN.</p>
                     <a href="{{ route('parent.portal') }}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-md shadow-emerald-600/20">
                         <span>Cek Portal Ortu</span>
                         <span>→</span>
                     </a>
                 </div>
-                <div class="p-5 rounded-3xl glass-card border border-slate-200 dark:border-slate-800 text-center hover:border-amber-500/50 hover:shadow-xl transition-all duration-300">
-                    <span class="text-3xl block mb-2">📖</span>
-                    <h4 class="font-heading font-bold text-slate-900 dark:text-white text-base mb-1">Katalog Pustaka 3D</h4>
-                    <p class="text-xs text-slate-500 mb-4 leading-relaxed">Eksplorasi koleksi literasi, modul ajar, dan e-book interaktif flip HTML.</p>
-                    <a href="{{ route('library.index') }}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition shadow-md shadow-amber-600/20">
-                        <span>Buka Katalog</span>
-                        <span>→</span>
-                    </a>
-                </div>
             </div>
 
-            <!-- Role Pane: EKOSISTEM KIOS DIGITAL (6 Kios & Layanan Publik Terpadu Standalone Tanpa Perlu Login) -->
-            <div id="role-pane-kiosk" class="role-pane hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-6 gap-4">
+            <!-- Role Pane: EKOSISTEM KIOS DIGITAL (7 Kios & Layanan Publik Standalone Tanpa Perlu Login) -->
+            <div id="role-pane-kiosk" class="role-pane hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 <!-- 1. Kios TV Informasi Display -->
                 <div class="p-5 rounded-3xl glass-card border border-sky-400/30 hover:border-sky-400 text-left hover:shadow-xl hover:shadow-sky-500/10 transition-all duration-300 flex flex-col justify-between group">
                     <div>
@@ -2523,11 +2679,11 @@
                             </span>
                         </div>
                         <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm sm:text-base mb-1 group-hover:text-sky-400 transition">
-                            Display Kios TV
+                            Display Kios TV Auto
                         </h4>
-                        <p class="text-[10px] text-sky-500 font-semibold mb-2">Lobby, Aula &amp; Koridor Sekolah</p>
+                        <p class="text-[10px] text-sky-500 font-semibold mb-2">Lobby, Aula &amp; Smart TV</p>
                         <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
-                            Siaran otomatis slide informasi: presensi realtime, 7 KAIH, setoran juz 30, perizinan gerbang &amp; top prestasi.
+                            Siaran otomatis menyesuaikan layar: presensi realtime, 7 KAIH, tadarus/juz 30, perizinan gerbang &amp; top prestasi.
                         </p>
                     </div>
                     <a href="{{ route('kiosk.index') }}" target="_blank" class="w-full text-center py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs transition shadow-md shadow-sky-600/20 flex items-center justify-center gap-1">
@@ -2536,7 +2692,34 @@
                     </a>
                 </div>
 
-                <!-- 2. Kios Buku Tamu Resepsionis -->
+                <!-- 2. Monitor & Bilik Suara E-Voting -->
+                <div class="p-5 rounded-3xl glass-card border border-violet-400/30 hover:border-violet-400 text-left hover:shadow-xl hover:shadow-violet-500/10 transition-all duration-300 flex flex-col justify-between group">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-2xl p-2 rounded-2xl bg-violet-500/10 text-violet-400 border border-violet-500/20">🗳️</span>
+                            <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-violet-500/15 text-violet-400 border border-violet-500/25">
+                                Demokrasi Digital
+                            </span>
+                        </div>
+                        <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm sm:text-base mb-1 group-hover:text-violet-400 transition">
+                            Bilik &amp; Monitor E-Voting
+                        </h4>
+                        <p class="text-[10px] text-violet-500 font-semibold mb-2">Pemilihan OSIS, MPK &amp; Ekskul</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
+                            Bilik pencoblosan digital via NISN/NIP/RFID dan papan live count transparan real-time untuk seluruh warga sekolah.
+                        </p>
+                    </div>
+                    <div class="flex gap-2">
+                        <a href="{{ route('public.elections.monitor') }}" target="_blank" class="flex-1 text-center py-2 px-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs transition shadow-md shadow-violet-600/20">
+                            Monitor ↗
+                        </a>
+                        <a href="{{ route('public.elections.booth') }}" target="_blank" class="flex-1 text-center py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-violet-300 font-bold text-xs transition">
+                            Bilik ↗
+                        </a>
+                    </div>
+                </div>
+
+                <!-- 3. Kios Buku Tamu Resepsionis -->
                 <div class="p-5 rounded-3xl glass-card border border-emerald-400/30 hover:border-emerald-400 text-left hover:shadow-xl hover:shadow-emerald-500/10 transition-all duration-300 flex flex-col justify-between group">
                     <div>
                         <div class="flex items-center justify-between mb-3">
@@ -2559,7 +2742,7 @@
                     </a>
                 </div>
 
-                <!-- 3. Kios Buku Tamu Perpustakaan -->
+                <!-- 4. Kios Buku Tamu Perpustakaan -->
                 <div class="p-5 rounded-3xl glass-card border border-amber-400/30 hover:border-amber-400 text-left hover:shadow-xl hover:shadow-amber-500/10 transition-all duration-300 flex flex-col justify-between group">
                     <div>
                         <div class="flex items-center justify-between mb-3">
@@ -2571,9 +2754,9 @@
                         <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm sm:text-base mb-1 group-hover:text-amber-400 transition">
                             Kios Perpustakaan
                         </h4>
-                        <p class="text-[10px] text-amber-500 font-semibold mb-2">Ruang Pustaka &amp; Pojok Baca</p>
+                        <p class="text-[10px] text-amber-500 font-semibold mb-2">Ruang Pustaka &amp; Duta Literasi</p>
                         <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
-                            Presensi mandiri pengunjung pustaka cukup ketik NISN / NIP atau scan kartu anggota, terhubung ke log statistik harian.
+                            Presensi mandiri pengunjung pustaka cukup ketik NISN / NIP atau scan kartu anggota untuk peringkat Duta Literasi.
                         </p>
                     </div>
                     <a href="{{ route('library.guest_book.index') }}" target="_blank" class="w-full text-center py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs transition shadow-md shadow-amber-600/20 flex items-center justify-center gap-1">
@@ -2582,7 +2765,7 @@
                     </a>
                 </div>
 
-                <!-- 4. Kios Pos Satpam & Gerbang -->
+                <!-- 5. Kios Pos Satpam & Gerbang -->
                 <div class="p-5 rounded-3xl glass-card border border-teal-400/30 hover:border-teal-400 text-left hover:shadow-xl hover:shadow-teal-500/10 transition-all duration-300 flex flex-col justify-between group">
                     <div>
                         <div class="flex items-center justify-between mb-3">
@@ -2605,7 +2788,7 @@
                     </a>
                 </div>
 
-                <!-- 5. Kios Bel Sekolah & Murottal -->
+                <!-- 6. Kios Bel Sekolah & Murottal -->
                 <div class="p-5 rounded-3xl glass-card border border-orange-400/30 hover:border-orange-400 text-left hover:shadow-xl hover:shadow-orange-500/10 transition-all duration-300 flex flex-col justify-between group">
                     <div>
                         <div class="flex items-center justify-between mb-3">
@@ -2628,29 +2811,30 @@
                     </a>
                 </div>
 
-                <!-- 6. Kanal Pengaduan & Aspirasi Publik -->
-                <div class="p-5 rounded-3xl glass-card border border-rose-400/30 hover:border-rose-400 text-left hover:shadow-xl hover:shadow-rose-500/10 transition-all duration-300 flex flex-col justify-between group">
+                <!-- 7. Kanal Pengaduan & Aspirasi Publik -->
+                <div class="p-5 rounded-3xl glass-card border border-rose-400/30 hover:border-rose-400 text-left hover:shadow-xl hover:shadow-rose-500/10 transition-all duration-300 flex flex-col justify-between group sm:col-span-2 xl:col-span-2">
                     <div>
                         <div class="flex items-center justify-between mb-3">
                             <span class="text-2xl p-2 rounded-2xl bg-rose-500/10 text-rose-400 border border-rose-500/20">📢</span>
                             <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-500/15 text-rose-400 border border-rose-500/25">
-                                Whistleblowing &amp; Ortu
+                                Whistleblowing &amp; Layanan Masyarakat
                             </span>
                         </div>
                         <h4 class="font-heading font-bold text-slate-900 dark:text-white text-sm sm:text-base mb-1 group-hover:text-rose-400 transition">
-                            Kanal Pengaduan &amp; Aspirasi
+                            Kanal Pengaduan, Aspirasi &amp; Pelaporan Terlindungi
                         </h4>
-                        <p class="text-[10px] text-rose-500 font-semibold mb-2">Jalur Terlindung Kepala Sekolah</p>
+                        <p class="text-[10px] text-rose-500 font-semibold mb-2">Jalur Terlindung Kepala Sekolah &amp; Tim Pencegahan</p>
                         <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
-                            Layanan penyampaian aduan, kritik konstruktif, pencegahan perundungan, dan saran kemajuan sekolah secara aman &amp; rahasia.
+                            Layanan penyampaian aduan, kritik konstruktif, pencegahan perundungan, dan pelacakan status tiket secara aman, transparan, dan rahasia tanpa perlu akun.
                         </p>
                     </div>
                     <div class="flex gap-2">
                         <a href="{{ url('/pengaduan') }}" class="flex-1 text-center py-2 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-indigo-600 hover:from-rose-500 hover:to-indigo-500 text-white font-bold text-xs transition shadow-md shadow-rose-600/20">
-                            Buat Aduan ↗
+                            Buat Aduan / Aspirasi ↗
                         </a>
-                        <a href="{{ url('/pengaduan/tracking') }}" class="py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition" title="Cek Status Tiket">
-                            🔍
+                        <a href="{{ url('/pengaduan/tracking') }}" class="py-2 px-4 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition flex items-center gap-1" title="Cek Status Tiket">
+                            <span>🔍</span>
+                            <span>Cek Tiket</span>
                         </a>
                     </div>
                 </div>
@@ -2664,7 +2848,7 @@
         <div class="absolute -right-20 -bottom-20 w-80 h-80 rounded-full bg-indigo-500/15 blur-3xl pointer-events-none"></div>
         <div class="absolute -left-20 -top-20 w-80 h-80 rounded-full bg-cyan-500/15 blur-3xl pointer-events-none"></div>
 
-        <div class="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div class="max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
             <div class="p-8 sm:p-12 rounded-3xl bg-slate-900/80 border border-indigo-500/30 backdrop-blur-xl shadow-2xl flex flex-col lg:flex-row items-center justify-between gap-8">
                 <div class="space-y-4 max-w-2xl text-center lg:text-left">
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
@@ -2699,7 +2883,7 @@
 
     <!-- ==================== 12. INFORMASI & LAYANAN PUBLIK ==================== -->
     <section id="kontak" class="py-12 sm:py-16 md:py-24 bg-slate-100/60 dark:bg-slate-900/40 border-t border-slate-200/60 dark:border-slate-800/60">
-        <div class="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 sm:px-6 lg:px-8">
             
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 
@@ -2831,7 +3015,7 @@
 
     <!-- ==================== FOOTER ==================== -->
     <footer class="bg-slate-950 text-slate-400 text-xs border-t border-slate-800">
-        <div class="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+        <div class="max-w-7xl 2xl:max-w-[96rem] mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 mb-12">
                 
                 <!-- School Info Brand -->
@@ -2885,43 +3069,49 @@
                         <li>
                             <a href="#ekosistem-sis" class="hover:text-white transition flex items-center gap-1.5">
                                 <span class="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
-                                <span>Kurikulum: LMS & Rapor Kurnas 2025</span>
+                                <span>Kurikulum: LMS, CBT Anti-Curang &amp; Rapor Kurnas 2025</span>
                             </a>
                         </li>
                         <li>
                             <a href="#ekosistem-sis" class="hover:text-white transition flex items-center gap-1.5">
                                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                                <span>Kesiswaan: Presensi 5 Metode & Tatib</span>
+                                <span>Kesiswaan: Presensi 5 Metode, Izin Gerbang &amp; Supervisi 6 Bidang</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ route('quran.index') }}" target="_blank" class="hover:text-white transition flex items-center gap-1.5 text-emerald-300 font-semibold">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                                <span>Religi: Al-Qur'an 30 Juz, Tadarus &amp; Piagam Penghargaan ↗</span>
                             </a>
                         </li>
                         <li>
                             <a href="{{ route('library.index') }}" class="hover:text-white transition flex items-center gap-1.5">
                                 <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                                <span>Perpustakaan: E-Book & 3D Flip HTML</span>
+                                <span>Perpustakaan: E-Book 3D Flip &amp; Piagam Duta Literasi</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ route('public.elections.monitor') }}" target="_blank" class="hover:text-white transition flex items-center gap-1.5 text-violet-300 font-semibold">
+                                <span class="w-1.5 h-1.5 rounded-full bg-violet-400"></span>
+                                <span>Demokrasi: E-Voting OSIS/MPK &amp; Bilik Suara Live ↗</span>
                             </a>
                         </li>
                         <li>
                             <a href="{{ route('parent.portal') }}" class="hover:text-white transition flex items-center gap-1.5">
                                 <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
-                                <span>Adm. Ketatausahaan & Portal Ortu (SIP)</span>
+                                <span>Adm. Ketatausahaan BOSP &amp; Portal Ortu (Tanpa Login)</span>
                             </a>
                         </li>
                         <li>
                             <a href="{{ route('bk.tracer.public_form') }}" class="hover:text-white transition flex items-center gap-1.5 text-cyan-300 font-semibold">
                                 <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
-                                <span>BK: Kuesioner Tracer Alumni 🎓</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="{{ route('guests.kiosk') }}" target="_blank" class="hover:text-white transition flex items-center gap-1.5">
-                                <span class="w-1.5 h-1.5 rounded-full bg-teal-400"></span>
-                                <span>Kios Buku Tamu & Resepsionis ↗</span>
+                                <span>BK 360° &amp; Kuesioner Tracer Alumni 🎓</span>
                             </a>
                         </li>
                         <li>
                             <a href="{{ url('/pengaduan') }}" class="hover:text-white transition flex items-center gap-1.5 text-rose-300 font-semibold">
                                 <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
-                                <span>Kanal Pengaduan & Aspirasi Publik 📢</span>
+                                <span>Kanal Pengaduan &amp; Aspirasi Publik 📢</span>
                             </a>
                         </li>
                     </ul>
@@ -3728,7 +3918,29 @@
                     updateLiveCounter('live-stat-class', data.class_count);
                     updateLiveCounter('live-stat-ekskul', data.extracurricular_count);
 
+                    // Update hero secondary SIS-SMA1LE metrics
+                    const heroCbt = document.getElementById('live-hero-cbt');
+                    if (heroCbt && data.cbt_exams_count !== undefined && data.quiz_count !== undefined) {
+                        heroCbt.textContent = Number(Number(data.cbt_exams_count) + Number(data.quiz_count)).toLocaleString('id-ID');
+                    }
+                    const heroTadarus = document.getElementById('live-hero-tadarus');
+                    if (heroTadarus && data.tadarus_verses_count !== undefined) {
+                        heroTadarus.textContent = Number(data.tadarus_verses_count).toLocaleString('id-ID');
+                    }
+                    const heroBooks = document.getElementById('live-hero-books');
+                    if (heroBooks && data.library_books_count !== undefined) {
+                        heroBooks.textContent = Number(data.library_books_count).toLocaleString('id-ID');
+                    }
+                    const heroElections = document.getElementById('live-hero-elections');
+                    if (heroElections && data.elections_count !== undefined && data.supervisions_count !== undefined) {
+                        heroElections.textContent = Number(Number(data.elections_count) + Number(data.supervisions_count)).toLocaleString('id-ID');
+                    }
+
                     // Update habit live counters
+                    const tadarusEl = document.getElementById('live-stat-tadarus');
+                    if (tadarusEl && data.tadarus_verses_count !== undefined) {
+                        tadarusEl.textContent = Number(data.tadarus_verses_count).toLocaleString('id-ID') + '+';
+                    }
                     const tahfidzEl = document.getElementById('live-stat-tahfidz');
                     if (tahfidzEl && data.tahfidz_count !== undefined) {
                         tahfidzEl.textContent = Number(data.tahfidz_count).toLocaleString('id-ID') + '+';
@@ -3766,6 +3978,153 @@
                 pollLiveStats();
             }
         }, 30000);
+
+        // 10. Adaptive Device Auto-Scaling & Header Anti-Clipping Engine (Mengadopsi Kios TV 'Auto')
+        let websiteDisplayZoomMode = 'auto';
+        try {
+            if (typeof localStorage !== 'undefined') {
+                websiteDisplayZoomMode = localStorage.getItem('website_display_zoom_mode') || 'auto';
+            }
+        } catch (e) {}
+
+        function adjustWebsiteHeaderLayout() {
+            const stickyWrapper = document.getElementById('sticky-header-wrapper');
+            if (stickyWrapper) {
+                const offset = Math.ceil(stickyWrapper.getBoundingClientRect().height) + 12;
+                document.documentElement.style.setProperty('--website-sticky-offset', offset + 'px');
+            }
+
+            const header = document.getElementById('main-header');
+            if (!header) return;
+            header.removeAttribute('data-header-compact');
+            header.removeAttribute('data-header-tight');
+
+            if ((window.innerWidth || document.documentElement.clientWidth) < 1024) {
+                return;
+            }
+
+            const left = header.querySelector('.website-header-left');
+            const nav = document.getElementById('website-desktop-nav');
+            const actions = header.querySelector('.website-header-actions');
+            if (!left || !nav || !actions) return;
+
+            const isOverflowing = () => {
+                const hr = header.getBoundingClientRect();
+                const lr = left.getBoundingClientRect();
+                const nr = nav.getBoundingClientRect();
+                const ar = actions.getBoundingClientRect();
+                return header.scrollWidth > header.clientWidth + 2
+                    || lr.right > nr.left - 4
+                    || nr.right > ar.left - 4
+                    || ar.right > hr.right + 2;
+            };
+
+            if (isOverflowing()) {
+                header.setAttribute('data-header-compact', 'true');
+                if (isOverflowing()) {
+                    header.setAttribute('data-header-tight', 'true');
+                }
+            }
+        }
+
+        function applyWebsiteAutoScaling() {
+            const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+            const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+            const isFs = !!document.fullscreenElement;
+            let scale = 1.0;
+
+            if (websiteDisplayZoomMode === 'auto') {
+                if (vw < 380) {
+                    scale = 0.875;
+                } else if (vw < 640) {
+                    scale = 0.94;
+                } else if (vw < 1024) {
+                    scale = (vh <= 540 && vw > vh) ? 0.85 : (vw < 820 ? 0.92 : 0.96);
+                } else if (vw < 1440) {
+                    scale = Math.max(0.88, Math.min(0.98, vw / 1460));
+                } else if (vw < 1740 && !isFs) {
+                    scale = 1.0;
+                } else {
+                    const scaleW = vw / 1600;
+                    const scaleH = vh / 860;
+                    scale = Math.max(1.04, Math.min(Math.min(scaleW, scaleH) * (isFs ? 1.06 : 1.0), 1.48));
+                }
+            } else {
+                const parsed = parseFloat(websiteDisplayZoomMode);
+                scale = Number.isFinite(parsed) && parsed >= 60 ? parsed / 100 : 1.0;
+            }
+
+            scale = Math.max(0.82, Math.min(Math.round(scale * 100) / 100, 1.5));
+            document.documentElement.style.fontSize = (16 * scale).toFixed(2) + 'px';
+
+            const pct = Math.round(scale * 100);
+            const labelEl = document.getElementById('websiteZoomLabel');
+            const mobileLabelEl = document.getElementById('mobileZoomLabel');
+            const zoomBtn = document.getElementById('btnWebsiteDisplayZoom');
+
+            if (labelEl) {
+                labelEl.textContent = websiteDisplayZoomMode === 'auto'
+                    ? (vw >= 1280 ? `Auto (${pct}%)` : 'Auto')
+                    : `${pct}%`;
+            }
+            if (mobileLabelEl) {
+                mobileLabelEl.textContent = websiteDisplayZoomMode === 'auto' ? `Auto (${pct}%)` : `${pct}%`;
+            }
+            if (zoomBtn) {
+                zoomBtn.title = websiteDisplayZoomMode === 'auto'
+                    ? `Skala Otomatis Aktif: ${pct}% (Klik untuk ubah: Auto / 85% / 95% / 100% / 115% / 130% / 145%)`
+                    : `Skala Manual: ${pct}% (Klik untuk kembali ke Auto atau pilih ukuran lain)`;
+            }
+
+            requestAnimationFrame(adjustWebsiteHeaderLayout);
+        }
+
+        function cycleWebsiteDisplayZoom() {
+            const modes = ['auto', '85', '95', '100', '115', '130', '145'];
+            const idx = modes.indexOf(websiteDisplayZoomMode);
+            websiteDisplayZoomMode = modes[(idx + 1) % modes.length];
+            try {
+                if (typeof localStorage !== 'undefined') {
+                    localStorage.setItem('website_display_zoom_mode', websiteDisplayZoomMode);
+                }
+            } catch (e) {}
+            applyWebsiteAutoScaling();
+        }
+
+        function toggleWebsiteFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen?.().catch(() => {});
+            } else {
+                document.exitFullscreen?.().catch(() => {});
+            }
+        }
+
+        (function initWebsiteResponsiveEngine() {
+            applyWebsiteAutoScaling();
+            window.addEventListener('resize', applyWebsiteAutoScaling, { passive: true });
+            window.addEventListener('orientationchange', () => setTimeout(applyWebsiteAutoScaling, 140), { passive: true });
+            document.addEventListener('fullscreenchange', () => {
+                const expandIcon = document.getElementById('website-fs-expand');
+                const compressIcon = document.getElementById('website-fs-compress');
+                if (expandIcon && compressIcon) {
+                    if (document.fullscreenElement) {
+                        expandIcon.classList.add('hidden');
+                        compressIcon.classList.remove('hidden');
+                    } else {
+                        expandIcon.classList.remove('hidden');
+                        compressIcon.classList.add('hidden');
+                    }
+                }
+                setTimeout(applyWebsiteAutoScaling, 100);
+            });
+            const headerEl = document.getElementById('main-header');
+            if (headerEl && typeof ResizeObserver === 'function') {
+                new ResizeObserver(() => adjustWebsiteHeaderLayout()).observe(headerEl);
+            }
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(() => applyWebsiteAutoScaling()).catch(() => {});
+            }
+        })();
 
         @if(!empty($targetArticle))
             document.addEventListener('DOMContentLoaded', function () {
@@ -3882,16 +4241,16 @@
                         <h4 class="text-lg sm:text-xl font-black text-white group-hover:text-emerald-300 transition">
                             Portal Orang Tua Siswa
                         </h4>
-                        <p class="text-xs font-semibold text-emerald-400 mt-0.5">Monitoring Perkembangan Anak</p>
+                        <p class="text-xs font-semibold text-emerald-400 mt-0.5">Monitoring Anak Tanpa Login (Cukup NISN)</p>
                         <p class="text-xs text-slate-400 mt-2 leading-relaxed">
-                            Cukup masukkan nomor <strong>NISN</strong> anak Anda untuk memantau kehadiran hari ini (foto masuk/pulang), pembiasaan 7 KAIH, hafalan Al-Qur'an, dan poin disiplin.
+                            Cukup masukkan nomor <strong>NISN</strong> anak Anda untuk memantau kehadiran &amp; foto selfie, izin keluar/pulang cepat, progres LMS &amp; CBT, 7 KAIH, Tadarus &amp; Tahfidz, Literasi Pustaka, serta Nilai Rapor.
                         </p>
                         <div class="mt-3 flex flex-wrap gap-1">
-                            <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">Presensi Harian</span>
-                            <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">Foto Selfie</span>
-                            <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">7 KAIH</span>
-                            <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">Tahfidz Quran</span>
-                            <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">Nilai Rapor</span>
+                            <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">Presensi &amp; Selfie</span>
+                            <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">Izin Gerbang</span>
+                            <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">Tadarus &amp; 7 KAIH</span>
+                            <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">LMS/CBT &amp; Rapor</span>
+                            <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">Literasi &amp; BK</span>
                         </div>
                     </div>
                     <div class="mt-6 pt-4 border-t border-slate-800/80">
@@ -3903,16 +4262,16 @@
                 </div>
             </div>
 
-            <!-- Ekosistem 5 Kiosk Digital Mandiri (Standalone Tanpa Login) -->
+            <!-- Ekosistem 6 Kiosk Digital Mandiri & E-Voting (Standalone Tanpa Login) -->
             <div class="mt-6 p-4 sm:p-5 rounded-3xl bg-slate-950/80 border border-slate-800">
                 <div class="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-800/80">
                     <span class="text-xs font-black uppercase text-indigo-300 tracking-wider flex items-center gap-1.5">
                         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                        Ekosistem 5 Kios Digital SIS-SMA1LE (Bebas Akses Standalone)
+                        Ekosistem 6 Kios Digital SIS-SMA1LE (Bebas Akses Standalone)
                     </span>
-                    <span class="text-[10px] text-slate-400 font-semibold hidden sm:inline">Layar Sentuh &amp; Monitor Display</span>
+                    <span class="text-[10px] text-slate-400 font-semibold hidden sm:inline">Layar Sentuh, Monitor TV &amp; Bilik Suara</span>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                     <!-- 1. Kios TV -->
                     <a href="{{ route('kiosk.index') }}" target="_blank" class="p-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-sky-500/50 transition flex flex-col justify-between group shadow-sm">
                         <div>
@@ -3920,13 +4279,26 @@
                                 <span class="text-2xl">📺</span>
                                 <span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">Lobby TV</span>
                             </div>
-                            <span class="font-bold text-white group-hover:text-sky-300 block text-xs">Display Kios TV</span>
-                            <p class="text-[11px] text-slate-400 leading-tight mt-1">Slide informasi: presensi realtime, 7 KAIH, juz 30 &amp; prestasi.</p>
+                            <span class="font-bold text-white group-hover:text-sky-300 block text-xs">Display Kios TV Auto</span>
+                            <p class="text-[11px] text-slate-400 leading-tight mt-1">Slide informasi: presensi realtime, 7 KAIH, tadarus/juz 30 &amp; prestasi.</p>
                         </div>
                         <span class="text-[10px] font-bold text-sky-400 mt-2.5 flex items-center gap-1">Buka Layar TV ↗</span>
                     </a>
 
-                    <!-- 2. Kios Tamu -->
+                    <!-- 2. Monitor & Bilik Suara E-Voting -->
+                    <a href="{{ route('public.elections.monitor') }}" target="_blank" class="p-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-violet-500/50 transition flex flex-col justify-between group shadow-sm">
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <span class="text-2xl">🗳️</span>
+                                <span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-500/30">E-Voting</span>
+                            </div>
+                            <span class="font-bold text-white group-hover:text-violet-300 block text-xs">Live Count &amp; Bilik Suara</span>
+                            <p class="text-[11px] text-slate-400 leading-tight mt-1">Papan hitung cepat &amp; bilik suara OSIS/MPK via NISN, NIP, atau RFID.</p>
+                        </div>
+                        <span class="text-[10px] font-bold text-violet-400 mt-2.5 flex items-center gap-1">Buka Monitor E-Voting ↗</span>
+                    </a>
+
+                    <!-- 3. Kios Tamu -->
                     <a href="{{ route('guests.kiosk') }}" target="_blank" class="p-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/50 transition flex flex-col justify-between group shadow-sm">
                         <div>
                             <div class="flex items-center justify-between mb-1.5">
@@ -3939,7 +4311,7 @@
                         <span class="text-[10px] font-bold text-emerald-400 mt-2.5 flex items-center gap-1">Buka Buku Tamu ↗</span>
                     </a>
 
-                    <!-- 3. Kios Perpus -->
+                    <!-- 4. Kios Perpus -->
                     <a href="{{ route('library.guest_book.index') }}" target="_blank" class="p-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/50 transition flex flex-col justify-between group shadow-sm">
                         <div>
                             <div class="flex items-center justify-between mb-1.5">
@@ -3947,12 +4319,12 @@
                                 <span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">Pustaka</span>
                             </div>
                             <span class="font-bold text-white group-hover:text-amber-300 block text-xs">Kios Perpustakaan</span>
-                            <p class="text-[11px] text-slate-400 leading-tight mt-1">Presensi mandiri instan via NISN, NIP &amp; scan kartu barcode.</p>
+                            <p class="text-[11px] text-slate-400 leading-tight mt-1">Presensi mandiri instan via NISN, NIP &amp; peringkat Duta Literasi.</p>
                         </div>
                         <span class="text-[10px] font-bold text-amber-400 mt-2.5 flex items-center gap-1">Buka Kios Perpus ↗</span>
                     </a>
 
-                    <!-- 4. Kios Satpam -->
+                    <!-- 5. Kios Satpam -->
                     <a href="{{ route('attendance.kiosk-satpam') }}" target="_blank" class="p-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-teal-500/50 transition flex flex-col justify-between group shadow-sm">
                         <div>
                             <div class="flex items-center justify-between mb-1.5">
@@ -3965,7 +4337,7 @@
                         <span class="text-[10px] font-bold text-teal-400 mt-2.5 flex items-center gap-1">Buka Kios Satpam ↗</span>
                     </a>
 
-                    <!-- 5. Kios Bel -->
+                    <!-- 6. Kios Bel -->
                     <a href="{{ route('school_bell.index') }}" target="_blank" class="p-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-orange-500/50 transition flex flex-col justify-between group shadow-sm">
                         <div>
                             <div class="flex items-center justify-between mb-1.5">

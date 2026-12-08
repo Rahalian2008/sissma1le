@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicSupervision;
 use App\Models\Achievement;
 use App\Models\BkCounselingSession;
 use App\Models\BkPsychologicalTest;
+use App\Models\CbtExam;
+use App\Models\Election;
 use App\Models\Extracurricular;
 use App\Models\Habit;
 use App\Models\HabitDailyLog;
@@ -13,6 +16,7 @@ use App\Models\LibraryLoan;
 use App\Models\LmsMaterial;
 use App\Models\LmsQuiz;
 use App\Models\PpdbRegistration;
+use App\Models\QuranTadarusLog;
 use App\Models\QuranTahfidzRecord;
 use App\Models\SchoolClass;
 use App\Models\SchoolHoliday;
@@ -98,6 +102,17 @@ class SchoolWebsiteController extends Controller
         // 2d. Data Bimbingan Konseling 360° & Psikotes
         $bkSessionCount = Schema::hasTable('bk_counseling_sessions') ? BkCounselingSession::count() : 0;
         $bkPsychTestCount = Schema::hasTable('bk_psychological_tests') ? BkPsychologicalTest::count() : 0;
+
+        // 2e. Data Modul Terbaru SIS-SMA1LE (CBT, Tadarus Al-Qur'an, E-Voting, Supervisi 6 Bidang)
+        $cbtExamCount = Schema::hasTable('cbt_exams') ? CbtExam::count() : 0;
+        $tadarusVerseCount = Schema::hasTable('quran_tadarus_logs')
+            ? (int) QuranTadarusLog::whereIn('verification_status', QuranTadarusLog::countedStatuses())->sum('total_ayahs')
+            : 0;
+        $tadarusLogCount = Schema::hasTable('quran_tadarus_logs')
+            ? QuranTadarusLog::whereIn('verification_status', QuranTadarusLog::countedStatuses())->count()
+            : 0;
+        $electionCount = Schema::hasTable('elections') ? Election::count() : 0;
+        $supervisionCount = Schema::hasTable('academic_supervisions') ? AcademicSupervision::count() : 0;
 
         // 3. Daftar Ekstrakurikuler Pilihan (Live Database)
         $customStaff = SchoolSetting::get('website_staff_json');
@@ -329,6 +344,11 @@ class SchoolWebsiteController extends Controller
                 'spmbTotalRegistrants',
                 'bkSessionCount',
                 'bkPsychTestCount',
+                'cbtExamCount',
+                'tadarusVerseCount',
+                'tadarusLogCount',
+                'electionCount',
+                'supervisionCount',
                 'extracurriculars',
                 'topStudents',
                 'achievements',
@@ -376,6 +396,15 @@ class SchoolWebsiteController extends Controller
             'spmb_active_waves_count' => Schema::hasTable('spmb_waves') ? SpmbWave::active()->count() : 0,
             'bk_sessions_count' => Schema::hasTable('bk_counseling_sessions') ? BkCounselingSession::count() : 0,
             'tahfidz_count' => QuranTahfidzRecord::count(),
+            'tadarus_verses_count' => Schema::hasTable('quran_tadarus_logs')
+                ? (int) QuranTadarusLog::whereIn('verification_status', QuranTadarusLog::countedStatuses())->sum('total_ayahs')
+                : 0,
+            'tadarus_logs_count' => Schema::hasTable('quran_tadarus_logs')
+                ? QuranTadarusLog::whereIn('verification_status', QuranTadarusLog::countedStatuses())->count()
+                : 0,
+            'cbt_exams_count' => Schema::hasTable('cbt_exams') ? CbtExam::count() : 0,
+            'elections_count' => Schema::hasTable('elections') ? Election::count() : 0,
+            'supervisions_count' => Schema::hasTable('academic_supervisions') ? AcademicSupervision::count() : 0,
             'worship_count' => WorshipAttendance::count(),
             'daily_logs_count' => HabitDailyLog::count(),
             'achievements_count' => Achievement::where('status', 'DIVERIFIKASI')->count(),
