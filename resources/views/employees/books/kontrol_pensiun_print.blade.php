@@ -94,11 +94,14 @@
             <strong><u>{{ $school->headmaster_name ?? $school->principal_name ?? '................................................' }}</u></strong><br>
             NIP. {{ $school->headmaster_nip ?? $school->principal_nip ?? '-' }}
         </div>
+        @php
+            $resolvedTuHead = \App\Models\Teacher::getKepalaTataUsaha();
+        @endphp
         <div class="sig-block">
-            Lengkong, {{ now()->translatedFormat('d F Y') }}<br>
+            {{ $school->city ?? 'Lengkong' }}, {{ now()->translatedFormat('d F Y') }}<br>
             Kepala Urusan Tata Usaha / Kepegawaian<br><br><br><br>
-            <strong><u>{{ $school->tu_head_name ?? '..' }}</u></strong><br>
-            NIP. {{ $school->tu_head_nip ?? '..' }}
+            <strong><u>{{ $school->tu_head_name ?? ($resolvedTuHead['name'] ?? '..') }}</u></strong><br>
+            NIP. {{ $school->tu_head_nip ?? ($resolvedTuHead['nip'] ?? '-') }}
         </div>
     </div>
     </div>

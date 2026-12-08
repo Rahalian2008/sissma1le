@@ -75,16 +75,16 @@
 @if($headerImageUrl)
     {{-- Gunakan Kop Surat yang diupload di Master Data Logo & Kop Surat --}}
     <div class="header-kop-banner" style="text-align: center; margin-bottom: 12px; border-bottom: 3px double #000; padding-bottom: 5px; width: 100%;">
-        <img src="{{ $headerImageUrl }}" alt="Kop Surat Resmi {{ $schoolName }}" style="max-width: 100%; width: 100%; height: auto; max-height: 155px; object-fit: contain; display: block; margin: 0 auto;">
+        <img src="{{ $headerImageUrl }}" alt="Kop Surat Resmi {{ $schoolName }}" style="max-width: 100%; width: 100%; height: auto; max-height: 205px; object-fit: contain; display: block; margin: 0 auto;">
     </div>
 @else
     {{-- Jika belum upload gambar kop surat, gunakan format kop teks resmi standar Jawa Barat Wilayah V --}}
     <div class="header-kop" style="text-align: center; border-bottom: 3px double #000; padding-bottom: 7px; margin-bottom: 14px; width: 100%;">
         <table style="width: 100%; border: none; border-collapse: collapse; margin: 0; padding: 0;">
             <tr style="border: none;">
-                <td style="width: 90px; text-align: center; vertical-align: middle; border: none; padding: 0 10px 0 0;">
+                <td style="width: 96px; text-align: center; vertical-align: middle; border: none; padding: 0 10px 0 0;">
                     @if($logoUrl)
-                        <img src="{{ $logoUrl }}" alt="Logo" style="width: 84px; height: 84px; object-fit: contain;">
+                        <img src="{{ $logoUrl }}" alt="Logo" style="width: 90px; height: 90px; object-fit: contain;">
                     @endif
                 </td>
                 <td style="text-align: center; border: none; vertical-align: middle; padding: 0;">
@@ -92,10 +92,10 @@
                     <p style="margin: 1px 0 0 0; font-size: 12pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.8px; line-height: 1.25;">DINAS PENDIDIKAN</p>
                     <p style="margin: 1px 0 0 0; font-size: 10.5pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.25;">{{ strtoupper($schoolBranch) }}</p>
                     <p style="margin: 1px 0 0 0; font-size: 10.5pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.25;">{{ strtoupper($schoolCity) }}</p>
-                    <h2 style="font-size: 16pt; font-weight: 800; margin: 2px 0; text-transform: uppercase; letter-spacing: 1.2px; line-height: 1.2;">{{ strtoupper($schoolName) }}</h2>
+                    <h2 style="font-size: 16.5pt; font-weight: 800; margin: 2px 0; text-transform: uppercase; letter-spacing: 1.2px; line-height: 1.2;">{{ strtoupper($schoolName) }}</h2>
                     <p style="margin: 2px 0 0 0; font-size: 8.5pt; color: #111; line-height: 1.25;">{{ $schoolAddress }} &bull; {{ $schoolDistrict }} &bull; {{ $schoolCity }} &bull; NPSN: {{ $schoolNpsn }} &bull; Telp: {{ $schoolPhone }} &bull; Email: {{ $schoolEmail }}</p>
                 </td>
-                <td style="width: 90px; border: none;"></td>
+                <td style="width: 96px; border: none;"></td>
             </tr>
         </table>
     </div>

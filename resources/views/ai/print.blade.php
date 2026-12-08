@@ -211,21 +211,26 @@
         @endif
 
         @php
-            $headOfTu = \App\Models\Employee::where('position', 'like', '%Kepala Tata Usaha%')->first();
+            $resolvedHeadmaster = $headmaster ?? \App\Models\Teacher::getHeadmaster();
+            $resolvedHeadOfTu = is_array($headOfTu ?? null) ? $headOfTu : \App\Models\Teacher::getKepalaTataUsaha();
+            $headmasterName = $resolvedHeadmaster['name'] ?? ($school->headmaster_name ?? 'Kepala Sekolah');
+            $headmasterNip = $resolvedHeadmaster['nip'] ?? ($school->headmaster_nip ?? '-');
+            $headOfTuName = $resolvedHeadOfTu['name'] ?? 'Kepala Urusan Tata Usaha';
+            $headOfTuNip = $resolvedHeadOfTu['nip'] ?? '-';
         @endphp
         <table class="signatures">
             <tr>
                 <td style="width: 50%;">
                     Mengetahui / Mengesahkan,<br>
                     Kepala Sekolah<br><br><br><br>
-                    <strong><u>{{ $school->headmaster_name }}</u></strong><br>
-                    NIP. {{ $school->headmaster_nip }}
+                    <strong><u>{{ $headmasterName }}</u></strong><br>
+                    NIP. {{ $headmasterNip }}
                 </td>
                 <td style="width: 50%;">
-                    {{ $school->city ?? 'Kota' }}, {{ $aiReport->created_at->translatedFormat('d F Y') }}<br>
+                    {{ $school->city ?? 'Lengkong' }}, {{ $aiReport->created_at->translatedFormat('d F Y') }}<br>
                     Kepala Tata Usaha<br><br><br><br>
-                    <strong><u>{{ $headOfTu?->formatted_name ?? 'Kepala Tata Usaha' }}</u></strong><br>
-                    NIP. {{ $headOfTu?->nip ?? '-' }}
+                    <strong><u>{{ $headOfTuName }}</u></strong><br>
+                    NIP. {{ $headOfTuNip }}
                 </td>
             </tr>
         </table>

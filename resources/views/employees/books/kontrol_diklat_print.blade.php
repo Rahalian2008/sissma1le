@@ -93,17 +93,22 @@
         @endif
     </table>
 
+    @php
+        $resolvedTuHead = \App\Models\Teacher::getKepalaTataUsaha();
+        $resolvedHeadmaster = \App\Models\Teacher::getHeadmaster();
+    @endphp
     <div class="signatures">
         <div class="sig-block">
             Mengetahui,<br>
-            <strong><u>{{ $school->headmaster_name ?? $school->principal_name ?? '................................................' }}</u></strong><br>
-            NIP. {{ $school->headmaster_nip ?? $school->principal_nip ?? '-' }}
+            Kepala Sekolah<br><br><br><br>
+            <strong><u>{{ $school->headmaster_name ?? $school->principal_name ?? ($resolvedHeadmaster['name'] ?? '................................................') }}</u></strong><br>
+            NIP. {{ $school->headmaster_nip ?? $school->principal_nip ?? ($resolvedHeadmaster['nip'] ?? '-') }}
         </div>
         <div class="sig-block">
-            Lengkong, {{ now()->translatedFormat('d F Y') }}<br>
-            Koordinator Kepegawaian / PKB<br><br><br><br>
-            <strong><u>{{ $school->tu_head_name ?? '..' }}</u></strong><br>
-            NIP. {{ $school->tu_head_nip ?? '..' }}
+            {{ $school->city ?? 'Lengkong' }}, {{ now()->translatedFormat('d F Y') }}<br>
+            Kepala Urusan Tata Usaha / Kepegawaian<br><br><br><br>
+            <strong><u>{{ $school->tu_head_name ?? ($resolvedTuHead['name'] ?? '..') }}</u></strong><br>
+            NIP. {{ $school->tu_head_nip ?? ($resolvedTuHead['nip'] ?? '-') }}
         </div>
     </div>
     </div>

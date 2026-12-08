@@ -101,60 +101,60 @@
         }
         .permit-slip-half-a4 {
             width: 100%;
-            height: 138mm;
             max-height: 138mm;
-            padding: 2mm 3mm;
+            padding: 3mm 4mm;
             border: 1px solid #cbd5e1;
             border-radius: 3px;
             overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
         }
         .half-a4-kop .header-kop-banner {
-            margin-bottom: 3px !important;
-            padding-bottom: 2px !important;
+            margin-bottom: 5px !important;
+            padding-bottom: 3px !important;
             border-bottom: 2px double #000 !important;
         }
         .half-a4-kop .header-kop-banner img {
-            max-height: 48px !important;
-            min-height: 36px !important;
+            max-height: 112px !important;
+            min-height: 68px !important;
             width: 100% !important;
+            height: auto !important;
             object-fit: contain !important;
+            display: block !important;
+            margin: 0 auto !important;
         }
         .half-a4-kop .header-kop {
-            margin-bottom: 3px !important;
-            padding-bottom: 2px !important;
+            margin-bottom: 5px !important;
+            padding-bottom: 3px !important;
             border-bottom: 2px double #000 !important;
         }
         .half-a4-kop .header-kop img {
-            width: 42px !important;
-            height: 42px !important;
-            max-height: 44px !important;
+            width: 68px !important;
+            height: 68px !important;
+            max-width: 68px !important;
+            max-height: 70px !important;
         }
         .half-a4-kop .header-kop td:first-child,
         .half-a4-kop .header-kop td:last-child {
-            width: 52px !important;
+            width: 78px !important;
         }
         .half-a4-kop .header-kop p {
-            font-size: 7.2pt !important;
-            line-height: 1.15 !important;
+            font-size: 8.5pt !important;
+            line-height: 1.18 !important;
             margin: 0 !important;
         }
         .half-a4-kop .header-kop h2 {
-            font-size: 10.5pt !important;
-            line-height: 1.15 !important;
+            font-size: 13pt !important;
+            line-height: 1.18 !important;
             margin: 1px 0 !important;
         }
         .title-block {
             text-align: center;
-            margin: 2px 0 3px 0;
+            margin: 4px 0 6px 0;
         }
         .title-block h3 {
             margin: 0;
-            font-size: 10.5pt;
+            font-size: 11.5pt;
             font-weight: bold;
             text-decoration: underline;
             letter-spacing: 0.4px;
@@ -163,13 +163,13 @@
         .meta-table {
             width: 100%;
             border-collapse: collapse;
-            margin: 1px 0 3px 0;
+            margin: 3px 0 5px 0;
         }
         .meta-table td {
-            padding: 1px 3px;
+            padding: 2px 4px;
             vertical-align: top;
-            font-size: 8.3pt;
-            line-height: 1.18;
+            font-size: 9pt;
+            line-height: 1.28;
         }
         .meta-table td.label {
             width: 21%;
@@ -187,24 +187,24 @@
             border: 1px solid #444;
             background: #fafafa;
             border-radius: 3px;
-            padding: 3px 6px;
-            margin: 2px 0;
+            padding: 5px 8px;
+            margin: 5px 0;
         }
         .signatures {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 3px;
+            margin-top: 8px;
         }
         .signatures td {
             text-align: center;
             vertical-align: top;
             width: 25%;
             padding: 0 3px;
-            font-size: 7.8pt;
-            line-height: 1.15;
+            font-size: 8.4pt;
+            line-height: 1.22;
         }
         .sig-space {
-            height: 24px;
+            height: 36px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -212,20 +212,20 @@
         .sig-name {
             font-weight: bold;
             text-decoration: underline;
-            font-size: 8pt;
-            line-height: 1.15;
+            font-size: 8.5pt;
+            line-height: 1.2;
         }
         .sig-title {
-            font-size: 7pt;
+            font-size: 7.4pt;
             color: #222;
-            line-height: 1.1;
+            line-height: 1.15;
         }
         .watermark-valid {
             display: inline-block;
             border: 1px solid #059669;
             color: #059669;
-            padding: 0.5px 4px;
-            font-size: 6.8pt;
+            padding: 1px 5px;
+            font-size: 7pt;
             font-weight: bold;
             border-radius: 2px;
             text-transform: uppercase;
@@ -233,41 +233,40 @@
         .bottom-notes-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 6px;
-            margin-top: 3px;
+            gap: 8px;
+            margin-top: 8px;
         }
         .school-archive-alert {
-            padding: 3px 6px;
+            padding: 4px 7px;
             border: 1px dashed #d97706;
             background: #fffbeb;
-            font-size: 7pt;
-            line-height: 1.15;
+            font-size: 7.5pt;
+            line-height: 1.25;
             border-radius: 3px;
         }
         .pos-security-note {
-            padding: 3px 6px;
+            padding: 4px 7px;
             border: 1px dashed #64748b;
-            font-size: 7pt;
-            line-height: 1.15;
+            font-size: 7.5pt;
+            line-height: 1.25;
             background: #fff;
             border-radius: 3px;
         }
         .cut-line {
-            height: 4mm;
-            margin: 1mm 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            margin: 3.5mm 0 2.5mm 0;
             border-top: 1px dashed #64748b;
+            text-align: center;
             font-family: system-ui, sans-serif;
             font-size: 7pt;
             color: #475569;
             letter-spacing: 0.4px;
+            height: 2px;
         }
         .cut-line span {
             background: #fff;
             padding: 0 8px;
-            margin-top: -12px;
+            position: relative;
+            top: -7px;
         }
         @media print {
             body {

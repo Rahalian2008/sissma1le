@@ -280,10 +280,13 @@ test('early leave and school pass print letters use half-A4 slip sizing and supp
     // 1. Early Leave single (half A4)
     $elSingle = $this->actingAs($this->guruPiket)->get(route('attendance.early-leave.print', $el1->id));
     $elSingle->assertOk()
-        ->assertSee('height: 138mm;', false)
+        ->assertSee('max-height: 138mm;', false)
+        ->assertSee('max-height: 112px !important;', false)
+        ->assertDontSee("flex-direction: column;\n            justify-content: space-between;", false)
         ->assertSee('SURAT IZIN PULANG CEPAT')
         ->assertSee(strtoupper($this->student1->name))
         ->assertDontSee(strtoupper($this->student2->name));
+    expect($elSingle->getContent())->not->toContain("width: 100%;\n            height: 138mm;");
     expect(substr_count($elSingle->getContent(), 'class="permit-slip-half-a4"'))->toBe(1);
 
     // 2. Early Leave combined 2 letters on 1 A4 sheet
@@ -324,10 +327,13 @@ test('early leave and school pass print letters use half-A4 slip sizing and supp
 
     $spSingle = $this->actingAs($this->guruPiket)->get(route('attendance.school-pass.print', $sp1->id));
     $spSingle->assertOk()
-        ->assertSee('height: 138mm;', false)
+        ->assertSee('max-height: 138mm;', false)
+        ->assertSee('max-height: 112px !important;', false)
+        ->assertDontSee("flex-direction: column;\n            justify-content: space-between;", false)
         ->assertSee('SURAT IZIN KELUAR LINGKUNGAN SEKOLAH (SEMENTARA)')
         ->assertSee(strtoupper($this->student1->name))
         ->assertDontSee(strtoupper($this->student2->name));
+    expect($spSingle->getContent())->not->toContain("width: 100%;\n            height: 138mm;");
     expect(substr_count($spSingle->getContent(), 'class="permit-slip-half-a4"'))->toBe(1);
 
     $spPair = $this->actingAs($this->guruPiket)->get(route('attendance.school-pass.print', ['permit' => $sp1->id, 'second_id' => $sp2->id]));

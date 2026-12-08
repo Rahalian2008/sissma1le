@@ -86,7 +86,7 @@
             </table>
         </div>
 
-        <div style="font-size: 7.2pt; color: #333; margin: 2px 0; line-height: 1.15;">
+        <div style="font-size: 7.8pt; color: #333; margin: 4px 0 6px 0; line-height: 1.25;">
             <strong>Ketentuan:</strong> Wajib berseragam rapi, menunjukkan surat ini ke Pos Satpam saat keluar &amp; masuk, serta tidak singgah ke lokasi di luar tujuan.
         </div>
     </div>

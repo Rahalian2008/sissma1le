@@ -18,7 +18,7 @@
             <h3>SURAT IZIN PULANG CEPAT</h3>
         </div>
 
-        <p style="text-align: justify; margin: 0 0 3px 0; text-indent: 18px; font-size: 8.5pt;">
+        <p style="text-align: justify; margin: 4px 0 5px 0; text-indent: 22px; font-size: 9pt; line-height: 1.32;">
             Menerangkan dengan sebenarnya bahwa siswa yang tercantum di bawah ini:
         </p>
 
@@ -71,7 +71,7 @@
             </table>
         </div>
 
-        <p style="text-align: justify; margin: 2px 0 3px 0; text-indent: 18px; font-size: 8.2pt;">
+        <p style="text-align: justify; margin: 5px 0 8px 0; text-indent: 22px; font-size: 9pt; line-height: 1.35;">
             Demikian surat izin pulang cepat ini diberikan untuk dipergunakan sebagaimana mestinya sebagai dokumen resmi sekolah.
         </p>
     </div>

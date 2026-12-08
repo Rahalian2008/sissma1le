@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 class Teacher extends Model
 {
@@ -422,6 +423,140 @@ class Teacher extends Model
             'nip' => $nip ?: '-',
             'user' => $user,
             'teacher' => $teacher,
+        ];
+    }
+
+    /**
+     * Dapatkan identitas Kepala Tata Usaha resmi dari Master Data (mencari jabatan Kepala Urusan terlebih dahulu).
+     *
+     * @return array{name: string, nip: string, position: string, user: ?User, teacher: ?self, employee: ?Employee}
+     */
+    public static function getKepalaTataUsaha(): array
+    {
+        $teacher = null;
+        $employee = null;
+        $user = null;
+
+        $teacherColsReady = Schema::hasTable('teachers');
+        $employeeColsReady = Schema::hasTable('employees');
+
+        if ($teacherColsReady) {
+            $findTeacherByTerms = static function (array $terms, bool $activeOnly = true): ?self {
+                return self::with('user')
+                    ->when($activeOnly, fn ($q) => $q->where('is_active', true))
+                    ->where(function ($q) use ($terms) {
+                        foreach ($terms as $term) {
+                            $like = '%'.strtolower($term).'%';
+                            $q->orWhereRaw("LOWER(COALESCE(position, '')) LIKE ?", [$like])
+                                ->orWhereRaw("LOWER(COALESCE(title, '')) LIKE ?", [$like])
+                                ->orWhereRaw("LOWER(COALESCE(additional_tasks, '')) LIKE ?", [$like]);
+                        }
+                    })
+                    ->orderByRaw("CASE WHEN LOWER(COALESCE(position, '')) LIKE ? THEN 0 ELSE 1 END", ['%kepala urusan%'])
+                    ->orderBy('id')
+                    ->first();
+            };
+
+            $teacher = $findTeacherByTerms(['kepala urusan'], true)
+                ?? $findTeacherByTerms(['kepala tata usaha', 'kaur tu', 'kepala administrasi', 'kasubbag tu'], true)
+                ?? $findTeacherByTerms(['kepala urusan'], false)
+                ?? $findTeacherByTerms(['kepala tata usaha', 'kaur tu', 'kepala administrasi', 'kasubbag tu'], false);
+        }
+
+        if ($employeeColsReady) {
+            $findEmployeeByTerms = static function (array $terms, bool $activeOnly = true): ?Employee {
+                return Employee::with('user')
+                    ->when($activeOnly, fn ($q) => $q->where('is_active', true))
+                    ->where(function ($q) use ($terms) {
+                        foreach ($terms as $term) {
+                            $like = '%'.strtolower($term).'%';
+                            $q->orWhereRaw("LOWER(COALESCE(position, '')) LIKE ?", [$like])
+                                ->orWhereRaw("LOWER(COALESCE(additional_tasks, '')) LIKE ?", [$like]);
+                        }
+                    })
+                    ->orderByRaw("CASE WHEN LOWER(COALESCE(position, '')) LIKE ? THEN 0 ELSE 1 END", ['%kepala urusan%'])
+                    ->orderBy('id')
+                    ->first();
+            };
+
+            $employee = $findEmployeeByTerms(['kepala urusan'], true)
+                ?? $findEmployeeByTerms(['kepala tata usaha', 'kaur tu', 'kepala administrasi', 'kasubbag tu'], true)
+                ?? $findEmployeeByTerms(['kepala urusan'], false)
+                ?? $findEmployeeByTerms(['kepala tata usaha', 'kaur tu', 'kepala administrasi', 'kasubbag tu'], false);
+        }
+
+        $user = User::query()
+            ->where(function ($q) {
+                $q->where('role', 'kepala_administrasi')
+                    ->orWhereJsonContains('roles', 'kepala_administrasi');
+            })
+            ->orderByDesc('is_active')
+            ->orderBy('id')
+            ->first();
+
+        // Jika Master Data Pegawai (Employee) dan Guru (Teacher) sama-sama ditemukan tetapi merujuk orang berbeda,
+        // prioritaskan entri dengan jabatan utama mengandung "Kepala Urusan", lalu yang terbaru diperbarui.
+        $preferEmployee = false;
+        if ($employee && ! $teacher) {
+            $preferEmployee = true;
+        } elseif ($employee && $teacher && ($employee->user_id !== $teacher->user_id || empty($employee->user_id))) {
+            $empIsPrimaryKaur = str_contains(strtolower((string) $employee->position), 'kepala urusan');
+            $tchIsPrimaryKaur = str_contains(strtolower((string) $teacher->position), 'kepala urusan');
+            if ($empIsPrimaryKaur && ! $tchIsPrimaryKaur) {
+                $preferEmployee = true;
+            } elseif ($empIsPrimaryKaur === $tchIsPrimaryKaur && $employee->updated_at && $teacher->updated_at && $employee->updated_at->gt($teacher->updated_at)) {
+                $preferEmployee = true;
+            }
+        }
+
+        $resolvedName = null;
+        $resolvedNip = null;
+        $resolvedPosition = 'Kepala Urusan Tata Usaha';
+        $resolvedUser = $user;
+
+        if ($preferEmployee && $employee) {
+            $resolvedUser = $employee->user ?? $user;
+            $rawName = trim((string) ($employee->user?->name ?? ''));
+            if ($rawName !== '' && strcasecmp($rawName, (string) $employee->name) === 0) {
+                $resolvedName = $rawName;
+            } else {
+                $resolvedName = $employee->formatted_name ?: $employee->name;
+            }
+            $resolvedNip = $employee->nip ?: $employee->nuptk ?: $employee->user?->nip;
+            $resolvedPosition = trim((string) ($employee->position ?: $resolvedPosition));
+        } elseif ($teacher) {
+            $resolvedUser = $teacher->user ?? $user;
+            $name = trim((string) $teacher->name);
+            if (! empty($teacher->title_prefix) && ! str_starts_with(mb_strtolower($name), mb_strtolower(trim((string) $teacher->title_prefix)))) {
+                $name = trim((string) $teacher->title_prefix).' '.$name;
+            }
+            if (! empty($teacher->title_suffix) && ! str_contains(mb_strtolower($name), mb_strtolower(trim((string) $teacher->title_suffix)))) {
+                $name .= ', '.trim((string) $teacher->title_suffix);
+            }
+            $resolvedName = $name;
+            $resolvedNip = $teacher->nip ?: $teacher->nuptk ?: $employee?->nip ?: $teacher->user?->nip;
+            $resolvedPosition = trim((string) ($teacher->position ?: $resolvedPosition));
+        } elseif ($user) {
+            $resolvedName = $user->name;
+            $resolvedNip = $user->nip;
+        }
+
+        if (empty($resolvedName)) {
+            $school = SchoolIdentity::current();
+            $candidate = trim((string) ($school?->tu_head_name ?? $school?->operator_name ?? ''));
+            if ($candidate !== '' && stripos($candidate, 'operator') === false) {
+                $resolvedName = $candidate;
+                $resolvedNip = trim((string) ($school?->tu_head_nip ?? ''));
+            }
+        }
+
+        return [
+            'name' => $resolvedName ?: 'Kepala Urusan Tata Usaha',
+            'nip' => ($resolvedNip && trim((string) $resolvedNip) !== '') ? trim((string) $resolvedNip) : '-',
+            'position' => $resolvedPosition,
+            'user' => $resolvedUser,
+            'teacher' => $teacher,
+            'employee' => $employee,
         ];
     }
 }

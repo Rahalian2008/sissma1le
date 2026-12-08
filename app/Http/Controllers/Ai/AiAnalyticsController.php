@@ -7,6 +7,7 @@ use App\Models\AiReport;
 use App\Models\AiSetting;
 use App\Models\Archive;
 use App\Models\SchoolIdentity;
+use App\Models\Teacher;
 use App\Services\AiAnalyticsService;
 use App\Services\AuditTrailService;
 use Illuminate\Http\JsonResponse;
@@ -79,10 +80,14 @@ class AiAnalyticsController extends Controller
     public function print(AiReport $aiReport): View
     {
         $school = SchoolIdentity::current();
+        $headmaster = Teacher::getHeadmaster();
+        $headOfTu = Teacher::getKepalaTataUsaha();
+        $headmaster = Teacher::getHeadmaster();
+        $headOfTu = Teacher::getKepalaTataUsaha();
 
         AuditTrailService::log('print', 'ai', "Mencetak Laporan Analisis Eksekutif AI #{$aiReport->id}");
 
-        return view('ai.print', compact('aiReport', 'school'));
+        return view('ai.print', compact('aiReport', 'school', 'headmaster', 'headOfTu'));
     }
 
     public function saveToArchive(AiReport $aiReport): RedirectResponse

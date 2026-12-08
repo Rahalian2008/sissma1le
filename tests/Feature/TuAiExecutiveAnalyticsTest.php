@@ -2,7 +2,10 @@
 
 use App\Models\AiReport;
 use App\Models\AiSetting;
+use App\Models\Employee;
+use App\Models\SchoolIdentity;
 use App\Models\SchoolSetting;
+use App\Models\Teacher;
 use App\Models\User;
 use App\Services\AiAnalyticsService;
 use Illuminate\Support\Facades\Http;
@@ -305,4 +308,99 @@ test('operational health score calculation stays bounded between 0 and 100', fun
 
     expect($score)->toBeInt()->toBeGreaterThanOrEqual(80)->toBeLessThanOrEqual(100)
         ->and($label)->toBeString()->not->toBeEmpty();
+});
+
+test('ai print and admin print views resolve Kepala Tata Usaha from Master Data position Kepala Urusan', function () {
+    Http::preventStrayRequests();
+    isolateLocalAiMode();
+
+    $kaurUser = createTuExecutiveUser('kepala_administrasi');
+
+    // Pastikan Master Data memiliki entri berjabatan Kepala Urusan (seeded atau baru)
+    $existingTeacher = Teacher::where('position', 'like', '%Kepala Urusan%')->first();
+    if (! $existingTeacher) {
+        $kaurUser->update([
+            'name' => 'Rachmat Sugiarto, A.Md.',
+            'nip' => '198112282025211059',
+        ]);
+
+        Teacher::create([
+            'user_id' => $kaurUser->id,
+            'name' => 'Rachmat Sugiarto, A.Md.',
+            'nip' => '198112282025211059',
+            'position' => 'Kepala Urusan Tata Usaha (Kaur TU)',
+            'additional_tasks' => 'Kepala Urusan Tata Usaha, Operator Dapodik & Staf Kepegawaian',
+            'employment_status' => 'PPPK',
+            'is_active' => true,
+        ]);
+
+        Employee::create([
+            'user_id' => $kaurUser->id,
+            'name' => 'Rachmat Sugiarto, A.Md.',
+            'nip' => '198112282025211059',
+            'employment_type' => 'Tenaga Kependidikan',
+            'employment_status' => 'PPPK',
+            'position' => 'Kepala Urusan Tata Usaha (Kaur TU)',
+            'additional_tasks' => 'Kepala Urusan Tata Usaha, Operator Dapodik & Staf Kepegawaian',
+            'is_active' => true,
+        ]);
+    }
+
+    $resolved = Teacher::getKepalaTataUsaha();
+    expect($resolved['name'])->not->toBeEmpty()
+        ->and($resolved['name'])->not->toBe('Kepala Urusan Tata Usaha')
+        ->and($resolved['nip'])->not->toBe('-');
+
+    $this->actingAs($kaurUser)->post(route('ai.generate'), [
+        'module' => 'executive_headmaster',
+        'period' => 'Desember 2026',
+    ]);
+
+    $report = AiReport::latest('id')->firstOrFail();
+
+    $this->actingAs($kaurUser)
+        ->get(route('ai.print', $report))
+        ->assertOk()
+        ->assertSee('Kepala Tata Usaha')
+        ->assertSee($resolved['name'])
+        ->assertSee($resolved['nip'])
+        ->assertSee('max-height: 205px');
+
+    $school = SchoolIdentity::current();
+    $pensiunHtml = view('employees.books.kontrol_pensiun_print', [
+        'school' => $school,
+        'employees' => collect(),
+    ])->render();
+
+    expect($pensiunHtml)->toContain($resolved['name'])
+        ->toContain($resolved['nip'])
+        ->not->toContain('<u>..</u>');
+
+    $diklatHtml = view('employees.books.kontrol_diklat_print', [
+        'school' => $school,
+        'trainings' => collect(),
+        'selectedYear' => now()->year,
+    ])->render();
+
+    expect($diklatHtml)->toContain($resolved['name'])
+        ->toContain($resolved['nip'])
+        ->not->toContain('<u>..</u>');
+});
+
+test('Teacher::getKepalaTataUsaha resolves Employee-only Master Data with Kepala Urusan position', function () {
+    Teacher::query()->delete();
+    Employee::query()->delete();
+
+    Employee::create([
+        'name' => 'Asep Sunandar, S.AP',
+        'nip' => '198405052010011009',
+        'employment_type' => 'Tenaga Kependidikan',
+        'employment_status' => 'PNS',
+        'position' => 'Kepala Urusan Administrasi Tata Usaha',
+        'is_active' => true,
+    ]);
+
+    $resolved = Teacher::getKepalaTataUsaha();
+    expect($resolved['name'])->toBe('ASEP SUNANDAR, S.AP')
+        ->and($resolved['nip'])->toBe('198405052010011009');
 });

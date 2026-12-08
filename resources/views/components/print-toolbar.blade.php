@@ -495,8 +495,8 @@
     max-width: 100% !important;
     width: 100% !important;
     height: auto !important;
-    max-height: 155px !important;
-    min-height: 85px !important;
+    max-height: 205px !important;
+    min-height: 95px !important;
     object-fit: contain !important;
     display: block !important;
     margin: 0 auto !important;
@@ -513,14 +513,14 @@
     border: none !important;
 }
 .header-kop img {
-    width: 84px !important;
-    height: 84px !important;
-    max-width: 84px !important;
-    max-height: 84px !important;
+    width: 90px !important;
+    height: 90px !important;
+    max-width: 90px !important;
+    max-height: 90px !important;
     object-fit: contain !important;
 }
 .header-kop h2 {
-    font-size: 15.5pt !important;
+    font-size: 16.5pt !important;
     font-weight: 800 !important;
     text-transform: uppercase !important;
     letter-spacing: 1px !important;
