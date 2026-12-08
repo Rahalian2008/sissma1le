@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cetak Kajian AI - {{ $aiReport->module }} - SIKATAS SMA1LE</title>
+    <title>Cetak Kajian AI - {{ $aiReport->module_label }} - SIS-SMA1LE</title>
     <style>
         body {
             font-family: 'Times New Roman', Times, serif;
@@ -120,15 +120,15 @@
             <table style="width: 100%; font-size: 9pt;">
                 <tr>
                     <td style="width: 15%; font-weight: bold;">Modul Analisis</td>
-                    <td style="width: 35%;">: {{ ucwords(str_replace('_', ' ', $aiReport->module)) }}</td>
+                    <td style="width: 35%;">: {{ $aiReport->module_label }}</td>
                     <td style="width: 18%; font-weight: bold;">Tanggal Diterbitkan</td>
-                    <td style="width: 32%;">: {{ $aiReport->created_at->translatedFormat('d F Y H:i') }} WIB</td>
+                    <td style="width: 32%;">: {{ $aiReport->created_at?->translatedFormat('d F Y H:i') }} WIB</td>
                 </tr>
                 <tr>
                     <td style="font-weight: bold;">Periode Data</td>
                     <td>: {{ $aiReport->period }}</td>
-                    <td style="font-weight: bold;">Integritas Data</td>
-                    <td>: Real-Time Live Ground-Truth Database</td>
+                    <td style="font-weight: bold;">Mesin &amp; Integritas</td>
+                    <td>: {{ $aiReport->engine_used ?? 'Real-Time Ground-Truth SIS-SMA1LE' }}</td>
                 </tr>
             </table>
         </div>
@@ -185,16 +185,19 @@
                 </thead>
                 <tbody>
                     @foreach($supporting as $k => $v)
+                        @continue(str_starts_with((string) $k, '_'))
                         <tr>
-                            <td>{{ ucwords(str_replace('_', ' ', $k)) }}</td>
+                            <td>{{ ucwords(str_replace('_', ' ', (string) $k)) }}</td>
                             <td style="font-weight: bold;">
-                                @if(is_numeric($v))
-                                    @if(str_contains($k, 'amount') || str_contains($k, 'income') || str_contains($k, 'expense') || str_contains($k, 'balance'))
-                                        Rp {{ number_format((float)$v, 0, ',', '.') }}
-                                    @elseif(str_contains($k, 'pct'))
+                                @if(is_array($v))
+                                    {{ implode(', ', array_map(static fn ($item): string => is_scalar($item) ? (string) $item : (string) json_encode($item), $v)) }}
+                                @elseif(is_numeric($v))
+                                    @if(str_contains((string) $k, 'amount') || str_contains((string) $k, 'income') || str_contains((string) $k, 'expense') || str_contains((string) $k, 'balance') || str_contains((string) $k, 'value'))
+                                        Rp {{ number_format((float) $v, 0, ',', '.') }}
+                                    @elseif(str_contains((string) $k, 'pct'))
                                         {{ $v }}%
                                     @else
-                                        {{ number_format((float)$v, 0, ',', '.') }}
+                                        {{ number_format((float) $v, 0, ',', '.') }}
                                     @endif
                                 @else
                                     {{ $v }}

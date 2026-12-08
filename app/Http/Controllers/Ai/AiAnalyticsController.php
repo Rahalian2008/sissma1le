@@ -12,7 +12,9 @@ use App\Services\AuditTrailService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class AiAnalyticsController extends Controller
@@ -25,23 +27,48 @@ class AiAnalyticsController extends Controller
         return view('ai.index', compact('reports', 'setting'));
     }
 
-    public function generate(Request $request): JsonResponse|View
+    public function generate(Request $request): JsonResponse|RedirectResponse|View
     {
-        $module = $request->input('module', 'executive_headmaster');
-        $period = $request->input('period', 'Periode Berjalan '.date('Y'));
+        $validated = $request->validate([
+            'module' => ['nullable', 'string', Rule::in(AiAnalyticsService::SUPPORTED_MODULES)],
+            'period' => ['nullable', 'string', 'max:120'],
+            'focus_prompt' => ['nullable', 'string', 'max:500'],
+        ]);
 
-        $analysis = AiAnalyticsService::analyze($module, $period);
+        $module = trim((string) ($validated['module'] ?? 'executive_headmaster')) ?: 'executive_headmaster';
+        $period = trim((string) ($validated['period'] ?? ('Tahun Ajaran '.date('Y').'/'.(date('Y') + 1))));
+        $focusPrompt = ! empty($validated['focus_prompt']) ? trim((string) $validated['focus_prompt']) : null;
 
-        AuditTrailService::log('ai_analysis', 'ai', "Menjalankan analisis AI untuk modul [{$module}] pada {$period}");
+        try {
+            $analysis = AiAnalyticsService::analyze($module, $period, $focusPrompt);
 
-        if ($request->expectsJson() || $request->ajax()) {
-            return response()->json([
-                'success' => true,
-                'data' => $analysis,
+            AuditTrailService::log('ai_analysis', 'ai', "Menjalankan analisis AI eksekutif [{$module}] pada {$period} ({$analysis['engine_used']})");
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => true,
+                    'data' => $analysis,
+                ]);
+            }
+
+            return redirect()
+                ->route('ai.show', $analysis['id'])
+                ->with('success', "Analisis Eksekutif AI selesai dijalankan ({$analysis['engine_used']}, {$analysis['latency_ms']} ms).");
+        } catch (\Throwable $e) {
+            Log::error('Gagal menjalankan Analisis Eksekutif AI: '.$e->getMessage(), [
+                'module' => $module,
+                'trace' => $e->getTraceAsString(),
             ]);
-        }
 
-        return view('ai.show', ['report' => (object) $analysis]);
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal memproses analisis AI: '.$e->getMessage(),
+                ], 500);
+            }
+
+            return back()->with('error', 'Gagal memproses analisis eksekutif AI: '.$e->getMessage());
+        }
     }
 
     public function show(AiReport $aiReport): View
@@ -65,7 +92,7 @@ class AiAnalyticsController extends Controller
 
         $archive = Archive::create([
             'archive_number' => "AI/{$year}/".str_pad((string) $count, 4, '0', STR_PAD_LEFT),
-            'title' => 'Laporan Analisis AI Eksekutif - Modul '.ucwords(str_replace('_', ' ', $aiReport->module))." ({$aiReport->period})",
+            'title' => "Laporan Analisis AI Eksekutif - {$aiReport->module_label} ({$aiReport->period})",
             'category' => 'Laporan Eksekutif',
             'classification_code' => 'AI.01',
             'origin_unit' => 'Pimpinan Sekolah / Tata Usaha',
@@ -75,7 +102,7 @@ class AiAnalyticsController extends Controller
             'retention_expire_date' => now()->addYears(5)->toDateString(),
             'location_rack' => 'Digital Vault AI',
             'qr_code_token' => Str::uuid()->toString(),
-            'notes' => "Dihasilkan secara otomatis oleh SIKATAS AI Assistant pada {$aiReport->created_at->format('d/m/Y H:i')}",
+            'notes' => "Dihasilkan oleh Asisten Eksekutif AI SIS-SMA1LE ({$aiReport->engine_used}) pada {$aiReport->created_at?->format('d/m/Y H:i')}",
         ]);
 
         AuditTrailService::log('create', 'kearsipan', "Menyimpan Laporan AI #{$aiReport->id} ke kearsipan digital (No: {$archive->archive_number})");
@@ -123,6 +150,8 @@ class AiAnalyticsController extends Controller
 
         AuditTrailService::log('delete', 'ai', "Menghapus dokumen kajian AI #{$id}");
 
-        return back()->with('success', 'Dokumen kajian AI berhasil dihapus.');
+        return redirect()
+            ->route('ai.index')
+            ->with('success', 'Dokumen kajian AI berhasil dihapus.');
     }
 }

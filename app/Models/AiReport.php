@@ -19,7 +19,29 @@ class AiReport extends Model
     {
         return [
             'supporting_data' => 'array',
+            'latency_ms' => 'integer',
+            'health_score' => 'integer',
         ];
+    }
+
+    /**
+     * Label human-readable modul analisis eksekutif.
+     */
+    public function getModuleLabelAttribute(): string
+    {
+        return match ($this->module) {
+            'executive_headmaster' => 'Eksekutif Kepala Sekolah & TU Terpadu',
+            'kesiswaan' => 'Kesiswaan, Disiplin & Kehadiran',
+            'kepegawaian' => 'Kepegawaian, PTK, KP/KGB & Cuti',
+            'keuangan' => 'Keuangan BOSP, BKU & Pajak',
+            'persuratan' => 'Persuratan, Disposisi & SPPD',
+            'sarpras' => 'Sarpras, KIB-KIR & Pemeliharaan',
+            'gudang' => 'Gudang, Persediaan BHP & Peminjaman',
+            'arsip' => 'Kearsipan Digital & Retensi',
+            'tamu' => 'Buku Tamu, Gerbang & Pengaduan',
+            'akademik_layanan' => 'Akademik, Supervisi 6 Bidang & Religi',
+            default => ucwords(str_replace('_', ' ', (string) $this->module)),
+        };
     }
 
     /**

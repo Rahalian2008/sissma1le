@@ -27,45 +27,29 @@ class AiSetting extends Model
     {
         $setting = static::first();
 
-        $defaultModel = config('services.gemini.model', 'gemini-3.5-flash-lite');
+        $defaultModel = (string) (config('services.gemini.model') ?: 'gemini-3.5-flash-lite');
 
         if (! $setting) {
             return static::create([
                 'provider' => 'gemini',
                 'model' => $defaultModel,
-                'temperature' => 0.70,
-                'max_tokens' => 2048,
-                'system_prompt' => 'Anda adalah SIKATAS AI Assistant, asisten kecerdasan buatan terpadu untuk ketatausahaan SMA1LE. Berikan analisis berbasis data aktual, obyektif, akurat, dan dapat ditindaklanjuti secara online.',
+                'temperature' => 0.40,
+                'max_tokens' => 4096,
+                'system_prompt' => 'Anda adalah Asisten Eksekutif AI Ketatausahaan & Manajemen Sekolah SIS-SMA1LE. Berikan ringkasan yang tajam, cepat, faktual dari database aktual, dengan temuan, kendala, rekomendasi praktis, dan rencana tindak lanjut yang akurat.',
                 'is_active' => true,
             ]);
         }
 
-        // Jika sebelumnya masih default local_heuristic, otomatis switch ke Google Gemini sesuai preferensi sistem
-        if ($setting->provider === 'local_heuristic') {
-            $setting->update([
-                'provider' => 'gemini',
-                'model' => $defaultModel,
-            ]);
-        }
-
-        // Migrasi model lama yang telah pensiun (1.5 / 2.0 / 2.5) ke 3.5-flash-lite
-        $obsoleteModels = [
+        // Hanya migrasi model yang benar-benar pensiun (1.5 / 2.0-flash-exp), jangan menimpa pilihan 2.5-flash / 3.5-flash-lite yang aktif
+        $retiredModels = [
             'gemini-1.5-flash',
             'gemini-1.5-pro',
-            'gemini-2.0-flash',
-            'gemini-2.5-flash',
-            'gemini-2.5-flash-lite',
-            'gemini-2.5-pro',
+            'gemini-1.5-flash-8b',
+            'gemini-2.0-flash-exp',
         ];
-        if (in_array($setting->model, $obsoleteModels, true)) {
+        if (in_array($setting->model, $retiredModels, true)) {
             $setting->update([
                 'model' => $defaultModel,
-            ]);
-        }
-
-        if (empty($setting->api_key) && ! empty(env('GEMINI_API_KEY'))) {
-            $setting->update([
-                'api_key' => env('GEMINI_API_KEY'),
             ]);
         }
 
@@ -73,15 +57,22 @@ class AiSetting extends Model
     }
 
     /**
-     * Dapatkan API key efektif (dari database atau fallback dari .env)
+     * Dapatkan API key efektif (dari database, SchoolSetting master, atau fallback dari .env)
      */
     public function getEffectiveApiKey(): ?string
     {
         if (! empty($this->api_key)) {
-            return $this->api_key;
+            return trim((string) $this->api_key);
         }
 
-        return config('services.gemini.api_key') ?: env('GEMINI_API_KEY');
+        $schoolKey = trim((string) SchoolSetting::get('gemini_api_key', ''));
+        if ($schoolKey !== '') {
+            return $schoolKey;
+        }
+
+        $configKey = trim((string) (config('services.gemini.api_key') ?: env('GEMINI_API_KEY', '')));
+
+        return $configKey !== '' ? $configKey : null;
     }
 
     /**

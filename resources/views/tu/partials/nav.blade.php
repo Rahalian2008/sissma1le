@@ -81,6 +81,15 @@
             </svg>
             <span>Buku Tamu Digital</span>
         </a>
+
+        <!-- 8. Analisis Eksekutif AI -->
+        <a href="{{ route('ai.index') }}" 
+           class="px-3.5 py-2 rounded-xl text-xs font-semibold sm:font-bold whitespace-nowrap transition flex items-center gap-2 {{ request()->routeIs('ai.*') ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-xs' : 'text-purple-700 dark:text-purple-300 bg-purple-50/70 dark:bg-purple-950/30 hover:bg-purple-100 dark:hover:bg-purple-900/50 border border-purple-200/60 dark:border-purple-800/50' }}">
+            <svg class="w-4 h-4 {{ request()->routeIs('ai.*') ? 'text-white' : 'text-purple-500' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+            <span>AI Eksekutif</span>
+        </a>
     </div>
 </div>
 

@@ -18,9 +18,12 @@
             </p>
         </div>
 
-        <!-- Prominent AI Analytics Button -->
-        <div class="flex items-center gap-3">
-            <button onclick="triggerAiAnalysis('executive_headmaster')" type="button" class="inline-flex items-center px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-purple-500/30 transition duration-200 transform hover:-translate-y-0.5 cursor-pointer">
+        <!-- Prominent AI Analytics Buttons -->
+        <div class="flex flex-wrap items-center gap-2.5">
+            <a href="{{ route('ai.index') }}" class="inline-flex items-center px-3.5 py-2.5 sm:py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition whitespace-nowrap">
+                📊 Pusat Kajian AI (10 Modul)
+            </a>
+            <button onclick="triggerAiAnalysis('executive_headmaster')" type="button" class="inline-flex items-center px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-purple-500/30 transition duration-200 transform hover:-translate-y-0.5 cursor-pointer whitespace-nowrap">
                 <svg class="w-4 sm:w-5 h-4 sm:h-5 mr-2 text-purple-200 animate-spin-slow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
                 <span>ANALISIS EKSEKUTIF DENGAN AI</span>
             </button>
@@ -765,144 +768,5 @@
     </div>
 </div>
 
-<!-- Modal AI Analysis Result & Loading -->
-<div id="aiModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        <!-- Modal Header -->
-        <div class="px-6 py-4 bg-gradient-to-r from-purple-900 to-indigo-900 text-white flex items-center justify-between shrink-0">
-            <div class="flex items-center space-x-2.5">
-                <div class="w-8 h-8 rounded-lg bg-purple-500/30 border border-purple-400/40 flex items-center justify-center">
-                    <svg class="w-5 h-5 text-purple-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-                </div>
-                <div>
-                    <h3 class="font-bold text-sm leading-tight">SIKATAS AI ASSISTANT &bull; Analisis Eksekutif</h3>
-                    <p id="aiModalSubtitle" class="text-[11px] text-purple-200/80">Memproses data agregat live sistem...</p>
-                </div>
-            </div>
-            <button onclick="closeAiModal()" class="text-purple-200 hover:text-white p-1 cursor-pointer">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-            </button>
-        </div>
-
-        <!-- Modal Body -->
-        <div id="aiModalBody" class="p-6 overflow-y-auto space-y-5 text-xs text-slate-700 leading-relaxed">
-            <!-- Loading Indicator -->
-            <div id="aiLoading" class="py-16 text-center space-y-3">
-                <div class="inline-block animate-spin rounded-full h-10 w-10 border-4 border-purple-600 border-t-transparent"></div>
-                <div class="font-bold text-sm text-slate-800">Sedang Menganalisis Seluruh Data Sekolah...</div>
-                <div class="text-xs text-slate-500">Mengkalkulasi rasio kesiswaan, serapan anggaran BKU, status disposisi, dan aset inventaris.</div>
-            </div>
-
-            <!-- Content Area (populated dynamically) -->
-            <div id="aiContent" class="hidden space-y-4"></div>
-        </div>
-
-        <!-- Modal Footer -->
-        <div id="aiModalFooter" class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0 hidden">
-            <span class="text-[11px] text-slate-400">Data bersumber dari database operasional SIKATAS SMA1LE</span>
-            <div class="flex items-center space-x-2">
-                <button onclick="copyAiReport()" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 transition cursor-pointer">
-                    Salin Teks
-                </button>
-                <a id="aiPrintBtn" href="#" target="_blank" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition">
-                    Cetak / Unduh PDF
-                </a>
-            </div>
-        </div>
-    </div>
-</div>
-
-@push('scripts')
-<script>
-    let currentReportText = '';
-
-    function triggerAiAnalysis(moduleName = 'executive_headmaster') {
-        const modal = document.getElementById('aiModal');
-        const loading = document.getElementById('aiLoading');
-        const content = document.getElementById('aiContent');
-        const footer = document.getElementById('aiModalFooter');
-        const subtitle = document.getElementById('aiModalSubtitle');
-
-        modal.classList.remove('hidden');
-        loading.classList.remove('hidden');
-        content.classList.add('hidden');
-        footer.classList.add('hidden');
-        subtitle.innerText = 'Menganalisis modul ' + moduleName + '...';
-
-        fetch('{{ route('ai.generate') }}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify({
-                module: moduleName,
-                period: 'Semester Genap 2025/2026'
-            })
-        })
-        .then(res => res.json())
-        .then(res => {
-            if (res.success && res.data) {
-                const d = res.data;
-                loading.classList.add('hidden');
-                content.classList.remove('hidden');
-                footer.classList.remove('hidden');
-                subtitle.innerText = 'Laporan Selesai Dihasilkan &bull; ' + d.period;
-
-                document.getElementById('aiPrintBtn').href = `/ai/reports/${d.id}/print`;
-
-                currentReportText = `=== RINGKASAN EKSEKUTIF ===\n${d.executive_summary}\n\n=== TEMUAN UTAMA ===\n${d.key_findings}\n\n=== KESIMPULAN ===\n${d.conclusions}\n\n=== PERMASALAHAN ===\n${d.issues_identified}\n\n=== REKOMENDASI ===\n${d.recommendations}\n\n=== RENCANA TINDAK LANJUT ===\n${d.action_plan}`;
-
-                content.innerHTML = `
-                    <div class="p-4 bg-purple-50/70 border border-purple-200 rounded-xl">
-                        <div class="font-bold text-xs uppercase tracking-wider text-purple-900 mb-1">1. Ringkasan Eksekutif</div>
-                        <p class="text-purple-950 font-medium">${d.executive_summary}</p>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl">
-                            <div class="font-bold text-xs uppercase tracking-wider text-blue-900 mb-1.5">2. Temuan Utama</div>
-                            <div class="whitespace-pre-line text-slate-700 font-medium">${d.key_findings}</div>
-                        </div>
-                        <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl">
-                            <div class="font-bold text-xs uppercase tracking-wider text-emerald-900 mb-1.5">3. Kesimpulan</div>
-                            <p class="text-slate-700 font-medium">${d.conclusions}</p>
-                        </div>
-                    </div>
-
-                    <div class="p-4 bg-rose-50/70 border border-rose-200 rounded-xl">
-                        <div class="font-bold text-xs uppercase tracking-wider text-rose-900 mb-1.5">4. Permasalahan & Titik Perhatian</div>
-                        <div class="whitespace-pre-line text-rose-950 font-medium">${d.issues_identified}</div>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div class="p-4 bg-amber-50/70 border border-amber-200 rounded-xl">
-                            <div class="font-bold text-xs uppercase tracking-wider text-amber-900 mb-1.5">5. Rekomendasi Tindakan</div>
-                            <div class="whitespace-pre-line text-amber-950 font-medium">${d.recommendations}</div>
-                        </div>
-                        <div class="p-4 bg-indigo-50/70 border border-indigo-200 rounded-xl">
-                            <div class="font-bold text-xs uppercase tracking-wider text-indigo-900 mb-1.5">6. Rencana Tindak Lanjut</div>
-                            <div class="whitespace-pre-line text-indigo-950 font-medium">${d.action_plan}</div>
-                        </div>
-                    </div>
-                `;
-            }
-        })
-        .catch(err => {
-            loading.innerHTML = '<div class="text-rose-600 font-bold">Terjadi kesalahan saat memproses analisis data. Silakan coba kembali.</div>';
-        });
-    }
-
-    function closeAiModal() {
-        document.getElementById('aiModal').classList.add('hidden');
-    }
-
-    function copyAiReport() {
-        navigator.clipboard.writeText(currentReportText).then(() => {
-            alert('Laporan analisis AI berhasil disalin ke clipboard!');
-        });
-    }
-</script>
-@endpush
+@include('ai.partials.executive-modal')
 @endsection
