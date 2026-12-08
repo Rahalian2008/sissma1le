@@ -101,11 +101,10 @@
         }
         .permit-slip-half-a4 {
             width: 100%;
-            max-height: 138mm;
             padding: 3mm 4mm;
             border: 1px solid #cbd5e1;
             border-radius: 3px;
-            overflow: hidden;
+            overflow: visible;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
         }
@@ -115,8 +114,8 @@
             border-bottom: 2px double #000 !important;
         }
         .half-a4-kop .header-kop-banner img {
-            max-height: 112px !important;
-            min-height: 68px !important;
+            max-height: 108px !important;
+            min-height: 64px !important;
             width: 100% !important;
             height: auto !important;
             object-fit: contain !important;

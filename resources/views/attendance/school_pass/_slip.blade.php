@@ -52,15 +52,24 @@
         </table>
 
         <!-- Rincian Izin 2 Kolom Ringkas -->
+        @php
+            $formattedOutTime = strlen((string) $permitItem->out_time) >= 5 ? substr((string) $permitItem->out_time, 0, 5) : $permitItem->out_time;
+            $formattedBackTime = $permitItem->expected_back_time
+                ? (strlen((string) $permitItem->expected_back_time) >= 5 ? substr((string) $permitItem->expected_back_time, 0, 5) : $permitItem->expected_back_time)
+                : null;
+            $formattedActualBackTime = $permitItem->actual_back_time
+                ? (strlen((string) $permitItem->actual_back_time) >= 5 ? substr((string) $permitItem->actual_back_time, 0, 5) : $permitItem->actual_back_time)
+                : null;
+        @endphp
         <div class="info-box">
             <table class="meta-table" style="margin: 0;">
                 <tr>
                     <td class="label">Hari, Tanggal</td>
                     <td class="colon">:</td>
-                    <td style="width: 32%;"><strong>{{ $permitDate->translatedFormat('l, d M Y') }}</strong></td>
-                    <td class="label" style="width: 19%;">Waktu Keluar</td>
+                    <td style="width: 31%;"><strong>{{ $permitDate->translatedFormat('l, d M Y') }}</strong></td>
+                    <td class="label" style="width: 16%;">Waktu Keluar</td>
                     <td class="colon">:</td>
-                    <td><strong>{{ $permitItem->out_time }} WIB</strong> @if($permitItem->expected_back_time) (Kembali: {{ $permitItem->expected_back_time }} WIB) @endif</td>
+                    <td><strong>{{ $formattedOutTime }} WIB</strong> @if($formattedBackTime) (Kembali: {{ $formattedBackTime }} WIB) @endif</td>
                 </tr>
                 <tr>
                     <td class="label">Keperluan / Tujuan</td>
@@ -86,7 +95,7 @@
             </table>
         </div>
 
-        <div style="font-size: 7.8pt; color: #333; margin: 4px 0 6px 0; line-height: 1.25;">
+        <div style="font-size: 7.6pt; color: #333; margin: 3px 0 4px 0; line-height: 1.2;">
             <strong>Ketentuan:</strong> Wajib berseragam rapi, menunjukkan surat ini ke Pos Satpam saat keluar &amp; masuk, serta tidak singgah ke lokasi di luar tujuan.
         </div>
     </div>
@@ -96,19 +105,21 @@
         <table class="signatures">
             <tr>
                 <td>
+                    &nbsp;<br>
                     Pemohon (Siswa),
                     <div class="sig-space"></div>
                     <div class="sig-name">{{ $firstStudent?->name ?? 'Perwakilan Siswa' }}</div>
                     <div class="sig-title">NIS: {{ $firstStudent?->nis ?? '-' }}</div>
                 </td>
                 <td>
+                    &nbsp;<br>
                     Wali Kelas {{ $firstStudent?->schoolClass?->name ?? '' }},
                     <div class="sig-space"></div>
                     <div class="sig-name">{{ $homeroomTeacher?->name ?? '( ........................... )' }}</div>
                     <div class="sig-title">NIP/NUPTK: {{ $homeroomTeacher?->nip ?? '-' }}</div>
                 </td>
                 <td>
-                    Lengkong, {{ $permitDate->translatedFormat('d M Y') }}<br>
+                    {{ $school->city ?? 'Lengkong' }}, {{ $permitDate->translatedFormat('d M Y') }}<br>
                     Petugas Piket ({{ $permitDate->translatedFormat('l') }}),
                     <div class="sig-space">
                         @if($permitItem->status !== 'PENDING')
@@ -139,11 +150,11 @@
             </thead>
             <tbody>
                 <tr>
-                    <td>{{ $permitItem->out_time }} WIB</td>
+                    <td>{{ $formattedOutTime }} WIB</td>
                     <td>( ...................... )</td>
                     <td>
-                        @if($permitItem->actual_back_time)
-                            <strong>{{ $permitItem->actual_back_time }} WIB</strong>
+                        @if($formattedActualBackTime)
+                            <strong>{{ $formattedActualBackTime }} WIB</strong>
                         @else
                             ..... : ..... WIB
                         @endif

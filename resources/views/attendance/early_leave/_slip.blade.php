@@ -81,25 +81,28 @@
         <table class="signatures">
             <tr>
                 <td>
+                    &nbsp;<br>
                     Pemohon (Siswa),
                     <div class="sig-space"></div>
                     <div class="sig-name">{{ $el->student?->name ?? 'Siswa' }}</div>
                     <div class="sig-title">NIS: {{ $el->student?->nis ?? '-' }}</div>
                 </td>
                 <td>
+                    &nbsp;<br>
                     Orang Tua / Wali Siswa,
                     <div class="sig-space"></div>
                     <div class="sig-name">{{ $el->pickup_name ?: ($el->student?->parent_name ?: '( ........................... )') }}</div>
                     <div class="sig-title">{{ $el->pickup_relationship ?: 'Orang Tua / Wali' }}</div>
                 </td>
                 <td>
+                    &nbsp;<br>
                     Wali Kelas {{ $el->student?->schoolClass?->name ?? '' }},
                     <div class="sig-space"></div>
                     <div class="sig-name">{{ $homeroomTeacher?->name ?? '( ........................... )' }}</div>
                     <div class="sig-title">NIP/NUPTK: {{ $homeroomTeacher?->nip ?? '-' }}</div>
                 </td>
                 <td>
-                    Lengkong, {{ $elDate->translatedFormat('d M Y') }}<br>
+                    {{ $school->city ?? 'Lengkong' }}, {{ $elDate->translatedFormat('d M Y') }}<br>
                     Petugas Piket ({{ $elDate->translatedFormat('l') }}),
                     <div class="sig-space">
                         @if($el->status === 'APPROVED')

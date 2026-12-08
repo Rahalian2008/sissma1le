@@ -101,22 +101,21 @@
         }
         .permit-slip-half-a4 {
             width: 100%;
-            max-height: 138mm;
-            padding: 3mm 4mm;
+            padding: 2.5mm 3.5mm;
             border: 1px solid #cbd5e1;
             border-radius: 3px;
-            overflow: hidden;
+            overflow: visible;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
         }
         .half-a4-kop .header-kop-banner {
-            margin-bottom: 5px !important;
-            padding-bottom: 3px !important;
+            margin-bottom: 4px !important;
+            padding-bottom: 2px !important;
             border-bottom: 2px double #000 !important;
         }
         .half-a4-kop .header-kop-banner img {
-            max-height: 112px !important;
-            min-height: 68px !important;
+            max-height: 96px !important;
+            min-height: 64px !important;
             width: 100% !important;
             height: auto !important;
             object-fit: contain !important;
@@ -124,37 +123,37 @@
             margin: 0 auto !important;
         }
         .half-a4-kop .header-kop {
-            margin-bottom: 5px !important;
-            padding-bottom: 3px !important;
+            margin-bottom: 4px !important;
+            padding-bottom: 2px !important;
             border-bottom: 2px double #000 !important;
         }
         .half-a4-kop .header-kop img {
-            width: 66px !important;
-            height: 66px !important;
-            max-width: 66px !important;
-            max-height: 68px !important;
+            width: 62px !important;
+            height: 62px !important;
+            max-width: 62px !important;
+            max-height: 64px !important;
         }
         .half-a4-kop .header-kop td:first-child,
         .half-a4-kop .header-kop td:last-child {
-            width: 76px !important;
+            width: 72px !important;
         }
         .half-a4-kop .header-kop p {
-            font-size: 8.3pt !important;
-            line-height: 1.18 !important;
+            font-size: 8pt !important;
+            line-height: 1.15 !important;
             margin: 0 !important;
         }
         .half-a4-kop .header-kop h2 {
-            font-size: 12.5pt !important;
-            line-height: 1.18 !important;
+            font-size: 12pt !important;
+            line-height: 1.15 !important;
             margin: 1px 0 !important;
         }
         .title-block {
             text-align: center;
-            margin: 4px 0 6px 0;
+            margin: 3px 0 4px 0;
         }
         .title-block h3 {
             margin: 0;
-            font-size: 11pt;
+            font-size: 10.5pt;
             font-weight: bold;
             text-decoration: underline;
             letter-spacing: 0.4px;
@@ -163,12 +162,13 @@
         .table-students {
             width: 100%;
             border-collapse: collapse;
-            margin: 3px 0 5px 0;
-            font-size: 8.5pt;
+            margin: 2px 0 4px 0;
+            font-size: 8pt;
         }
         .table-students th, .table-students td {
             border: 1px solid #333;
-            padding: 2.5px 5px;
+            padding: 1.8px 4px;
+            line-height: 1.18;
         }
         .table-students th {
             background: #f8fafc;
@@ -179,18 +179,18 @@
             border: 1px solid #444;
             background: #fafafa;
             border-radius: 3px;
-            padding: 5px 8px;
-            margin: 5px 0;
-            font-size: 8.5pt;
+            padding: 4px 7px;
+            margin: 4px 0;
+            font-size: 8pt;
         }
         .meta-table {
             width: 100%;
             border-collapse: collapse;
         }
         .meta-table td {
-            padding: 1.5px 4px;
+            padding: 1px 3px;
             vertical-align: top;
-            line-height: 1.24;
+            line-height: 1.2;
         }
         .meta-table td.label {
             width: 21%;
@@ -204,18 +204,18 @@
         .signatures {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 7px;
+            margin-top: 5px;
         }
         .signatures td {
             text-align: center;
             vertical-align: top;
             width: 33.33%;
             padding: 0 3px;
-            font-size: 8.3pt;
-            line-height: 1.2;
+            font-size: 8pt;
+            line-height: 1.18;
         }
         .sig-space {
-            height: 32px;
+            height: 24px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -223,20 +223,20 @@
         .sig-name {
             font-weight: bold;
             text-decoration: underline;
-            font-size: 8.5pt;
-            line-height: 1.2;
+            font-size: 8.2pt;
+            line-height: 1.18;
         }
         .sig-title {
-            font-size: 7.4pt;
+            font-size: 7.2pt;
             color: #222;
-            line-height: 1.15;
+            line-height: 1.12;
         }
         .watermark-valid {
             display: inline-block;
             border: 1px solid #059669;
             color: #059669;
-            padding: 1px 5px;
-            font-size: 7pt;
+            padding: 0.5px 4px;
+            font-size: 6.8pt;
             font-weight: bold;
             border-radius: 2px;
             text-transform: uppercase;
@@ -244,13 +244,13 @@
         .pos-security-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 7px;
-            font-size: 7.5pt;
-            line-height: 1.2;
+            margin-top: 5px;
+            font-size: 7.3pt;
+            line-height: 1.15;
         }
         .pos-security-table th, .pos-security-table td {
             border: 1px dashed #64748b;
-            padding: 2.5px 5px;
+            padding: 2px 4px;
             text-align: center;
         }
         .pos-security-table th {
