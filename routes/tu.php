@@ -7,6 +7,7 @@ use App\Http\Controllers\Employee\DsoController;
 use App\Http\Controllers\Employee\DukController;
 use App\Http\Controllers\Employee\EmployeeBookController;
 use App\Http\Controllers\Employee\EmployeeController;
+use App\Http\Controllers\Finance\AccountCodeController;
 use App\Http\Controllers\Finance\BkuController;
 use App\Http\Controllers\Finance\BudgetController;
 use App\Http\Controllers\Finance\CashTransactionController;
@@ -244,6 +245,7 @@ Route::middleware([
     // 2. Sarana & Prasarana (Sarpras)
     Route::prefix('sarpras')->name('sarpras.')->group(function () {
         Route::get('/sipd-bmd', [SipdBmdController::class, 'index'])->name('sipd-bmd.index');
+        Route::post('/sipd-bmd', [SipdBmdController::class, 'store'])->name('sipd-bmd.store');
         Route::get('/sipd-bmd/search', [SipdBmdController::class, 'search'])->name('sipd-bmd.search');
         Route::get('/sipd-bmd/online-search', [SipdBmdController::class, 'onlineSearch'])->name('sipd-bmd.online-search');
         Route::get('/sim-bmd/search', [AssetController::class, 'searchSimBmd'])->name('sim-bmd.search');
@@ -431,6 +433,11 @@ Route::middleware([
         Route::get('/bku', [BkuController::class, 'index'])->name('bku.index');
         Route::get('/bku/print', [BkuController::class, 'print'])->name('bku.print');
         Route::get('/bku/export-csv', [BkuController::class, 'exportCsv'])->name('bku.export-csv');
+
+        // Katalog Kode Rekening Belanja BOS, Program & Kegiatan RKAS
+        Route::get('/account-codes', [AccountCodeController::class, 'index'])->name('account-codes.index');
+        Route::post('/account-codes', [AccountCodeController::class, 'store'])->name('account-codes.store');
+        Route::get('/account-codes/search', [AccountCodeController::class, 'search'])->name('account-codes.search');
 
         // Buku Pembantu Kas (Tunai) & Buku Pembantu Bank
         Route::get('/subsidiary', [SubsidiaryBookController::class, 'index'])->name('subsidiary.index');

@@ -358,10 +358,14 @@
                         <div>
                             <select id="preset-sim-bmd" onchange="applySimBmdPreset(this.value)" class="w-full px-3.5 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-medium text-xs focus:ring-2 focus:ring-indigo-500">
                                 <option value="">-- Pilih dari Katalog Kodefikasi Barang SIPD e-BMD (Atau isi manual di bawah) --</option>
-                                @foreach(($sipdBmdCodes ?? $simBmdCodes) as $code => $info)
-                                    <option value="{{ $code }}" data-name="{{ $info['name'] }}" data-kib="{{ $info['kib'] }}" data-unit="{{ $info['unit'] }}">
-                                        [{{ $code }}] {{ $info['name'] }} (KIB-{{ $info['kib'] }})
-                                    </option>
+                                @foreach(($groupedSipdBmdCodes ?? \App\Services\SipdBmdService::getGroupedStandardCodes(true)) as $groupLabel => $groupItems)
+                                    <optgroup label="{{ $groupLabel }} ({{ count($groupItems) }})">
+                                        @foreach($groupItems as $code => $info)
+                                            <option value="{{ $code }}" data-name="{{ $info['name'] }}" data-kib="{{ $info['kib'] }}" data-unit="{{ $info['unit'] }}">
+                                                [{{ $code }}] {{ $info['name'] }}
+                                            </option>
+                                        @endforeach
+                                    </optgroup>
                                 @endforeach
                             </select>
                         </div>

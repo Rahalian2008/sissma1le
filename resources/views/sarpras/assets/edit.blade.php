@@ -42,7 +42,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Klasifikasi KIB <span class="text-rose-500">*</span></label>
-                    <select name="kib_type" required class="w-full px-3.5 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500">
+                    <select name="kib_type" id="field-edit-kib" required class="w-full px-3.5 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500">
                         @foreach($kibCategories as $kKey => $kVal)
                             <option value="{{ $kKey }}" {{ old('kib_type', $asset->kib_type ?? 'B') === $kKey ? 'selected' : '' }}>
                                 {{ $kVal['name'] }} - {{ $kVal['title'] }}
@@ -74,7 +74,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Merek & Tipe</label>
                     <input type="text" name="brand_model" value="{{ old('brand_model', $asset->brand_model) }}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500">
@@ -82,6 +82,10 @@
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Nomor Seri / Pabrik</label>
                     <input type="text" name="serial_number" value="{{ old('serial_number', $asset->serial_number) }}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl font-mono focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Satuan</label>
+                    <input type="text" name="unit" id="field-edit-unit" value="{{ old('unit', $asset->unit ?? 'Unit') }}" placeholder="Unit / Buah / Set" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500">
                 </div>
             </div>
 

@@ -38,6 +38,7 @@ class GoodsTransactionController extends Controller
         $rooms = Room::orderBy('name')->get();
         $sipdBmdCodes = SipdBmdService::getStandardCodes();
         $simBmdCodes = $sipdBmdCodes;
+        $groupedSipdBmdCodes = SipdBmdService::getGroupedStandardCodes(true);
         $kibCategories = SipdBmdService::getKibCategories();
 
         $fundingSources = ReferenceItem::category('sumber_dana')->get();
@@ -67,7 +68,7 @@ class GoodsTransactionController extends Controller
             ]);
         }
 
-        return view('warehouse.receipts.index', compact('receipts', 'goods', 'rooms', 'sipdBmdCodes', 'simBmdCodes', 'kibCategories', 'fundingSources', 'units'));
+        return view('warehouse.receipts.index', compact('receipts', 'goods', 'rooms', 'sipdBmdCodes', 'simBmdCodes', 'groupedSipdBmdCodes', 'kibCategories', 'fundingSources', 'units'));
     }
 
     public function storeReceipt(Request $request): RedirectResponse

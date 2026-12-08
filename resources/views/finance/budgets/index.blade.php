@@ -7,9 +7,12 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <h1 class="text-xl font-bold text-slate-900">Rencana Kegiatan & Anggaran Sekolah (RKAS)</h1>
-            <p class="text-xs text-slate-500 mt-0.5">Penetapan pagu anggaran BOSP Reguler, Kinerja, BOPD Pemprov, dan rincian alokasi program.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Penetapan pagu anggaran BOSP Reguler, Kinerja, BOPD Pemprov, dan rincian alokasi program 8 SNP (Permendikdasmen 8/2025).</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('finance.account-codes.index') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs rounded-xl border border-emerald-200 transition">
+                Katalog Rekening BOS ({{ count(\App\Services\AccountCodeService::all()) }})
+            </a>
             <a href="{{ route('finance.bku.index') }}" class="inline-flex items-center px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs rounded-xl border border-indigo-200 transition">
                 <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                 Buku Kas Umum (BKU)
@@ -21,8 +24,8 @@
         </div>
     </div>
 
-    <!-- Year Filter Bar -->
-    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between">
+    <!-- Year Filter Bar & Permendikdasmen 8/2025 Rule Strip -->
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <form action="{{ route('finance.budgets.index') }}" method="GET" class="flex items-center gap-2 text-xs">
             <span class="text-slate-500 font-semibold">Tahun Anggaran:</span>
             <select name="year" onchange="this.form.submit()" class="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl font-bold">
@@ -31,6 +34,11 @@
                 @endforeach
             </select>
         </form>
+        <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">Buku min. 10%</span>
+            <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">Sarpras maks. 20%</span>
+            <span class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200">Honor Non-ASN maks. 20%</span>
+        </div>
     </div>
 
     <!-- Budgets List -->

@@ -62,7 +62,7 @@
                 <!-- Tabs Subkategori BHP -->
                 <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs font-semibold custom-scroll">
                     <button type="button" class="tab-bhp px-3 py-1.5 rounded-xl bg-emerald-600 text-white shadow-2xs transition whitespace-nowrap cursor-pointer" data-category="ALL" onclick="filterConsumableCategory('ALL', this)">
-                        Semua BHP (70+)
+                        Semua BHP ({{ count(\App\Services\SipdBmdService::getConsumableCodes()) }})
                     </button>
                     <button type="button" class="tab-bhp px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition whitespace-nowrap cursor-pointer" data-category="Alat Tulis Kantor" onclick="filterConsumableCategory('Alat Tulis Kantor', this)">
                         1. ATK &amp; Kertas
@@ -81,6 +81,9 @@
                     </button>
                     <button type="button" class="tab-bhp px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition whitespace-nowrap cursor-pointer" data-category="Obat & Medis UKS" onclick="filterConsumableCategory('Obat & Medis UKS', this)">
                         6. Obat &amp; Medis UKS
+                    </button>
+                    <button type="button" class="tab-bhp px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition whitespace-nowrap cursor-pointer" data-category="Bahan Perawatan Sarpras" onclick="filterConsumableCategory('Bahan Perawatan Sarpras', this)">
+                        7. Kelistrikan &amp; Perawatan
                     </button>
                 </div>
             </div>
@@ -184,9 +187,12 @@ function getBhpCategoryBadge(cat) {
         'Tinta & Komputer': { bg: 'bg-indigo-50 text-indigo-700 border-indigo-200', label: 'Tinta & IT' },
         'Barang Cetakan': { bg: 'bg-amber-50 text-amber-700 border-amber-200', label: 'Cetakan' },
         'Bahan Kebersihan': { bg: 'bg-teal-50 text-teal-700 border-teal-200', label: 'Kebersihan' },
+        'Alat Kebersihan': { bg: 'bg-teal-50 text-teal-700 border-teal-200', label: 'Alat Kebersihan' },
         'Bahan Praktik Lab': { bg: 'bg-purple-50 text-purple-700 border-purple-200', label: 'Praktik Lab' },
         'Kesenian Habis Pakai': { bg: 'bg-pink-50 text-pink-700 border-pink-200', label: 'Kesenian' },
+        'Alat Olahraga PJOK': { bg: 'bg-cyan-50 text-cyan-700 border-cyan-200', label: 'Olahraga PJOK' },
         'Obat & Medis UKS': { bg: 'bg-rose-50 text-rose-700 border-rose-200', label: 'UKS & Medis' },
+        'Bahan Perawatan Sarpras': { bg: 'bg-orange-50 text-orange-700 border-orange-200', label: 'Perawatan Sarpras' },
     };
     const c = map[cat] || { bg: 'bg-slate-50 text-slate-700 border-slate-200', label: cat };
     return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border ${c.bg}">${c.label}</span>`;
@@ -210,12 +216,27 @@ function renderConsumableResults() {
     }));
 
     const filtered = items.filter(item => {
-        if (window.activeConsumableCategory !== 'ALL' && item.category !== window.activeConsumableCategory) {
-            return false;
+        if (window.activeConsumableCategory !== 'ALL') {
+            if (window.activeConsumableCategory === 'Bahan Kebersihan') {
+                if (item.category !== 'Bahan Kebersihan' && item.category !== 'Alat Kebersihan') {
+                    return false;
+                }
+            } else if (window.activeConsumableCategory === 'Bahan Praktik Lab') {
+                if (
+                    item.category !== 'Bahan Praktik Lab'
+                    && item.category !== 'Kesenian Habis Pakai'
+                    && item.category !== 'Alat Olahraga PJOK'
+                ) {
+                    return false;
+                }
+            } else if (item.category !== window.activeConsumableCategory) {
+                return false;
+            }
         }
         if (query.length > 0) {
-            const haystack = (item.code + ' ' + item.name + ' ' + item.category + ' ' + item.unit + ' ' + item.specification).toLowerCase();
-            return haystack.includes(query);
+            const haystack = `${item.code || ''} ${item.name || ''} ${item.category || ''} ${item.unit || ''} ${item.specification || ''}`.toLowerCase();
+            const terms = query.split(/\s+/).filter(Boolean);
+            return terms.every(term => haystack.includes(term));
         }
         return true;
     });

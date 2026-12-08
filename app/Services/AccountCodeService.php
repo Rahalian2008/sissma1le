@@ -2,334 +2,182 @@
 
 namespace App\Services;
 
+use App\Models\RkasAccountCode;
+use Database\Seeders\RkasAccountCodeSeeder;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
+
 class AccountCodeService
 {
+    public const CATALOG_CACHE_KEY = 'rkas_account_codes_catalog_v1';
+
     /**
-     * Katalog Resmi Kode Rekening Standar Pendidikan (BOSP & SIPD Kemendagri).
-     * Memuat: Kode Rekening, Nama Program (8 Standar Nasional Pendidikan), dan Uraian Nama Kegiatan.
-     *
-     * @return array<int, array{code: string, program: string, activity: string, category: string, description: string}>
+     * Hapus cache katalog kode rekening RKAS & BOS.
      */
-    public static function all(): array
+    public static function clearCatalogCache(): void
     {
-        return [
-            // 1. Standar Kompetensi Lulusan (SKL)
-            [
-                'code' => '5.1.02.01.01.0026',
-                'program' => 'Standar Kompetensi Lulusan',
-                'activity' => 'Penggandaan Bahan Ujian Sekolah & Asesmen Akhir Jenjang',
-                'category' => 'SKL',
-                'description' => 'Penyusunan, telaah kisi-kisi, dan penggandaan lembar asesmen akhir satuan pendidikan jenjang SMA.',
-            ],
-            [
-                'code' => '5.1.02.02.01.0031',
-                'program' => 'Standar Kompetensi Lulusan',
-                'activity' => 'Penyelenggaraan Sertifikasi Kompetensi & Pelatihan Lulusan',
-                'category' => 'SKL',
-                'description' => 'Pelaksanaan uji kompetensi, penguatan literasi digital, dan pembekalan alumni peserta didik.',
-            ],
-            [
-                'code' => '5.1.02.04.01.0001',
-                'program' => 'Standar Kompetensi Lulusan',
-                'activity' => 'Transport dan Akomodasi Pembinaan Prestasi Lomba Siswa (OSN/O2SN/FLS2N)',
-                'category' => 'SKL',
-                'description' => 'Biaya kontingen dan pendampingan peserta didik mewakili sekolah pada kompetisi tingkat kabupaten/provinsi.',
-            ],
-
-            // 2. Standar Isi
-            [
-                'code' => '5.1.02.01.01.0024',
-                'program' => 'Standar Isi',
-                'activity' => 'Penyusunan Kurikulum Operasional Satuan Pendidikan (KOSP)',
-                'category' => 'Standar Isi',
-                'description' => 'Pengembangan dokumen kurikulum satuan pendidikan berbasis Kurikulum Merdeka dan capaian pembelajaran.',
-            ],
-            [
-                'code' => '5.1.02.01.01.0025',
-                'program' => 'Standar Isi',
-                'activity' => 'Penggandaan Perangkat Ajar, Modul, dan Lembar Kerja Siswa (LKS)',
-                'category' => 'Standar Isi',
-                'description' => 'Penggandaan modul ajar berdiferensiasi dan instrumen materi belajar pendukung.',
-            ],
-            [
-                'code' => '5.1.02.02.01.0031',
-                'program' => 'Standar Isi',
-                'activity' => 'Konsumsi Rapat Review dan Finalisasi KOSP Kurikulum Merdeka',
-                'category' => 'Standar Isi',
-                'description' => 'Penyediaan makan minum rapat peninjauan kurikulum bersama pengawas pembina dan komite sekolah.',
-            ],
-
-            // 3. Standar Proses
-            [
-                'code' => '5.1.02.01.01.0027',
-                'program' => 'Standar Proses',
-                'activity' => 'Belanja Bahan Habis Pakai Praktik Laboratorium IPA (Kimia, Fisika, Biologi)',
-                'category' => 'Standar Proses',
-                'description' => 'Pengadaan bahan kimia, preparat mikroskop, reagen uji coba, dan alat praktikum laboratorium sains.',
-            ],
-            [
-                'code' => '5.1.02.01.01.0028',
-                'program' => 'Standar Proses',
-                'activity' => 'Belanja Bahan Praktik Komputer, Multimedia, dan Informatika',
-                'category' => 'Standar Proses',
-                'description' => 'Penyediaan kabel LAN, konektor RJ45, flashdisk instruktur, dan perlengkapan lab komputer.',
-            ],
-            [
-                'code' => '5.1.02.02.01.0035',
-                'program' => 'Standar Proses',
-                'activity' => 'Penyelenggaraan Kegiatan Ekstrakurikuler Siswa (Pramuka, PMR, Paskibra, Seni, Olahraga)',
-                'category' => 'Standar Proses',
-                'description' => 'Honor pelatih ekstrakurikuler luar, pendaftaran event, dan peralatan latihan ekskul.',
-            ],
-            [
-                'code' => '5.1.02.04.01.0001',
-                'program' => 'Standar Proses',
-                'activity' => 'Kegiatan Pembelajaran Luar Kelas (Outdoor Learning) & Projek P5',
-                'category' => 'Standar Proses',
-                'description' => 'Pelaksanaan Projek Penguatan Profil Pelajar Pancasila (P5) dan kunjungan edukasi kontekstual.',
-            ],
-
-            // 4. Standar Penilaian Pendidikan
-            [
-                'code' => '5.1.02.01.01.0026',
-                'program' => 'Standar Penilaian Pendidikan',
-                'activity' => 'Penggandaan Naskah Asesmen Sumatif Tengah Semester & Akhir Semester (ASTS/ASAS)',
-                'category' => 'Standar Penilaian',
-                'description' => 'Pencetakan lembar soal, master penilaian, dan berkas analisis evaluasi belajar.',
-            ],
-            [
-                'code' => '5.1.02.02.01.0014',
-                'program' => 'Standar Penilaian Pendidikan',
-                'activity' => 'Penyelenggaraan Asesmen Nasional Berbasis Komputer (ANBK) & Sulingjar',
-                'category' => 'Standar Penilaian',
-                'description' => 'Sinkronisasi VHD, gladi bersih, kuota internet backup, dan pelaksanaan tes ANBK resmi Kemendikbud.',
-            ],
-            [
-                'code' => '5.1.02.02.01.0026',
-                'program' => 'Standar Penilaian Pendidikan',
-                'activity' => 'Honorarium Proktor dan Teknisi Asesmen Berbasis Komputer (ANBK)',
-                'category' => 'Standar Penilaian',
-                'description' => 'Pemberian honor penugasan proktor ruang dan teknisi jaringan selama pelaksanaan simulasi dan tes.',
-            ],
-
-            // 5. Standar Pendidik dan Tenaga Kependidikan
-            [
-                'code' => '5.1.02.02.01.0026',
-                'program' => 'Standar Pendidik dan Tenaga Kependidikan',
-                'activity' => 'Honorarium Guru Tidak Tetap (GTT) / Pendidik Non-ASN',
-                'category' => 'Standar PTK',
-                'description' => 'Pembayaran honor bulanan guru honorer yang terdaftar pada Dapodik sesuai ketentuan Juknis BOSP.',
-            ],
-            [
-                'code' => '5.1.02.02.01.0027',
-                'program' => 'Standar Pendidik dan Tenaga Kependidikan',
-                'activity' => 'Honorarium Tenaga Kependidikan (PTT) / Tata Usaha Non-ASN',
-                'category' => 'Standar PTK',
-                'description' => 'Pembayaran honor bulanan staf administrasi TU, pustakawan, dan laboran sekolah.',
-            ],
-            [
-                'code' => '5.1.02.02.01.0032',
-                'program' => 'Standar Pendidik dan Tenaga Kependidikan',
-                'activity' => 'In-House Training (IHT) & Pelatihan Peningkatan Kompetensi Guru',
-                'category' => 'Standar PTK',
-                'description' => 'Narasumber ahli, sertifikat pelatihan, dan materi pendampingan implementasi Kurikulum Merdeka.',
-            ],
-            [
-                'code' => '5.1.02.04.01.0001',
-                'program' => 'Standar Pendidik dan Tenaga Kependidikan',
-                'activity' => 'Transport dan Kegiatan Musyawarah Guru Mata Pelajaran (MGMP)',
-                'category' => 'Standar PTK',
-                'description' => 'Dukungan partisipasi pendidik dalam kegiatan forum MGMP tingkat Kabupaten Sukabumi / Wilayah V.',
-            ],
-
-            // 6. Standar Sarana dan Prasarana
-            [
-                'code' => '5.1.02.01.01.0029',
-                'program' => 'Standar Sarana dan Prasarana',
-                'activity' => 'Pengadaan Perlengkapan Kebersihan Lingkungan & Sanitasi Sekolah',
-                'category' => 'Standar Sarpras',
-                'description' => 'Sapu, alat pel, tempat sampah terpilah, cairan disinfektan, sabun cuci tangan, dan pembersih toilet.',
-            ],
-            [
-                'code' => '5.1.02.01.01.0030',
-                'program' => 'Standar Sarana dan Prasarana',
-                'activity' => 'Pengadaan Obat-obatan dan Perlengkapan Medis Unit Kesehatan Sekolah (UKS)',
-                'category' => 'Standar Sarpras',
-                'description' => 'Obat pertolongan pertama (P3K), perban, antiseptik, plester, tabung oksigen kecil, dan tensimeter.',
-            ],
-            [
-                'code' => '5.1.02.02.01.0013',
-                'program' => 'Standar Sarana dan Prasarana',
-                'activity' => 'Pemeliharaan dan Perbaikan Ringan Bangunan Gedung / Ruang Belajar',
-                'category' => 'Standar Sarpras',
-                'description' => 'Pengecatan kusen, perbaikan genteng bocor, penggantian kunci pintu kelas, dan instalasi listrik ringan.',
-            ],
-            [
-                'code' => '5.1.02.02.01.0014',
-                'program' => 'Standar Sarana dan Prasarana',
-                'activity' => 'Pemeliharaan Perangkat Komputer, Access Point, dan Server Sekolah',
-                'category' => 'Standar Sarpras',
-                'description' => 'Service printer, instalasi ulang PC lab, pembersihan router, dan penggantian komponen hardware rusak.',
-            ],
-            [
-                'code' => '5.2.02.05.01.0005',
-                'program' => 'Standar Sarana dan Prasarana',
-                'activity' => 'Belanja Modal Pengadaan Laptop / Komputer PC Pembelajaran',
-                'category' => 'Standar Sarpras',
-                'description' => 'Pengadaan komputer desktop atau laptop Chromebook inventaris sarana penunjang pembelajaran.',
-            ],
-            [
-                'code' => '5.2.02.05.01.0007',
-                'program' => 'Standar Sarana dan Prasarana',
-                'activity' => 'Belanja Modal Pengadaan Proyektor LCD & Layar Gantung',
-                'category' => 'Standar Sarpras',
-                'description' => 'Alat presentasi multimedia untuk ruang kelas interaktif dan laboratorium multimedia.',
-            ],
-            [
-                'code' => '5.2.02.08.01.0001',
-                'program' => 'Standar Sarana dan Prasarana',
-                'activity' => 'Belanja Modal Pengadaan Meja dan Kursi Siswa (Perabot Kelas)',
-                'category' => 'Standar Sarpras',
-                'description' => 'Penggantian dan penambahan set meja kursi siswa di ruang kelas pembelajaran.',
-            ],
-            [
-                'code' => '5.2.05.01.01.0001',
-                'program' => 'Standar Sarana dan Prasarana',
-                'activity' => 'Belanja Modal Pengadaan Buku Teks Pelajaran Kurikulum Merdeka',
-                'category' => 'Standar Sarpras',
-                'description' => 'Buku teks utama siswa dan buku panduan guru terbitan resmi Kemendikbudristek untuk perpustakaan.',
-            ],
-            [
-                'code' => '5.2.02.05.01.0005',
-                'program' => 'Standar Sarana dan Prasarana',
-                'activity' => 'Belanja Modal Komputer, Laptop, Chromebook, dan Server UNBK/ANBK',
-                'category' => 'Standar Sarpras',
-                'description' => 'Pengadaan aset modal TIK sekolah untuk mendukung digitalisasi pembelajaran dan laboratorium komputer.',
-            ],
-            [
-                'code' => '5.2.02.08.01.0003',
-                'program' => 'Standar Sarana dan Prasarana',
-                'activity' => 'Belanja Modal LCD Proyektor dan Sound System Audio Ruang Kelas',
-                'category' => 'Standar Sarpras',
-                'description' => 'Pengadaan perangkat proyektor multimedia dan sistem audio pembelajaran interaktif kelas.',
-            ],
-            [
-                'code' => '5.2.02.10.01.0002',
-                'program' => 'Standar Sarana dan Prasarana',
-                'activity' => 'Belanja Modal Meja dan Kursi Belajar Siswa serta Guru',
-                'category' => 'Standar Sarpras',
-                'description' => 'Pengadaan perabot mebeler ruang kelas baru atau peremajaan mebeler yang rusak berat.',
-            ],
-            [
-                'code' => '5.1.02.03.02.0035',
-                'program' => 'Standar Sarana dan Prasarana',
-                'activity' => 'Pemeliharaan Rutin / Berkala Gedung Sekolah, Ruang Kelas, dan Toilet Sanitasi',
-                'category' => 'Standar Sarpras',
-                'description' => 'Pengecatan dinding kelas, perbaikan plafon, perbaikan instalasi pipa air kotor dan bersih, serta sanitasi siswa.',
-            ],
-
-            // 7. Standar Pengelolaan
-            [
-                'code' => '5.1.02.01.01.0024',
-                'program' => 'Standar Pengelolaan',
-                'activity' => 'Pengadaan Alat Tulis Kantor (ATK) dan Perlengkapan Administrasi Sekolah',
-                'category' => 'Standar Pengelolaan',
-                'description' => 'Buku folio, spidol whiteboard, map arsip, ordner, staples, dan perlengkapan tulis TU.',
-            ],
-            [
-                'code' => '5.1.02.01.01.0025',
-                'program' => 'Standar Pengelolaan',
-                'activity' => 'Pengadaan Kertas HVS dan Tinta / Toner Printer Kantor',
-                'category' => 'Standar Pengelolaan',
-                'description' => 'Kertas A4/F4 75-80 gsm dan isi ulang tinta printer cetak dokumen persuratan dan laporan.',
-            ],
-            [
-                'code' => '5.1.02.02.01.0003',
-                'program' => 'Standar Pengelolaan',
-                'activity' => 'Langganan Daya dan Jasa Akses Internet (Bandwidth Dedicated)',
-                'category' => 'Standar Pengelolaan',
-                'description' => 'Pembayaran tagihan bulanan ISP internet sekolah untuk mendukung KBM online dan pelaporan Dapodik.',
-            ],
-            [
-                'code' => '5.1.02.02.01.0004',
-                'program' => 'Standar Pengelolaan',
-                'activity' => 'Pembayaran Tagihan Rekening Listrik (PLN) Satuan Pendidikan',
-                'category' => 'Standar Pengelolaan',
-                'description' => 'Pembayaran operasional listrik pascabayar/prabayar gedung sekolah.',
-            ],
-            [
-                'code' => '5.1.02.02.01.0005',
-                'program' => 'Standar Pengelolaan',
-                'activity' => 'Pembayaran Tagihan Rekening Air Bersih (PDAM)',
-                'category' => 'Standar Pengelolaan',
-                'description' => 'Pembayaran operasional air bersih untuk sanitasi siswa dan kantor.',
-            ],
-            [
-                'code' => '5.1.02.02.01.0031',
-                'program' => 'Standar Pengelolaan',
-                'activity' => 'Konsumsi Rapat Kedinasan Dewan Guru dan Pertemuan Komite Sekolah',
-                'category' => 'Standar Pengelolaan',
-                'description' => 'Snack dan makan rapat pembinaan rutin dinas, rapat penetapan RKAS, dan rapat kelulusan.',
-            ],
-            [
-                'code' => '5.1.02.02.01.0040',
-                'program' => 'Standar Pengelolaan',
-                'activity' => 'Pengembangan Sistem Informasi Manajemen Sekolah, Domain & Hosting Web',
-                'category' => 'Standar Pengelolaan',
-                'description' => 'Sewa hosting, registrasi domain .sch.id, dan pemeliharaan server aplikasi sekolah SIKATAS.',
-            ],
-            [
-                'code' => '5.1.02.01.01.0029',
-                'program' => 'Standar Pengelolaan',
-                'activity' => 'Penyelenggaraan PPDB (Penerimaan Peserta Didik Baru)',
-                'category' => 'Standar Pengelolaan',
-                'description' => 'Publikasi informasi PPDB, banner sosialisasi, formulir pendaftaran, dan verifikasi berkas PPDB.',
-            ],
-
-            // 8. Standar Pembiayaan
-            [
-                'code' => '5.1.02.02.01.0028',
-                'program' => 'Standar Pembiayaan',
-                'activity' => 'Honorarium Petugas Keamanan (Satpam) dan Tenaga Kebersihan Sekolah',
-                'category' => 'Standar Pembiayaan',
-                'description' => 'Kompensasi bulanan tenaga penjaga malam sekolah dan petugas kebersihan lingkungan.',
-            ],
-            [
-                'code' => '5.1.02.02.01.0030',
-                'program' => 'Standar Pembiayaan',
-                'activity' => 'Biaya Administrasi Transaksi Perbankan dan Pembukuan Kas Sekolah',
-                'category' => 'Standar Pembiayaan',
-                'description' => 'Biaya administrasi rekening giro bank, kliring, dan materai pengesahan SPJ BOSP.',
-            ],
-            [
-                'code' => '5.1.02.02.01.0060',
-                'program' => 'Standar Pembiayaan',
-                'activity' => 'Penyusunan Laporan Pertanggungjawaban (SPJ) BOSP dan Pembukuan BKU',
-                'category' => 'Standar Pembiayaan',
-                'description' => 'Penggandaan dokumen bukti kuitansi, jilid berkas SPJ, dan sinkronisasi ARKAS Kemendikbud.',
-            ],
-        ];
+        Cache::forget(self::CATALOG_CACHE_KEY);
     }
 
     /**
-     * Cari Kode Rekening berdasarkan kata kunci atau kategori SNP.
-     *
-     * @return array<int, array{code: string, program: string, activity: string, category: string, description: string}>
+     * Pastikan tabel database rkas_account_codes terisi apabila masih kosong.
      */
-    public static function search(?string $keyword = null, ?string $category = null): array
+    public static function ensureCatalogPopulated(): void
+    {
+        if (! Schema::hasTable('rkas_account_codes')) {
+            return;
+        }
+
+        if (RkasAccountCode::count() === 0) {
+            (new RkasAccountCodeSeeder)->run();
+        }
+    }
+
+    /**
+     * Katalog Resmi Kode Rekening Belanja BOS/BOSP, Program (8 SNP), & Kegiatan RKAS/ARKAS 4.x.
+     * Mengacu Permendikdasmen No. 8 Tahun 2025 & Kepmendagri No. 900.1.15.5-1317/3406.
+     *
+     * @return array<int, array{
+     *     id?: int,
+     *     code: string,
+     *     account_name: string,
+     *     expenditure_type: string,
+     *     program: string,
+     *     snp_category: string,
+     *     category: string,
+     *     activity_code: ?string,
+     *     activity: string,
+     *     bosp_component: ?string,
+     *     description: string,
+     *     is_bos_eligible: bool,
+     *     is_custom?: bool
+     * }>
+     */
+    public static function all(): array
+    {
+        if (Schema::hasTable('rkas_account_codes')) {
+            self::ensureCatalogPopulated();
+
+            return Cache::remember(self::CATALOG_CACHE_KEY, 3600, function (): array {
+                $rows = RkasAccountCode::active()
+                    ->orderBy('sort_order')
+                    ->orderBy('code')
+                    ->get();
+
+                return $rows->map(static function (RkasAccountCode $row): array {
+                    return [
+                        'id' => $row->id,
+                        'code' => $row->code,
+                        'account_name' => $row->account_name,
+                        'expenditure_type' => $row->expenditure_type,
+                        'program' => $row->program_name,
+                        'snp_category' => $row->snp_category,
+                        'category' => $row->snp_category,
+                        'activity_code' => $row->activity_code,
+                        'activity' => $row->activity_name,
+                        'bosp_component' => $row->bosp_component,
+                        'description' => (string) ($row->description ?? ''),
+                        'is_bos_eligible' => (bool) $row->is_bos_eligible,
+                        'is_custom' => (bool) $row->is_custom,
+                    ];
+                })->values()->all();
+            });
+        }
+
+        return self::loadStaticFallbackCodes();
+    }
+
+    /**
+     * Simpan entri kode rekening / kegiatan RKAS baru langsung ke database.
+     *
+     * @param  array{
+     *     code: string,
+     *     account_name: string,
+     *     expenditure_type?: string,
+     *     snp_category: string,
+     *     program_name: string,
+     *     activity_code?: ?string,
+     *     activity_name: string,
+     *     bosp_component?: ?string,
+     *     description?: ?string,
+     *     is_bos_eligible?: bool
+     * }  $data
+     */
+    public static function storeCustomCode(array $data): RkasAccountCode
+    {
+        $code = trim($data['code']);
+        $snpCategory = trim($data['snp_category']);
+        $activityName = trim($data['activity_name']);
+        $expenditureType = trim((string) ($data['expenditure_type'] ?? ''));
+
+        if ($expenditureType === '') {
+            $expenditureType = str_starts_with($code, '5.2') ? 'Belanja Modal' : 'Belanja Operasi';
+        }
+
+        $maxOrder = (int) RkasAccountCode::max('sort_order');
+
+        $record = RkasAccountCode::updateOrCreate(
+            ['catalog_key' => md5($code.'|'.$snpCategory.'|'.$activityName)],
+            [
+                'code' => $code,
+                'account_name' => trim($data['account_name']),
+                'expenditure_type' => $expenditureType,
+                'snp_category' => $snpCategory,
+                'program_name' => trim($data['program_name']),
+                'activity_code' => isset($data['activity_code']) && trim((string) $data['activity_code']) !== '' ? trim((string) $data['activity_code']) : null,
+                'activity_name' => $activityName,
+                'bosp_component' => isset($data['bosp_component']) && trim((string) $data['bosp_component']) !== '' ? trim((string) $data['bosp_component']) : null,
+                'description' => isset($data['description']) ? trim((string) $data['description']) : null,
+                'is_bos_eligible' => (bool) ($data['is_bos_eligible'] ?? true),
+                'is_custom' => true,
+                'is_active' => true,
+                'sort_order' => $maxOrder + 1,
+            ]
+        );
+
+        self::clearCatalogCache();
+
+        return $record;
+    }
+
+    /**
+     * Cari Kode Rekening berdasarkan kata kunci multi-kata, kategori SNP, dan/atau jenis belanja.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function search(?string $keyword = null, ?string $category = null, ?string $expenditureType = null): array
     {
         $all = self::all();
+        $cleanKeyword = strtolower(trim((string) $keyword));
+        $tokens = $cleanKeyword !== '' ? (preg_split('/\s+/', $cleanKeyword) ?: []) : [];
 
-        return array_values(array_filter($all, function ($item) use ($keyword, $category) {
-            if ($category && $category !== 'ALL' && $item['category'] !== $category) {
+        return array_values(array_filter($all, function (array $item) use ($tokens, $category, $expenditureType): bool {
+            if ($category && $category !== 'ALL' && ($item['category'] ?? '') !== $category) {
                 return false;
             }
 
-            if ($keyword) {
-                $kw = strtolower(trim($keyword));
-                $haystack = strtolower($item['code'].' '.$item['program'].' '.$item['activity'].' '.$item['description'].' '.$item['category']);
+            if ($expenditureType && $expenditureType !== 'ALL' && ($item['expenditure_type'] ?? '') !== $expenditureType) {
+                return false;
+            }
 
-                return str_contains($haystack, $kw);
+            if (! empty($tokens)) {
+                $haystack = strtolower(
+                    ($item['code'] ?? '').' '.
+                    ($item['account_name'] ?? '').' '.
+                    ($item['expenditure_type'] ?? '').' '.
+                    ($item['program'] ?? '').' '.
+                    ($item['activity_code'] ?? '').' '.
+                    ($item['activity'] ?? '').' '.
+                    ($item['bosp_component'] ?? '').' '.
+                    ($item['description'] ?? '').' '.
+                    ($item['category'] ?? '')
+                );
+
+                foreach ($tokens as $token) {
+                    if ($token !== '' && ! str_contains($haystack, $token)) {
+                        return false;
+                    }
+                }
             }
 
             return true;
@@ -337,7 +185,7 @@ class AccountCodeService
     }
 
     /**
-     * Daftar Kategori 8 Standar Nasional Pendidikan.
+     * Daftar Kategori 8 Standar Nasional Pendidikan (SNP).
      *
      * @return array<string, string>
      */
@@ -353,5 +201,75 @@ class AccountCodeService
             'Standar Pengelolaan' => '7. Standar Pengelolaan',
             'Standar Pembiayaan' => '8. Standar Pembiayaan',
         ];
+    }
+
+    /**
+     * Ringkasan ketentuan & pagu aturan terbaru Juknis BOSP (Permendikdasmen No. 8 Tahun 2025).
+     *
+     * @return array<int, array{title: string, rule: string, detail: string, tone: string}>
+     */
+    public static function getBospRegulationHighlights(): array
+    {
+        return [
+            [
+                'title' => 'Penyediaan Buku (Teks & Nonteks)',
+                'rule' => 'Minimal 10% Pagu BOSP Reguler',
+                'detail' => 'Pengadaan buku teks utama/pendamping Kurikulum Merdeka, buku panduan guru, dan buku nonteks literasi perpustakaan.',
+                'tone' => 'emerald',
+            ],
+            [
+                'title' => 'Pemeliharaan Sarpras Sekolah',
+                'rule' => 'Maksimal 20% Pagu BOSP Reguler',
+                'detail' => 'Perbaikan ringan ruang kelas, pengecatan, sanitasi/toilet, kelistrikan, serta servis komputer/AC agar aman nyaman.',
+                'tone' => 'amber',
+            ],
+            [
+                'title' => 'Honorarium Pendidik & Tendik Non-ASN',
+                'rule' => 'Maksimal 20% BOSP (SMA Negeri)',
+                'detail' => 'Khusus guru/tendik non-ASN yang tercatat aktif di Dapodik, memiliki NUPTK, dan belum menerima TPG.',
+                'tone' => 'rose',
+            ],
+            [
+                'title' => 'Nomenklatur Akun Kepmendagri 900.1.15.5',
+                'rule' => '5.1.02 Operasi & 5.2 Modal',
+                'detail' => 'Terintegrasi dengan Kode Kegiatan ARKAS 4.x (SPMB, KSP, Kokurikuler/P5, ANBK/TKA, Sulingjar, Daya & Jasa).',
+                'tone' => 'indigo',
+            ],
+        ];
+    }
+
+    /**
+     * Fallback pembacaan file statis bila tabel database belum termigrasi.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected static function loadStaticFallbackCodes(): array
+    {
+        $path = database_path('seeders/data/rkas_account_codes.php');
+        if (! file_exists($path)) {
+            return [];
+        }
+
+        /** @var array<int, array<string, mixed>> $raw */
+        $raw = require $path;
+
+        return array_map(static function (array $item): array {
+            $code = (string) ($item['code'] ?? '');
+            $snp = (string) ($item['snp_category'] ?? $item['category'] ?? 'Standar Pengelolaan');
+
+            return [
+                'code' => $code,
+                'account_name' => (string) ($item['account_name'] ?? $item['activity'] ?? ''),
+                'expenditure_type' => (string) ($item['expenditure_type'] ?? (str_starts_with($code, '5.2') ? 'Belanja Modal' : 'Belanja Operasi')),
+                'program' => (string) ($item['program'] ?? $snp),
+                'snp_category' => $snp,
+                'category' => $snp,
+                'activity_code' => $item['activity_code'] ?? null,
+                'activity' => (string) ($item['activity'] ?? ''),
+                'bosp_component' => $item['bosp_component'] ?? null,
+                'description' => (string) ($item['description'] ?? ''),
+                'is_bos_eligible' => (bool) ($item['is_bos_eligible'] ?? true),
+            ];
+        }, $raw);
     }
 }

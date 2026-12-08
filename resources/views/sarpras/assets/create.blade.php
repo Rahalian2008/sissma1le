@@ -36,7 +36,7 @@
                 <div class="flex items-center justify-between mb-1.5">
                     <label class="font-semibold text-slate-700 flex items-center gap-1.5">
                         <span>Katalog Kodefikasi Barang SIPD e-BMD</span>
-                        <span class="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full font-bold border border-emerald-200">Permendagri 108/2016</span>
+                        <span class="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full font-bold border border-emerald-200">Permendagri 108/2016 &amp; 47/2021 ({{ count($sipdBmdCodes ?? $simBmdCodes) }} Kode DB)</span>
                     </label>
                     <button type="button" onclick="openSimBmdModal()" class="inline-flex items-center gap-1 px-2.5 py-1 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-lg text-[11px] font-bold shadow-2xs hover:shadow transition cursor-pointer">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
@@ -45,10 +45,14 @@
                 </div>
                 <select id="preset-sim-bmd" onchange="applySimBmdPreset(this.value)" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-medium">
                     <option value="">-- Pilih dari Katalog Kodefikasi Barang SIPD e-BMD (Atau isi manual) --</option>
-                    @foreach(($sipdBmdCodes ?? $simBmdCodes) as $code => $info)
-                        <option value="{{ $code }}" data-name="{{ $info['name'] }}" data-kib="{{ $info['kib'] }}" data-unit="{{ $info['unit'] }}">
-                            [{{ $code }}] {{ $info['name'] }} (KIB-{{ $info['kib'] }})
-                        </option>
+                    @foreach(($groupedSipdBmdCodes ?? \App\Services\SipdBmdService::getGroupedStandardCodes(true)) as $groupLabel => $groupItems)
+                        <optgroup label="{{ $groupLabel }} ({{ count($groupItems) }})">
+                            @foreach($groupItems as $code => $info)
+                                <option value="{{ $code }}" data-name="{{ $info['name'] }}" data-kib="{{ $info['kib'] }}" data-unit="{{ $info['unit'] }}">
+                                    [{{ $code }}] {{ $info['name'] }}
+                                </option>
+                            @endforeach
+                        </optgroup>
                     @endforeach
                 </select>
             </div>

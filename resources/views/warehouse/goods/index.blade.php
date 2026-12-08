@@ -173,7 +173,7 @@
                         </div>
                         <div>
                             <div class="font-bold text-emerald-950 dark:text-emerald-200 text-xs">Pilih dari Katalog Resmi Kodefikasi BHP</div>
-                            <div class="text-[11px] text-emerald-700 dark:text-emerald-300">Tersedia 70+ kodefikasi standar ATK, Cetakan, Lab & Medis (Akun 1.1.7).</div>
+                            <div class="text-[11px] text-emerald-700 dark:text-emerald-300">Tersedia {{ count(\App\Services\SipdBmdService::getConsumableCodes()) }} kodefikasi standar ATK, Cetakan, Kebersihan, Lab, Medis &amp; Perawatan di database (Akun 1.1.7).</div>
                         </div>
                     </div>
                     <button type="button" onclick="openConsumableModal({ targetCodeId: 'create-good-code', targetNameId: 'create-good-name', targetCategoryId: 'create-good-category', targetUnitId: 'create-good-unit', targetLocationId: 'create-good-location' })" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-2xs transition shrink-0 cursor-pointer flex items-center gap-1.5">

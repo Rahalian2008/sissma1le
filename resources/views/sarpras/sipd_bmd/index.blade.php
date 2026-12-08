@@ -4,6 +4,7 @@
 
 @section('content')
 <div class="space-y-6">
+    @include('sarpras.partials.subnav')
 
     <!-- Top Breadcrumb & Hierarchy Banner -->
     <div class="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
@@ -14,13 +15,12 @@
             <div class="space-y-2">
                 <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30 text-xs font-semibold">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    Permendagri No. 108 Tahun 2016 &bull; SIPD e-BMD
+                    Permendagri No. 108/2016 &amp; No. 47/2021 &bull; SIPD e-BMD ({{ $totalItems }} Kode di Database)
                 </div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Katalog Kodefikasi Barang SIPD e-BMD</h1>
                 <p class="text-blue-200/90 text-xs sm:text-sm max-w-2xl leading-relaxed">
-                    Sistem klasifikasi, penggolongan, dan kodefikasi Barang Milik Daerah terintegrasi khusus untuk inventarisasi sarana prasarana SMA Negeri 1 Lengkong.
+                    Database penggolongan dan kodefikasi Barang Milik Daerah &amp; Persediaan BHP terintegrasi khusus untuk entri inventarisasi sarana prasarana SMA Negeri 1 Lengkong.
                 </p>
-                <!-- 5-Tier Instansi Hierarchy Badge -->
                 <div class="pt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-300">
                     <span class="px-2 py-0.5 rounded-md bg-white/10 text-white">Provinsi Jawa Barat</span>
                     <span>&rsaquo;</span>
@@ -34,7 +34,11 @@
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-3 shrink-0">
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                <button type="button" onclick="document.getElementById('modal-add-bmd-code').classList.remove('hidden')" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-xs font-bold shadow-lg shadow-emerald-600/25 transition flex items-center gap-2 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    <span>Tambah Kode ke DB</span>
+                </button>
                 <a href="{{ route('sarpras.assets.create') }}" class="px-4 py-2.5 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white rounded-2xl text-xs font-bold shadow-lg shadow-blue-500/25 transition flex items-center gap-2">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                     <span>Entri Aset Baru</span>
@@ -51,47 +55,55 @@
     <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
         @php
             $kibBadges = [
-                'A' => ['color' => 'emerald', 'bg' => 'bg-emerald-50', 'border' => 'border-emerald-200', 'text' => 'text-emerald-700', 'title' => 'KIB A: Tanah', 'prefix' => '1.3.1'],
-                'B' => ['color' => 'blue', 'bg' => 'bg-blue-50', 'border' => 'border-blue-200', 'text' => 'text-blue-700', 'title' => 'KIB B: Mesin & TIK', 'prefix' => '1.3.2'],
-                'C' => ['color' => 'amber', 'bg' => 'bg-amber-50', 'border' => 'border-amber-200', 'text' => 'text-amber-700', 'title' => 'KIB C: Gedung', 'prefix' => '1.3.3'],
-                'D' => ['color' => 'purple', 'bg' => 'bg-purple-50', 'border' => 'border-purple-200', 'text' => 'text-purple-700', 'title' => 'KIB D: Jaringan', 'prefix' => '1.3.4'],
-                'E' => ['color' => 'pink', 'bg' => 'bg-pink-50', 'border' => 'border-pink-200', 'text' => 'text-pink-700', 'title' => 'KIB E: Buku & Aset', 'prefix' => '1.3.5'],
-                'F' => ['color' => 'rose', 'bg' => 'bg-rose-50', 'border' => 'border-rose-200', 'text' => 'text-rose-700', 'title' => 'KIB F: KDP Fisik', 'prefix' => '1.3.6'],
-                'BHP' => ['color' => 'teal', 'bg' => 'bg-teal-50', 'border' => 'border-teal-200', 'text' => 'text-teal-700', 'title' => 'BHP: Persediaan', 'prefix' => '1.1.7'],
+                'A' => ['title' => 'KIB A: Tanah', 'prefix' => '1.3.1'],
+                'B' => ['title' => 'KIB B: Mesin & TIK', 'prefix' => '1.3.2'],
+                'C' => ['title' => 'KIB C: Gedung', 'prefix' => '1.3.3'],
+                'D' => ['title' => 'KIB D: Jaringan', 'prefix' => '1.3.4'],
+                'E' => ['title' => 'KIB E: Buku & Peraga', 'prefix' => '1.3.5'],
+                'F' => ['title' => 'KIB F: KDP Fisik', 'prefix' => '1.3.6'],
+                'BHP' => ['title' => 'BHP: Persediaan', 'prefix' => '1.1.7'],
             ];
         @endphp
 
         @foreach($kibBadges as $key => $meta)
-            <a href="{{ route('sarpras.sipd-bmd.index', ['kib' => $key]) }}" class="p-3.5 rounded-2xl border transition-all duration-200 {{ $kib === $key ? 'bg-slate-900 text-white border-slate-900 shadow-md ring-2 ring-blue-500/50' : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800' }}">
+            <a href="{{ route('sarpras.sipd-bmd.index', ['kib' => $key]) }}" class="p-3.5 rounded-2xl border transition-all duration-200 {{ $kib === $key ? 'bg-slate-900 text-white border-slate-900 shadow-md ring-2 ring-blue-500/50' : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100' }}">
                 <div class="flex items-center justify-between">
                     <span class="text-[10px] font-bold tracking-wider uppercase font-mono {{ $kib === $key ? 'text-blue-400' : 'text-slate-400' }}">{{ $meta['prefix'] }}</span>
-                    <span class="w-2 h-2 rounded-full {{ $kib === $key ? 'bg-blue-400' : 'bg-slate-300' }}"></span>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold {{ $kib === $key ? 'bg-blue-500/20 text-blue-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300' }}">{{ $kibCounts[$key] ?? 0 }}</span>
                 </div>
                 <div class="mt-2 text-xs font-bold truncate">{{ $meta['title'] }}</div>
-                <div class="mt-0.5 text-[11px] {{ $kib === $key ? 'text-slate-300' : 'text-slate-500' }}">Kodefikasi Resmi</div>
+                <div class="mt-0.5 text-[11px] {{ $kib === $key ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400' }}">Database Aktif</div>
             </a>
         @endforeach
     </div>
 
     <!-- Main Content Card with Search & Filters -->
-    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-        
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+
         <!-- Search and Filter Bar -->
-        <div class="p-5 border-b border-slate-100 bg-slate-50/50 space-y-4">
-            <form method="GET" action="{{ route('sarpras.sipd-bmd.index') }}" class="flex flex-col sm:flex-row gap-3">
+        <div class="p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-4">
+            <form method="GET" action="{{ route('sarpras.sipd-bmd.index') }}" class="flex flex-col md:flex-row gap-3">
                 <input type="hidden" name="kib" value="{{ $kib }}">
                 <div class="relative flex-1">
                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                     </div>
-                    <input type="text" name="q" value="{{ $q }}" placeholder="Ketik nama inventaris atau kode SIPD e-BMD (cth: laptop, proyektor, meja siswa, kertas HVS, server ANBK, mikroskop, gedung, buku)..." class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-2xl text-xs sm:text-sm font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none shadow-2xs">
+                    <input type="text" name="q" value="{{ $q }}" placeholder="Ketik beberapa kata atau kode SIPD e-BMD (cth: laptop asus, kursi guru, kertas hvs, mikroskop, buku teks, 1.3.2)..." class="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white rounded-2xl text-xs sm:text-sm font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none shadow-2xs">
+                </div>
+                <div class="md:w-56">
+                    <select name="category" onchange="this.form.submit()" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl text-xs font-semibold">
+                        <option value="ALL">Semua Kategori ({{ count($categories) }})</option>
+                        @foreach($categories as $cat)
+                            <option value="{{ $cat }}" {{ ($selectedCategory ?? 'ALL') === $cat ? 'selected' : '' }}>{{ $cat }}</option>
+                        @endforeach
+                    </select>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button type="submit" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-xs font-bold shadow-2xs transition">
+                    <button type="submit" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-xs font-bold shadow-2xs transition cursor-pointer">
                         Cari Kode
                     </button>
-                    @if($q || $kib !== 'ALL')
-                        <a href="{{ route('sarpras.sipd-bmd.index') }}" class="px-3.5 py-2.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-600 rounded-2xl text-xs font-semibold transition">
+                    @if($q || $kib !== 'ALL' || ($selectedCategory ?? 'ALL') !== 'ALL')
+                        <a href="{{ route('sarpras.sipd-bmd.index') }}" class="px-3.5 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-100 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-2xl text-xs font-semibold transition">
                             Reset
                         </a>
                     @endif
@@ -100,42 +112,42 @@
 
             <!-- KIB Tabs Selection -->
             <div class="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-semibold">
-                <a href="{{ route('sarpras.sipd-bmd.index', ['kib' => 'ALL', 'q' => $q]) }}" class="px-3.5 py-1.5 rounded-xl whitespace-nowrap transition {{ $kib === 'ALL' ? 'bg-blue-600 text-white shadow-2xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100' }}">
+                <a href="{{ route('sarpras.sipd-bmd.index', ['kib' => 'ALL', 'q' => $q]) }}" class="px-3.5 py-1.5 rounded-xl whitespace-nowrap transition {{ $kib === 'ALL' ? 'bg-blue-600 text-white shadow-2xs' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100' }}">
                     Semua Katalog ({{ $totalItems }})
                 </a>
                 @foreach(['B' => 'KIB B: Mesin & TIK', 'C' => 'KIB C: Gedung', 'E' => 'KIB E: Buku & Aset Lain', 'D' => 'KIB D: Jaringan', 'A' => 'KIB A: Tanah', 'F' => 'KIB F: KDP', 'BHP' => 'BHP: Bahan Habis Pakai (1.1.7)'] as $tabKey => $tabLabel)
-                    <a href="{{ route('sarpras.sipd-bmd.index', ['kib' => $tabKey, 'q' => $q]) }}" class="px-3.5 py-1.5 rounded-xl whitespace-nowrap transition {{ $kib === $tabKey ? 'bg-blue-600 text-white shadow-2xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100' }}">
-                        {{ $tabLabel }}
+                    <a href="{{ route('sarpras.sipd-bmd.index', ['kib' => $tabKey, 'q' => $q]) }}" class="px-3.5 py-1.5 rounded-xl whitespace-nowrap transition {{ $kib === $tabKey ? 'bg-blue-600 text-white shadow-2xs' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100' }}">
+                        {{ $tabLabel }} ({{ $kibCounts[$tabKey] ?? 0 }})
                     </a>
                 @endforeach
             </div>
         </div>
 
         <!-- Result Stats -->
-        <div class="px-6 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs text-slate-600">
+        <div class="px-6 py-3 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
             <div>
-                Menampilkan <strong class="text-slate-900">{{ count($items) }}</strong> standar barang inventaris SMA dari total {{ $totalItems }} kode SIPD e-BMD
+                Menampilkan <strong class="text-slate-900 dark:text-white">{{ count($items) }}</strong> standar barang inventaris SMA dari total <strong>{{ $totalItems }}</strong> kode SIPD e-BMD di database
             </div>
             <div class="text-[11px] text-slate-400 hidden sm:block">
-                Standar Permendagri No. 108/2016 &bull; Pemprov Jawa Barat
+                Permendagri No. 108/2016 &amp; No. 47/2021 &bull; Pemprov Jawa Barat
             </div>
         </div>
 
         <!-- Items Table -->
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
-                <thead class="bg-slate-50/70 border-b border-slate-200 text-slate-700 uppercase font-bold text-[10px] tracking-wider">
+                <thead class="bg-slate-50/70 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 uppercase font-bold text-[10px] tracking-wider">
                     <tr>
                         <th class="px-4 py-3.5 w-12 text-center">No</th>
                         <th class="px-4 py-3.5 w-44">Kode SIPD e-BMD</th>
                         <th class="px-4 py-3.5 w-24">Klasifikasi</th>
-                        <th class="px-4 py-3.5">Nama Barang Inventaris & Spesifikasi</th>
-                        <th class="px-4 py-3.5 w-28">Kategori</th>
+                        <th class="px-4 py-3.5">Nama Barang Inventaris &amp; Spesifikasi</th>
+                        <th class="px-4 py-3.5 w-32">Kategori</th>
                         <th class="px-4 py-3.5 w-20 text-center">Satuan</th>
                         <th class="px-4 py-3.5 w-44 text-right">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                     @forelse($items as $idx => $item)
                         @php
                             $kibColor = match($item['kib']) {
@@ -149,10 +161,10 @@
                                 default => 'bg-slate-50 text-slate-700 border-slate-200'
                             };
                         @endphp
-                        <tr class="hover:bg-blue-50/40 transition">
+                        <tr class="hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition">
                             <td class="px-4 py-3 text-center font-medium text-slate-400">{{ $idx + 1 }}</td>
                             <td class="px-4 py-3">
-                                <span class="font-mono font-bold text-blue-700 bg-blue-50/80 px-2.5 py-1 rounded-lg border border-blue-200 text-xs inline-block tracking-tight">
+                                <span class="font-mono font-bold text-blue-700 dark:text-blue-300 bg-blue-50/80 dark:bg-blue-950/60 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-800 text-xs inline-block tracking-tight">
                                     {{ $item['code'] }}
                                 </span>
                             </td>
@@ -162,22 +174,27 @@
                                 </span>
                             </td>
                             <td class="px-4 py-3">
-                                <div class="font-bold text-slate-900 text-xs sm:text-sm">{{ $item['name'] }}</div>
+                                <div class="font-bold text-slate-900 dark:text-white text-xs sm:text-sm flex items-center gap-1.5">
+                                    <span>{{ $item['name'] }}</span>
+                                    @if(!empty($item['is_custom']))
+                                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-700">Entri Sekolah</span>
+                                    @endif
+                                </div>
                                 @if(!empty($item['specification']))
-                                    <div class="text-[11px] text-slate-500 mt-0.5 line-clamp-1 italic">{{ $item['specification'] }}</div>
+                                    <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1 italic">{{ $item['specification'] }}</div>
                                 @endif
                             </td>
                             <td class="px-4 py-3">
-                                <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-600">
+                                <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                                     {{ $item['category'] }}
                                 </span>
                             </td>
-                            <td class="px-4 py-3 text-center font-medium text-slate-600">
+                            <td class="px-4 py-3 text-center font-medium text-slate-600 dark:text-slate-300">
                                 {{ $item['unit'] }}
                             </td>
                             <td class="px-4 py-3 text-right">
                                 <div class="flex items-center justify-end gap-1.5">
-                                    <button type="button" onclick="copyCodeToClipboard('{{ $item['code'] }}', '{{ addslashes($item['name']) }}')" title="Salin Kode Barang" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold transition cursor-pointer flex items-center gap-1">
+                                    <button type="button" onclick="copyCodeToClipboard('{{ $item['code'] }}', '{{ addslashes($item['name']) }}')" title="Salin Kode Barang" class="px-2.5 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 rounded-lg text-[11px] font-semibold transition cursor-pointer flex items-center gap-1">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
                                         <span>Salin</span>
                                     </button>
@@ -199,14 +216,73 @@
                         <tr>
                             <td colspan="7" class="px-6 py-12 text-center text-slate-400">
                                 <svg class="w-12 h-12 mx-auto mb-2 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                                <div class="font-bold text-slate-700 text-sm">Tidak ditemukan kode barang yang sesuai kata kunci</div>
-                                <div class="text-xs text-slate-400 mt-1">Silakan coba dengan kata kunci lain atau pilih tab KIB yang berbeda.</div>
+                                <div class="font-bold text-slate-700 dark:text-slate-200 text-sm">Tidak ditemukan kode barang yang sesuai kata kunci</div>
+                                <div class="text-xs text-slate-400 mt-1">Silakan ubah kata kunci atau klik "Tambah Kode ke DB" untuk mendaftarkan kode barang baru.</div>
                             </td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
+    </div>
+</div>
+
+<!-- Modal Tambah Kode Barang ke Database SIPD e-BMD -->
+<div id="modal-add-bmd-code" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center z-50 p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 max-w-lg w-full shadow-2xl border border-slate-200 dark:border-slate-700 my-auto">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
+            <div>
+                <h2 class="text-base font-bold text-slate-900 dark:text-white">Tambah Kode Barang ke Database</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Kode yang ditambahkan akan tersimpan permanen di database &amp; muncul pada seluruh formulir inventaris.</p>
+            </div>
+            <button type="button" onclick="document.getElementById('modal-add-bmd-code').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+
+        <form action="{{ route('sarpras.sipd-bmd.store') }}" method="POST" class="space-y-3.5 text-xs">
+            @csrf
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Kode Barang SIPD e-BMD <span class="text-rose-500">*</span></label>
+                    <input type="text" name="code" required placeholder="1.3.2.10.01.02.099" class="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Klasifikasi KIB / BHP <span class="text-rose-500">*</span></label>
+                    <select name="kib" required class="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white">
+                        <option value="B">KIB B - Peralatan &amp; Mesin</option>
+                        <option value="A">KIB A - Tanah</option>
+                        <option value="C">KIB C - Gedung &amp; Bangunan</option>
+                        <option value="D">KIB D - Jalan, Irigasi &amp; Jaringan</option>
+                        <option value="E">KIB E - Aset Tetap Lainnya (Buku/Peraga)</option>
+                        <option value="F">KIB F - Konstruksi Dalam Pengerjaan</option>
+                        <option value="BHP">BHP - Bahan Habis Pakai (Akun 1.1.7)</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Nama Barang Standar <span class="text-rose-500">*</span></label>
+                <input type="text" name="name" required placeholder="Contoh: Interactive Flat Panel 75 Inch" class="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white">
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Kategori <span class="text-rose-500">*</span></label>
+                    <input type="text" name="category" required value="TIK & Komputer" placeholder="TIK & Komputer / Mebeler Kelas / ..." class="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Satuan <span class="text-rose-500">*</span></label>
+                    <input type="text" name="unit" required value="Unit" placeholder="Unit / Buah / Set / Rim" class="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white">
+                </div>
+            </div>
+            <div>
+                <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Spesifikasi Teknis Standar</label>
+                <textarea name="specification" rows="2" placeholder="Uraian teknis ukuran, daya, atau bahan standar..." class="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white"></textarea>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button type="button" onclick="document.getElementById('modal-add-bmd-code').classList.add('hidden')" class="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-semibold cursor-pointer">Batal</button>
+                <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold cursor-pointer">Simpan ke Database</button>
+            </div>
+        </form>
     </div>
 </div>
 

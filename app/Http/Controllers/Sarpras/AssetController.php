@@ -87,11 +87,12 @@ class AssetController extends Controller
         $kibCategories = SipdBmdService::getKibCategories();
         $sipdBmdCodes = SipdBmdService::getStandardCodes();
         $simBmdCodes = $sipdBmdCodes;
+        $groupedSipdBmdCodes = SipdBmdService::getGroupedStandardCodes(true);
         $conditions = ReferenceItem::category('kondisi_barang')->get();
         $fundingSources = ReferenceItem::category('sumber_dana')->get();
         $units = ReferenceItem::category('satuan')->get();
 
-        return view('sarpras.assets.create', compact('rooms', 'kibCategories', 'sipdBmdCodes', 'simBmdCodes', 'conditions', 'fundingSources', 'units'));
+        return view('sarpras.assets.create', compact('rooms', 'kibCategories', 'sipdBmdCodes', 'simBmdCodes', 'groupedSipdBmdCodes', 'conditions', 'fundingSources', 'units'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -267,6 +268,7 @@ class AssetController extends Controller
             'brand_model' => ['nullable', 'string', 'max:150'],
             'serial_number' => ['nullable', 'string', 'max:100'],
             'specification' => ['nullable', 'string'],
+            'unit' => ['nullable', 'string', 'max:30'],
             'room_id' => ['nullable', 'exists:rooms,id'],
             'condition' => ['required', 'string'],
             'price' => ['nullable', 'numeric', 'min:0'],
@@ -364,7 +366,7 @@ class AssetController extends Controller
     {
         $q = $request->query('q', '');
         $kib = $request->query('kib', 'ALL');
-        $results = SimBmdService::searchCodes($q, $kib, 80);
+        $results = SimBmdService::searchCodes($q, $kib, 500);
 
         return response()->json([
             'success' => true,

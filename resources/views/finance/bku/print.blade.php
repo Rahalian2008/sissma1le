@@ -102,6 +102,7 @@
                     <th style="width: 30px;">No.</th>
                     <th style="width: 70px;">Tanggal</th>
                     <th style="width: 110px;">No. Bukti Kas</th>
+                    <th style="width: 95px;">Kode Rekening</th>
                     <th>Uraian Transaksi Pembukuan</th>
                     <th style="width: 110px;">Penerimaan (Rp)</th>
                     <th style="width: 110px;">Pengeluaran (Rp)</th>
@@ -116,6 +117,7 @@
                         <td style="text-align: center; font-family: monospace;">{{ $index + 1 }}</td>
                         <td style="text-align: center; font-family: monospace;">{{ $t->transaction_date?->format('d/m/Y') }}</td>
                         <td style="text-align: center; font-family: monospace; font-weight: bold;">{{ $t->evidence_number }}</td>
+                        <td style="text-align: center; font-family: monospace;">{{ $t->account_code ?: ($t->budgetItem?->account_code ?? '-') }}</td>
                         <td>{{ $t->description }} ({{ $t->recipient_or_payer }})</td>
                         <td style="text-align: right; font-family: monospace;">{{ $t->debit > 0 ? number_format($t->debit, 0, ',', '.') : '-' }}</td>
                         <td style="text-align: right; font-family: monospace;">{{ $t->credit > 0 ? number_format($t->credit, 0, ',', '.') : '-' }}</td>
@@ -125,7 +127,7 @@
             </tbody>
             <tfoot>
                 <tr style="font-weight: bold; background-color: #f9f9f9;">
-                    <td colspan="4" style="text-align: right;">TOTAL TRANSAKSI BULAN INI:</td>
+                    <td colspan="5" style="text-align: right;">TOTAL TRANSAKSI BULAN INI:</td>
                     <td style="text-align: right; font-family: monospace;">{{ number_format($totalDebit, 0, ',', '.') }}</td>
                     <td style="text-align: right; font-family: monospace;">{{ number_format($totalCredit, 0, ',', '.') }}</td>
                     <td style="text-align: right; font-family: monospace;">{{ number_format($running, 0, ',', '.') }}</td>

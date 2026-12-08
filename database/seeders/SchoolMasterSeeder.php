@@ -16,9 +16,11 @@ use App\Models\HabitDailyLog;
 use App\Models\HabitSummary;
 use App\Models\Notification;
 use App\Models\ParentGuardian;
+use App\Models\RkasAccountCode;
 use App\Models\SchoolClass;
 use App\Models\SchoolHoliday;
 use App\Models\SchoolSetting;
+use App\Models\SipdBmdCode;
 use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\User;
@@ -29,6 +31,7 @@ use App\Services\StaffMasterService;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class SchoolMasterSeeder extends Seeder
@@ -1120,5 +1123,14 @@ class SchoolMasterSeeder extends Seeder
 
         // 16. Pastikan seluruh Staf Tata Usaha (TU) dan Satpam / Keamanan terisi lengkap
         StaffMasterService::seedOrRestoreStaff();
+
+        // 17. Pastikan Katalog Kode Barang SIPD e-BMD & Kode Rekening RKAS/BOS terisi di database
+        if (Schema::hasTable('sipd_bmd_codes') && SipdBmdCode::count() === 0) {
+            (new SipdBmdCatalogSeeder)->run();
+        }
+
+        if (Schema::hasTable('rkas_account_codes') && RkasAccountCode::count() === 0) {
+            (new RkasAccountCodeSeeder)->run();
+        }
     }
 }
