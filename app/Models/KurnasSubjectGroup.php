@@ -38,4 +38,14 @@ class KurnasSubjectGroup extends Model
     {
         return $this->belongsTo(Subject::class);
     }
+
+    /**
+     * Mengembalikan nama mapel resmi hasil mapping rapor/transkrip atau nama bawaan master data.
+     */
+    public function resolvedName(): string
+    {
+        return trim((string) $this->display_name) !== ''
+            ? (string) $this->display_name
+            : ($this->subject->name ?? '-');
+    }
 }

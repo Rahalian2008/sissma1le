@@ -44,6 +44,7 @@ class Teacher extends Model
         'teaching_subject',
         'additional_tasks',
         'is_active',
+        'signature_path',
     ];
 
     protected function casts(): array

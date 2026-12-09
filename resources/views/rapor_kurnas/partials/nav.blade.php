@@ -13,7 +13,7 @@
 
 <nav aria-label="Navigasi Rapor Kurnas" class="bg-white/95 dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 shadow-xs mb-4 sm:mb-6 rounded-2xl p-2 xs:p-2.5 sm:p-3 space-y-2 max-w-full">
     @if($canManage)
-        {{-- Baris 1: Alur Utama Penilaian & Penerbitan Rapor --}}
+        {{-- Baris 1: Alur Penilaian, Kokurikuler, Monitoring & Cetak Nilai (e-Rapor SMA 2025.1) --}}
         <div class="flex flex-wrap items-center justify-start gap-1.5 pb-2 border-b border-slate-100 dark:border-slate-800/90">
             <span class="hidden xl:inline-flex items-center px-2 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 bg-slate-100/70 dark:bg-slate-800/70 mr-1 shrink-0">
                 Rapor &amp; Nilai
@@ -32,7 +32,7 @@
             </a>
 
             <a href="{{ route('rapor_kurnas.cocurricular') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.cocurricular*') ? $navActive : $navInactive }}">
-                <span>🌟</span> <span>Kokurikuler</span>
+                <span>🌟</span> <span>Data Kokurikuler</span>
             </a>
 
             <a href="{{ route('rapor_kurnas.extracurriculars') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.extracurriculars*') ? $navActive : $navInactive }}">
@@ -44,26 +44,38 @@
             </a>
 
             <a href="{{ route('rapor_kurnas.print_hub') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.print*') ? $navActive : $navInactive }}">
-                <span>🖨️</span> <span>Cetak Rapor</span>
+                <span>🖨️</span> <span>Cetak Nilai</span>
             </a>
         </div>
 
-        {{-- Baris 2: Monitoring, Data Referensi & Administrasi Sistem --}}
+        {{-- Baris 2: Data Referensi, Monitoring, Perkembangan Nilai, Buku Induk, SKL/Ijazah & Backup --}}
         <div class="flex flex-wrap items-center justify-start gap-1.5">
             <span class="hidden xl:inline-flex items-center px-2 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 bg-slate-100/70 dark:bg-slate-800/70 mr-1 shrink-0">
                 Referensi &amp; Admin
             </span>
 
-            <a href="{{ route('rapor_kurnas.monitoring') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.monitoring*') || request()->routeIs('rapor_kurnas.growth*') ? $navActive : $navInactive }}">
-                <span>📈</span> <span>Monitoring &amp; SNBP</span>
+            <a href="{{ route('rapor_kurnas.users') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.users') ? $navActive : $navInactive }}">
+                <span>👥</span> <span>Data Pengguna</span>
             </a>
 
-            <a href="{{ route('rapor_kurnas.references') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.references*') ? $navActive : $navInactive }}">
+            <a href="{{ route('rapor_kurnas.references') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.references*') || request()->routeIs('rapor_kurnas.combined_subjects*') ? $navActive : $navInactive }}">
                 <span>📚</span> <span>Data Referensi</span>
             </a>
 
-            <a href="{{ route('rapor_kurnas.users') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.users') ? $navActive : $navInactive }}">
-                <span>👥</span> <span>Data Pengguna</span>
+            <a href="{{ route('rapor_kurnas.monitoring') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.monitoring*') ? $navActive : $navInactive }}">
+                <span>📊</span> <span>Status Penilaian</span>
+            </a>
+
+            <a href="{{ route('rapor_kurnas.growth') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.growth*') ? $navActive : $navInactive }}">
+                <span>📉</span> <span>Perkembangan Nilai</span>
+            </a>
+
+            <a href="{{ route('rapor_kurnas.transcripts') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.transcripts*') ? $navActive : $navInactive }}">
+                <span>📜</span> <span>Buku Induk &amp; TNR</span>
+            </a>
+
+            <a href="{{ route('rapor_kurnas.diploma') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.diploma*') ? $navActive : $navInactive }}">
+                <span>🎓</span> <span>SKL &amp; Transkrip Ijazah</span>
             </a>
 
             <a href="{{ route('rapor_kurnas.settings') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.settings*') ? $navActive : $navInactive }}">
@@ -75,7 +87,7 @@
             </a>
         </div>
     @else
-        {{-- Tampilan Ringkas 1 Baris untuk Guru / Wali Kelas / BK / Pembina Ekstra --}}
+        {{-- Tampilan Menu Terstruktur Peran (Guru Mapel / Wali Kelas / Koordinator Kokurikuler / Pembina Ekskul / BK / Siswa) --}}
         <div class="flex flex-wrap items-center justify-start gap-1.5">
             <a href="{{ route('rapor_kurnas.index') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.index') ? $navActive : $navInactive }}">
                 <span>🏠</span> <span>Dashboard</span>
@@ -83,11 +95,15 @@
 
             @if($isTeacher || $isHomeroom)
                 <a href="{{ route('rapor_kurnas.learning_goals') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.learning_goals*') ? $navActive : $navInactive }}">
-                    <span>🎯</span> <span>Tujuan (TP)</span>
+                    <span>🎯</span> <span>Tujuan Pembelajaran (TP)</span>
                 </a>
 
-                <a href="{{ route('rapor_kurnas.scores') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.scores*') ? $navActive : $navInactive }}">
-                    <span>📝</span> <span>Nilai Guru</span>
+                <a href="{{ route('rapor_kurnas.scores') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.scores*') && request('mode') !== 'pts' ? $navActive : $navInactive }}">
+                    <span>📝</span> <span>Input Nilai Rapor</span>
+                </a>
+
+                <a href="{{ route('rapor_kurnas.scores', ['mode' => 'pts']) }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.scores*') && request('mode') === 'pts' ? $navActive : $navInactive }}">
+                    <span>⏱️</span> <span>Input Nilai PTS</span>
                 </a>
 
                 <a href="{{ route('rapor_kurnas.cocurricular') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.cocurricular*') ? $navActive : $navInactive }}">
@@ -107,13 +123,29 @@
                 </a>
 
                 <a href="{{ route('rapor_kurnas.print_hub') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.print*') ? $navActive : $navInactive }}">
-                    <span>🖨️</span> <span>Cetak Rapor</span>
+                    <span>🖨️</span> <span>Cetak Nilai</span>
+                </a>
+
+                <a href="{{ route('rapor_kurnas.transcripts') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.transcripts*') ? $navActive : $navInactive }}">
+                    <span>📜</span> <span>Buku Induk</span>
+                </a>
+            @endif
+
+            @if($isCounselor || $isHomeroom || $isTeacher)
+                <a href="{{ route('rapor_kurnas.monitoring') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.monitoring*') ? $navActive : $navInactive }}">
+                    <span>📊</span> <span>Status Penilaian</span>
                 </a>
             @endif
 
             @if($isCounselor || $isHomeroom)
-                <a href="{{ route('rapor_kurnas.monitoring') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.monitoring*') || request()->routeIs('rapor_kurnas.growth*') ? $navActive : $navInactive }}">
-                    <span>📈</span> <span>Monitoring &amp; SNBP</span>
+                <a href="{{ route('rapor_kurnas.growth') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.growth*') ? $navActive : $navInactive }}">
+                    <span>📉</span> <span>Perkembangan Nilai</span>
+                </a>
+            @endif
+
+            @if(! $isTeacher && ! $isHomeroom && ! $isCounselor && ! $isExtracurricular)
+                <a href="{{ route('rapor_kurnas.my_report') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.my_report*') ? $navActive : $navInactive }}">
+                    <span>📄</span> <span>File Rapor Saya</span>
                 </a>
             @endif
         </div>

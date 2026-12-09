@@ -20,6 +20,8 @@ use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
     $this->user = User::factory()->create([
@@ -1143,7 +1145,7 @@ test('semua tab data referensi dan halaman menu rapor kurnas merender dengan sta
         'is_active' => true,
     ]);
 
-    $tabs = ['sekolah', 'guru', 'siswa', 'kelas', 'mapel', 'pembelajaran', 'ekskul', 'titimangsa', 'logottd'];
+    $tabs = ['sekolah', 'guru', 'siswa', 'kelas', 'mapel', 'pembelajaran', 'ekskul', 'kelompok', 'mapping', 'fotosiswa', 'titimangsa', 'logottd'];
     foreach ($tabs as $tab) {
         $resp = $this->actingAs($this->user)->get(route('rapor_kurnas.references', ['tab' => $tab]));
         $resp->assertStatus(200);
@@ -1169,4 +1171,177 @@ test('semua tab data referensi dan halaman menu rapor kurnas merender dengan sta
     foreach ($pages as $url) {
         $this->actingAs($this->user)->get($url)->assertStatus(200);
     }
+});
+
+test('paritas e-rapor sma 2025.1: tema kokurikuler, sampul, 17 butir pelengkap, kokurikuler terintegrasi, us skl dan transkrip rapor', function () {
+    $class = SchoolClass::create([
+        'name' => 'XII Merdeka 1',
+        'grade' => 'XII',
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $teacher = Teacher::create([
+        'name' => 'Budi Santoso, M.Pd.',
+        'nip' => '198201012010011002',
+        'gender' => 'L',
+        'is_active' => true,
+    ]);
+    $class->update(['homeroom_teacher_id' => $teacher->id]);
+
+    $subject = Subject::create([
+        'name' => 'Fisika',
+        'code' => 'FIS',
+        'is_active' => true,
+    ]);
+
+    KurnasSubjectGroup::create([
+        'subject_id' => $subject->id,
+        'group_type' => 'B',
+        'order_number' => 1,
+        'is_transcript' => true,
+        'is_active' => true,
+    ]);
+
+    $courseClass = CourseClass::create([
+        'subject_id' => $subject->id,
+        'class_id' => $class->id,
+        'teacher_id' => $teacher->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $student = Student::create([
+        'name' => 'Ahmad Fauzan',
+        'nisn' => '0061234567',
+        'nis' => '232410099',
+        'gender' => 'L',
+        'birth_place' => 'Sukabumi',
+        'birth_date' => '2007-08-17',
+        'religion' => 'Islam',
+        'address' => 'Jl. Raya Lengkong No. 10',
+        'school_origin' => 'SMPN 1 Lengkong',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    KurnasCourseScore::create([
+        'student_id' => $student->id,
+        'course_class_id' => $courseClass->id,
+        'semester' => '1',
+        'score' => 91,
+        'full_description' => 'Menunjukkan penguasaan yang sangat baik dalam menganalisis hukum Newton.',
+    ]);
+
+    // 1. Kelola Daftar Tema Kokurikuler
+    $themeResp = $this->actingAs($this->user)->post(route('rapor_kurnas.cocurricular.themes.store'), [
+        'themes' => [
+            ['name' => 'Kesehatan Jasmani dan Mental', 'active' => '1'],
+            ['name' => 'Kewirausahaan Sosial', 'active' => '0'],
+        ],
+    ]);
+    $themeResp->assertRedirect();
+    expect($this->setting->fresh()->cocurricular_themes)->toHaveCount(2);
+
+    $project = KurnasCocurricularProject::create([
+        'theme' => 'Kesehatan Jasmani dan Mental',
+        'title' => 'Senam Pagi & Gizi Seimbang',
+        'description' => 'Pembiasaan pola hidup sehat warga sekolah.',
+        'final_goal' => 'Peserta didik membiasakan gaya hidup sehat dan bugar.',
+        'grade' => 'XII',
+        'school_class_id' => $class->id,
+        'group_name' => 'Kelompok XII-1',
+        'semester' => '1',
+        'coordinator_teacher_id' => $teacher->id,
+        'target_dimensions' => ['Kesehatan'],
+        'dimension_subdimensions' => ['Kesehatan' => ['Hidup bersih dan sehat']],
+    ]);
+
+    KurnasCocurricularScore::create([
+        'student_id' => $student->id,
+        'project_id' => $project->id,
+        'dimension_scores' => ['Kesehatan' => 'SAB'],
+        'subdimension_scores' => ['Kesehatan' => ['Hidup bersih dan sehat' => 'SAB']],
+        'process_notes' => 'Sangat konsisten mengikuti senam kebugaran.',
+    ]);
+
+    // 2. Dashboard 20-step checklist tampil utuh
+    $dashResp = $this->actingAs($this->user)->get(route('rapor_kurnas.index'));
+    $dashResp->assertStatus(200);
+    $dashResp->assertSee('Status Kerja Administrator', false);
+
+    // 3. Cek Sampul, Identitas 17 Butir, Rapor Terintegrasi Kokurikuler PPA 2025, Paket Lengkap, Transkrip Rapor
+    $coverResp = $this->actingAs($this->user)->get(route('rapor_kurnas.print_cover', $student->id));
+    $coverResp->assertStatus(200);
+    $coverResp->assertSee('SEKOLAH MENENGAH ATAS', false);
+    $coverResp->assertSee('KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH', false);
+    $coverResp->assertSee('Ahmad Fauzan', false);
+
+    $identityResp = $this->actingAs($this->user)->get(route('rapor_kurnas.print_identity', $student->id));
+    $identityResp->assertStatus(200);
+    $identityResp->assertSee('IDENTITAS SEKOLAH', false);
+    $identityResp->assertSee('KETERANGAN TENTANG DIRI PESERTA DIDIK', false);
+    $identityResp->assertSee('17. Pekerjaan Wali Peserta Didik', false);
+
+    $academicResp = $this->actingAs($this->user)->get(route('rapor_kurnas.print_academic', $student->id));
+    $academicResp->assertStatus(200);
+    $academicResp->assertSee('B. Kokurikuler', false);
+    $academicResp->assertSee('Senam Pagi &amp; Gizi Seimbang', false);
+    $academicResp->assertSee('Mata Pelajaran Pilihan', false);
+    $academicResp->assertSee('Tanggapan Orang Tua / Wali Murid', false);
+    $academicResp->assertDontSee('Pramuka Wajib', false);
+
+    $fullResp = $this->actingAs($this->user)->get(route('rapor_kurnas.print_full', $student->id));
+    $fullResp->assertStatus(200);
+    $fullResp->assertSee('KETERANGAN PINDAH SEKOLAH', false);
+    $fullResp->assertSee('MASUK', false);
+
+    $trRaporResp = $this->actingAs($this->user)->get(route('rapor_kurnas.print_transcript_rapor', $student->id));
+    $trRaporResp->assertStatus(200);
+    $trRaporResp->assertSee('TRANSKRIP NILAI RAPOR PESERTA DIDIK', false);
+    $trRaporResp->assertSee('Fisika', false);
+
+    // 4. Input Nilai US Ijazah & Setting Template SKL + Print SKL
+    $usResp = $this->actingAs($this->user)->post(route('rapor_kurnas.diploma.store_exam_scores'), [
+        'subject_id' => $subject->id,
+        'scores' => [
+            ['student_id' => $student->id, 'exam_score' => 89],
+        ],
+    ]);
+    $usResp->assertRedirect();
+
+    $sklSettingResp = $this->actingAs($this->user)->post(route('rapor_kurnas.settings.update_skl_template'), [
+        'skl_announcement_number' => '400.3/999/SMAN1L/2026',
+        'skl_score_column_title' => 'Nilai Akhir US',
+        'skl_score_decimals' => 1,
+        'skl_average_decimals' => 2,
+        'skl_student_name_format' => 'upper',
+        'skl_kop_percentage' => 100,
+        'skl_show_average_row' => 1,
+        'skl_show_photo' => 1,
+        'skl_show_curriculum_col' => 0,
+    ]);
+    $sklSettingResp->assertRedirect();
+
+    $sklResp = $this->actingAs($this->user)->get(route('rapor_kurnas.print_skl', $student->id));
+    $sklResp->assertStatus(200);
+    $sklResp->assertSee('400.3/999/SMAN1L/2026', false);
+    $sklResp->assertSee('Nilai Akhir US', false);
+    $sklResp->assertSee('89,0', false);
+    $sklResp->assertSee('AHMAD FAUZAN', false);
+
+    // 5. Unduh CSV Pelengkap Siswa & Upload Foto Siswa / Logo TTD
+    $tplResp = $this->actingAs($this->user)->get(route('rapor_kurnas.references.student_complement.template', ['class_id' => $class->id]));
+    $tplResp->assertStatus(200);
+
+    Storage::fake('public');
+    $fakeImg = UploadedFile::fake()->image('ttd.png', 200, 120);
+    $uploadResp = $this->actingAs($this->user)->post(route('rapor_kurnas.references.upload_logo_ttd'), [
+        'asset_type' => 'teacher_signature',
+        'teacher_id' => $teacher->id,
+        'file' => $fakeImg,
+    ]);
+    $uploadResp->assertRedirect();
+    expect($teacher->fresh()->signature_path)->not->toBeNull();
 });

@@ -7,6 +7,8 @@
     <!-- Sub-Navigasi Horizontal Rapor Kurnas -->
     @include('rapor_kurnas.partials.nav')
 
+    @include('rapor_kurnas.partials.print_preferences_bar')
+
     <!-- Header Section -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
         <div>
@@ -71,11 +73,14 @@
                                     {{ $avg ? number_format($avg, 1) : '-' }}
                                 </td>
                                 <td class="p-3.5 text-center">
-                                    <div class="inline-flex items-center gap-1.5">
+                                    <div class="inline-flex flex-wrap items-center justify-center gap-1.5">
+                                        <a href="{{ route('rapor_kurnas.print_transcript_rapor', $student->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] border border-emerald-200 dark:border-emerald-800 transition">
+                                            📜 Transkrip Rapor
+                                        </a>
                                         <a href="{{ route('rapor_kurnas.print_academic', $student->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] transition">
                                             📊 Rapor Semester
                                         </a>
-                                        <a href="{{ route('rapor_kurnas.print_full', $student->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold text-[11px] transition">
+                                        <a href="{{ route('rapor_kurnas.print_buku_induk', $student->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold text-[11px] transition">
                                             📖 Buku Induk
                                         </a>
                                     </div>

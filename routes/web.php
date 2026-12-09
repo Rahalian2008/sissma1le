@@ -1134,6 +1134,7 @@ Route::middleware('auth')->group(function () {
 
         // Kokurikuler / Projek P5
         Route::get('/cocurricular', [RaporKurnasController::class, 'cocurricular'])->name('cocurricular');
+        Route::post('/cocurricular/themes', [RaporKurnasController::class, 'storeCocurricularThemes'])->name('cocurricular.themes.store');
         Route::post('/cocurricular/project', [RaporKurnasController::class, 'storeCocurricularProject'])->name('cocurricular.store_project');
         Route::put('/cocurricular/project/{project}', [RaporKurnasController::class, 'updateCocurricularProject'])->name('cocurricular.update_project');
         Route::delete('/cocurricular/project/{project}', [RaporKurnasController::class, 'destroyCocurricularProject'])->name('cocurricular.destroy_project');
@@ -1146,6 +1147,7 @@ Route::middleware('auth')->group(function () {
 
         // Pusat Cetak Dokumen Rapor Resmi (Standar e-Rapor SMA 2025)
         Route::get('/print', [RaporKurnasController::class, 'printHub'])->name('print_hub');
+        Route::post('/print/preferences', [RaporKurnasController::class, 'updatePrintPreferences'])->name('print.preferences');
         Route::get('/print/cover/{student}', [RaporKurnasController::class, 'printCover'])->name('print_cover');
         Route::get('/print/identity/{student}', [RaporKurnasController::class, 'printIdentity'])->name('print_identity');
         Route::get('/print/academic/{student}', [RaporKurnasController::class, 'printAcademic'])->name('print_academic');
@@ -1156,6 +1158,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/print/skl/{student}', [RaporKurnasController::class, 'printSkl'])->name('print_skl');
         Route::get('/print/diploma/{student}', [RaporKurnasController::class, 'printDiplomaTranscript'])->name('print_diploma');
         Route::get('/print/buku-induk/{student}', [RaporKurnasController::class, 'printBukuInduk'])->name('print_buku_induk');
+        Route::get('/print/transcript-rapor/{student}', [RaporKurnasController::class, 'printTranscriptRapor'])->name('print_transcript_rapor');
 
         // Status Penilaian & Audit Monitoring
         Route::get('/monitoring', [RaporKurnasController::class, 'statusMonitoring'])->name('monitoring');
@@ -1172,6 +1175,7 @@ Route::middleware('auth')->group(function () {
         // Ijazah & Transkrip Kelulusan
         Route::get('/diploma', [RaporKurnasController::class, 'diplomaTranscripts'])->name('diploma');
         Route::post('/diploma', [RaporKurnasController::class, 'storeDiplomaTranscripts'])->name('diploma.store');
+        Route::post('/diploma/exam-scores', [RaporKurnasController::class, 'storeSchoolExamScores'])->name('diploma.store_exam_scores');
         Route::get('/diploma/template', [RaporKurnasController::class, 'exportDiplomaTemplate'])->name('diploma.template');
         Route::post('/diploma/import', [RaporKurnasController::class, 'importDiplomaData'])->name('diploma.import');
 
@@ -1186,11 +1190,13 @@ Route::middleware('auth')->group(function () {
         Route::post('/settings', [RaporKurnasController::class, 'updateSettings'])->name('settings.update');
         Route::post('/settings/toggle-lock', [RaporKurnasController::class, 'toggleLock'])->name('toggle_lock');
         Route::post('/settings/groups', [RaporKurnasController::class, 'updateSubjectGroups'])->name('settings.update_groups');
+        Route::post('/settings/group-labels', [RaporKurnasController::class, 'updateSubjectGroupLabels'])->name('settings.update_group_labels');
+        Route::post('/settings/skl-template', [RaporKurnasController::class, 'updateSklTemplateSettings'])->name('settings.update_skl_template');
 
         // Data Pengguna (Standar e-Rapor SMA: Admin, Guru, Walas, Siswa)
         Route::get('/users', [RaporKurnasController::class, 'users'])->name('users');
 
-        // Data Referensi Terpadu e-Rapor SMA (Sekolah, Guru, Siswa, Kelas, Mapel, Pembelajaran, Ekskul, Logo/Kop, Titimangsa)
+        // Data Referensi Terpadu e-Rapor SMA (Sekolah, Guru, Siswa, Kelas, Mapel, Pembelajaran, Ekskul, Kelompok, Logo/TTD, Titimangsa, Foto Siswa)
         Route::get('/references', [RaporKurnasController::class, 'references'])->name('references');
         Route::post('/references/sync-master', [RaporKurnasController::class, 'syncFromMasterData'])->name('references.sync_master');
         Route::post('/references/sync-kbm', [RaporKurnasController::class, 'syncKbmSchedule'])->name('references.sync_kbm');
@@ -1198,6 +1204,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/references/upload-kbm', [RaporKurnasController::class, 'uploadKbmSchedule'])->name('references.upload_kbm');
         Route::post('/references/sync-subjects', [RaporKurnasController::class, 'syncSubjectGroupsFromMaster'])->name('references.sync_subjects');
         Route::post('/references/school-headmaster', [RaporKurnasController::class, 'updateSchoolHeadmaster'])->name('references.update_headmaster');
+        Route::post('/references/logo-ttd', [RaporKurnasController::class, 'uploadLogoTtd'])->name('references.upload_logo_ttd');
+        Route::post('/references/student-photo/{student}', [RaporKurnasController::class, 'uploadStudentPhoto'])->name('references.upload_student_photo');
+        Route::get('/references/student-complement-template', [RaporKurnasController::class, 'exportStudentComplementTemplate'])->name('references.student_complement.template');
+        Route::post('/references/student-complement-import', [RaporKurnasController::class, 'importStudentComplement'])->name('references.student_complement.import');
         Route::post('/references/student-complement/{student}', [RaporKurnasController::class, 'updateStudentComplement'])->name('references.update_student_complement');
         Route::post('/references/store-manual', [RaporKurnasController::class, 'storeManualReference'])->name('references.store_manual');
         Route::put('/references/{type}/{id}', [RaporKurnasController::class, 'updateManualReference'])->name('references.update_manual');

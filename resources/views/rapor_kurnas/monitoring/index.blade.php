@@ -15,7 +15,7 @@
                 <span>Status Penilaian & Audit Monitoring</span>
             </h1>
             <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Pantau progres penginputan nilai rapor guru mata pelajaran, catatan wali kelas, dan capaian kokurikuler P5 secara realtime (Standar e-Rapor 2025).
+                Pantau progres penginputan nilai rapor guru mata pelajaran, catatan wali kelas, dan capaian {{ $setting->usesKokurikuler2025() ? 'Kokurikuler (PPA 2025)' : 'Kokurikuler (P5)' }} secara realtime (Standar e-Rapor 2025).
             </p>
         </div>
 
@@ -75,7 +75,7 @@
         <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Projek P5 Aktif</p>
+                    <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">{{ $setting->usesKokurikuler2025() ? 'Kokurikuler (PPA 2025)' : 'Projek P5 Aktif' }}</p>
                     <h3 class="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">{{ count($projectMonitoring) }}</h3>
                     <p class="text-[11px] text-slate-500 mt-0.5">Kokurikuler semester ini</p>
                 </div>
@@ -104,6 +104,9 @@
             </button>
             <button @click="activeTab = 'projects'" :class="activeTab === 'projects' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-indigo-600'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2">
                 <span>💡 Status Kokurikuler (P5)</span>
+                @if($setting->usesKokurikuler2025())
+                    <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-400/20 text-amber-300 font-black">PPA 2025</span>
+                @endif
                 <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-white/20">{{ count($projectMonitoring) }}</span>
             </button>
         </div>
@@ -366,8 +369,8 @@
         <div x-show="activeTab === 'projects'" class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
             <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                 <div>
-                    <h2 class="text-sm font-bold text-slate-800 dark:text-white">Status Penilaian Kokurikuler (P5)</h2>
-                    <p class="text-xs text-slate-400">Pantau progres penilaian dimensi Profil Pelajar Pancasila per tema projek.</p>
+                    <h2 class="text-sm font-bold text-slate-800 dark:text-white">Status Penilaian {{ $setting->usesKokurikuler2025() ? 'Kokurikuler (8 Dimensi PPA 2025)' : 'Kokurikuler (P5)' }}</h2>
+                    <p class="text-xs text-slate-400">Pantau progres penilaian dimensi per kegiatan / tema kokurikuler.</p>
                 </div>
             </div>
 

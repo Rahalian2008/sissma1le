@@ -1,313 +1,245 @@
+@php
+    $schoolName = $identity->name ?? ($school['school_name'] ?? 'SMA NEGERI 1 LENGKONG');
+    $groupedSubjects = $subjectGroups->groupBy('group_type');
+    $father = $student->parents->first(fn ($p) => strtolower((string) $p->relation_type) === 'ayah' || strtolower((string) $p->relation_type) === 'father');
+    $mother = $student->parents->first(fn ($p) => strtolower((string) $p->relation_type) === 'ibu' || strtolower((string) $p->relation_type) === 'mother');
+    $parentName = $father?->name ?? ($student->father_name ?? ($mother?->name ?? ($student->mother_name ?? '-')));
+
+    $showImg = (bool) ($setting->show_signature_image ?? true);
+    $ksSigUrl = $showImg && ! empty($setting->headmaster_signature) ? asset('storage/'.$setting->headmaster_signature) : null;
+    $stampUrl = $showImg && ! empty($setting->school_stamp) ? asset('storage/'.$setting->school_stamp) : null;
+    $reportDate = $setting->report_date ? \Carbon\Carbon::parse($setting->report_date)->translatedFormat('d F Y') : now()->translatedFormat('d F Y');
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lembar Buku Induk Siswa - {{ $student->name }}</title>
+    <title>Buku Induk Peserta Didik - {{ $student->name }}</title>
     <style>
         {!! $setting->pageCss('portrait') !!}
         body {
             font-family: 'Times New Roman', Times, serif;
             font-size: 9pt;
             color: #000;
-            background-color: #fff;
+            background: #fff;
             margin: 0;
             padding: 0;
-            line-height: 1.25;
+            line-height: 1.3;
         }
-        .title {
-            text-align: center;
-            font-size: 12pt;
-            font-weight: bold;
-            text-decoration: underline;
-            margin-bottom: 2px;
-        }
-        .subtitle {
-            text-align: center;
-            font-size: 9pt;
-            margin-bottom: 10px;
-        }
-        .section-header {
-            font-size: 9.5pt;
-            font-weight: bold;
-            background-color: #e9e9e9;
-            padding: 3px 6px;
-            border: 1px solid #000;
-            margin-top: 8px;
-            margin-bottom: 4px;
-        }
-        .info-table {
+        .page {
             width: 100%;
-            border-collapse: collapse;
-            font-size: 9pt;
-            margin-bottom: 8px;
-        }
-        .info-table td {
-            padding: 2.5px 4px;
-            vertical-align: top;
-        }
-        .grid-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 8.5pt;
-            margin-bottom: 8px;
-        }
-        .grid-table th, .grid-table td {
-            border: 1px solid #000;
-            padding: 3.5px 4px;
-        }
-        .grid-table th {
-            background-color: #f2f2f2;
-            text-align: center;
-            font-weight: bold;
-        }
-        .no-print {
-            margin-bottom: 10px;
-            text-align: right;
+            max-width: 185mm;
+            margin: 0 auto;
         }
         @media print {
-            .no-print {
-                display: none !important;
-            }
+            .no-print { display: none !important; }
         }
     </style>
 </head>
 <body>
+    @include('rapor_kurnas.print.partials.print_toolbar', ['documentLabel' => 'Lembar Buku Induk Siswa'])
 
-    <!-- Tombol Cetak Browser -->
-    <div class="no-print">
-        <button type="button" onclick="window.print()" style="padding: 8px 16px; background-color: #4f46e5; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; box-shadow: 0 2px 6px rgba(79,70,229,0.3);">
-            🖨️ Cetak Buku Induk Siswa (A4)
-        </button>
-    </div>
+    <div class="page">
+        @include('rapor_kurnas.print.partials.kop_sekolah', [
+            'setting' => $setting,
+            'identity' => $identity,
+            'school' => $school,
+        ])
 
-    <div class="title" style="margin-top: 15px;">LEMBAR BUKU INDUK PESERTA DIDIK</div>
-    <div style="text-align: center; font-size: 11pt; font-weight: bold; margin-top: 2px; margin-bottom: 4px;">{{ strtoupper(($identity->name ?? null) ?: 'SMA NEGERI 1 LENGKONG') }}</div>
-    <div class="subtitle">NOMOR INDUK SISWA: {{ $student->nis ?? '-' }} / NISN: {{ $student->nisn ?? '-' }}</div>
+        <div style="text-align: center; margin: 6px 0 10px 0;">
+            <div style="font-size: 12pt; font-weight: 800; text-decoration: underline; text-transform: uppercase;">
+                LEMBAR BUKU INDUK PESERTA DIDIK
+            </div>
+            <div style="font-size: 9.5pt; font-weight: 700; margin-top: 2px;">
+                {{ strtoupper($schoolName) }} — TAHUN PELAJARAN {{ $setting->academicYear->name ?? '2025/2026' }}
+            </div>
+        </div>
 
-    @php
-        $father = $student->parents->firstWhere('relation_type', 'AYAH');
-        $mother = $student->parents->firstWhere('relation_type', 'IBU');
-    @endphp
-
-    <!-- A. IDENTITAS PESERTA DIDIK & PAS FOTO -->
-    <div class="section-header">A. IDENTITAS PESERTA DIDIK</div>
-    <table style="width: 100%;">
-        <tr>
-            <td style="width: 80%; vertical-align: top;">
-                <table class="info-table">
-                    <tr>
-                        <td style="width: 32%;">1. Nama Lengkap</td>
-                        <td style="width: 2%;">:</td>
-                        <td style="width: 66%; font-weight: bold;">{{ strtoupper($student->name) }}</td>
-                    </tr>
-                    <tr>
-                        <td>2. Nomor Induk Siswa (NIS)</td>
-                        <td>:</td>
-                        <td>{{ $student->nis ?? '-' }}</td>
-                    </tr>
-                    <tr>
-                        <td>3. Nomor Induk Siswa Nasional (NISN)</td>
-                        <td>:</td>
-                        <td>{{ $student->nisn ?? '-' }}</td>
-                    </tr>
-                    <tr>
-                        <td>4. Tempat, Tanggal Lahir</td>
-                        <td>:</td>
-                        <td>{{ $student->birth_place ?? 'Sukabumi' }}, {{ $student->birth_date ? \Carbon\Carbon::parse($student->birth_date)->translatedFormat('d F Y') : '-' }}</td>
-                    </tr>
-                    <tr>
-                        <td>5. Jenis Kelamin</td>
-                        <td>:</td>
-                        <td>{{ ($student->gender ?? 'L') === 'L' ? 'Laki-laki' : 'Perempuan' }}</td>
-                    </tr>
-                    <tr>
-                        <td>6. Agama</td>
-                        <td>:</td>
-                        <td>{{ $student->religion ?? 'Islam' }}</td>
-                    </tr>
-                    <tr>
-                        <td>7. Alamat Tempat Tinggal</td>
-                        <td>:</td>
-                        <td>{{ $student->address ?? 'Kecamatan Lengkong, Kabupaten Sukabumi' }}</td>
-                    </tr>
-                </table>
-            </td>
-            <td style="width: 20%; vertical-align: top; text-align: center;">
-                <div style="width: 28mm; height: 36mm; border: 1px solid #000; margin: 0 auto; display: flex; align-items: center; justify-content: center; font-size: 8pt; color: #666; background-color: #fafafa;">
-                    Foto 3 x 4
-                </div>
-            </td>
-        </tr>
-    </table>
-
-    <!-- B. DATA ORANG TUA / WALI -->
-    <div class="section-header">B. DATA ORANG TUA / WALI PESERTA DIDIK</div>
-    <table class="info-table">
-        <tr>
-            <td style="width: 26%;">1. Nama Ayah Kandung</td>
-            <td style="width: 2%;">:</td>
-            <td style="width: 32%;">{{ $student->father_name ?: ($father?->name ?? '-') }}</td>
-            <td style="width: 20%;">Pekerjaan Ayah</td>
-            <td style="width: 2%;">:</td>
-            <td style="width: 18%;">{{ $father?->occupation ?? '-' }}</td>
-        </tr>
-        <tr>
-            <td>2. Nama Ibu Kandung</td>
-            <td>:</td>
-            <td>{{ $student->mother_name ?: ($mother?->name ?? '-') }}</td>
-            <td>Pekerjaan Ibu</td>
-            <td>:</td>
-            <td>{{ $mother?->occupation ?? '-' }}</td>
-        </tr>
-        <tr>
-            <td>3. Alamat Orang Tua / Wali</td>
-            <td>:</td>
-            <td colspan="4">{{ $father?->address ?: ($mother?->address ?: ($student->address ?? 'Kecamatan Lengkong, Kabupaten Sukabumi')) }}</td>
-        </tr>
-    </table>
-
-    <!-- C. MATRIKS REKAPITULASI NILAI RAPOR (SEMESTER 1 s.d. 6) -->
-    <div class="section-header">C. REKAPITULASI HASIL BELAJAR (NILAI RAPOR SEMESTER 1 s.d. 6)</div>
-    <table class="grid-table">
-        <thead>
+        <!-- Ringkasan Identitas & Foto Siswa -->
+        <table style="width: 100%; border-collapse: collapse; border: none; font-size: 9pt; margin-bottom: 10px;">
             <tr>
-                <th rowspan="2" style="width: 5%;">No</th>
-                <th rowspan="2" style="width: 47%; text-align: left;">Mata Pelajaran</th>
-                <th colspan="2">Kelas X</th>
-                <th colspan="2">Kelas XI</th>
-                <th colspan="2">Kelas XII</th>
-                <th rowspan="2" style="width: 12%;">Rata2 Akhir</th>
-            </tr>
-            <tr>
-                <th style="width: 6%;">Sm 1</th>
-                <th style="width: 6%;">Sm 2</th>
-                <th style="width: 6%;">Sm 3</th>
-                <th style="width: 6%;">Sm 4</th>
-                <th style="width: 6%;">Sm 5</th>
-                <th style="width: 6%;">Sm 6</th>
-            </tr>
-        </thead>
-        <tbody>
-            @php $no = 1; $allSum = 0; $allCount = 0; @endphp
-            @foreach($subjectGroups as $group)
-                @php
-                    $semScores = $scoresBySubjectSemester[$group->subject_id] ?? [];
-                    $valid = array_filter($semScores, fn($v) => !is_null($v));
-                    $rowAvg = !empty($valid) ? round(array_sum($valid) / count($valid), 1) : null;
-                    if($rowAvg) { $allSum += $rowAvg; $allCount++; }
-                @endphp
-                <tr>
-                    <td style="text-align: center;">{{ $no++ }}</td>
-                    <td>{{ $group->display_name ?? $group->subject->name ?? '-' }}</td>
-                    @for($s = 1; $s <= 6; $s++)
-                        <td style="text-align: center;">
-                            {{ isset($semScores[$s]) ? number_format($semScores[$s], 0) : '-' }}
-                        </td>
-                    @endfor
-                    <td style="text-align: center; font-weight: bold; background-color: #fafafa;">
-                        {{ $rowAvg ? number_format($rowAvg, 1) : '-' }}
-                    </td>
-                </tr>
-            @endforeach
-            <tr style="background-color: #f2f2f2; font-weight: bold;">
-                <td colspan="8" style="text-align: right; padding-right: 10px;">RATA-RATA KUMULATIF:</td>
-                <td style="text-align: center;">
-                    {{ $allCount > 0 ? number_format($allSum / $allCount, 2) : ($transcript->average_score ?? '86.50') }}
+                <td style="border: none; vertical-align: top; padding-right: 10px;">
+                    <table style="width: 100%; border-collapse: collapse; border: none;">
+                        <tr>
+                            <td style="width: 34%; border: none; padding: 1.5px 3px;">1. Nama Peserta Didik</td>
+                            <td style="width: 2%; border: none; padding: 1.5px 2px;">:</td>
+                            <td style="border: none; padding: 1.5px 3px; font-weight: 700;">{{ strtoupper($student->name) }}</td>
+                        </tr>
+                        <tr>
+                            <td style="border: none; padding: 1.5px 3px;">2. NIS / NISN</td>
+                            <td style="border: none; padding: 1.5px 2px;">:</td>
+                            <td style="border: none; padding: 1.5px 3px;">{{ $student->nis ?? '-' }} / {{ $student->nisn ?? '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td style="border: none; padding: 1.5px 3px;">3. Tempat, Tgl Lahir</td>
+                            <td style="border: none; padding: 1.5px 2px;">:</td>
+                            <td style="border: none; padding: 1.5px 3px;">{{ $student->birth_place ?? '-' }}, {{ $student->birth_date ? \Carbon\Carbon::parse($student->birth_date)->translatedFormat('d F Y') : '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td style="border: none; padding: 1.5px 3px;">4. Jenis Kelamin / Agama</td>
+                            <td style="border: none; padding: 1.5px 2px;">:</td>
+                            <td style="border: none; padding: 1.5px 3px;">{{ in_array(strtoupper((string) $student->gender), ['L', 'LAKI-LAKI'], true) ? 'Laki-laki' : 'Perempuan' }} / {{ $student->religion ?? 'Islam' }}</td>
+                        </tr>
+                        <tr>
+                            <td style="border: none; padding: 1.5px 3px;">5. Nama Orang Tua</td>
+                            <td style="border: none; padding: 1.5px 2px;">:</td>
+                            <td style="border: none; padding: 1.5px 3px;">{{ $parentName }}</td>
+                        </tr>
+                        <tr>
+                            <td style="border: none; padding: 1.5px 3px;">6. Alamat Peserta Didik</td>
+                            <td style="border: none; padding: 1.5px 2px;">:</td>
+                            <td style="border: none; padding: 1.5px 3px;">{{ $student->address ?? '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td style="border: none; padding: 1.5px 3px;">7. Sekolah Asal / Diterima</td>
+                            <td style="border: none; padding: 1.5px 2px;">:</td>
+                            <td style="border: none; padding: 1.5px 3px;">
+                                {{ $student->school_origin ?: ($student->previous_school ?? '-') }} (Kelas {{ $student->admission_class ?: 'X' }})
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="border: none; padding: 1.5px 3px;">8. Kelas Aktif / No. Ijazah</td>
+                            <td style="border: none; padding: 1.5px 2px;">:</td>
+                            <td style="border: none; padding: 1.5px 3px;">{{ $student->schoolClass->name ?? '-' }} / {{ $transcript?->diploma_number ?: '-' }}</td>
+                        </tr>
+                    </table>
+                </td>
+                <td style="width: 110px; border: none; vertical-align: top; text-align: right;">
+                    <div style="width: 2.6cm; height: 3.4cm; border: 1px solid #000; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; text-align: center;">
+                        @if(!empty($student->photo))
+                            <img src="{{ asset('storage/'.$student->photo) }}" alt="Foto {{ $student->name }}" style="width: 100%; height: 100%; object-fit: cover;">
+                        @else
+                            <span style="font-size: 8pt;">Foto<br>3 × 4</span>
+                        @endif
+                    </div>
                 </td>
             </tr>
-        </tbody>
-    </table>
+        </table>
 
-    <!-- D. PRESENSI & EKSTRAKURIKULER -->
-    <table style="width: 100%;">
-        <tr>
-            <td style="width: 48%; vertical-align: top;">
-                <div class="section-header">D. KEHADIRAN KUMULATIF</div>
-                <table class="grid-table">
+        <!-- Riwayat Nilai Akademik Semester 1 s.d. 6 -->
+        <div style="font-weight: 700; font-size: 9.5pt; margin-bottom: 4px;">
+            A. Riwayat Pencapaian Nilai Rapor (Semester 1 s.d. 6) &amp; Nilai Akhir
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 8.5pt; margin-bottom: 10px;">
+            <thead>
+                <tr style="background-color: #f1f5f9;">
+                    <th rowspan="2" style="width: 30px; border: 1px solid #000; padding: 4px; text-align: center;">No</th>
+                    <th rowspan="2" style="border: 1px solid #000; padding: 4px 6px; text-align: left;">Mata Pelajaran</th>
+                    <th colspan="6" style="border: 1px solid #000; padding: 3px; text-align: center;">Nilai Semester</th>
+                    <th rowspan="2" style="width: 58px; border: 1px solid #000; padding: 4px; text-align: center;">Rata2</th>
+                    <th rowspan="2" style="width: 58px; border: 1px solid #000; padding: 4px; text-align: center;">Nilai Akhir</th>
+                </tr>
+                <tr style="background-color: #f1f5f9;">
+                    @for($s = 1; $s <= 6; $s++)
+                        <th style="width: 38px; border: 1px solid #000; padding: 3px; text-align: center;">{{ $s }}</th>
+                    @endfor
+                </tr>
+            </thead>
+            <tbody>
+                @php $no = 1; @endphp
+                @foreach($groupedSubjects as $groupType => $groups)
                     <tr>
-                        <td style="width: 70%;">Sakit (S)</td>
-                        <td style="text-align: center; font-weight: bold;">{{ $cumulativeAttendance['sick'] }} hari</td>
-                    </tr>
-                    <tr>
-                        <td>Izin (I)</td>
-                        <td style="text-align: center; font-weight: bold;">{{ $cumulativeAttendance['permission'] }} hari</td>
-                    </tr>
-                    <tr>
-                        <td>Tanpa Keterangan (A)</td>
-                        <td style="text-align: center; font-weight: bold;">{{ $cumulativeAttendance['absent'] }} hari</td>
-                    </tr>
-                </table>
-            </td>
-            <td style="width: 4%;"></td>
-            <td style="width: 48%; vertical-align: top;">
-                <div class="section-header">E. KELULUSAN / AKHIR PENDIDIKAN</div>
-                <table class="grid-table">
-                    <tr>
-                        <td style="width: 50%;">Status Akhir</td>
-                        <td style="font-weight: bold; text-align: center; color: #000;">
-                            {{ $transcript?->status_graduation ?? 'LULUS' }}
+                        <td colspan="10" style="border: 1px solid #000; padding: 3.5px 6px; font-weight: 700; background-color: #f8fafc;">
+                            {{ $setting->subjectGroupName((string) $groupType) }}
                         </td>
                     </tr>
-                    <tr>
-                        <td>Nomor Ijazah</td>
-                        <td style="font-family: monospace; font-size: 8pt; text-align: center;">
-                            {{ $transcript?->diploma_number ?? '-' }}
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>Tanggal Lulus</td>
-                        <td style="text-align: center;">
-                            {{ $transcript?->graduation_date ? \Carbon\Carbon::parse($transcript->graduation_date)->translatedFormat('d F Y') : '-' }}
-                        </td>
-                    </tr>
-                </table>
-            </td>
-        </tr>
-    </table>
+                    @foreach($groups as $sg)
+                        @php
+                            $sid = $sg->subject_id;
+                            $semRow = $scoresBySubjectSemester[$sid] ?? [];
+                            $subSummary = $scoresBySubject[$sid] ?? [];
+                        @endphp
+                        <tr>
+                            <td style="border: 1px solid #000; padding: 3px; text-align: center;">{{ $no++ }}</td>
+                            <td style="border: 1px solid #000; padding: 3px 6px;">{{ $sg->resolvedName() }}</td>
+                            @for($s = 1; $s <= 6; $s++)
+                                <td style="border: 1px solid #000; padding: 3px; text-align: center;">
+                                    {{ isset($semRow[$s]) && $semRow[$s] !== null ? number_format((float) $semRow[$s], 0) : '-' }}
+                                </td>
+                            @endfor
+                            <td style="border: 1px solid #000; padding: 3px; text-align: center; font-weight: 700;">
+                                {{ isset($subSummary['report_average']) && $subSummary['report_average'] !== null ? number_format((float) $subSummary['report_average'], 1) : '-' }}
+                            </td>
+                            <td style="border: 1px solid #000; padding: 3px; text-align: center; font-weight: 700;">
+                                {{ isset($subSummary['final_score']) && $subSummary['final_score'] !== null ? number_format((float) $subSummary['final_score'], 1) : '-' }}
+                            </td>
+                        </tr>
+                    @endforeach
+                @endforeach
+            </tbody>
+        </table>
 
-    <!-- TANDA TANGAN KEPALA SEKOLAH (WAJIB DI KIRI) -->
-    <table style="width: 100%; margin-top: 15px; font-size: 9pt;">
-        <tr>
-            <!-- KIRI: KEPALA SEKOLAH -->
-            <td style="width: 60%; vertical-align: top; text-align: left; position: relative;">
-                <p style="margin: 0;">{{ $setting->report_place ?? 'Lengkong' }}, {{ \Carbon\Carbon::parse($setting->report_date)->translatedFormat('d F Y') }}</p>
-                <p style="margin: 1px 0 0 0;">Kepala SMA Negeri 1 Lengkong,</p>
-                
-                <div style="height: 55px; position: relative; margin: 3px 0;">
-                    @if($setting->show_signature_image)
-                        @if($setting->school_stamp)
-                            <img src="{{ asset('storage/'.$setting->school_stamp) }}" alt="Stempel" style="position: absolute; left: 10px; top: -5px; height: 65px; opacity: 0.85; z-index: 1;">
+        <!-- Kehadiran Kumulatif & Ekstrakurikuler -->
+        <table style="width: 100%; border-collapse: collapse; border: none; font-size: 8.5pt; margin-bottom: 12px; page-break-inside: avoid;">
+            <tr>
+                <td style="width: 45%; border: none; vertical-align: top; padding-right: 10px;">
+                    <div style="font-weight: 700; margin-bottom: 3px;">B. Rekap Kehadiran Kumulatif</div>
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <tr>
+                            <td style="border: 1px solid #000; padding: 3px 6px;">Sakit</td>
+                            <td style="border: 1px solid #000; padding: 3px 6px; text-align: center;">{{ $cumulativeAttendance['sick'] ?? 0 }} hari</td>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #000; padding: 3px 6px;">Izin</td>
+                            <td style="border: 1px solid #000; padding: 3px 6px; text-align: center;">{{ $cumulativeAttendance['permission'] ?? 0 }} hari</td>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #000; padding: 3px 6px;">Tanpa Keterangan</td>
+                            <td style="border: 1px solid #000; padding: 3px 6px; text-align: center;">{{ $cumulativeAttendance['absent'] ?? 0 }} hari</td>
+                        </tr>
+                    </table>
+                </td>
+                <td style="width: 55%; border: none; vertical-align: top;">
+                    <div style="font-weight: 700; margin-bottom: 3px;">C. Riwayat Ekstrakurikuler</div>
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <thead>
+                            <tr style="background-color: #f1f5f9;">
+                                <th style="border: 1px solid #000; padding: 3px 6px; text-align: left;">Kegiatan</th>
+                                <th style="width: 65px; border: 1px solid #000; padding: 3px 6px; text-align: center;">Predikat</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($extracurriculars as $ex)
+                                <tr>
+                                    <td style="border: 1px solid #000; padding: 3px 6px;">{{ $ex->extracurricular->name ?? '-' }}</td>
+                                    <td style="border: 1px solid #000; padding: 3px 6px; text-align: center; font-weight: 700;">{{ $ex->predicate ?? '-' }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="2" style="border: 1px solid #000; padding: 3px 6px; text-align: center;">-</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </td>
+            </tr>
+        </table>
+
+        <!-- TTD Kepala Sekolah -->
+        <table style="width: 100%; border-collapse: collapse; border: none; page-break-inside: avoid;">
+            <tr>
+                <td style="width: 58%; border: none;"></td>
+                <td style="width: 42%; border: none; vertical-align: top;">
+                    <div>{{ $setting->report_place ?? 'Sukabumi' }}, {{ $reportDate }}</div>
+                    <div>{{ $setting->headmaster_label ?? 'Kepala Sekolah,' }}</div>
+                    <div style="position: relative; height: 58px; margin: 4px 0;">
+                        @if($stampUrl)
+                            <img src="{{ $stampUrl }}" alt="Stempel Sekolah" style="position: absolute; left: -10px; top: -4px; height: 56px; opacity: 0.85;">
                         @endif
-                        @if($setting->headmaster_signature)
-                            <img src="{{ asset('storage/'.$setting->headmaster_signature) }}" alt="TTD Kepsek" style="position: absolute; left: 35px; top: 0; height: 55px; z-index: 2;">
+                        @if($ksSigUrl)
+                            <img src="{{ $ksSigUrl }}" alt="TTD Kepala Sekolah" style="position: relative; height: 54px; object-fit: contain;">
                         @endif
-                    @endif
-                </div>
-
-                <p style="margin: 0; font-weight: bold; text-decoration: underline;">
-                    {{ $setting->headmaster_name ?? 'H. Jajang Sutisna, M.Pd.' }}
-                </p>
-                <p style="margin: 1px 0 0 0;">
-                    NIP. {{ $setting->headmaster_nip ?? '196805141994121001' }}
-                </p>
-            </td>
-
-            <td style="width: 40%; vertical-align: bottom; text-align: right; font-size: 8pt; color: #555;">
-                Dicetak dari Aplikasi SIS-SMA1LE<br>
-                Sesuai Format Buku Induk e-Rapor 2025
-            </td>
-        </tr>
-    </table>
-
-    <script>
-        document.addEventListener('keydown', function(e) {
-            if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
-                e.preventDefault();
-                window.print();
-            }
-        });
-    </script>
+                    </div>
+                    <div style="font-weight: 700; text-decoration: underline;">
+                        {{ $setting->headmaster_name ?? ($identity->headmaster_name ?? '-') }}
+                    </div>
+                    <div>
+                        {{ $setting->nip_label ?? 'NIP.' }} {{ $setting->headmaster_nip ?? ($identity->headmaster_nip ?? '-') }}
+                    </div>
+                </td>
+            </tr>
+        </table>
+    </div>
 </body>
 </html>
-

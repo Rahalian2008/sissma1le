@@ -76,140 +76,85 @@
 
     <!-- Statistik Utama Sesuai Peran Pengguna -->
     @if($canManage)
-        <!-- Matriks 4 Kartu Administrator / Manajemen Sekolah -->
-        <div class="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 xl:gap-6">
-            <!-- 1. Total Siswa Aktif -->
-            <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Siswa Aktif</p>
-                        <p class="text-2xl font-black text-slate-800 dark:text-white mt-1">{{ number_format($totalStudents) }}</p>
-                    </div>
-                    <div class="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/50 flex items-center justify-center text-blue-600 dark:text-blue-400 text-xl">
-                        👨‍🎓
-                    </div>
-                </div>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-3 flex items-center gap-1">
-                    <span>Terdaftar di {{ $totalClasses }} Rombel</span>
-                </p>
-            </div>
-
-            <!-- 2. Rombongan Belajar -->
-            <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Rombongan Belajar</p>
-                        <p class="text-2xl font-black text-slate-800 dark:text-white mt-1">{{ $totalClasses }}</p>
-                    </div>
-                    <div class="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400 text-xl">
-                        🏫
-                    </div>
-                </div>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-3 flex items-center gap-1">
-                    <span>Fase E (Kelas X) & Fase F (XI-XII)</span>
-                </p>
-            </div>
-
-            <!-- 3. Progres Nilai Mapel Masuk -->
-            <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Progres Nilai Mapel</p>
-                        <p class="text-2xl font-black text-slate-800 dark:text-white mt-1">{{ $scoredPercentage }}%</p>
-                    </div>
-                    <div class="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400 text-xl">
-                        📈
-                    </div>
-                </div>
-                <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 mt-3 overflow-hidden">
-                    <div class="bg-emerald-500 h-1.5 rounded-full" style="width: {{ $scoredPercentage }}%"></div>
-                </div>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                    {{ $scoredCoursesCount }} dari {{ $totalCourseClasses }} kelas mapel terisi
-                </p>
-            </div>
-
-            <!-- 4. Progres Wali Kelas -->
-            <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Kelengkapan Walas</p>
-                        <p class="text-2xl font-black text-slate-800 dark:text-white mt-1">{{ $completedHomeroomsCount }} / {{ $totalClasses }}</p>
-                    </div>
-                    <div class="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center text-amber-600 dark:text-amber-400 text-xl">
-                        📋
-                    </div>
-                </div>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-3 flex items-center gap-1">
-                    <span>Rekap Absensi, Catatan & Kenaikan</span>
-                </p>
-            </div>
-        </div>
-
-        <!-- Ringkasan Data Referensi Master SIS-SMA1LE & Checklist Status Kerja Administrator -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
-            <!-- Checklist 10 Langkah Administrator (Standar e-Rapor SMA) -->
-            <div class="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <div>
-                        <h2 class="text-sm font-black text-slate-800 dark:text-white flex items-center gap-2">
-                            <span>✅</span>
-                            <span>Status Kerja Administrator Rapor (Standar e-Rapor SMA 2025.1)</span>
-                        </h2>
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                            Seluruh data referensi bersumber langsung dari Master Data SIS-SMA1LE (tanpa perlu koneksi Dapodik).
-                        </p>
-                    </div>
-                    <div class="text-right">
-                        <span class="px-2.5 py-1 rounded-full text-xs font-black bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                            {{ $adminWorkflowCompleted }} / {{ count($adminWorkflowSteps) }} Selesai ({{ $adminWorkflowPercentage }}%)
-                        </span>
-                    </div>
-                </div>
-
-                <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 mb-4 overflow-hidden">
-                    <div class="bg-indigo-600 h-2 rounded-full transition-all" style="width: {{ $adminWorkflowPercentage }}%"></div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                    @foreach($adminWorkflowSteps as $step)
-                        <a href="{{ $step['route'] }}" class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border {{ $step['done'] ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-800/50' : 'bg-slate-50/80 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-700/60' }} hover:border-indigo-400 transition">
-                            <div class="flex items-center gap-2 min-w-0">
-                                <span class="w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0 {{ $step['done'] ? 'bg-emerald-600 text-white' : 'bg-slate-300 dark:bg-slate-700 text-slate-700 dark:text-slate-200' }}">
-                                    {{ $step['done'] ? '✓' : $step['no'] }}
-                                </span>
-                                <span class="font-semibold text-slate-800 dark:text-slate-200 truncate">{{ $step['title'] }}</span>
-                            </div>
-                            <span class="text-[10px] font-bold shrink-0 {{ $step['done'] ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">
-                                {{ $step['progress'] }}%
-                            </span>
-                        </a>
-                    @endforeach
-                </div>
-            </div>
-
-            <!-- Rekapitulasi 6 Referensi Master Data Sekolah -->
-            <div class="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
-                <div>
-                    <h2 class="text-sm font-black text-slate-800 dark:text-white mb-1 flex items-center gap-2">
-                        <span>🏛️</span>
-                        <span>Referensi Master Sekolah</span>
+        <!-- Baris 1: 6 Kartu Rekap Data (1:1 e-Rapor SMA Versi 2025.1) + Panel Kontrol & Info Aplikasi -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+            <div class="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <h2 class="text-sm font-black uppercase tracking-wider text-slate-800 dark:text-white flex items-center gap-2">
+                        <span>📊</span>
+                        <span>Rekap Data Aplikasi e-Rapor</span>
                     </h2>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">
-                        {{ $schoolIdentity->name ?? 'Satuan Pendidikan' }} (NPSN: {{ $schoolIdentity->npsn ?? '-' }})
-                    </p>
-                    <div class="grid grid-cols-1 xs:grid-cols-2 gap-2.5 text-xs">
-                        <a href="{{ route('rapor_kurnas.references', ['tab' => 'guru']) }}" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 hover:border-indigo-400 transition">
-                            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Guru & PTK</div>
-                            <div class="text-lg font-black text-slate-800 dark:text-white">{{ number_format($totalTeachers) }}</div>
-                        </a>
+                    <span class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+                        {{ $schoolIdentity->name ?? 'SMAN 1 LENGKONG' }} &bull; Semester {{ $academicYear->name ?? '2025/2026' }} {{ $setting->semester == '1' ? 'Ganjil' : 'Genap' }}
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <a href="{{ route('rapor_kurnas.users') }}" class="rounded-2xl p-4 bg-gradient-to-br from-violet-600 to-indigo-700 text-white shadow-sm hover:opacity-95 transition flex items-center justify-between">
+                        <div>
+                            <p class="text-[11px] font-semibold text-white/80">Pengguna</p>
+                            <p class="text-2xl font-black mt-0.5">{{ number_format($totalUsers ?? 0) }}</p>
+                        </div>
+                        <span class="text-2xl opacity-80">👥</span>
+                    </a>
+                    <a href="{{ route('rapor_kurnas.monitoring') }}" class="rounded-2xl p-4 bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm hover:opacity-95 transition flex items-center justify-between">
+                        <div>
+                            <p class="text-[11px] font-semibold text-white/80">Progres Nilai</p>
+                            <p class="text-2xl font-black mt-0.5">{{ $scoredPercentage }}%</p>
+                        </div>
+                        <span class="text-2xl opacity-80">📈</span>
+                    </a>
+                    <a href="{{ route('rapor_kurnas.references', ['tab' => 'guru']) }}" class="rounded-2xl p-4 bg-gradient-to-br from-rose-500 to-red-600 text-white shadow-sm hover:opacity-95 transition flex items-center justify-between">
+                        <div>
+                            <p class="text-[11px] font-semibold text-white/80">Guru &amp; KS</p>
+                            <p class="text-2xl font-black mt-0.5">{{ number_format($totalTeachers) }}</p>
+                        </div>
+                        <span class="text-2xl opacity-80">👨‍🏫</span>
+                    </a>
+                    <a href="{{ route('rapor_kurnas.references', ['tab' => 'siswa']) }}" class="rounded-2xl p-4 bg-gradient-to-br from-fuchsia-600 to-purple-700 text-white shadow-sm hover:opacity-95 transition flex items-center justify-between">
+                        <div>
+                            <p class="text-[11px] font-semibold text-white/80">Siswa</p>
+                            <p class="text-2xl font-black mt-0.5">{{ number_format($totalStudents) }}</p>
+                        </div>
+                        <span class="text-2xl opacity-80">👨‍🎓</span>
+                    </a>
+                    <a href="{{ route('rapor_kurnas.references', ['tab' => 'kelas']) }}" class="rounded-2xl p-4 bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-sm hover:opacity-95 transition flex items-center justify-between">
+                        <div>
+                            <p class="text-[11px] font-semibold text-white/80">Rombel</p>
+                            <p class="text-2xl font-black mt-0.5">{{ number_format($totalClasses) }}</p>
+                        </div>
+                        <span class="text-2xl opacity-80">🏛️</span>
+                    </a>
+                    <a href="{{ route('rapor_kurnas.references', ['tab' => 'pembelajaran']) }}" class="rounded-2xl p-4 bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm hover:opacity-95 transition flex items-center justify-between">
+                        <div>
+                            <p class="text-[11px] font-semibold text-white/80">Pembelajaran</p>
+                            <p class="text-2xl font-black mt-0.5">{{ number_format($totalCourseClasses) }}</p>
+                        </div>
+                        <span class="text-2xl opacity-80">📚</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Panel Kontrol & Status Input Guru/Wali + Referensi Singkat -->
+            <div class="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-4">
+                <div class="space-y-3">
+                    <div class="p-4 rounded-2xl {{ $setting->is_locked ? 'bg-rose-600' : 'bg-indigo-600' }} text-white space-y-2.5">
+                        <div class="text-xs font-extrabold flex items-center gap-2">
+                            <span>{{ $setting->is_locked ? '🔒' : '🔓' }}</span>
+                            <span>Input Nilai Oleh Guru dan Wali {{ $setting->is_locked ? 'ditutup' : 'dibuka' }}</span>
+                        </div>
+                        <form action="{{ route('rapor_kurnas.toggle_lock') }}" method="POST">
+                            @csrf
+                            <button type="submit" class="px-3.5 py-1.5 rounded-lg text-[11px] font-black shadow-xs transition cursor-pointer {{ $setting->is_locked ? 'bg-emerald-500 hover:bg-emerald-400 text-white' : 'bg-rose-600 hover:bg-rose-500 text-white border border-white/25' }}">
+                                {{ $setting->is_locked ? '⇄ Buka Input Nilai' : '⇄ Tutup Input Nilai' }}
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5 text-xs">
                         <a href="{{ route('rapor_kurnas.references', ['tab' => 'mapel']) }}" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 hover:border-indigo-400 transition">
                             <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Mapel Aktif</div>
                             <div class="text-lg font-black text-slate-800 dark:text-white">{{ number_format($totalSubjects) }}</div>
-                        </a>
-                        <a href="{{ route('rapor_kurnas.references', ['tab' => 'pembelajaran']) }}" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 hover:border-indigo-400 transition">
-                            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Pembelajaran</div>
-                            <div class="text-lg font-black text-slate-800 dark:text-white">{{ number_format($totalCourseClasses) }}</div>
                         </a>
                         <a href="{{ route('rapor_kurnas.references', ['tab' => 'ekskul']) }}" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 hover:border-indigo-400 transition">
                             <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Ekstrakurikuler</div>
@@ -217,20 +162,95 @@
                         </a>
                         <a href="{{ route('rapor_kurnas.cocurricular') }}" class="p-3 rounded-xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/60 dark:border-purple-800/40 hover:border-purple-400 transition col-span-2 flex items-center justify-between">
                             <div>
-                                <div class="text-[10px] text-purple-700 dark:text-purple-300 font-semibold">Kegiatan Kokurikuler ({{ $setting->usesKokurikuler2025() ? 'PPA 2025' : 'P5' }})</div>
-                                <div class="text-lg font-black text-purple-900 dark:text-white">{{ number_format($totalCocurricularProjects) }} Kegiatan</div>
+                                <div class="text-[10px] text-purple-700 dark:text-purple-300 font-semibold">Kokurikuler ({{ $setting->usesKokurikuler2025() ? 'PPA 2025' : 'P5' }}) &bull; Kelengkapan Walas {{ $completedHomeroomsCount }}/{{ $totalClasses }}</div>
+                                <div class="text-base font-black text-purple-900 dark:text-white">{{ number_format($totalCocurricularProjects) }} Kegiatan Aktif</div>
                             </div>
                             <span class="text-xl">🌟</span>
                         </a>
                     </div>
                 </div>
-                <form action="{{ route('rapor_kurnas.references.sync_master') }}" method="POST" class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+
+                <form action="{{ route('rapor_kurnas.references.sync_master') }}" method="POST" class="pt-2 border-t border-slate-100 dark:border-slate-800">
                     @csrf
                     <input type="hidden" name="target" value="all">
-                    <button type="submit" class="w-full py-2 px-3 rounded-xl bg-slate-800 dark:bg-indigo-600 hover:bg-slate-900 dark:hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
-                        🔄 Sinkronkan Referensi Master Data
+                    <button type="submit" class="w-full py-2.5 px-3 rounded-xl bg-slate-800 dark:bg-indigo-600 hover:bg-slate-900 dark:hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
+                        🔄 Sinkronkan Semua dari Master Data SIS-SMA1LE
                     </button>
                 </form>
+            </div>
+        </div>
+
+        <!-- Baris 2: Tabel Status Kerja Administrator 20 Langkah (Standar e-Rapor SMA Versi 2025.1) -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-sm font-black uppercase tracking-wider text-slate-800 dark:text-white flex items-center gap-2">
+                        <span>✅</span>
+                        <span>Status Kerja Administrator Rapor (Standar e-Rapor SMA 2025.1)</span>
+                    </h2>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        Seluruh referensi guru, siswa, rombel, jadwal, dan logo terhubung langsung dengan Master Data SIS-SMA1LE tanpa perlu server Dapodik terpisah.
+                    </p>
+                </div>
+                <span class="px-3 py-1 rounded-full text-xs font-black bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                    {{ $adminWorkflowCompleted }} / {{ count($adminWorkflowSteps) }} Item Selesai ({{ number_format($adminWorkflowPercentage, 2) }}%)
+                </span>
+            </div>
+
+            <div class="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-indigo-600 text-white font-bold text-[11px] uppercase tracking-wider">
+                        <tr>
+                            <th class="py-2.5 px-3 w-12 text-center">No</th>
+                            <th class="py-2.5 px-3">Jenis Kegiatan Admin</th>
+                            <th class="py-2.5 px-3 w-44 text-center">Status Pekerjaan</th>
+                            <th class="py-2.5 px-3 w-44">Progress</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @foreach($adminWorkflowSteps as $step)
+                            <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
+                                <td class="py-2 px-3 text-center font-mono text-slate-500">{{ $step['no'] }}</td>
+                                <td class="py-2 px-3">
+                                    <a href="{{ $step['route'] }}" class="font-semibold text-slate-800 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 transition">
+                                        {{ $step['title'] }}
+                                    </a>
+                                </td>
+                                <td class="py-2 px-3 text-center">
+                                    @if($step['done'])
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[10px]">
+                                            ✓ Sudah dikerjakan
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-rose-600 text-white font-bold text-[10px]">
+                                            ✕ Belum dikerjakan
+                                        </span>
+                                    @endif
+                                </td>
+                                <td class="py-2 px-3">
+                                    <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-4 overflow-hidden relative border border-slate-200/60 dark:border-slate-700">
+                                        @if($step['progress'] > 0)
+                                            <div class="h-full rounded-full flex items-center justify-center text-[10px] font-black text-white {{ $step['progress'] >= 100 ? 'bg-emerald-600' : 'bg-amber-500' }}" style="width: {{ max(15, $step['progress']) }}%">
+                                                {{ $step['progress'] }}%
+                                            </div>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="space-y-1.5 pt-1">
+                <div class="text-xs font-bold text-slate-600 dark:text-slate-300">
+                    Progres Kerja Utama Administrator : {{ number_format($adminWorkflowPercentage, 2) }}%
+                </div>
+                <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-4 overflow-hidden border border-slate-200/70 dark:border-slate-700">
+                    <div class="bg-indigo-600 h-full rounded-full text-[10px] font-black text-white flex items-center justify-center transition-all" style="width: {{ max(8, $adminWorkflowPercentage) }}%">
+                        {{ number_format($adminWorkflowPercentage, 2) }}%
+                    </div>
+                </div>
             </div>
         </div>
     @elseif($isCounselor)

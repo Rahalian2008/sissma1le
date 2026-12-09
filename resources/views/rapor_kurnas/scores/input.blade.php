@@ -3,24 +3,48 @@
 @section('title', 'Input Nilai Akhir Rapor - Rapor Kurnas')
 
 @section('content')
+@php
+    $isPtsMode = request()->query('mode') === 'pts';
+    $totalStudentsCount = count($students ?? []);
+    $filledRaporCount = collect($existingScores ?? [])->whereNotNull('score')->count();
+    $filledPtsCount = collect($existingScores ?? [])->whereNotNull('mid_term_score')->count();
+    $filledDescCount = collect($existingScores ?? [])->filter(fn ($s) => filled($s->full_description))->count();
+@endphp
 <div class="space-y-6">
     <!-- Sub-Navigasi Horizontal Rapor Kurnas -->
     @include('rapor_kurnas.partials.nav')
 
     <!-- Top Action & Selector Header -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 border {{ $isPtsMode ? 'border-cyan-300 dark:border-cyan-800' : 'border-slate-200/80 dark:border-slate-800' }} rounded-2xl p-5 shadow-xs">
         <div>
-            <h1 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-white flex items-center gap-2.5">
-                <span>📝</span>
-                <span>Penilaian Mata Pelajaran & Capaian TP</span>
-            </h1>
+            <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-white flex items-center gap-2.5">
+                    <span>{{ $isPtsMode ? '⏱️' : '📝' }}</span>
+                    <span>{{ $isPtsMode ? 'Input Nilai Tengah Semester (PTS / STS)' : 'Penilaian Mata Pelajaran & Capaian TP' }}</span>
+                </h1>
+                @if($isPtsMode)
+                    <span class="px-2.5 py-0.5 rounded-full bg-cyan-100 dark:bg-cyan-950 text-cyan-700 dark:text-cyan-300 text-[11px] font-black uppercase">Mode PTS</span>
+                @endif
+            </div>
             <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Input Nilai Akhir Rapor (0-100), tandai TP optimal & TP perlu bimbingan, lalu generate deskripsi capaian otomatis standar e-Rapor 2025.
+                {{ $isPtsMode ? 'Fokus pengisian Nilai Tengah Semester (PTS/STS) sesuai menu Input Nilai PTS pada e-Rapor SMA.' : 'Input Nilai Akhir Rapor (0-100), tandai TP optimal & TP perlu bimbingan, lalu generate deskripsi capaian otomatis standar e-Rapor 2025.' }}
             </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-bold">
+                <a href="{{ route('rapor_kurnas.scores', ['course_class_id' => $selectedCourseClassId]) }}" class="px-3 py-1.5 rounded-lg transition {{ ! $isPtsMode ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600' }}">
+                    Rapor Akhir
+                </a>
+                <a href="{{ route('rapor_kurnas.scores', ['course_class_id' => $selectedCourseClassId, 'mode' => 'pts']) }}" class="px-3 py-1.5 rounded-lg transition {{ $isPtsMode ? 'bg-cyan-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-cyan-600' }}">
+                    Nilai PTS/STS
+                </a>
+            </div>
+
             <form method="GET" action="{{ route('rapor_kurnas.scores') }}" class="flex items-center gap-2">
+                @if($isPtsMode)
+                    <input type="hidden" name="mode" value="pts">
+                @endif
                 <label class="text-xs font-bold text-slate-500 shrink-0">Pilih Kelas Mapel:</label>
                 <select name="course_class_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2 font-semibold">
                     @forelse($courseClasses as $cc)
@@ -100,6 +124,28 @@
             </div>
         </div>
 
+        <!-- Status Nilai Terkirim (e-Rapor SMA /nilaiterkirim) -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs">
+            <div class="flex flex-wrap items-center gap-3">
+                <span class="font-bold text-slate-700 dark:text-slate-200">📤 Status Nilai Terkirim:</span>
+                <span class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold">
+                    Nilai Rapor: {{ $filledRaporCount }}/{{ $totalStudentsCount }}
+                </span>
+                <span class="px-2.5 py-1 rounded-lg bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 font-bold">
+                    Nilai PTS: {{ $filledPtsCount }}/{{ $totalStudentsCount }}
+                </span>
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold">
+                    Deskripsi: {{ $filledDescCount }}/{{ $totalStudentsCount }}
+                </span>
+            </div>
+            @php
+                $isCompleteSent = $totalStudentsCount > 0 && $filledRaporCount >= $totalStudentsCount && $filledDescCount >= $totalStudentsCount;
+            @endphp
+            <span class="px-3 py-1 rounded-full font-black text-[11px] {{ $isCompleteSent ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300' : ($filledRaporCount > 0 || $filledPtsCount > 0 ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400') }}">
+                {{ $isCompleteSent ? '✅ Terkirim Lengkap' : ($filledRaporCount > 0 || $filledPtsCount > 0 ? '⏳ Terkirim Sebagian' : 'Belum Dikirim') }}
+            </span>
+        </div>
+
         @if($learningGoals->isEmpty())
             <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-300 text-xs flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-2 max-w-2xl">
@@ -154,8 +200,8 @@
                                         ⚡ isi seragam
                                     </button>
                                 </th>
-                                <th class="p-3 w-28 text-center shrink-0">
-                                    <div class="font-bold text-slate-700 dark:text-slate-200">Nilai PTS/STS</div>
+                                <th class="p-3 w-28 text-center shrink-0 {{ $isPtsMode ? 'bg-cyan-100/80 dark:bg-cyan-950/60' : '' }}">
+                                    <div class="font-bold {{ $isPtsMode ? 'text-cyan-800 dark:text-cyan-200' : 'text-slate-700 dark:text-slate-200' }}">Nilai PTS/STS</div>
                                     <button type="button" onclick="promptQuickFillPts()" class="text-[10px] text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer font-semibold capitalize">
                                         ⚡ isi seragam
                                     </button>
@@ -223,7 +269,7 @@
                                                id="pts_input_{{ $index }}"
                                                value="{{ $scoreData?->mid_term_score }}" 
                                                placeholder="0-100" 
-                                               class="w-20 text-center font-black rounded-xl border border-cyan-200 dark:border-cyan-800 bg-cyan-50/50 dark:bg-cyan-950/30 text-cyan-800 dark:text-cyan-200 text-xs px-2 py-1.5 focus:border-cyan-500 pts-input transition">
+                                               class="w-20 text-center font-black rounded-xl border {{ $isPtsMode ? 'border-cyan-400 ring-2 ring-cyan-400/40 bg-cyan-50 dark:bg-cyan-950/50' : 'border-cyan-200 dark:border-cyan-800 bg-cyan-50/50 dark:bg-cyan-950/30' }} text-cyan-800 dark:text-cyan-200 text-xs px-2 py-1.5 focus:border-cyan-500 pts-input transition">
                                     </td>
                                     <td class="p-3">
                                         <div class="space-y-1.5 max-h-28 overflow-y-auto pr-1 scrollbar-thin">

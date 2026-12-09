@@ -1,160 +1,134 @@
+@php
+    $semesterNum = (int) $setting->semester;
+    $semesterLabel = ($setting->semester_ordinal ?: $semesterNum).' ('.($semesterNum % 2 === 1 ? 'Ganjil' : 'Genap').')';
+    $yearLabel = $setting->academicYear->name ?? '2025/2026';
+    $midDate = $setting->mid_term_report_date
+        ? \Carbon\Carbon::parse($setting->mid_term_report_date)->translatedFormat('d F Y')
+        : ($setting->report_date ? \Carbon\Carbon::parse($setting->report_date)->translatedFormat('d F Y') : now()->translatedFormat('d F Y'));
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Leger Asesmen Tengah Semester (PTS) - Kelas {{ $schoolClass->name }}</title>
+    <title>Leger Nilai PTS/STS Kelas {{ $schoolClass->name }}</title>
     <style>
         {!! $setting->pageCss('landscape') !!}
         body {
-            font-family: Arial, Helvetica, sans-serif;
-            font-size: 8pt;
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 8.5pt;
             color: #000;
             background: #fff;
             margin: 0;
             padding: 0;
+            line-height: 1.25;
         }
-        .header {
-            text-align: center;
-            margin-bottom: 10px;
-        }
-        .header h1 {
-            font-size: 13pt;
-            margin: 0;
-            text-transform: uppercase;
-        }
-        .header p {
-            font-size: 9pt;
-            margin: 2px 0;
-        }
-        table {
+        .page {
             width: 100%;
-            border-collapse: collapse;
-            font-size: 8pt;
-        }
-        th, td {
-            border: 1px solid #000;
-            padding: 3px 4px;
-        }
-        th {
-            background-color: #e2e8f0;
-            text-align: center;
-            font-weight: bold;
-        }
-        .text-center {
-            text-align: center;
-        }
-        .no-print {
-            background: #1e293b;
-            color: #fff;
-            padding: 10px;
-            text-align: center;
-            margin-bottom: 10px;
-            font-family: sans-serif;
-            font-size: 12px;
+            margin: 0 auto;
         }
         @media print {
-            .no-print {
-                display: none !important;
-            }
+            .no-print { display: none !important; }
         }
     </style>
 </head>
 <body>
-    <div class="no-print">
-        <button onclick="window.print()" style="background: #10b981; color: white; border: none; padding: 6px 14px; border-radius: 6px; font-weight: bold; cursor: pointer;">
-            🖨️ Cetak Leger PTS
-        </button>
-        <span style="margin: 0 10px;">|</span>
-        <span>Leger Nilai Asesmen Tengah Semester (PTS/STS) - Kelas {{ $schoolClass->name }}</span>
-    </div>
+    @include('rapor_kurnas.print.partials.print_toolbar', ['documentLabel' => 'Leger Nilai Tengah Semester (PTS/STS)'])
 
-    <div class="header">
-        <h1>Leger Nilai Asesmen Tengah Semester (PTS/STS)</h1>
-        <p><strong>{{ $identity->name ?: 'SMAN 1 LENGKONG' }}</strong> | Tahun Ajaran: {{ $setting->academicYear?->name ?: '2025/2026' }} - Semester {{ $setting->semester == '2' ? 'Genap' : 'Ganjil' }}</p>
-        <p>Kelas: <strong>{{ $schoolClass->name }}</strong> | Wali Kelas: <strong>{{ $schoolClass->teacher?->name ?: '-' }}</strong></p>
-    </div>
+    <div class="page">
+        @include('rapor_kurnas.print.partials.kop_sekolah', [
+            'setting' => $setting,
+            'identity' => $identity,
+            'school' => $school,
+        ])
 
-    <table>
-        <thead>
-            <tr>
-                <th rowspan="2" style="width: 3%;">No</th>
-                <th rowspan="2" style="width: 8%;">NISN</th>
-                <th rowspan="2" style="width: 20%;">Nama Siswa</th>
-                <th rowspan="2" style="width: 3%;">L/P</th>
-                <th colspan="{{ max(1, $courseClasses->count()) }}">Mata Pelajaran (Nilai PTS)</th>
-                <th rowspan="2" style="width: 5%;">Total</th>
-                <th rowspan="2" style="width: 5%;">Rata2</th>
-                <th colspan="3">Absensi</th>
-            </tr>
-            <tr>
-                @forelse($courseClasses as $cc)
-                    <th style="font-size: 7pt; width: {{ 50 / max(1, $courseClasses->count()) }}%;">
-                        {{ $cc->subject?->code ?: substr($cc->subject?->name ?? 'Mapel', 0, 6) }}
+        <div style="text-align: center; margin: 6px 0 8px 0;">
+            <div style="font-size: 11.5pt; font-weight: 800; text-decoration: underline; text-transform: uppercase;">
+                LEGER NILAI TENGAH SEMESTER (PTS / STS)
+            </div>
+            <div style="font-size: 9pt; font-weight: 700; margin-top: 2px;">
+                KELAS: {{ strtoupper($schoolClass->name) }} • SEMESTER {{ strtoupper($semesterLabel) }} • TAHUN PELAJARAN {{ $yearLabel }}
+            </div>
+        </div>
+
+        <table style="width: 100%; border-collapse: collapse; font-size: 8pt; margin-bottom: 10px;">
+            <thead>
+                <tr style="background-color: #f1f5f9;">
+                    <th rowspan="2" style="width: 26px; border: 1px solid #000; padding: 4px 2px; text-align: center;">No</th>
+                    <th rowspan="2" style="width: 72px; border: 1px solid #000; padding: 4px 4px; text-align: center;">NIS / NISN</th>
+                    <th rowspan="2" style="min-width: 140px; border: 1px solid #000; padding: 4px 6px; text-align: left;">Nama Peserta Didik</th>
+                    <th rowspan="2" style="width: 24px; border: 1px solid #000; padding: 4px 2px; text-align: center;">L/P</th>
+                    <th colspan="{{ max(1, $courseClasses->count()) }}" style="border: 1px solid #000; padding: 3px; text-align: center;">
+                        Nilai Tengah Semester (PTS / STS)
                     </th>
-                @empty
-                    <th>-</th>
-                @endforelse
-                <th style="width: 2.5%;">S</th>
-                <th style="width: 2.5%;">I</th>
-                <th style="width: 2.5%;">A</th>
-            </tr>
-        </thead>
-        <tbody>
-            @forelse($students as $idx => $s)
-                @php
-                    $studentScores = $scores->get($s->id, collect());
-                    $total = 0;
-                    $count = 0;
-                    $homeroom = $homerooms->get($s->id);
-                @endphp
-                <tr>
-                    <td class="text-center">{{ $idx + 1 }}</td>
-                    <td class="text-center font-mono">{{ $s->nisn ?: '-' }}</td>
-                    <td><strong>{{ $s->name }}</strong></td>
-                    <td class="text-center">{{ $s->gender }}</td>
+                    <th rowspan="2" style="width: 42px; border: 1px solid #000; padding: 4px 2px; text-align: center;">Jml</th>
+                    <th rowspan="2" style="width: 42px; border: 1px solid #000; padding: 4px 2px; text-align: center;">Rata2</th>
+                    <th colspan="3" style="border: 1px solid #000; padding: 3px; text-align: center;">Absensi</th>
+                </tr>
+                <tr style="background-color: #f1f5f9;">
                     @forelse($courseClasses as $cc)
-                        @php
-                            $sc = $studentScores->firstWhere('course_class_id', $cc->id);
-                            $pts = $sc ? ($sc->mid_term_score !== null ? $sc->mid_term_score : $sc->score) : null;
-                            if ($pts !== null && $pts > 0) {
-                                $total += $pts;
-                                $count++;
-                            }
-                        @endphp
-                        <td class="text-center">
-                            {{ $pts !== null && $pts > 0 ? number_format($pts, 0) : '-' }}
-                        </td>
+                        <th style="border: 1px solid #000; padding: 3px 2px; text-align: center; font-size: 7.5pt;" title="{{ $cc->subject->name ?? '' }}">
+                            {{ \Illuminate\Support\Str::limit($cc->subject->short_name ?? ($cc->subject->name ?? 'MP'), 12, '') }}
+                        </th>
                     @empty
-                        <td class="text-center">-</td>
+                        <th style="border: 1px solid #000; padding: 3px; text-align: center;">-</th>
                     @endforelse
-                    <td class="text-center font-bold">{{ $count > 0 ? number_format($total, 0) : '-' }}</td>
-                    <td class="text-center font-bold">{{ $count > 0 ? number_format($total / $count, 1) : '-' }}</td>
-                    <td class="text-center">{{ $homeroom ? $homeroom->sick : 0 }}</td>
-                    <td class="text-center">{{ $homeroom ? $homeroom->permission : 0 }}</td>
-                    <td class="text-center">{{ $homeroom ? $homeroom->absent : 0 }}</td>
+                    <th style="width: 24px; border: 1px solid #000; padding: 3px 2px; text-align: center;">S</th>
+                    <th style="width: 24px; border: 1px solid #000; padding: 3px 2px; text-align: center;">I</th>
+                    <th style="width: 24px; border: 1px solid #000; padding: 3px 2px; text-align: center;">A</th>
                 </tr>
-            @empty
-                <tr>
-                    <td colspan="{{ 7 + max(1, $courseClasses->count()) }}" class="text-center" style="padding: 10px;">
-                        Belum ada data siswa di kelas ini.
-                    </td>
-                </tr>
-            @endforelse
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach($students as $idx => $st)
+                    @php
+                        $stScores = ($scores->get($st->id) ?? collect())->keyBy('course_class_id');
+                        $hr = $homerooms->get($st->id);
+                        $sum = 0.0;
+                        $cnt = 0;
+                    @endphp
+                    <tr>
+                        <td style="border: 1px solid #000; padding: 3px 2px; text-align: center;">{{ $idx + 1 }}</td>
+                        <td style="border: 1px solid #000; padding: 3px 4px; text-align: center;">{{ $st->nis ?? $st->nisn ?? '-' }}</td>
+                        <td style="border: 1px solid #000; padding: 3px 6px; font-weight: 600;">{{ $st->name }}</td>
+                        <td style="border: 1px solid #000; padding: 3px 2px; text-align: center;">
+                            {{ in_array(strtoupper((string) $st->gender), ['L', 'LAKI-LAKI'], true) ? 'L' : 'P' }}
+                        </td>
+                        @forelse($courseClasses as $cc)
+                            @php
+                                $sc = $stScores->get($cc->id);
+                                $val = $sc?->mid_term_score;
+                                if ($val !== null) {
+                                    $sum += (float) $val;
+                                    $cnt++;
+                                }
+                            @endphp
+                            <td style="border: 1px solid #000; padding: 3px 2px; text-align: center;">
+                                {{ $val !== null ? number_format((float) $val, 0) : '-' }}
+                            </td>
+                        @empty
+                            <td style="border: 1px solid #000; padding: 3px; text-align: center;">-</td>
+                        @endforelse
+                        <td style="border: 1px solid #000; padding: 3px 2px; text-align: center; font-weight: 700;">
+                            {{ $cnt > 0 ? number_format($sum, 0) : '-' }}
+                        </td>
+                        <td style="border: 1px solid #000; padding: 3px 2px; text-align: center; font-weight: 700;">
+                            {{ $cnt > 0 ? number_format($sum / $cnt, 1) : '-' }}
+                        </td>
+                        <td style="border: 1px solid #000; padding: 3px 2px; text-align: center;">{{ $hr->sick ?? 0 }}</td>
+                        <td style="border: 1px solid #000; padding: 3px 2px; text-align: center;">{{ $hr->permission ?? 0 }}</td>
+                        <td style="border: 1px solid #000; padding: 3px 2px; text-align: center;">{{ $hr->absent ?? 0 }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
 
-    <table style="margin-top: 15px; border: none;">
-        <tr style="border: none;">
-            <td style="border: none; width: 60%;"></td>
-            <td style="border: none; width: 40%; text-align: center; font-size: 8.5pt;">
-                {{ $setting->report_place ?: 'Lengkong' }}, {{ $setting->mid_term_report_date ? $setting->mid_term_report_date->translatedFormat('d F Y') : date('d F Y') }}<br>
-                Wali Kelas {{ $schoolClass->name }},
-                <br><br><br><br>
-                <strong><u>{{ $schoolClass->teacher?->name ?: '...................................................' }}</u></strong><br>
-                NIP. {{ $schoolClass->teacher?->nip ?: '-' }}
-            </td>
-        </tr>
-    </table>
+        @include('rapor_kurnas.print.partials.signature_block', [
+            'setting' => $setting,
+            'identity' => $identity,
+            'schoolClass' => $schoolClass,
+            'displayDate' => $midDate,
+            'showParent' => false,
+        ])
+    </div>
 </body>
 </html>

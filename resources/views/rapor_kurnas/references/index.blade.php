@@ -63,11 +63,14 @@
                 'guru' => ['label' => 'Data Guru', 'icon' => '👨‍🏫'],
                 'siswa' => ['label' => 'Data Siswa', 'icon' => '👨‍🎓'],
                 'kelas' => ['label' => 'Data Kelas', 'icon' => '🏛️'],
-                'mapel' => ['label' => 'Mata Pelajaran', 'icon' => '📚'],
+                'mapel' => ['label' => 'Data Mata Pelajaran', 'icon' => '📚'],
                 'pembelajaran' => ['label' => 'Data Pembelajaran', 'icon' => '📋'],
-                'ekskul' => ['label' => 'Ekstrakurikuler', 'icon' => '🏆'],
-                'titimangsa' => ['label' => 'Tanggal Rapor', 'icon' => '📅'],
-                'logottd' => ['label' => 'Logo & Kop Sekolah', 'icon' => '🖨️'],
+                'ekskul' => ['label' => 'Data Ekstra Kurikuler', 'icon' => '🏆'],
+                'kelompok' => ['label' => 'Data Kelompok Mapel', 'icon' => '🗂️'],
+                'mapping' => ['label' => 'Data Mapping Rapor', 'icon' => '🔗'],
+                'logottd' => ['label' => 'Data Logo & TTD', 'icon' => '🖨️'],
+                'titimangsa' => ['label' => 'Data Tanggal Rapor', 'icon' => '📅'],
+                'fotosiswa' => ['label' => 'Foto Siswa', 'icon' => '🖼️'],
             ];
         @endphp
         @foreach($refTabs as $key => $meta)
@@ -77,6 +80,11 @@
                 <span>{{ $meta['label'] }}</span>
             </a>
         @endforeach
+        <a href="{{ route('rapor_kurnas.combined_subjects') }}"
+           class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 whitespace-nowrap flex items-center gap-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/60 text-slate-700 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-slate-800 hover:text-indigo-600 dark:hover:text-indigo-300">
+            <span>🧬</span>
+            <span>Gabung Mapel</span>
+        </a>
     </div>
 
     <!-- KONTEN TAB REFERENSI -->
@@ -464,7 +472,15 @@
                     <h2 class="text-lg font-black text-slate-900 dark:text-white">Data Peserta Didik / Siswa</h2>
                     <p class="text-xs text-slate-500 mt-0.5">Daftar siswa aktif penerima lembar penilaian Rapor Kurnas</p>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('rapor_kurnas.references.student_complement.template', ['class_id' => request('class_id')]) }}"
+                       class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 transition flex items-center gap-1.5">
+                        <span>📥 Download Format Import</span>
+                    </a>
+                    <button type="button" onclick="document.getElementById('modalImportPelengkapSiswa').classList.remove('hidden')"
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer">
+                        <span>📤 Import Pelengkap Siswa</span>
+                    </button>
                     <button onclick="document.getElementById('modalTambahSiswa').classList.remove('hidden')" 
                             class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1.5 shadow-xs">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -783,6 +799,30 @@
                     <div class="pt-3 flex justify-end gap-2">
                         <button type="button" onclick="document.getElementById('modalEditSiswa').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
                         <button type="submit" class="px-4 py-2 rounded-xl text-white bg-amber-600 hover:bg-amber-700 font-bold cursor-pointer">Perbarui Siswa</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <!-- Modal Import Data Pelengkap Siswa (/importdata_editsiswa) -->
+        <div id="modalImportPelengkapSiswa" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
+            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 my-auto">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">Import Data Pelengkap Siswa</h3>
+                    <button type="button" onclick="document.getElementById('modalImportPelengkapSiswa').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+                </div>
+                <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200 space-y-1">
+                    <p class="font-bold">⚠️ Ketentuan Import (e-Rapor SMA 2025.1):</p>
+                    <p>Data yang diinput pada format Import tidak boleh berupa formula/rumus! Data dalam bentuk formula/rumus tidak dapat disimpan dalam sistem e-rapor.</p>
+                </div>
+                <form action="{{ route('rapor_kurnas.references.student_complement.import') }}" method="POST" enctype="multipart/form-data" class="space-y-4 text-xs">
+                    @csrf
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Pilih File Pelengkap Siswa (.csv)</label>
+                        <input type="file" name="csv_file" accept=".csv,text/csv" required class="w-full text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700">
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" onclick="document.getElementById('modalImportPelengkapSiswa').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-emerald-600 hover:bg-emerald-700 font-bold cursor-pointer">Import Data Pelengkap Siswa</button>
                     </div>
                 </form>
             </div>
@@ -1431,111 +1471,221 @@
         </div>
     @endif
 
-    <!-- TAB 8: TANGGAL RAPOR & TITIMANGSA -->
+    <!-- TAB 8: TANGGAL RAPOR & TITIMANGSA (1:1 /tanggal_rapor e-Rapor SMA) -->
     @if($tab === 'titimangsa')
+        @php
+            $contohTempat = $setting->report_place ?: 'Sukabumi';
+            $contohTanggal = $setting->report_date ? \Carbon\Carbon::parse($setting->report_date)->translatedFormat('d F Y') : date('d F Y');
+            $contohHmLabel = rtrim($setting->headmaster_label ?: 'Kepala Sekolah', ',');
+            $contohNipLabel = $setting->nip_label ?: 'NIP.';
+        @endphp
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-            <div class="pb-3 border-b border-slate-100 dark:border-slate-800">
-                <h2 class="text-lg font-black text-slate-900 dark:text-white">Titimangsa & Tanggal Cetak Rapor</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Atur tanggal penerbitan Rapor Tengah Semester (PTS) dan Rapor Akhir Semester</p>
+            <div class="pb-3 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-lg font-black text-slate-900 dark:text-white">Data Tanggal Rapor &amp; Setting Tampilan Tanda Tangan</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Konfigurasi tempat cetak, tanggal rapor akhir &amp; PTS, label pejabat, serta posisi tanda tangan Kepala Sekolah</p>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-xs font-bold">
+                    Semester {{ $setting->semester == '2' ? '2 (Genap)' : '1 (Ganjil)' }}
+                </span>
             </div>
 
-            <form action="{{ route('rapor_kurnas.settings.update') }}" method="POST" class="space-y-5 text-xs max-w-xl">
-                @csrf
-                <input type="hidden" name="_partial_titimangsa" value="1">
-                <div>
-                    <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Tempat Pembagian Rapor</label>
-                    <input type="text" name="report_place" value="{{ $setting->report_place ?: 'Lengkong' }}" required class="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold">
-                    <span class="text-[11px] text-slate-400 mt-1 block">Contoh: Lengkong, Sukabumi</span>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Tanggal Rapor Tengah Semester (PTS)</label>
-                        <input type="date" name="mid_term_report_date" value="{{ $setting->mid_term_report_date ? $setting->mid_term_report_date->format('Y-m-d') : '' }}" class="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <form action="{{ route('rapor_kurnas.settings.update') }}" method="POST" class="lg:col-span-7 space-y-4 text-xs">
+                    @csrf
+                    <input type="hidden" name="_partial_titimangsa" value="1">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Tempat Cetak Rapor</label>
+                            <input type="text" name="report_place" value="{{ $setting->report_place ?: 'Sukabumi' }}" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Semester Ke</label>
+                            <select name="semester_ordinal" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold">
+                                <option value="1" {{ (int) ($setting->semester_ordinal ?: $setting->semester) === 1 ? 'selected' : '' }}>1 (Ganjil)</option>
+                                <option value="2" {{ (int) ($setting->semester_ordinal ?: $setting->semester) === 2 ? 'selected' : '' }}>2 (Genap)</option>
+                            </select>
+                        </div>
                     </div>
-                    <div>
-                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Tanggal Rapor Akhir Semester</label>
-                        <input type="date" name="report_date" value="{{ $setting->report_date ? $setting->report_date->format('Y-m-d') : '' }}" required class="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Tanggal Rapor Tengah Semester (PTS)</label>
+                            <input type="date" name="mid_term_report_date" value="{{ $setting->mid_term_report_date ? $setting->mid_term_report_date->format('Y-m-d') : '' }}" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Tanggal Cetak Rapor Akhir Semester</label>
+                            <input type="date" name="report_date" value="{{ $setting->report_date ? $setting->report_date->format('Y-m-d') : '' }}" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Tulisan Kepala Sekolah</label>
+                            <input type="text" name="headmaster_label" value="{{ $setting->headmaster_label ?: 'Kepala Sekolah,' }}" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Tulisan NIP / NIY pada TTD</label>
+                            <input type="text" name="nip_label" value="{{ $setting->nip_label ?: 'NIP.' }}" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Posisi TTD Kepala Sekolah</label>
+                            <select name="headmaster_signature_position" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="left_parallel" {{ ($setting->headmaster_signature_position ?? 'left_parallel') === 'left_parallel' ? 'selected' : '' }}>Sejajar Wali Kelas (Kiri-Kanan PPA)</option>
+                                <option value="bottom_center" {{ ($setting->headmaster_signature_position ?? 'left_parallel') === 'bottom_center' ? 'selected' : '' }}>Dibawah Wali Kelas (Tengah Bawah)</option>
+                            </select>
+                        </div>
+                        <div class="flex flex-col justify-center gap-2 pt-2">
+                            <label class="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                                <input type="hidden" name="show_homeroom_name" value="0">
+                                <input type="checkbox" name="show_homeroom_name" value="1" {{ ($setting->show_homeroom_name ?? true) ? 'checked' : '' }} class="rounded text-indigo-600">
+                                <span>Tampilkan Nama &amp; NIP Wali Kelas</span>
+                            </label>
+                            <label class="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                                <input type="hidden" name="walas_empty_page_signature" value="0">
+                                <input type="checkbox" name="walas_empty_page_signature" value="1" {{ $setting->walas_empty_page_signature ? 'checked' : '' }} class="rounded text-indigo-600">
+                                <span>Isi TTD Validasi Wali Kelas di Halaman Kosong</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="pt-2">
+                        <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs cursor-pointer">
+                            💾 Simpan Data Tanggal &amp; Tampilan TTD
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Preview Contoh Tampilan TTD (1:1 /tanggal_rapor e-Rapor SMA) -->
+                <div class="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4 text-xs font-serif">
+                    <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-2">
+                        <div class="font-sans text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Contoh Tampilan TTD Wali Kelas</div>
+                        <div class="p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 leading-snug">
+                            <p>{{ $contohTempat }}, {{ $contohTanggal }}</p>
+                            <p class="mb-10">Wali Kelas</p>
+                            <p class="font-bold underline">Nama Wali Kelas</p>
+                            <p>{{ $contohNipLabel }} xxxxxxxxxxxxxxxxxx</p>
+                        </div>
+                    </div>
+
+                    <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-2">
+                        <div class="font-sans text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Contoh Tampilan TTD Kepsek</div>
+                        <div class="p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 leading-snug">
+                            <p>Mengetahui</p>
+                            <p class="mb-10">{{ $contohHmLabel }}</p>
+                            <p class="font-bold underline">{{ $setting->headmaster_name ?: $schoolIdentity->headmaster_name }}</p>
+                            <p>{{ $contohNipLabel }} {{ $setting->headmaster_nip ?: $schoolIdentity->headmaster_nip }}</p>
+                        </div>
                     </div>
                 </div>
-
-                <div class="pt-2">
-                    <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs">
-                        Simpan Titimangsa Rapor
-                    </button>
-                </div>
-            </form>
+            </div>
         </div>
     @endif
 
-    <!-- TAB 9: LOGO & KOP SEKOLAH -->
+    <!-- TAB 9: LOGO & TTD DIGITAL (1:1 /data_logottd e-Rapor SMA 2025.1) -->
     @if($tab === 'logottd')
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-100 dark:border-slate-800">
                 <div>
-                    <h2 class="text-lg font-black text-slate-900 dark:text-white">Logo dan Kop Sekolah untuk Rapor</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">Sistem mengambil otomatis dari <strong>Master Data - Logo dan Kop Sekolah</strong></p>
+                    <h2 class="text-lg font-black text-slate-900 dark:text-white">Data Logo Sekolah, Pemda, Kop &amp; Tanda Tangan</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Unggah Logo Pemda, Logo Sekolah, Kop Sekolah (981&times;262), TTD Kepsek, Stempel Sekolah &amp; TTD Digital per Wali Kelas.</p>
                 </div>
-                <a href="{{ url('/master/school-identity') }}" class="px-4 py-2 bg-indigo-600 text-white font-bold rounded-xl text-xs hover:bg-indigo-700 transition">
-                    Kelola di Master Data &rarr;
+                <a href="{{ url('/master/school-identity') }}" class="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold rounded-xl text-xs hover:bg-slate-200 transition">
+                    Master Data Sekolah &rarr;
                 </a>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <!-- Preview Logo -->
-                <div class="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-center space-y-3">
-                    <span class="text-xs font-bold text-slate-500 uppercase tracking-wider block">Logo Sekolah</span>
-                    <div class="flex items-center justify-center h-32">
-                        @if($schoolIdentity->logo_path && file_exists(public_path('storage/' . $schoolIdentity->logo_path)))
-                            <img src="{{ asset('storage/' . $schoolIdentity->logo_path) }}" alt="Logo Sekolah" class="max-h-28 object-contain">
-                        @else
-                            <div class="w-24 h-24 rounded-2xl bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-400 font-bold text-xs">
-                                Logo Default
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 text-xs">
+                @php
+                    $logoCards = [
+                        ['type' => 'pemda_logo', 'title' => 'LOGO PEMDA', 'spec' => '.jpg/.png • 200 × 200 px • Maks 2 MB', 'url' => $setting->resolvedPemdaLogoUrl($schoolIdentity), 'hasCustom' => ! empty($setting->pemda_logo)],
+                        ['type' => 'school_logo', 'title' => 'LOGO SEKOLAH', 'spec' => '.jpg/.png • 200 × 200 px • Maks 2 MB', 'url' => $setting->resolvedSchoolLogoUrl($schoolIdentity), 'hasCustom' => ! empty($setting->school_logo)],
+                        ['type' => 'kop_image', 'title' => 'KOP SEKOLAH', 'spec' => '.jpg/.png • 981 × 262 px • Maks 2 MB', 'url' => $setting->resolvedKopImageUrl($schoolIdentity), 'hasCustom' => ! empty($setting->kop_image)],
+                        ['type' => 'headmaster_signature', 'title' => 'TTD KEPALA SEKOLAH', 'spec' => '.png transparan • 325 × 175 px • Maks 2 MB', 'url' => $setting->headmaster_signature ? asset('storage/'.$setting->headmaster_signature) : null, 'hasCustom' => ! empty($setting->headmaster_signature)],
+                        ['type' => 'school_stamp', 'title' => 'STEMPEL SEKOLAH', 'spec' => '.png transparan • 250 × 250 px • Maks 2 MB', 'url' => $setting->school_stamp ? asset('storage/'.$setting->school_stamp) : null, 'hasCustom' => ! empty($setting->school_stamp)],
+                    ];
+                @endphp
+                @foreach($logoCards as $card)
+                    <div class="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex flex-col justify-between space-y-3">
+                        <div class="space-y-2 text-center">
+                            <div class="font-black text-slate-800 dark:text-white uppercase tracking-wider">{{ $card['title'] }}</div>
+                            <div class="text-[10px] text-slate-400">{{ $card['spec'] }}</div>
+                            <div class="flex items-center justify-center h-28 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-2 overflow-hidden">
+                                @if($card['url'])
+                                    <img src="{{ $card['url'] }}" alt="{{ $card['title'] }}" class="max-h-24 max-w-full object-contain">
+                                @else
+                                    <span class="text-[11px] text-slate-400 font-semibold">Belum diunggah (otomatis Kop Teks)</span>
+                                @endif
                             </div>
-                        @endif
-                    </div>
-                    <span class="text-[11px] text-slate-400 block">Tampil pada Cover Rapor & Header Dokumen Resmi</span>
-                </div>
-
-                <!-- Preview Kop Surat / Kop Rapor -->
-                <div class="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-center space-y-3">
-                    <span class="text-xs font-bold text-slate-500 uppercase tracking-wider block">Kop Surat / Identitas Kop</span>
-                    <div class="flex items-center justify-center min-h-[8rem] p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 text-left">
-                        <div class="text-[11px] text-slate-800 dark:text-slate-200 leading-tight">
-                            <strong class="text-sm font-black uppercase block">{{ $schoolIdentity->name }}</strong>
-                            <div>NPSN: {{ $schoolIdentity->npsn }} | NSS: {{ $schoolIdentity->nss ?: '-' }}</div>
-                            <div class="text-[10px] text-slate-500 mt-1">{{ $schoolIdentity->address }}</div>
                         </div>
+                        <form action="{{ route('rapor_kurnas.references.upload_logo_ttd') }}" method="POST" enctype="multipart/form-data" class="space-y-2">
+                            @csrf
+                            <input type="hidden" name="asset_type" value="{{ $card['type'] }}">
+                            <input type="file" name="file" accept="image/png,image/jpeg" class="w-full text-[11px] text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-indigo-50 file:text-indigo-700">
+                            <div class="flex items-center gap-2">
+                                <button type="submit" name="action_mode" value="upload" class="flex-1 py-1.5 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] cursor-pointer">
+                                    Simpan
+                                </button>
+                                @if($card['hasCustom'])
+                                    <button type="submit" name="action_mode" value="delete" formnovalidate class="py-1.5 px-3 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px] cursor-pointer">
+                                        Hapus
+                                    </button>
+                                @endif
+                            </div>
+                        </form>
                     </div>
-                    <span class="text-[11px] text-slate-400 block">Diterapkan pada Lembar Pelengkap Rapor & Leger</span>
-                </div>
+                @endforeach
             </div>
-            <!-- Daftar Tanda Tangan Wali Kelas (Standar e-Rapor SMA) -->
+
+            <!-- Tabel Tanda Tangan Digital per Wali Kelas (1:1 e-Rapor /data_logottd) -->
             <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
                 <div>
-                    <h3 class="text-sm font-black text-slate-800 dark:text-white">Daftar Pejabat Penandatangan Rapor (Wali Kelas)</h3>
-                    <p class="text-[11px] text-slate-400">Otomatis disinkronkan dari Master Data Wali Kelas SIS-SMA1LE untuk dicetak sejajar kanan pada rapor.</p>
+                    <h3 class="text-sm font-black text-slate-800 dark:text-white">Tanda Tangan Digital Wali Kelas</h3>
+                    <p class="text-[11px] text-slate-400">Unggah gambar TTD Wali Kelas (.png transparan, 322 &times; 180 px) agar otomatis tercetak pada Rapor &amp; Leger.</p>
                 </div>
                 <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
                     <table class="w-full text-left text-xs">
                         <thead class="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase text-[11px]">
                             <tr>
                                 <th class="py-2.5 px-4">No</th>
-                                <th class="py-2.5 px-4">Rombel / Kelas</th>
-                                <th class="py-2.5 px-4">Nama Wali Kelas</th>
-                                <th class="py-2.5 px-4">NIP Wali Kelas</th>
+                                <th class="py-2.5 px-4">Rombel / Data Wali Kelas</th>
+                                <th class="py-2.5 px-4 text-center">Tanda Tangan</th>
+                                <th class="py-2.5 px-4">Ubah / Hapus TTD</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                             @forelse($homeroomClasses as $i => $hc)
                                 <tr>
                                     <td class="py-2.5 px-4 text-slate-400">{{ $i + 1 }}</td>
-                                    <td class="py-2.5 px-4 font-bold text-slate-800 dark:text-white">{{ $hc->name }}</td>
-                                    <td class="py-2.5 px-4 font-semibold text-indigo-700 dark:text-indigo-300">
-                                        {{ $hc->homeroomTeacher?->formatted_name ?: ($hc->homeroomTeacher?->name ?: 'Belum Ditentukan') }}
+                                    <td class="py-2.5 px-4">
+                                        <div class="font-bold text-slate-800 dark:text-white">{{ $hc->name }} — {{ $hc->homeroomTeacher?->formatted_name ?: ($hc->homeroomTeacher?->name ?: 'Belum Ditentukan') }}</div>
+                                        <div class="text-[11px] font-mono text-slate-400">NIP: {{ $hc->homeroomTeacher?->nip ?: '-' }}</div>
                                     </td>
-                                    <td class="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-300">
-                                        {{ $hc->homeroomTeacher?->nip ?: '-' }}
+                                    <td class="py-2.5 px-4 text-center">
+                                        @if($hc->homeroomTeacher?->signature_path)
+                                            <img src="{{ asset('storage/'.$hc->homeroomTeacher->signature_path) }}" alt="TTD Walas" class="h-10 mx-auto object-contain bg-white rounded border border-slate-200 px-1">
+                                        @else
+                                            <span class="text-[11px] text-slate-400 italic">Belum ada TTD</span>
+                                        @endif
+                                    </td>
+                                    <td class="py-2.5 px-4">
+                                        @if($hc->homeroomTeacher)
+                                            <form action="{{ route('rapor_kurnas.references.upload_logo_ttd') }}" method="POST" enctype="multipart/form-data" class="flex flex-wrap items-center gap-2">
+                                                @csrf
+                                                <input type="hidden" name="asset_type" value="teacher_signature">
+                                                <input type="hidden" name="teacher_id" value="{{ $hc->homeroomTeacher->id }}">
+                                                <input type="file" name="file" accept="image/png,image/jpeg" class="text-[11px] text-slate-500 max-w-[180px]">
+                                                <button type="submit" name="action_mode" value="upload" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold text-[11px] cursor-pointer">Simpan</button>
+                                                @if($hc->homeroomTeacher->signature_path)
+                                                    <button type="submit" name="action_mode" value="delete" formnovalidate class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold text-[11px] cursor-pointer">Hapus</button>
+                                                @endif
+                                            </form>
+                                        @else
+                                            <span class="text-[11px] text-slate-400">Tetapkan Wali Kelas dahulu</span>
+                                        @endif
                                     </td>
                                 </tr>
                             @empty
@@ -1547,6 +1697,193 @@
                     </table>
                 </div>
             </div>
+        </div>
+    @endif
+
+    <!-- TAB 10: DATA KELOMPOK MAPEL (1:1 /data_kelompok e-Rapor SMA 2025.1) -->
+    @if($tab === 'kelompok')
+        @php $groupRegistry = $setting->resolvedSubjectGroupRegistry(); @endphp
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-5">
+            <div>
+                <h2 class="text-lg font-black text-slate-900 dark:text-white">Data Kelompok Mata Pelajaran</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Standar penamaan kelompok mapel pada e-Rapor SMA Versi 2025.1 (Wajib, Pilihan, Peminatan, Muatan Lokal).</p>
+            </div>
+            <form action="{{ route('rapor_kurnas.settings.update_group_labels') }}" method="POST" class="space-y-4">
+                @csrf
+                <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase text-[11px]">
+                            <tr>
+                                <th class="py-3 px-4 w-12 text-center">No</th>
+                                <th class="py-3 px-4 w-28 text-center">Kelompok</th>
+                                <th class="py-3 px-4">Nama Kelompok di Rapor</th>
+                                <th class="py-3 px-4 w-36 text-center">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                            @foreach($groupRegistry as $code => $gMeta)
+                                <tr>
+                                    <td class="py-2.5 px-4 text-center text-slate-400">{{ $loop->iteration }}</td>
+                                    <td class="py-2.5 px-4 text-center font-black text-indigo-700 dark:text-indigo-300">{{ $code }}</td>
+                                    <td class="py-2.5 px-4">
+                                        <input type="text" name="groups[{{ $code }}][name]" value="{{ $gMeta['name'] }}" required class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold">
+                                    </td>
+                                    <td class="py-2.5 px-4 text-center">
+                                        <select name="groups[{{ $code }}][active]" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs px-2.5 py-1.5 font-bold">
+                                            <option value="1" {{ $gMeta['active'] ? 'selected' : '' }}>Aktif</option>
+                                            <option value="0" {{ ! $gMeta['active'] ? 'selected' : '' }}>Tidak Aktif</option>
+                                        </select>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                <div class="flex justify-end">
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+                        💾 Simpan Kelompok Mapel
+                    </button>
+                </div>
+            </form>
+        </div>
+    @endif
+
+    <!-- TAB 11: DATA MAPPING RAPOR (1:1 /map_mapel e-Rapor SMA 2025.1) -->
+    @if($tab === 'mapping')
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-black text-slate-900 dark:text-white">Data Mapping Rapor Mata Pelajaran</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Atur Nama Lokal, Kelompok Mapel, No Urut Rapor, Singkatan Leger, dan Status Transkrip.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a href="{{ route('rapor_kurnas.combined_subjects') }}" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 font-bold text-xs border border-indigo-200">🧬 Gabung Mapel Kelas X</a>
+                    <form action="{{ route('rapor_kurnas.references.sync_subjects') }}" method="POST">
+                        @csrf
+                        <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-pointer">🔄 Sinkron Mapel Master</button>
+                    </form>
+                </div>
+            </div>
+
+            <form action="{{ route('rapor_kurnas.settings.update_groups') }}" method="POST">
+                @csrf
+                <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase text-[11px]">
+                            <tr>
+                                <th class="py-3 px-3 w-12 text-center">No Urut</th>
+                                <th class="py-3 px-3">Nama Mapel</th>
+                                <th class="py-3 px-3">Nama Lokal (Cetak Rapor)</th>
+                                <th class="py-3 px-3 w-40">Kelompok</th>
+                                <th class="py-3 px-3 w-28">Singkat (Leger)</th>
+                                <th class="py-3 px-3 w-20 text-center">Transkrip</th>
+                                <th class="py-3 px-3 w-16 text-center">Aktif</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                            @foreach($subjectGroups as $idx => $sg)
+                                <tr>
+                                    <td class="py-2 px-3 text-center">
+                                        <input type="hidden" name="mappings[{{ $idx }}][id]" value="{{ $sg->id }}">
+                                        <input type="number" name="mappings[{{ $idx }}][order_number]" value="{{ $sg->order_number }}" class="w-14 text-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 py-1 font-bold">
+                                    </td>
+                                    <td class="py-2 px-3 font-bold text-slate-800 dark:text-white">{{ $sg->subject->name ?? '-' }}</td>
+                                    <td class="py-2 px-3">
+                                        <input type="text" name="mappings[{{ $idx }}][display_name]" value="{{ $sg->display_name ?? $sg->subject->name }}" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1">
+                                    </td>
+                                    <td class="py-2 px-3">
+                                        <select name="mappings[{{ $idx }}][group_type]" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1 font-semibold">
+                                            @foreach($setting->resolvedSubjectGroupRegistry() as $gCode => $gMeta)
+                                                <option value="{{ $gCode }}" {{ $sg->group_type === $gCode ? 'selected' : '' }}>{{ $gCode }} ({{ $gMeta['name'] }})</option>
+                                            @endforeach
+                                        </select>
+                                    </td>
+                                    <td class="py-2 px-3">
+                                        <input type="text" name="mappings[{{ $idx }}][short_name]" value="{{ $sg->short_name ?? ($sg->subject->code ?? '') }}" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1 font-mono uppercase">
+                                    </td>
+                                    <td class="py-2 px-3 text-center">
+                                        <input type="hidden" name="mappings[{{ $idx }}][is_transcript]" value="0">
+                                        <input type="checkbox" name="mappings[{{ $idx }}][is_transcript]" value="1" {{ ($sg->is_transcript ?? true) ? 'checked' : '' }} class="rounded text-indigo-600">
+                                    </td>
+                                    <td class="py-2 px-3 text-center">
+                                        <input type="hidden" name="mappings[{{ $idx }}][is_active]" value="0">
+                                        <input type="checkbox" name="mappings[{{ $idx }}][is_active]" value="1" {{ ($sg->is_active ?? true) ? 'checked' : '' }} class="rounded text-emerald-600">
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pt-4 flex justify-end">
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+                        💾 Simpan Perubahan Mapping Rapor
+                    </button>
+                </div>
+            </form>
+        </div>
+    @endif
+
+    <!-- TAB 12: FOTO SISWA (1:1 /foto_siswa e-Rapor SMA 2025.1) -->
+    @if($tab === 'fotosiswa')
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-black text-slate-900 dark:text-white">Foto Resmi Peserta Didik (Pas Foto 3&times;4)</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Foto siswa ditampilkan pada Halaman Identitas Siswa, SKL, Transkrip Nilai, dan Buku Induk.</p>
+                </div>
+                <form action="{{ route('rapor_kurnas.references') }}" method="GET" class="flex items-center gap-2">
+                    <input type="hidden" name="tab" value="fotosiswa">
+                    <select name="class_id" onchange="this.form.submit()" class="text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        <option value="">Semua Rombel</option>
+                        @foreach($allClasses as $c)
+                            <option value="{{ $c->id }}" {{ request('class_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
+                        @endforeach
+                    </select>
+                </form>
+            </div>
+            <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase text-[11px]">
+                        <tr>
+                            <th class="py-3 px-4 w-12">No</th>
+                            <th class="py-3 px-4">Nama Siswa / NISN</th>
+                            <th class="py-3 px-4 text-center">Foto Siswa</th>
+                            <th class="py-3 px-4">Ubah Foto</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @forelse($students as $idx => $s)
+                            <tr>
+                                <td class="py-2.5 px-4 text-slate-400">{{ $students->firstItem() + $idx }}</td>
+                                <td class="py-2.5 px-4">
+                                    <div class="font-bold text-slate-800 dark:text-white">{{ $s->name }}</div>
+                                    <div class="text-[11px] font-mono text-slate-400">{{ $s->nisn ?: '-' }} &bull; {{ $s->schoolClass?->name ?? '-' }}</div>
+                                </td>
+                                <td class="py-2.5 px-4 text-center">
+                                    @if($s->photo)
+                                        <img src="{{ asset('storage/'.$s->photo) }}" alt="{{ $s->name }}" class="w-12 h-16 object-cover rounded-lg mx-auto border border-slate-200">
+                                    @else
+                                        <span class="text-[11px] text-slate-400">Belum ada foto</span>
+                                    @endif
+                                </td>
+                                <td class="py-2.5 px-4">
+                                    <form action="{{ route('rapor_kurnas.references.upload_student_photo', $s->id) }}" method="POST" enctype="multipart/form-data" class="flex flex-wrap items-center gap-2">
+                                        @csrf
+                                        <input type="file" name="photo" accept="image/png,image/jpeg" class="text-[11px] text-slate-500 max-w-[180px]">
+                                        <button type="submit" name="action_mode" value="upload" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold text-[11px] cursor-pointer">Upload</button>
+                                        @if($s->photo)
+                                            <button type="submit" name="action_mode" value="delete" formnovalidate class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold text-[11px] cursor-pointer">Hapus</button>
+                                        @endif
+                                    </form>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4" class="py-6 text-center text-slate-400">Belum ada data siswa.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div>{{ $students->links() }}</div>
         </div>
     @endif
 </div>

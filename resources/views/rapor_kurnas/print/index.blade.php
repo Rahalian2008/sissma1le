@@ -7,6 +7,8 @@
     <!-- Sub-Navigasi Horizontal Rapor Kurnas -->
     @include('rapor_kurnas.partials.nav')
 
+    @include('rapor_kurnas.partials.print_preferences_bar')
+
     <!-- Top Header -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
         <div>
@@ -135,6 +137,10 @@
                                         </a>
 
                                         <!-- 6. Pelengkap & Kelulusan -->
+                                        <a href="{{ route('rapor_kurnas.print_transcript_rapor', $student->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 text-teal-700 dark:text-teal-300 font-bold text-[11px] border border-teal-200 dark:border-teal-800 transition inline-flex items-center gap-1">
+                                            <span>📜</span>
+                                            <span>Transkrip Rapor</span>
+                                        </a>
                                         <a href="{{ route('rapor_kurnas.print_buku_induk', $student->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold text-[11px] transition inline-flex items-center gap-1">
                                             <span>📖</span>
                                             <span>Buku Induk</span>
@@ -143,6 +149,10 @@
                                             <a href="{{ route('rapor_kurnas.print_skl', $student->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100 text-purple-700 dark:text-purple-300 font-bold text-[11px] border border-purple-200 dark:border-purple-800 transition inline-flex items-center gap-1">
                                                 <span>📜</span>
                                                 <span>SKL</span>
+                                            </a>
+                                            <a href="{{ route('rapor_kurnas.print_diploma', $student->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-fuchsia-50 dark:bg-fuchsia-950/60 hover:bg-fuchsia-100 text-fuchsia-700 dark:text-fuchsia-300 font-bold text-[11px] border border-fuchsia-200 dark:border-fuchsia-800 transition inline-flex items-center gap-1">
+                                                <span>🎓</span>
+                                                <span>Transkrip Ijazah</span>
                                             </a>
                                         @endif
                                     </div>

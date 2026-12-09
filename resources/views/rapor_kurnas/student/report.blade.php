@@ -50,11 +50,34 @@
                 <a href="{{ route('rapor_kurnas.print_cocurricular', $student) }}" target="_blank" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 font-bold text-xs flex items-center gap-1.5 transition">
                     <span>💡 Rapor Kokurikuler</span>
                 </a>
+                <a href="{{ route('rapor_kurnas.print_transcript_rapor', $student) }}" target="_blank" class="px-3.5 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 font-bold text-xs flex items-center gap-1.5 transition">
+                    <span>📜 Transkrip Rapor</span>
+                </a>
                 <a href="{{ route('rapor_kurnas.print_full', $student) }}" target="_blank" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 transition">
                     <span>📑 Rapor Lengkap (PDF)</span>
                 </a>
             </div>
         </div>
+
+        <!-- Tabs e-Rapor Siswa (File Rapor, Perkembangan Nilai, Perkembangan Deskripsi) -->
+        <div x-data="{ studentTab: 'current' }" class="space-y-6">
+            <div class="flex flex-wrap items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-2 shadow-xs">
+                <button type="button" @click="studentTab = 'current'" :class="studentTab === 'current' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer">
+                    <span>📄</span>
+                    <span>File Rapor Semester Ini</span>
+                </button>
+                <button type="button" @click="studentTab = 'growth_scores'" :class="studentTab === 'growth_scores' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer">
+                    <span>📈</span>
+                    <span>Perkembangan Nilai (Smt 1–6)</span>
+                </button>
+                <button type="button" @click="studentTab = 'growth_descriptions'" :class="studentTab === 'growth_descriptions' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer">
+                    <span>📝</span>
+                    <span>Perkembangan Deskripsi</span>
+                </button>
+            </div>
+
+            <!-- TAB 1: File Rapor Semester Ini -->
+            <div x-show="studentTab === 'current'" class="space-y-6">
 
         <!-- Ringkasan Kehadiran & Catatan Wali Kelas -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -176,6 +199,119 @@
                         <p class="text-xs text-slate-400 text-center py-4">Belum ada kegiatan kokurikuler tercatat pada semester ini.</p>
                     @endforelse
                 </div>
+            </div>
+        </div>
+            </div>
+
+            <!-- TAB 2: Perkembangan Nilai Smt 1-6 (e-Rapor /perkembangan_nilai) -->
+            <div x-show="studentTab === 'growth_scores'" x-cloak class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
+                <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-800 dark:text-white">Rekap Perkembangan Nilai Rapor (Semester 1 s.d. 6)</h2>
+                        <p class="text-xs text-slate-400">Riwayat capaian nilai akademik lintas semester sesuai format e-Rapor SMA.</p>
+                    </div>
+                    <a href="{{ route('rapor_kurnas.print_transcript_rapor', $student) }}" target="_blank" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs transition">
+                        🖨️ Cetak Transkrip Nilai Rapor
+                    </a>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 font-bold uppercase text-[11px] border-b border-slate-200/80 dark:border-slate-800">
+                            <tr>
+                                <th class="p-3 w-12 text-center">No</th>
+                                <th class="p-3">Mata Pelajaran</th>
+                                @for($sem = 1; $sem <= 6; $sem++)
+                                    <th class="p-3 w-16 text-center">Smt {{ $sem }}</th>
+                                @endfor
+                                <th class="p-3 w-24 text-center">Rata-Rata</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                            @php
+                                $multiGroups = ($multiData['subjectGroups'] ?? collect())->groupBy('group_type');
+                                $semScoreMap = $multiData['scoresBySubjectSemester'] ?? [];
+                                $subjAvgMap = $multiData['scoresBySubject'] ?? [];
+                            @endphp
+                            @forelse($multiGroups as $gType => $groups)
+                                <tr class="bg-slate-100/80 dark:bg-slate-800/80">
+                                    <td colspan="9" class="px-3 py-2 font-black text-indigo-700 dark:text-indigo-300 text-[11px] uppercase">
+                                        {{ $setting->subjectGroupName((string) $gType) }}
+                                    </td>
+                                </tr>
+                                @foreach($groups as $mIdx => $grp)
+                                    @php
+                                        $sid = $grp->subject_id;
+                                        $rowScores = $semScoreMap[$sid] ?? [];
+                                        $avgVal = $subjAvgMap[$sid]['report_average'] ?? null;
+                                    @endphp
+                                    <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition">
+                                        <td class="p-3 text-center font-mono text-slate-400">{{ $mIdx + 1 }}</td>
+                                        <td class="p-3 font-bold text-slate-800 dark:text-white">{{ $grp->resolvedName() }}</td>
+                                        @for($sem = 1; $sem <= 6; $sem++)
+                                            @php $val = $rowScores[$sem] ?? null; @endphp
+                                            <td class="p-3 text-center font-mono {{ $val !== null ? 'font-bold text-slate-800 dark:text-slate-100' : 'text-slate-400' }}">
+                                                {{ $val !== null ? number_format((float) $val, 0) : '-' }}
+                                            </td>
+                                        @endfor
+                                        <td class="p-3 text-center font-black text-indigo-600 dark:text-indigo-400">
+                                            {{ $avgVal !== null ? number_format((float) $avgVal, 2) : '-' }}
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="9" class="p-8 text-center text-slate-400">Belum ada riwayat nilai lintas semester.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TAB 3: Perkembangan Deskripsi Kompetensi (e-Rapor /perkembangan_deskripsi) -->
+            <div x-show="studentTab === 'growth_descriptions'" x-cloak class="space-y-4">
+                <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+                    <h2 class="text-sm font-bold text-slate-800 dark:text-white">Riwayat Deskripsi Capaian Kompetensi (Semester 1 s.d. 6)</h2>
+                    <p class="text-xs text-slate-400">Menampilkan catatan capaian kompetensi per mata pelajaran dan semester.</p>
+                </div>
+
+                @forelse(($multiData['subjectGroups'] ?? collect()) as $grp)
+                    @php
+                        $sid = $grp->subject_id;
+                        $descBySem = $descriptionsBySubjectSemester[$sid] ?? [];
+                        $scoreBySem = $semScoreMap[$sid] ?? [];
+                        $hasAnySem = collect($descBySem)->filter()->isNotEmpty() || collect($scoreBySem)->filter(fn ($v) => $v !== null)->isNotEmpty();
+                    @endphp
+                    @if($hasAnySem)
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs space-y-2.5">
+                            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+                                <h3 class="text-xs sm:text-sm font-bold text-slate-800 dark:text-white">{{ $grp->resolvedName() }}</h3>
+                                <span class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">{{ $setting->subjectGroupName((string) $grp->group_type) }}</span>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                                @for($sem = 1; $sem <= 6; $sem++)
+                                    @if(! empty($descBySem[$sem]) || ($scoreBySem[$sem] ?? null) !== null)
+                                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 space-y-1">
+                                            <div class="flex items-center justify-between">
+                                                <span class="font-bold text-slate-700 dark:text-slate-200">Semester {{ $sem }}</span>
+                                                <span class="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-black text-[10px]">
+                                                    Nilai: {{ ($scoreBySem[$sem] ?? null) !== null ? number_format((float) $scoreBySem[$sem], 0) : '-' }}
+                                                </span>
+                                            </div>
+                                            <p class="text-[11px] leading-relaxed {{ ! empty($descBySem[$sem]) ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400 italic' }}">
+                                                {{ $descBySem[$sem] ?? 'Deskripsi kompetensi belum tersedia pada semester ini.' }}
+                                            </p>
+                                        </div>
+                                    @endif
+                                @endfor
+                            </div>
+                        </div>
+                    @endif
+                @empty
+                    <div class="p-8 text-center text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800">
+                        Belum ada data deskripsi kompetensi lintas semester.
+                    </div>
+                @endforelse
             </div>
         </div>
     @endif

@@ -279,9 +279,9 @@
                                     </td>
                                     <td class="p-3">
                                         <select name="mappings[{{ $idx }}][group_type]" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs px-2 py-1 font-semibold">
-                                            <option value="A" {{ $sg->group_type === 'A' ? 'selected' : '' }}>A (Umum)</option>
-                                            <option value="B" {{ $sg->group_type === 'B' ? 'selected' : '' }}>B (Pilihan)</option>
-                                            <option value="C" {{ $sg->group_type === 'C' ? 'selected' : '' }}>C (Mulok)</option>
+                                            @foreach($setting->resolvedSubjectGroupRegistry() as $gCode => $gMeta)
+                                                <option value="{{ $gCode }}" {{ $sg->group_type === $gCode ? 'selected' : '' }}>{{ $gCode }} ({{ $gMeta['name'] }})</option>
+                                            @endforeach
                                         </select>
                                     </td>
                                     <td class="p-3">

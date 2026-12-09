@@ -82,13 +82,7 @@
     </style>
 </head>
 <body>
-    <div class="no-print" style="background: #1e293b; color: white; padding: 12px 20px; text-align: center; font-family: sans-serif; font-size: 12px; margin-bottom: 15px;">
-        <button onclick="window.print()" style="background: #10b981; color: white; border: none; padding: 8px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px;">
-            🖨️ Cetak Rapor Tengah Semester (PTS)
-        </button>
-        <span style="margin: 0 10px;">|</span>
-        <span>Format Resmi Kurikulum Merdeka - e-Rapor SMA 2025</span>
-    </div>
+    @include('rapor_kurnas.print.partials.print_toolbar', ['documentLabel' => 'Rapor Tengah Semester (PTS/STS)'])
 
     <div class="page">
         <div class="judul-rapor" style="margin-top: 10px; margin-bottom: 15px;">
@@ -185,41 +179,17 @@
             </tr>
         </table>
 
-        <!-- Tanda Tangan -->
-        <table class="ttd-table">
-            <tr>
-                <td style="width: 33%;">
-                    Mengetahui,<br>Orang Tua / Wali Siswa
-                    <br><br><br><br><br>
-                    ...................................................
-                </td>
-                <td style="width: 33%;"></td>
-                <td style="width: 33%;">
-                    {{ $setting->report_place ?: 'Lengkong' }}, {{ $setting->mid_term_report_date ? $setting->mid_term_report_date->translatedFormat('d F Y') : ($setting->report_date ? $setting->report_date->translatedFormat('d F Y') : date('d F Y')) }}<br>
-                    Wali Kelas,
-                    <br><br><br><br><br>
-                    <strong>{{ $schoolClass?->homeroomTeacher?->formatted_name ?: ($schoolClass?->teacher?->name ?: '...................................................') }}</strong><br>
-                    {{ $setting->nip_label ?: 'NIP.' }} {{ $schoolClass?->homeroomTeacher?->nip ?: ($schoolClass?->teacher?->nip ?: '-') }}
-                </td>
-            </tr>
-            <tr>
-                <td colspan="3" style="text-align: center; padding-top: 15px;">
-                    Mengetahui,<br>{{ $setting->headmaster_label ?: 'Kepala Sekolah' }}
-                    <br><br><br><br><br>
-                    <strong><u>{{ $identity->headmaster_name ?: $setting->headmaster_name }}</u></strong><br>
-                    {{ $setting->nip_label ?: 'NIP.' }} {{ $identity->headmaster_nip ?: $setting->headmaster_nip }}
-                </td>
-            </tr>
-        </table>
+        @php
+            $midDate = $setting->mid_term_report_date
+                ? $setting->mid_term_report_date->translatedFormat('d F Y')
+                : ($setting->report_date ? $setting->report_date->translatedFormat('d F Y') : now()->translatedFormat('d F Y'));
+        @endphp
+        @include('rapor_kurnas.print.partials.signature_block', [
+            'setting' => $setting,
+            'identity' => $identity,
+            'schoolClass' => $schoolClass,
+            'displayDate' => $midDate,
+        ])
     </div>
-
-    <script>
-        document.addEventListener('keydown', function(e) {
-            if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
-                e.preventDefault();
-                window.print();
-            }
-        });
-    </script>
 </body>
 </html>
