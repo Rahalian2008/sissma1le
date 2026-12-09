@@ -1,5 +1,12 @@
 <!DOCTYPE html>
 <html lang="id" class="h-full bg-slate-950 text-slate-100">
+@php
+    $resolvedPortalLogoUrl = $portalLogoUrl
+        ?? ($schoolLogoUrl
+        ?? ($appLogoUrl
+        ?? (!empty($schoolSetting?->logo_path) ? asset('storage/' . ltrim($schoolSetting->logo_path, '/')) : null)));
+    $resolvedFaviconUrl = $resolvedPortalLogoUrl ?: ($schoolFaviconUrl ?? asset('images/logo.png'));
+@endphp
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,8 +14,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="icon" type="image/png" href="{{ $schoolFaviconUrl ?? (!empty($schoolSetting?->logo_path) ? asset('storage/' . $schoolSetting->logo_path) : asset('images/logo.png')) }}">
-    <link rel="shortcut icon" href="{{ $schoolFaviconUrl ?? (!empty($schoolSetting?->logo_path) ? asset('storage/' . $schoolSetting->logo_path) : asset('images/logo.png')) }}">
+    <link rel="icon" type="image/png" href="{{ $resolvedFaviconUrl }}">
+    <link rel="shortcut icon" href="{{ $resolvedFaviconUrl }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
@@ -26,8 +33,8 @@
             <div class="flex items-center gap-3 min-w-0">
                 <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-emerald-400 p-0.5 shadow-md shadow-indigo-500/20 shrink-0">
                     <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center text-white font-black text-sm overflow-hidden">
-                        @if(!empty($schoolSetting?->logo_path))
-                            <img src="{{ asset('storage/' . $schoolSetting->logo_path) }}" alt="Logo" class="w-full h-full object-contain p-1 rounded-[10px]">
+                        @if(!empty($resolvedPortalLogoUrl))
+                            <img src="{{ $resolvedPortalLogoUrl }}" alt="Logo {{ $schoolName }}" class="w-full h-full object-contain p-0.5 rounded-[10px]">
                         @else
                             1LE
                         @endif

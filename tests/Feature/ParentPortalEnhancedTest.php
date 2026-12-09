@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\SchoolIdentity;
+use App\Models\SchoolSetting;
 use App\Models\Student;
+use Illuminate\Support\Facades\Storage;
 
 test('parent portal public page renders successfully with all tabs without authentication', function () {
     $response = $this->get(route('parent.portal'));
@@ -25,4 +28,29 @@ test('parent portal public page renders successfully with all tabs without authe
         $responseWithNisn->assertSee('Jadwal');
         $responseWithNisn->assertSee('Agenda KBM');
     }
+});
+
+test('parent portal displays official school logo from Master Data Logo instead of 1LE text badge', function () {
+    Storage::fake('public');
+    $fakeLogoPath = 'branding/logo_test_ortu.png';
+    Storage::disk('public')->put($fakeLogoPath, 'fake-png-content');
+
+    SchoolSetting::set('school_logo', $fakeLogoPath, 'branding', 'Logo test');
+    SchoolIdentity::current()->update(['logo_path' => $fakeLogoPath]);
+
+    $response = $this->get(route('parent.portal'));
+    $response->assertOk()
+        ->assertSee('storage/'.$fakeLogoPath, false)
+        ->assertSee('<img src="', false)
+        ->assertDontSee(">\n                            1LE\n", false);
+});
+
+test('parent portal falls back cleanly to official images/logo.png when no custom Master Data Logo is uploaded', function () {
+    SchoolSetting::where('key', 'school_logo')->delete();
+    SchoolIdentity::current()->update(['logo_path' => null]);
+
+    $response = $this->get(route('parent.portal'));
+    $response->assertOk()
+        ->assertSee('images/logo.png', false)
+        ->assertDontSee(">\n                            1LE\n", false);
 });

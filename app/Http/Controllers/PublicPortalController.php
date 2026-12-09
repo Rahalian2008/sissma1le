@@ -29,6 +29,7 @@ use App\Models\QuranTadarusLog;
 use App\Models\QuranTahfidzRecord;
 use App\Models\RemediationEnrichmentPlan;
 use App\Models\SchoolExitPermit;
+use App\Models\SchoolIdentity;
 use App\Models\SchoolSetting;
 use App\Models\Student;
 use App\Models\Teacher;
@@ -38,6 +39,7 @@ use App\Services\AttendanceService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class PublicPortalController extends Controller
@@ -47,14 +49,47 @@ class PublicPortalController extends Controller
     ) {}
 
     /**
+     * Resolusi URL Logo Sekolah dari Master Data Logo & KOP Surat (SchoolSetting / SchoolIdentity).
+     */
+    private function resolveSchoolLogoUrl(?string $preferredLogoPath = null, ?SchoolIdentity $identity = null): ?string
+    {
+        $identity ??= SchoolIdentity::current();
+        $candidate = $preferredLogoPath ?: (SchoolSetting::get('school_logo') ?: $identity->logo_path);
+
+        if (! empty($candidate)) {
+            $cleanPath = ltrim((string) $candidate, '/');
+            if (Storage::disk('public')->exists($cleanPath) || file_exists(public_path('storage/'.$cleanPath))) {
+                return asset('storage/'.$cleanPath);
+            }
+            if (str_starts_with((string) $candidate, 'http://') || str_starts_with((string) $candidate, 'https://')) {
+                return (string) $candidate;
+            }
+            if (file_exists(public_path($cleanPath))) {
+                return asset($cleanPath);
+            }
+        }
+
+        if ($identity->logo_url) {
+            return $identity->logo_url;
+        }
+
+        if (file_exists(public_path('images/logo.png'))) {
+            return asset('images/logo.png');
+        }
+
+        return null;
+    }
+
+    /**
      * Portal Gateway: Akses Portal Terpadu SIS-SMA1LE
      */
     public function portalSelection(): View
     {
-        $schoolName = SchoolSetting::get('school_name', 'SMAN 1 Lengkong');
+        $identity = SchoolIdentity::current();
+        $schoolName = SchoolSetting::get('school_name', $identity->name ?: 'SMAN 1 Lengkong');
         $appName = SchoolSetting::get('app_name', 'SIS-SMA1LE');
-        $appLogo = SchoolSetting::get('app_logo');
-        $appLogoUrl = $appLogo ? asset('storage/'.$appLogo) : null;
+        $appLogo = SchoolSetting::get('school_logo') ?: ($identity->logo_path ?: SchoolSetting::get('app_logo'));
+        $appLogoUrl = $this->resolveSchoolLogoUrl($appLogo, $identity);
 
         return view('portal.select', compact('schoolName', 'appName', 'appLogoUrl'));
     }
@@ -166,8 +201,10 @@ class PublicPortalController extends Controller
             'all_worship_records' => collect(),
         ];
 
-        $schoolSetting = SchoolSetting::first();
-        $schoolName = $schoolSetting->school_name ?? config('app.name', 'SISSMA1LE');
+        $schoolIdentity = SchoolIdentity::current();
+        $schoolSetting = $schoolIdentity;
+        $schoolName = SchoolSetting::get('school_name', $schoolIdentity->name ?: config('app.name', 'SMA Negeri 1 Lengkong'));
+        $portalLogoUrl = $this->resolveSchoolLogoUrl(null, $schoolIdentity);
         $activeTab = (string) $request->input('tab', 'attendance');
         $allowedTabs = [
             'attendance', 'permits', 'habits', 'lms', 'kurnas', 'schedule',
@@ -997,6 +1034,7 @@ class PublicPortalController extends Controller
             'bkCounselor',
             'schoolSetting',
             'schoolName',
+            'portalLogoUrl',
             'activeTab',
             'earlyLeaveRequests',
             'schoolExitPermits',
