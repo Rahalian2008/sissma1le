@@ -26,6 +26,7 @@ use App\Models\Teacher;
 use App\Models\User;
 use App\Services\EraporBridgeService;
 use App\Services\KbmScheduleService;
+use App\Services\KurnasScoreExcelService;
 use App\Services\UserRoleSyncService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -877,55 +878,67 @@ class RaporKurnasController extends Controller
         return back()->with('success', 'Nilai akhir rapor dan deskripsi capaian kompetensi berhasil disimpan.');
     }
 
-    public function exportScoresTemplate(CourseClass $courseClass): StreamedResponse
-    {
+    public function exportScoresTemplate(
+        Request $request,
+        CourseClass $courseClass,
+        KurnasScoreExcelService $excelService
+    ): StreamedResponse {
         $user = Auth::user();
         if (! $this->isCurriculumAdmin($user) && $courseClass->teacher_id !== $user?->teacher?->id) {
             abort(403, 'Anda hanya dapat mengunduh format nilai untuk kelas yang Anda ampu.');
         }
 
         $setting = $this->getActiveSetting();
+        $courseClass->loadMissing(['subject', 'schoolClass', 'teacher', 'academicYear']);
+
         $students = Student::where('class_id', $courseClass->class_id)
             ->where('is_active', true)
             ->orderBy('name')
             ->get();
 
-        $filename = 'Format_Nilai_'.str_replace(' ', '_', $courseClass->subject->name ?? 'Mapel').'_'.str_replace(' ', '_', $courseClass->schoolClass->name ?? 'Kelas').'.csv';
+        $grade = $courseClass->schoolClass->grade ?? 'X';
+        $fase = ($grade === 'X') ? 'E' : 'F';
 
-        $headers = [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ];
+        $learningGoals = KurnasLearningGoal::where('subject_id', $courseClass->subject_id)
+            ->where('fase', $fase)
+            ->where('semester', $setting->semester)
+            ->orderBy('code')
+            ->get();
 
-        return response()->stream(function () use ($students, $courseClass, $setting) {
-            $handle = fopen('php://output', 'w');
-            fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF)); // BOM UTF-8
+        $existingScores = KurnasCourseScore::where('course_class_id', $courseClass->id)
+            ->where('semester', $setting->semester)
+            ->get()
+            ->keyBy('student_id');
 
-            // Header kolom
-            fputcsv($handle, ['ID_SISWA', 'NISN', 'NAMA_SISWA', 'NILAI_AKHIR', 'DESKRIPSI_CAPAIAN']);
+        $mode = $request->query('mode') === 'pts' ? 'pts' : 'rapor';
+        $binary = $excelService->generateScoreTemplateXlsx(
+            $courseClass,
+            $setting,
+            $students,
+            $learningGoals,
+            $existingScores,
+            $mode
+        );
 
-            $existing = KurnasCourseScore::where('course_class_id', $courseClass->id)
-                ->where('semester', $setting->semester)
-                ->get()
-                ->keyBy('student_id');
+        $subjectSlug = Str::slug($courseClass->subject->name ?? 'Mapel', '_');
+        $classSlug = Str::slug($courseClass->schoolClass->name ?? 'Kelas', '_');
+        $filename = "Format_Nilai_{$subjectSlug}_{$classSlug}.xlsx";
 
-            foreach ($students as $student) {
-                $scoreRow = $existing->get($student->id);
-                fputcsv($handle, [
-                    $student->id,
-                    $student->nisn,
-                    $student->name,
-                    $scoreRow?->score ?? '',
-                    $scoreRow?->full_description ?? '',
-                ]);
-            }
-
-            fclose($handle);
-        }, 200, $headers);
+        return response()->streamDownload(function () use ($binary): void {
+            echo $binary;
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
+        ]);
     }
 
-    public function importScores(Request $request, CourseClass $courseClass): RedirectResponse
-    {
+    public function importScores(
+        Request $request,
+        CourseClass $courseClass,
+        KurnasScoreExcelService $excelService
+    ): RedirectResponse {
         $user = Auth::user();
         if (! $this->isCurriculumAdmin($user) && $courseClass->teacher_id !== $user?->teacher?->id) {
             abort(403, 'Anda hanya dapat mengimpor nilai untuk kelas yang Anda ampu.');
@@ -937,49 +950,61 @@ class RaporKurnasController extends Controller
             return back()->with('error', 'Input nilai rapor sedang dikunci.');
         }
 
-        $request->validate([
-            'csv_file' => 'required|file|mimes:csv,txt|max:2048',
+        $fileField = $request->hasFile('excel_file') ? 'excel_file' : 'csv_file';
+        $validated = $request->validate([
+            $fileField => [
+                'required',
+                'file',
+                'extensions:xlsx,xls,csv,txt',
+                'mimetypes:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/msexcel,application/x-msexcel,application/zip,application/CDFV2,application/x-ole-storage,application/vnd.ms-office,text/html,text/xml,application/xml,text/csv,text/plain,application/csv,application/octet-stream',
+                'max:5120',
+            ],
+            'import_target' => ['nullable', 'in:auto,rapor,pts'],
+            'auto_generate_description' => ['nullable', 'boolean'],
+        ], [
+            "{$fileField}.required" => 'Silakan pilih file Excel (.xlsx / .xls) nilai siswa terlebih dahulu.',
+            "{$fileField}.mimetypes" => 'Format file tidak didukung. Unggah file Excel (.xlsx atau .xls).',
+            "{$fileField}.extensions" => 'Ekstensi file harus berupa .xlsx atau .xls.',
+            "{$fileField}.max" => 'Ukuran file Excel maksimal 5 MB.',
         ]);
 
-        $file = $request->file('csv_file');
-        $path = $file->getRealPath();
+        /** @var UploadedFile $file */
+        $file = $request->file($fileField);
+        $importTarget = (string) ($validated['import_target'] ?? 'auto');
+        $autoGenerateDescription = $request->has('auto_generate_description')
+            ? $request->boolean('auto_generate_description')
+            : true;
 
-        $rows = array_map('str_getcsv', file($path));
-        if (count($rows) <= 1) {
-            return back()->with('error', 'File CSV kosong atau tidak memiliki data siswa.');
+        try {
+            $result = $excelService->importScoresFromFile(
+                $file,
+                $courseClass,
+                $setting,
+                $importTarget,
+                $autoGenerateDescription
+            );
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
         }
 
-        $header = array_shift($rows);
-        $imported = 0;
-
-        foreach ($rows as $row) {
-            if (count($row) < 4) {
-                continue;
-            }
-
-            $studentId = trim($row[0]);
-            $scoreVal = trim($row[3]);
-            $descVal = isset($row[4]) ? trim($row[4]) : '';
-
-            if (is_numeric($scoreVal)) {
-                $score = (float) $scoreVal;
-                KurnasCourseScore::updateOrCreate(
-                    [
-                        'course_class_id' => $courseClass->id,
-                        'student_id' => $studentId,
-                        'semester' => $setting->semester,
-                    ],
-                    [
-                        'academic_year_id' => $setting->academic_year_id,
-                        'score' => $score,
-                        'full_description' => $descVal,
-                    ]
-                );
-                $imported++;
-            }
+        $details = [];
+        if ($result['updated_rapor'] > 0) {
+            $details[] = "{$result['updated_rapor']} Nilai Rapor";
+        }
+        if ($result['updated_pts'] > 0) {
+            $details[] = "{$result['updated_pts']} Nilai PTS/STS";
+        }
+        if ($result['auto_described'] > 0) {
+            $details[] = "{$result['auto_described']} deskripsi otomatis dari TP";
         }
 
-        return back()->with('success', "Berhasil mengimpor {$imported} data nilai siswa dari CSV.");
+        $summarySuffix = ! empty($details) ? ' ('.implode(', ', $details).')' : '';
+        $message = "Berhasil mengimpor {$result['imported']} data nilai siswa dari file Excel{$summarySuffix}.";
+        if (! empty($result['warnings'])) {
+            $message .= ' Catatan: '.implode(' ', $result['warnings']);
+        }
+
+        return back()->with('success', $message);
     }
 
     /**

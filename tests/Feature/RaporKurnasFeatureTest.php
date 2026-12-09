@@ -1345,3 +1345,400 @@ test('paritas e-rapor sma 2025.1: tema kokurikuler, sampul, 17 butir pelengkap, 
     $uploadResp->assertRedirect();
     expect($teacher->fresh()->signature_path)->not->toBeNull();
 });
+
+test('halaman nilai guru menampilkan opsi format dan impor excel tanpa impor csv', function () {
+    $class = SchoolClass::firstOrCreate(
+        ['name' => 'X-Excel-UI'],
+        ['grade' => 'X', 'academic_year_id' => $this->academicYear->id]
+    );
+    $subject = Subject::firstOrCreate(
+        ['code' => 'BIN-X-UI'],
+        ['name' => 'Bahasa Indonesia UI', 'grade' => 'X', 'group' => 'A', 'kkm' => 75, 'color' => 'indigo', 'icon' => 'book', 'is_active' => true]
+    );
+    $teacher = Teacher::firstOrCreate(
+        ['name' => 'Guru Excel UI'],
+        ['nip' => '198001012005011009']
+    );
+    $courseClass = CourseClass::firstOrCreate(
+        ['subject_id' => $subject->id, 'class_id' => $class->id],
+        ['teacher_id' => $teacher->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]
+    );
+
+    $response = $this->actingAs($this->user)->get(route('rapor_kurnas.scores', ['course_class_id' => $courseClass->id]));
+
+    $response->assertOk()
+        ->assertSee('Format Excel (.xlsx)', false)
+        ->assertSee('Import Excel', false)
+        ->assertSee('Import Nilai Guru dari File Excel', false)
+        ->assertSee('name="excel_file"', false)
+        ->assertDontSee('Format CSV', false)
+        ->assertDontSee('Import CSV', false);
+});
+
+test('guru dapat mengunduh template excel xlsx asli dan mengimpor kembali file excel tersebut', function () {
+    $class = SchoolClass::firstOrCreate(
+        ['name' => 'XI-Excel-Tpl'],
+        ['grade' => 'XI', 'academic_year_id' => $this->academicYear->id]
+    );
+    $subject = Subject::firstOrCreate(
+        ['code' => 'KIM-XI-TPL'],
+        ['name' => 'Kimia Lanjut', 'grade' => 'XI', 'group' => 'A', 'kkm' => 75, 'color' => 'emerald', 'icon' => 'flask', 'is_active' => true]
+    );
+    $teacherUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher']]);
+    $teacher = Teacher::create([
+        'user_id' => $teacherUser->id,
+        'name' => 'Drs. Kimiawati',
+        'nip' => '197902022006042001',
+        'is_active' => true,
+    ]);
+    $courseClass = CourseClass::create([
+        'subject_id' => $subject->id,
+        'class_id' => $class->id,
+        'teacher_id' => $teacher->id,
+        'academic_year_id' => $this->academicYear->id,
+        'kktp' => 75,
+        'is_active' => true,
+    ]);
+    $student = Student::create([
+        'name' => 'Nasyhra & Co',
+        'nisn' => '0085450382',
+        'nis' => '242510099',
+        'gender' => 'P',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+    KurnasLearningGoal::create([
+        'subject_id' => $subject->id,
+        'fase' => 'F',
+        'grade' => 'XI',
+        'semester' => '1',
+        'code' => 'TP 1',
+        'description' => 'menganalisis konsep stoikiometri larutan secara akurat',
+        'is_active' => true,
+    ]);
+
+    $downloadResponse = $this->actingAs($teacherUser)->get(route('rapor_kurnas.scores.template', $courseClass->id));
+
+    $downloadResponse->assertOk()
+        ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+    $disposition = (string) $downloadResponse->headers->get('Content-Disposition');
+    expect($disposition)->toContain('.xlsx');
+
+    $xlsxBytes = $downloadResponse->streamedContent();
+    expect(substr($xlsxBytes, 0, 2))->toBe('PK');
+
+    // Modifikasi isi XML sheet1 pada workbook template (simulasi guru mengisi nilai di Excel lalu menyimpan)
+    $tmpXlsx = tempnam(sys_get_temp_dir(), 'test_tpl_').'.xlsx';
+    file_put_contents($tmpXlsx, $xlsxBytes);
+
+    $zip = new ZipArchive;
+    expect($zip->open($tmpXlsx))->toBeTrue();
+    expect($zip->locateName('xl/workbook.xml'))->not->toBeFalse();
+    expect($zip->locateName('xl/styles.xml'))->not->toBeFalse();
+    expect($zip->locateName('xl/sharedStrings.xml'))->not->toBeFalse();
+    expect($zip->locateName('xl/worksheets/sheet2.xml'))->not->toBeFalse();
+
+    $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+    $sharedXml = $zip->getFromName('xl/sharedStrings.xml');
+    expect($sharedXml)->toContain('0085450382')
+        ->toContain('Nasyhra &amp; Co');
+
+    $sheetXml = str_replace('<c r="E7" s="8"/>', '<c r="E7" s="8"><v>91.5</v></c>', $sheetXml);
+    $sheetXml = str_replace('<c r="F7" s="8"/>', '<c r="F7" s="8"><v>88</v></c>', $sheetXml);
+    $zip->addFromString('xl/worksheets/sheet1.xml', $sheetXml);
+    $zip->close();
+
+    $uploaded = new UploadedFile($tmpXlsx, 'Format_Nilai_Kimia_Lanjut.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+
+    $importResponse = $this->actingAs($teacherUser)->post(route('rapor_kurnas.scores.import', $courseClass->id), [
+        'excel_file' => $uploaded,
+        'import_target' => 'auto',
+        'auto_generate_description' => '1',
+    ]);
+
+    @unlink($tmpXlsx);
+
+    $importResponse->assertRedirect()
+        ->assertSessionHasNoErrors()
+        ->assertSessionMissing('error')
+        ->assertSessionHas('success');
+
+    $saved = KurnasCourseScore::where('course_class_id', $courseClass->id)
+        ->where('student_id', $student->id)
+        ->first();
+
+    expect($saved)->not->toBeNull();
+    expect((float) $saved->score)->toBe(91.5);
+    expect((float) $saved->mid_term_score)->toBe(88.0);
+    expect($saved->full_description)->toContain('menganalisis konsep stoikiometri larutan secara akurat');
+});
+
+test('guru dapat mengimpor file excel jadi buatan guru dan format xls buku nilai lms serta menolak kelas lain', function () {
+    $classA = SchoolClass::firstOrCreate(
+        ['name' => 'XII-Excel-A'],
+        ['grade' => 'XII', 'academic_year_id' => $this->academicYear->id]
+    );
+    $classB = SchoolClass::firstOrCreate(
+        ['name' => 'XII-Excel-B'],
+        ['grade' => 'XII', 'academic_year_id' => $this->academicYear->id]
+    );
+    $subject = Subject::firstOrCreate(
+        ['code' => 'EKO-XII-XLS'],
+        ['name' => 'Ekonomi', 'grade' => 'XII', 'group' => 'B', 'kkm' => 75, 'color' => 'blue', 'icon' => 'chart', 'is_active' => true]
+    );
+    $ownerUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher']]);
+    $ownerTeacher = Teacher::create(['user_id' => $ownerUser->id, 'name' => 'Guru Pemilik', 'is_active' => true]);
+    $otherUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher']]);
+    Teacher::create(['user_id' => $otherUser->id, 'name' => 'Guru Lain', 'is_active' => true]);
+
+    $courseClass = CourseClass::create([
+        'subject_id' => $subject->id,
+        'class_id' => $classA->id,
+        'teacher_id' => $ownerTeacher->id,
+        'academic_year_id' => $this->academicYear->id,
+        'kktp' => 75,
+        'is_active' => true,
+    ]);
+
+    $s1 = Student::create([
+        'name' => 'Rafi Pratama',
+        'nisn' => '0076543210',
+        'nis' => '242510701',
+        'gender' => 'L',
+        'class_id' => $classA->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+    $s2 = Student::create([
+        'name' => 'Siti Marlina',
+        'nisn' => '0076543211',
+        'nis' => '242510702',
+        'gender' => 'P',
+        'class_id' => $classA->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+    $outsider = Student::create([
+        'name' => 'Siswa Kelas Lain',
+        'nisn' => '0079999999',
+        'nis' => '242510999',
+        'gender' => 'L',
+        'class_id' => $classB->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    // 1. Otorisasi: guru non-pengampu dilarang akses
+    $this->actingAs($otherUser)->get(route('rapor_kurnas.scores.template', $courseClass->id))->assertForbidden();
+
+    // 2. Buat file .xlsx custom (kop judul 3 baris, header row 4, NISN tanpa 0 depan, formula cached <v>, desimal koma "87,5", nama siswa & ID kelas lain)
+    $customXlsx = tempnam(sys_get_temp_dir(), 'custom_').'.xlsx';
+    $z = new ZipArchive;
+    $z->open($customXlsx, ZipArchive::OVERWRITE | ZipArchive::CREATE);
+    $z->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
+    $z->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+    $z->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Daftar Nilai" sheetId="1" r:id="rId1"/></sheets></workbook>');
+    $z->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>');
+    $z->addFromString('xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetData>
+    <row r="1"><c r="A1" t="inlineStr"><is><t>DAFTAR NILAI GURU EKONOMI</t></is></c></row>
+    <row r="2"><c r="A2" t="inlineStr"><is><t>KELAS XII-Excel-A</t></is></c></row>
+    <row r="4">
+      <c r="A4" t="inlineStr"><is><t>No</t></is></c>
+      <c r="B4" t="inlineStr"><is><t>NISN</t></is></c>
+      <c r="C4" t="inlineStr"><is><t>Nama Peserta Didik</t></is></c>
+      <c r="D4" t="inlineStr"><is><t>Nilai</t></is></c>
+      <c r="E4" t="inlineStr"><is><t>Catatan</t></is></c>
+    </row>
+    <row r="5">
+      <c r="A5"><v>1</v></c>
+      <c r="B5" t="inlineStr"><is><t>76543210</t></is></c>
+      <c r="C5" t="inlineStr"><is><t>Rafi Pratama</t></is></c>
+      <c r="D5"><f>AVERAGE(85,90)</f><v>87.5</v></c>
+      <c r="E5" t="inlineStr"><is><t>Aktif berdiskusi ekonomi makro.</t></is></c>
+    </row>
+    <row r="6">
+      <c r="A6"><v>2</v></c>
+      <c r="B6" t="inlineStr"><is><t></t></is></c>
+      <c r="C6" t="inlineStr"><is><t>Siti Marlina</t></is></c>
+      <c r="D6" t="inlineStr"><is><t>89,25</t></is></c>
+      <c r="E6" t="inlineStr"><is><t></t></is></c>
+    </row>
+    <row r="7">
+      <c r="A7"><v>3</v></c>
+      <c r="B7" t="inlineStr"><is><t>0079999999</t></is></c>
+      <c r="C7" t="inlineStr"><is><t>Siswa Kelas Lain</t></is></c>
+      <c r="D7"><v>99</v></c>
+    </row>
+  </sheetData>
+</worksheet>');
+    $z->close();
+
+    $customUpload = new UploadedFile($customXlsx, 'nilai_jadi_guru.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+    $respCustom = $this->actingAs($ownerUser)->post(route('rapor_kurnas.scores.import', $courseClass->id), [
+        'excel_file' => $customUpload,
+        'import_target' => 'rapor',
+    ]);
+    @unlink($customXlsx);
+
+    $respCustom->assertRedirect()
+        ->assertSessionHasNoErrors()
+        ->assertSessionMissing('error')
+        ->assertSessionHas('success');
+    expect((float) KurnasCourseScore::where('course_class_id', $courseClass->id)->where('student_id', $s1->id)->value('score'))->toBe(87.5);
+    expect(KurnasCourseScore::where('course_class_id', $courseClass->id)->where('student_id', $s1->id)->value('full_description'))->toBe('Aktif berdiskusi ekonomi makro.');
+    expect((float) KurnasCourseScore::where('course_class_id', $courseClass->id)->where('student_id', $s2->id)->value('score'))->toBe(89.25);
+    expect(KurnasCourseScore::where('course_class_id', $courseClass->id)->where('student_id', $outsider->id)->exists())->toBeFalse();
+
+    // 3. Uji impor file Excel LMS Buku_Nilai (.xls berbasis HTML table) ke mode PTS tanpa menimpa Nilai Akhir Rapor & Deskripsi
+    $lmsHtmlXls = tempnam(sys_get_temp_dir(), 'lms_').'.xls';
+    file_put_contents($lmsHtmlXls, '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><body>
+        <table><tr><td colspan="5">BUKU REKAPITULASI NILAI</td></tr></table>
+        <table class="excel-table">
+            <thead><tr><th>No</th><th>NISN</th><th>Nama Lengkap Siswa</th><th>Nilai Akhir</th><th>Predikat</th></tr></thead>
+            <tbody>
+                <tr><td>1</td><td>0076543210</td><td>Rafi Pratama</td><td>84.5</td><td>B</td></tr>
+                <tr><td>2</td><td>0076543211</td><td>Siti Marlina</td><td>90</td><td>A</td></tr>
+            </tbody>
+        </table>
+        <table><tr><td colspan="5">Mengetahui, Kepala Sekolah</td></tr></table>
+    </body></html>');
+
+    $lmsUpload = new UploadedFile($lmsHtmlXls, 'Buku_Nilai_Ekonomi.xls', 'application/vnd.ms-excel', null, true);
+    $respLms = $this->actingAs($ownerUser)->post(route('rapor_kurnas.scores.import', $courseClass->id), [
+        'excel_file' => $lmsUpload,
+        'import_target' => 'pts',
+    ]);
+    @unlink($lmsHtmlXls);
+
+    $respLms->assertRedirect()->assertSessionHas('success');
+    $s1Updated = KurnasCourseScore::where('course_class_id', $courseClass->id)->where('student_id', $s1->id)->first();
+    expect((float) $s1Updated->mid_term_score)->toBe(84.5);
+    expect((float) $s1Updated->score)->toBe(87.5);
+    expect($s1Updated->full_description)->toBe('Aktif berdiskusi ekonomi makro.');
+
+    // 4. Uji penolakan file bukan Excel (mis. file gambar PNG)
+    $badUpload = UploadedFile::fake()->image('bukan_excel.png');
+    $badResp = $this->actingAs($ownerUser)->post(route('rapor_kurnas.scores.import', $courseClass->id), [
+        'excel_file' => $badUpload,
+    ]);
+    $badResp->assertSessionHasErrors('excel_file');
+});
+
+test('impor nilai mendukung format xls spreadsheetml 2003 biff8 biner serta menghormati status kunci input', function () {
+    $class = SchoolClass::firstOrCreate(
+        ['name' => 'X-BIFF8-XML'],
+        ['grade' => 'X', 'academic_year_id' => $this->academicYear->id]
+    );
+    $subject = Subject::firstOrCreate(
+        ['code' => 'SEJ-X-XLS'],
+        ['name' => 'Sejarah Indonesia', 'grade' => 'X', 'group' => 'A', 'kkm' => 75, 'color' => 'amber', 'icon' => 'landmark', 'is_active' => true]
+    );
+    $teacherUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher']]);
+    $teacher = Teacher::create(['user_id' => $teacherUser->id, 'name' => 'Guru Sejarah', 'is_active' => true]);
+    $courseClass = CourseClass::create([
+        'subject_id' => $subject->id,
+        'class_id' => $class->id,
+        'teacher_id' => $teacher->id,
+        'academic_year_id' => $this->academicYear->id,
+        'kktp' => 75,
+        'is_active' => true,
+    ]);
+    $student = Student::create([
+        'name' => 'Bima Sakti',
+        'nisn' => '0081112223',
+        'nis' => '242510888',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    // 1. Uji Excel 2003 XML Spreadsheet (.xls) dengan ss:Index sparse column
+    $xmlXlsPath = tempnam(sys_get_temp_dir(), 'xmlxls_').'.xls';
+    file_put_contents($xmlXlsPath, '<?xml version="1.0"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Worksheet ss:Name="Nilai">
+    <Table>
+      <Row><Cell><Data ss:Type="String">No</Data></Cell><Cell><Data ss:Type="String">Nama Siswa</Data></Cell><Cell ss:Index="4"><Data ss:Type="String">Nilai Akhir</Data></Cell></Row>
+      <Row><Cell><Data ss:Type="Number">1</Data></Cell><Cell><Data ss:Type="String">Bima Sakti</Data></Cell><Cell ss:Index="4"><Data ss:Type="Number">86</Data></Cell></Row>
+    </Table>
+  </Worksheet>
+</Workbook>');
+
+    $xmlUpload = new UploadedFile($xmlXlsPath, 'sejarah_xml.xls', 'application/xml', null, true);
+    $xmlResp = $this->actingAs($teacherUser)->post(route('rapor_kurnas.scores.import', $courseClass->id), [
+        'excel_file' => $xmlUpload,
+    ]);
+    @unlink($xmlXlsPath);
+
+    $xmlResp->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('success');
+    expect((float) KurnasCourseScore::where('course_class_id', $courseClass->id)->where('student_id', $student->id)->value('score'))->toBe(86.0);
+
+    // 2. Uji OLE2 BIFF8 Binary Excel 97-2003 (.xls)
+    $rec = static fn (int $type, string $body): string => pack('vv', $type, strlen($body)).$body;
+    $sstStr = static fn (string $s): string => pack('vC', strlen($s), 0).$s;
+    $wb = $rec(0x0809, pack('vvvv', 0x0600, 0x0005, 0, 0).str_repeat("\x00", 8))
+        .$rec(0x00FC, pack('VV', 3, 3).$sstStr('Nama Siswa').$sstStr('Nilai').$sstStr('Bima Sakti'))
+        .$rec(0x000A, '')
+        .$rec(0x0809, pack('vvvv', 0x0600, 0x0010, 0, 0).str_repeat("\x00", 8))
+        .$rec(0x00FD, pack('vvvV', 0, 0, 0, 0))
+        .$rec(0x00FD, pack('vvvV', 0, 1, 0, 1))
+        .$rec(0x00FD, pack('vvvV', 1, 0, 0, 2))
+        .$rec(0x027E, pack('vvvV', 1, 1, 0, (93 << 2) | 0x02))
+        .$rec(0x000A, '');
+    $wbSize = 4096;
+    $wbPadded = str_pad($wb, $wbSize, "\x00");
+
+    $oleHeader = "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"
+        .str_repeat("\x00", 16)
+        .pack('vvvvvv', 0x003E, 0x0003, 0xFFFE, 9, 6, 0)
+        .str_repeat("\x00", 8)
+        .pack('VVVVVVVV', 1, 1, 0, 4096, 0xFFFFFFFE, 0, 0xFFFFFFFE, 0)
+        .pack('V', 0)
+        .str_repeat("\xFF", 108 * 4);
+
+    $fatSec = pack('VVVVVVVVVV', 0xFFFFFFFD, 0xFFFFFFFE, 3, 4, 5, 6, 7, 8, 9, 0xFFFFFFFE)
+        .str_repeat("\xFF", 118 * 4);
+
+    $dirEntry = static function (string $utf8Name, int $type, int $startSec, int $size): string {
+        $u16 = mb_convert_encoding($utf8Name."\x00", 'UTF-16LE', 'UTF-8');
+
+        return str_pad($u16, 64, "\x00")
+            .pack('vCC', strlen($u16), $type, 1)
+            .pack('VVV', 0xFFFFFFFF, 0xFFFFFFFF, $type === 5 ? 1 : 0xFFFFFFFF)
+            .str_repeat("\x00", 16)
+            .pack('V', 0)
+            .str_repeat("\x00", 16)
+            .pack('VV', $startSec, $size)
+            .pack('V', 0);
+    };
+    $dirSec = str_pad($dirEntry('Root Entry', 5, 0xFFFFFFFE, 0).$dirEntry('Workbook', 2, 2, $wbSize), 512, "\x00");
+
+    $biffPath = tempnam(sys_get_temp_dir(), 'biff8_').'.xls';
+    file_put_contents($biffPath, $oleHeader.$fatSec.$dirSec.$wbPadded);
+
+    $biffUpload = new UploadedFile($biffPath, 'nilai_excel97.xls', 'application/vnd.ms-excel', null, true);
+    $biffResp = $this->actingAs($teacherUser)->post(route('rapor_kurnas.scores.import', $courseClass->id), [
+        'excel_file' => $biffUpload,
+    ]);
+    @unlink($biffPath);
+
+    $biffResp->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('success');
+    expect((float) KurnasCourseScore::where('course_class_id', $courseClass->id)->where('student_id', $student->id)->value('score'))->toBe(93.0);
+
+    // 3. Saat status setting dikunci, guru biasa ditolak mengimpor Excel
+    $this->setting->update(['is_locked' => true]);
+    $lockedXls = tempnam(sys_get_temp_dir(), 'locked_').'.xls';
+    file_put_contents($lockedXls, '<table><tr><th>Nama</th><th>Nilai</th></tr><tr><td>Bima Sakti</td><td>70</td></tr></table>');
+    $lockedResp = $this->actingAs($teacherUser)->post(route('rapor_kurnas.scores.import', $courseClass->id), [
+        'excel_file' => new UploadedFile($lockedXls, 'locked.xls', 'application/vnd.ms-excel', null, true),
+    ]);
+    @unlink($lockedXls);
+
+    $lockedResp->assertRedirect()->assertSessionHas('error', 'Input nilai rapor sedang dikunci.');
+    expect((float) KurnasCourseScore::where('course_class_id', $courseClass->id)->where('student_id', $student->id)->value('score'))->toBe(93.0);
+});

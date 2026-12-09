@@ -105,16 +105,16 @@
                 </div>
             </div>
 
-            <!-- Import / Export Actions -->
-            <div class="flex items-center gap-2 shrink-0">
-                <a href="{{ route('rapor_kurnas.scores.template', $selectedCourse->id) }}" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-semibold text-xs transition inline-flex items-center gap-1.5">
+            <!-- Import / Export Excel Actions -->
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <a href="{{ route('rapor_kurnas.scores.template', ['courseClass' => $selectedCourse->id, 'mode' => $isPtsMode ? 'pts' : 'rapor']) }}" class="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-bold text-xs transition inline-flex items-center gap-1.5">
                     <span>📥</span>
-                    <span>Format CSV</span>
+                    <span>Format Excel (.xlsx)</span>
                 </a>
 
-                <button type="button" onclick="document.getElementById('modalImportCsv').classList.remove('hidden')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-semibold text-xs transition inline-flex items-center gap-1.5 cursor-pointer">
+                <button type="button" onclick="document.getElementById('modalImportExcel').classList.remove('hidden')" class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-bold text-xs transition inline-flex items-center gap-1.5 cursor-pointer">
                     <span>📤</span>
-                    <span>Import CSV</span>
+                    <span>Import Excel</span>
                 </button>
 
                 <button type="button" onclick="autoGenerateAllDescriptions()" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
@@ -346,30 +346,57 @@
     @endif
 </div>
 
-<!-- Modal Import CSV -->
+<!-- Modal Import Excel -->
 @if($selectedCourse)
-<div id="modalImportCsv" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto hidden">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-md w-full max-h-[92dvh] my-auto overflow-y-auto p-4 sm:p-6 shadow-2xl text-slate-800 dark:text-white space-y-4">
+<div id="modalImportExcel" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[92dvh] my-auto overflow-y-auto p-4 sm:p-6 shadow-2xl text-slate-800 dark:text-white space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
             <h3 class="text-base font-bold flex items-center gap-2">
-                <span>📤</span>
-                <span>Import Nilai dari CSV</span>
+                <span>📊</span>
+                <span>Import Nilai Guru dari File Excel</span>
             </h3>
-            <button type="button" onclick="document.getElementById('modalImportCsv').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+            <button type="button" onclick="document.getElementById('modalImportExcel').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer">✕</button>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] text-emerald-950 dark:text-emerald-200 space-y-1.5 leading-relaxed">
+            <p class="font-bold">✨ Bisa Langsung Impor File Excel yang Sudah Jadi</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-emerald-900/90 dark:text-emerald-300/90">
+                <li>Mendukung <strong>Format Excel (.xlsx)</strong> resmi dari tombol <em>Format Excel (.xlsx)</em> maupun <strong>file Excel milik guru sendiri / ekspor Buku Nilai LMS</strong> (<code>.xlsx</code> atau <code>.xls</code>).</li>
+                <li>Sistem otomatis mencocokkan siswa berdasarkan <strong>NISN / NIS / Nama Siswa</strong> serta mengenali kolom <strong>Nilai Akhir Rapor</strong>, <strong>Nilai PTS/STS</strong>, atau <strong>Nilai</strong>.</li>
+            </ul>
         </div>
 
         <form action="{{ route('rapor_kurnas.scores.import', $selectedCourse->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4 text-xs">
             @csrf
-            <div>
-                <p class="text-slate-500 dark:text-slate-400 mb-2">
-                    Unggah file CSV yang telah diisi sesuai format template e-Rapor 2025.
-                </p>
-                <input type="file" name="csv_file" accept=".csv" required class="w-full text-xs file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+            <div class="space-y-1.5">
+                <label class="block font-bold text-slate-700 dark:text-slate-300">
+                    Pilih File Excel (.xlsx / .xls) <span class="text-rose-500">*</span>
+                </label>
+                <input type="file" name="excel_file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" required class="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-2 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 dark:file:bg-indigo-950 file:text-indigo-700 dark:file:text-indigo-300 hover:file:bg-indigo-100 cursor-pointer">
             </div>
 
+            <div class="space-y-1.5">
+                <label class="block font-bold text-slate-700 dark:text-slate-300">
+                    Pemetaan Kolom &ldquo;Nilai&rdquo; Tunggal
+                </label>
+                <select name="import_target" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2 font-semibold">
+                    <option value="auto" {{ ! $isPtsMode ? 'selected' : '' }}>Otomatis (Kolom Rapor &rarr; Nilai Rapor; Kolom PTS &rarr; Nilai PTS/STS)</option>
+                    <option value="rapor">Simpan kolom &ldquo;Nilai / Skor&rdquo; ke Nilai Akhir Rapor</option>
+                    <option value="pts" {{ $isPtsMode ? 'selected' : '' }}>Simpan kolom &ldquo;Nilai / Skor&rdquo; ke Nilai PTS / STS</option>
+                </select>
+            </div>
+
+            <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 cursor-pointer select-none">
+                <input type="hidden" name="auto_generate_description" value="0">
+                <input type="checkbox" name="auto_generate_description" value="1" checked class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                <span class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <strong>Otomatis lengkapi Deskripsi Capaian dari TP</strong> apabila file Excel belum memuat kolom deskripsi.
+                </span>
+            </label>
+
             <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <button type="button" onclick="document.getElementById('modalImportCsv').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-xs">Batal</button>
-                <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 font-bold text-xs text-white shadow-md">Upload & Import</button>
+                <button type="button" onclick="document.getElementById('modalImportExcel').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold text-xs cursor-pointer">Batal</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 font-bold text-xs text-white shadow-md cursor-pointer">Upload &amp; Import Excel</button>
             </div>
         </form>
     </div>
