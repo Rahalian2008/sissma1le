@@ -8,140 +8,127 @@
     $filledRaporCount = collect($existingScores ?? [])->whereNotNull('score')->count();
     $filledDescCount = collect($existingScores ?? [])->filter(fn ($s) => filled($s->full_description))->count();
 @endphp
-<div class="space-y-6">
+<div class="space-y-2.5">
     <!-- Sub-Navigasi Horizontal Rapor Kurnas -->
     @include('rapor_kurnas.partials.nav')
 
-    <!-- Top Action & Selector Header -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
-        <div>
-            <div class="flex flex-wrap items-center gap-2">
-                <h1 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-white flex items-center gap-2.5">
+    <!-- Unified Compact Toolbar: Judul, Pilih Rombel Mapel, Info KSP & Aksi -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3 sm:px-4 sm:py-3 shadow-xs space-y-2.5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <h1 class="text-base sm:text-lg font-black text-slate-800 dark:text-white flex items-center gap-2">
                     <span>📝</span>
-                    <span>Penilaian Mata Pelajaran &amp; Capaian TP</span>
+                    <span>Input Nilai Akhir Rapor &amp; TP</span>
                 </h1>
+                <button type="button" onclick="document.getElementById('kspInfoNote').classList.toggle('hidden')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/70 text-[10px] font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 cursor-pointer transition" title="Asal Sumber Mata Pelajaran Per Kelas (Otomatisasi Kurikulum Merdeka / KSP)">
+                    <span>ℹ️</span>
+                    <span>Sumber KSP</span>
+                </button>
             </div>
-            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Input Nilai Akhir Rapor (0-100), tandai TP optimal &amp; TP perlu bimbingan, lalu generate deskripsi capaian otomatis standar e-Rapor 2025.
-            </p>
-        </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-            <form method="GET" action="{{ route('rapor_kurnas.scores') }}" class="flex items-center gap-2">
-                <label class="text-xs font-bold text-slate-500 shrink-0">Pilih Kelas Mapel:</label>
-                <select name="course_class_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2 font-semibold">
-                    @forelse($courseClasses as $cc)
-                        <option value="{{ $cc->id }}" {{ $selectedCourseClassId == $cc->id ? 'selected' : '' }}>
-                            {{ $cc->subject->name ?? 'Mapel' }} — {{ $cc->schoolClass->name ?? 'Kelas' }} ({{ $cc->teacher->name ?? 'Guru' }})
-                        </option>
-                    @empty
-                        <option value="">-- Belum ada rombel mapel --</option>
-                    @endforelse
-                </select>
-            </form>
-
-            @if($isCurriculum)
-                <form method="POST" action="{{ route('rapor_kurnas.sync_course_classes') }}" class="inline">
-                    @csrf
-                    <button type="submit" class="px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer" title="Sinkronisasi otomatis semua rombel mapel dari Kurikulum Sekolah">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                        <span>Sinkron Mapel Kelas</span>
-                    </button>
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <form method="GET" action="{{ route('rapor_kurnas.scores') }}" class="flex items-center gap-1.5 min-w-0 flex-1 sm:flex-initial">
+                    <label class="text-[11px] font-bold text-slate-500 shrink-0 hidden sm:inline">Kelas Mapel:</label>
+                    <select name="course_class_id" onchange="this.form.submit()" class="w-full sm:w-auto max-w-full sm:max-w-xs lg:max-w-sm rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-2.5 py-1.5 font-semibold truncate">
+                        @forelse($courseClasses as $cc)
+                            <option value="{{ $cc->id }}" {{ $selectedCourseClassId == $cc->id ? 'selected' : '' }}>
+                                {{ $cc->subject->name ?? 'Mapel' }} — {{ $cc->schoolClass->name ?? 'Kelas' }} ({{ $cc->teacher->name ?? 'Guru' }})
+                            </option>
+                        @empty
+                            <option value="">-- Belum ada rombel mapel --</option>
+                        @endforelse
+                    </select>
                 </form>
-            @endif
-        </div>
-    </div>
 
-    <!-- Info Kurikulum Merdeka: Asal Sumber Mapel per Kelas -->
-    <div class="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 text-indigo-950 dark:text-indigo-200 text-xs flex items-start gap-3">
-        <div class="w-6 h-6 rounded-lg bg-indigo-600 text-white shrink-0 flex items-center justify-center font-bold text-xs">i</div>
-        <div class="space-y-0.5 leading-relaxed">
-            <div class="font-bold">Asal Sumber Mata Pelajaran Per Kelas (Otomatisasi Kurikulum Merdeka):</div>
-            <p class="text-indigo-900/80 dark:text-indigo-300/80">
-                Mata pelajaran per kelas diambil secara otomatis dari <strong>Kurikulum Satuan Pendidikan (KSP)</strong> yang memetakan setiap Rombongan Belajar (Fase E: Kelas X-1 s/d X-7; Fase F: Kelas XI & XII) dengan Mata Pelajaran Kurikulum dan Guru Pengampu masing-masing. Guru mapel dapat langsung memilih rombel yang diampunya untuk menginput nilai dan tujuan pembelajaran (TP).
-            </p>
-        </div>
-    </div>
-
-    @if($selectedCourse)
-        <!-- Course Info Card -->
-        <div class="bg-gradient-to-r from-indigo-900/10 via-indigo-600/5 to-transparent border border-indigo-200/60 dark:border-indigo-800/60 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
-            <div class="flex flex-wrap items-center gap-4 text-xs">
-                <div>
-                    <span class="text-slate-400 block text-[11px]">Mata Pelajaran:</span>
-                    <strong class="text-indigo-900 dark:text-indigo-300 font-extrabold text-sm">{{ $selectedCourse->subject->name ?? '-' }}</strong>
-                </div>
-                <div class="h-6 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block"></div>
-                <div>
-                    <span class="text-slate-400 block text-[11px]">Rombongan Belajar:</span>
-                    <strong class="text-slate-800 dark:text-white font-bold text-sm">{{ $selectedCourse->schoolClass->name ?? '-' }} (Tingkat {{ $selectedCourse->schoolClass->grade ?? '-' }})</strong>
-                </div>
-                <div class="h-6 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block"></div>
-                <div>
-                    <span class="text-slate-400 block text-[11px]">Guru Pengampu:</span>
-                    <strong class="text-slate-800 dark:text-white font-bold text-sm">{{ $selectedCourse->teacher->name ?? '-' }}</strong>
-                </div>
-                <div class="h-6 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block"></div>
-                <div>
-                    <span class="text-slate-400 block text-[11px]">Jumlah Siswa:</span>
-                    <span class="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-black text-xs">{{ count($students) }} Siswa</span>
-                </div>
-            </div>
-
-            <!-- Import / Export Excel Actions -->
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <a href="{{ route('rapor_kurnas.scores.template', ['courseClass' => $selectedCourse->id]) }}" class="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-bold text-xs transition inline-flex items-center gap-1.5">
-                    <span>📥</span>
-                    <span>Format Excel (.xlsx)</span>
-                </a>
-
-                <button type="button" onclick="document.getElementById('modalImportExcel').classList.remove('hidden')" class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-bold text-xs transition inline-flex items-center gap-1.5 cursor-pointer">
-                    <span>📤</span>
-                    <span>Import Excel</span>
-                </button>
-
-                <button type="button" onclick="autoGenerateAllDescriptions()" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
-                    <span>⚡</span>
-                    <span>Generate Otomatis Semua</span>
-                </button>
+                @if($isCurriculum)
+                    <form method="POST" action="{{ route('rapor_kurnas.sync_course_classes') }}" class="inline shrink-0">
+                        @csrf
+                        <button type="submit" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer" title="Sinkronisasi otomatis semua rombel mapel dari Kurikulum Sekolah">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            <span>Sinkron Mapel</span>
+                        </button>
+                    </form>
+                @endif
             </div>
         </div>
 
-        <!-- Status Nilai Terkirim (e-Rapor SMA /nilaiterkirim) -->
-        <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs">
-            <div class="flex flex-wrap items-center gap-3">
-                <span class="font-bold text-slate-700 dark:text-slate-200">📤 Status Nilai Terkirim:</span>
-                <span class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold">
-                    Nilai Rapor: {{ $filledRaporCount }}/{{ $totalStudentsCount }}
-                </span>
-                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold">
-                    Deskripsi: {{ $filledDescCount }}/{{ $totalStudentsCount }}
-                </span>
-            </div>
+        <!-- Ringkasan Info KSP (Tersembunyi default agar tampilan muat 1 layar) -->
+        <div id="kspInfoNote" class="hidden px-3 py-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 text-indigo-950 dark:text-indigo-200 text-[11px] leading-relaxed">
+            <strong>Asal Sumber Mata Pelajaran Per Kelas (Otomatisasi KSP):</strong> Mapel per kelas dipetakan otomatis dari Kurikulum Satuan Pendidikan (Fase E: Kelas X; Fase F: Kelas XI &amp; XII) beserta guru pengampunya.
+        </div>
+
+        @if($selectedCourse)
             @php
                 $isCompleteSent = $totalStudentsCount > 0 && $filledRaporCount >= $totalStudentsCount && $filledDescCount >= $totalStudentsCount;
             @endphp
-            <span class="px-3 py-1 rounded-full font-black text-[11px] {{ $isCompleteSent ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300' : ($filledRaporCount > 0 ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400') }}">
-                {{ $isCompleteSent ? '✅ Terkirim Lengkap' : ($filledRaporCount > 0 ? '⏳ Terkirim Sebagian' : 'Belum Dikirim') }}
-            </span>
-        </div>
-
-        @if($learningGoals->isEmpty())
-            <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-300 text-xs flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-2 max-w-2xl">
-                    <span class="text-lg">⚠️</span>
-                    <span>Belum ada Tujuan Pembelajaran (TP) untuk mapel <strong>{{ $selectedCourse->subject->name }}</strong> di semester ini. Anda dapat meng-generate TP Standar secara instan atau menambahkan secara mandiri agar deskripsi capaian rapor terisi otomatis.</span>
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <!-- Info Mapel, Rombel, Guru & Status dalam 1 baris ringkas -->
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span class="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 font-extrabold border border-indigo-200/70 dark:border-indigo-800/60">
+                        {{ $selectedCourse->subject->name ?? '-' }}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold">
+                        {{ $selectedCourse->schoolClass->name ?? '-' }}
+                    </span>
+                    <span class="hidden sm:inline text-slate-500 dark:text-slate-400 font-medium">
+                        • {{ $selectedCourse->teacher->name ?? '-' }}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold">
+                        {{ $totalStudentsCount }} Siswa
+                    </span>
+                    <span class="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold">
+                        Nilai: {{ $filledRaporCount }}/{{ $totalStudentsCount }}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold">
+                        Deskripsi: {{ $filledDescCount }}/{{ $totalStudentsCount }}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-full font-black text-[10px] {{ $isCompleteSent ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300' : ($filledRaporCount > 0 ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400') }}">
+                        {{ $isCompleteSent ? '✅ Lengkap' : ($filledRaporCount > 0 ? '⏳ Sebagian' : 'Belum Dikirim') }}
+                    </span>
                 </div>
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
+
+                <!-- Import / Export Excel & Auto Generate Actions -->
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <a href="{{ route('rapor_kurnas.scores.template', ['courseClass' => $selectedCourse->id]) }}" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] transition inline-flex items-center gap-1">
+                        <span>📥</span>
+                        <span>Format Excel (.xlsx)</span>
+                    </a>
+
+                    <button type="button" onclick="document.getElementById('modalImportExcel').classList.remove('hidden')" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] transition inline-flex items-center gap-1 cursor-pointer">
+                        <span>📤</span>
+                        <span>Import Excel</span>
+                    </button>
+
+                    <button type="button" onclick="autoGenerateAllDescriptions()" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] shadow-xs transition inline-flex items-center gap-1 cursor-pointer">
+                        <span>⚡</span>
+                        <span>Generate Otomatis</span>
+                    </button>
+
+                    <button type="button" id="btnToggleScoreViewport" onclick="toggleScoreViewportMode()" class="hidden lg:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[11px] transition cursor-pointer" title="Ubah antara mode muat 1 layar atau tampilkan seluruh tabel">
+                        <span>⛶</span>
+                        <span id="labelToggleScoreViewport">Bentangkan</span>
+                    </button>
+                </div>
+            </div>
+        @endif
+    </div>
+
+    @if($selectedCourse)
+        @if($learningGoals->isEmpty())
+            <div class="px-3.5 py-2.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-300 text-xs flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span>⚠️</span>
+                    <span>Belum ada Tujuan Pembelajaran (TP) untuk <strong>{{ $selectedCourse->subject->name }}</strong> semester ini.</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                     <form action="{{ route('rapor_kurnas.learning_goals.sync_from_lms') }}" method="POST">
                         @csrf
                         <input type="hidden" name="subject_id" value="{{ $selectedCourse->subject_id }}">
                         <input type="hidden" name="grade" value="{{ $selectedCourse->schoolClass->grade ?? 'X' }}">
                         <input type="hidden" name="semester" value="{{ $setting->semester }}">
                         <input type="hidden" name="redirect_course" value="{{ $selectedCourse->id }}">
-                        <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold whitespace-nowrap flex items-center gap-1.5 shadow-xs cursor-pointer">
-                            <span>🔄</span>
-                            <span>Tarik TP dari LMS</span>
+                        <button type="submit" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] whitespace-nowrap cursor-pointer">
+                            🔄 Tarik TP LMS
                         </button>
                     </form>
                     <form action="{{ route('rapor_kurnas.learning_goals.generate_default') }}" method="POST">
@@ -150,138 +137,176 @@
                         <input type="hidden" name="grade" value="{{ $selectedCourse->schoolClass->grade ?? 'X' }}">
                         <input type="hidden" name="semester" value="{{ $setting->semester }}">
                         <input type="hidden" name="redirect_course" value="{{ $selectedCourse->id }}">
-                        <button type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold whitespace-nowrap flex items-center gap-1.5 shadow-xs cursor-pointer">
-                            <span>⚡</span>
-                            <span>Generate TP Standar</span>
+                        <button type="submit" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] whitespace-nowrap cursor-pointer">
+                            ⚡ Generate TP Standar
                         </button>
                     </form>
-                    <a href="{{ route('rapor_kurnas.learning_goals', ['subject_id' => $selectedCourse->subject_id]) }}" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold whitespace-nowrap">
-                        + Tambah TP Mandiri
+                    <a href="{{ route('rapor_kurnas.learning_goals', ['subject_id' => $selectedCourse->subject_id]) }}" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] whitespace-nowrap">
+                        + Tambah TP
                     </a>
                 </div>
             </div>
         @endif
 
-        <!-- Form Input Nilai Masal -->
+        <!-- Form Input Nilai Masal (Fleksibel & Muat 1 Layar) -->
         <form action="{{ route('rapor_kurnas.scores.store') }}" method="POST">
             @csrf
             <input type="hidden" name="course_class_id" value="{{ $selectedCourse->id }}">
 
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs min-w-[1180px]">
-                        <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200/80 dark:border-slate-800">
+                @if($learningGoals->isNotEmpty())
+                    <!-- Referensi TP Ringkas (Cukup tampil 1x di atas tabel agar baris siswa tidak memanjang) -->
+                    <div class="px-3 py-2 bg-slate-50/90 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div id="tpReferenceList" class="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0 flex-1">
+                            <span class="font-black text-slate-500 dark:text-slate-400 uppercase text-[10px] shrink-0">Referensi TP:</span>
+                            @foreach($learningGoals as $goal)
+                                <span class="inline-flex items-center gap-1 min-w-0 max-w-full sm:max-w-[260px]" title="{{ $goal->code }}: {{ $goal->description }}">
+                                    <span class="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-mono font-bold text-[10px] shrink-0">{{ $goal->code }}</span>
+                                    <span class="truncate text-slate-600 dark:text-slate-300">{{ $goal->description }}</span>
+                                </span>
+                            @endforeach
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" onclick="document.getElementById('tpReferenceList').classList.toggle('hidden')" class="text-[10px] font-bold text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">
+                                Sembunyikan/Lihat TP
+                            </button>
+                            <a href="{{ route('rapor_kurnas.learning_goals', ['subject_id' => $selectedCourse->subject_id]) }}" class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+                                Kelola TP
+                            </a>
+                        </div>
+                    </div>
+                @endif
+
+                <!-- Quick Actions Mobile/Tablet (< lg) -->
+                <div class="lg:hidden px-3 py-2 bg-slate-50 dark:bg-slate-800/40 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                    <button type="button" onclick="promptQuickFillScore()" class="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold cursor-pointer">
+                        ⚡ Nilai Seragam
+                    </button>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="checkAllOptimalFirstTP()" class="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold cursor-pointer">
+                            ✨ Pilih TP 1
+                        </button>
+                        <button type="button" onclick="uncheckAllOptimal()" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer">
+                            Reset Optimal
+                        </button>
+                        <button type="button" onclick="uncheckAllImprovement()" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer">
+                            Reset Kurang
+                        </button>
+                    </div>
+                </div>
+
+                <div id="scoreTableScrollWrapper" class="lg:max-h-[calc(100dvh-18.5rem)] overflow-y-auto overflow-x-hidden">
+                    <table class="w-full block lg:table lg:table-fixed text-left text-xs">
+                        <thead class="hidden lg:table-header-group sticky top-0 z-10 bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200/80 dark:border-slate-700 shadow-2xs">
                             <tr>
-                                <th class="p-3 w-12 text-center shrink-0">No</th>
-                                <th class="p-3 w-52 shrink-0">Nama Siswa / NISN</th>
-                                <th class="p-3 w-32 text-center shrink-0">
-                                    <div class="font-bold text-slate-700 dark:text-slate-200">Nilai Akhir Rapor</div>
+                                <th class="px-2 py-2.5 w-10 text-center">No</th>
+                                <th class="px-2.5 py-2.5 w-[21%]">Siswa / NISN</th>
+                                <th class="px-2 py-2.5 w-[88px] text-center">
+                                    <div class="font-bold text-slate-700 dark:text-slate-200">Nilai</div>
                                     <button type="button" onclick="promptQuickFillScore()" class="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer font-semibold capitalize">
-                                        ⚡ isi seragam
+                                        ⚡ seragam
                                     </button>
                                 </th>
-                                <th class="p-3 w-72 min-w-[280px]">
+                                <th class="px-2 py-2.5 w-[17%]">
                                     <div class="flex items-center justify-between gap-1">
-                                        <span class="text-emerald-700 dark:text-emerald-400 font-bold whitespace-nowrap">✨ Capaian Tertinggi (Optimal)</span>
-                                        <div class="flex items-center gap-1.5 text-[10px] font-medium">
-                                            <button type="button" onclick="checkAllOptimalFirstTP()" class="text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer" title="Centang TP 1 untuk semua siswa">Pilih TP 1</button>
+                                        <span class="text-emerald-700 dark:text-emerald-400 font-bold truncate">✨ Optimal</span>
+                                        <span class="text-[9.5px] font-semibold shrink-0 normal-case">
+                                            <button type="button" onclick="checkAllOptimalFirstTP()" class="text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">TP 1</button>
                                             <span>•</span>
                                             <button type="button" onclick="uncheckAllOptimal()" class="text-slate-400 hover:underline cursor-pointer">Reset</button>
-                                        </div>
+                                        </span>
                                     </div>
                                 </th>
-                                <th class="p-3 w-72 min-w-[280px]">
+                                <th class="px-2 py-2.5 w-[17%]">
                                     <div class="flex items-center justify-between gap-1">
-                                        <span class="text-rose-700 dark:text-rose-400 font-bold whitespace-nowrap">⚠️ Perlu Peningkatan</span>
-                                        <button type="button" onclick="uncheckAllImprovement()" class="text-[10px] text-slate-400 hover:underline cursor-pointer font-medium">Reset</button>
+                                        <span class="text-rose-700 dark:text-rose-400 font-bold truncate">⚠️ Peningkatan</span>
+                                        <button type="button" onclick="uncheckAllImprovement()" class="text-[9.5px] text-slate-400 hover:underline cursor-pointer font-semibold shrink-0 normal-case">Reset</button>
                                     </div>
                                 </th>
-                                <th class="p-3 min-w-[340px]">
+                                <th class="px-2.5 py-2.5">
                                     <div class="flex items-center justify-between gap-1">
-                                        <span class="font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">Deskripsi Capaian Rapor (Otomatis / Edit Manual)</span>
-                                        <button type="button" onclick="autoGenerateAllDescriptions()" class="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold hover:underline cursor-pointer whitespace-nowrap">
-                                            ⚡ Generate Semua
+                                        <span class="font-bold text-slate-700 dark:text-slate-200 truncate">Deskripsi Capaian Rapor</span>
+                                        <button type="button" onclick="autoGenerateAllDescriptions()" class="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold hover:underline cursor-pointer whitespace-nowrap shrink-0 normal-case">
+                                            ⚡ Generate
                                         </button>
                                     </div>
                                 </th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        <tbody class="block lg:table-row-group divide-y divide-slate-100 dark:divide-slate-800">
                             @foreach($students as $index => $student)
                                 @php
                                     $scoreData = $existingScores->get($student->id);
                                     $optimalIds = $scoreData?->optimal_tp_ids ?? [];
                                     $improvementIds = $scoreData?->improvement_tp_ids ?? [];
                                 @endphp
-                                <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition student-row" data-student-id="{{ $student->id }}">
-                                    <td class="p-3 text-center text-slate-400 font-mono">
+                                <tr class="student-row grid grid-cols-[minmax(0,1fr)_5.25rem] lg:table-row gap-2 px-3 py-2.5 lg:p-0 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition align-middle" data-student-id="{{ $student->id }}">
+                                    <td class="hidden lg:table-cell px-2 py-1.5 text-center text-slate-400 font-mono text-[11px]">
                                         {{ $index + 1 }}
+                                    </td>
+                                    <td class="min-w-0 lg:table-cell lg:px-2.5 lg:py-1.5">
                                         <input type="hidden" name="scores[{{ $index }}][student_id]" value="{{ $student->id }}">
+                                        <div class="font-bold text-slate-800 dark:text-white text-xs leading-tight truncate" title="{{ $student->name }}">
+                                            <span class="lg:hidden text-slate-400 font-mono mr-1">{{ $index + 1 }}.</span>{{ $student->name }}
+                                        </div>
+                                        <div class="text-[10px] text-slate-400 font-mono truncate">NISN: {{ $student->nisn ?? '-' }}</div>
                                     </td>
-                                    <td class="p-3">
-                                        <div class="font-bold text-slate-800 dark:text-white">{{ $student->name }}</div>
-                                        <div class="text-[10px] text-slate-400 font-mono">NISN: {{ $student->nisn ?? '-' }}</div>
-                                    </td>
-                                    <td class="p-3 text-center">
-                                        <input type="number" 
-                                               step="0.01" 
-                                               min="0" 
-                                               max="100" 
-                                               name="scores[{{ $index }}][score]" 
+                                    <td class="lg:table-cell lg:px-2 lg:py-1.5 text-right lg:text-center">
+                                        <input type="number"
+                                               step="0.01"
+                                               min="0"
+                                               max="100"
+                                               name="scores[{{ $index }}][score]"
                                                id="score_input_{{ $index }}"
-                                               value="{{ $scoreData?->score }}" 
-                                               placeholder="0-100" 
+                                               value="{{ $scoreData?->score }}"
+                                               placeholder="0-100"
                                                oninput="handleScoreChange({{ $index }}, this.value)"
-                                               class="w-20 text-center font-black rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-2 py-1.5 focus:border-indigo-500 focus:bg-white score-input transition">
+                                               class="w-full max-w-[76px] text-center font-black rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-1.5 py-1 focus:border-indigo-500 focus:bg-white score-input transition">
                                     </td>
-                                    <td class="p-3">
-                                        <div class="space-y-1.5 max-h-28 overflow-y-auto pr-1 scrollbar-thin">
+                                    <td class="col-span-2 lg:col-span-1 lg:table-cell lg:px-2 lg:py-1.5">
+                                        <div class="lg:hidden text-[10px] font-bold text-emerald-700 dark:text-emerald-400 mb-1">✨ Capaian Optimal:</div>
+                                        <div class="flex flex-wrap gap-1">
                                             @forelse($learningGoals as $goal)
-                                                <label class="flex items-center gap-1.5 py-1 px-1.5 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[11px] text-slate-700 dark:text-slate-300 cursor-pointer transition select-none min-w-0">
-                                                    <input type="checkbox" 
-                                                           name="scores[{{ $index }}][optimal_tp][]" 
-                                                           value="{{ $goal->id }}" 
-                                                           data-desc="{{ $goal->description }}" 
-                                                           class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 tp-optimal-check shrink-0 cursor-pointer" 
+                                                <label title="{{ $goal->code }}: {{ $goal->description }}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 cursor-pointer select-none transition has-checked:bg-emerald-600 has-checked:border-emerald-600 has-checked:text-white text-emerald-800 dark:text-emerald-300">
+                                                    <input type="checkbox"
+                                                           name="scores[{{ $index }}][optimal_tp][]"
+                                                           value="{{ $goal->id }}"
+                                                           data-desc="{{ $goal->description }}"
+                                                           class="w-3 h-3 rounded border-emerald-400 text-emerald-600 focus:ring-0 tp-optimal-check shrink-0 cursor-pointer accent-emerald-600"
                                                            onchange="updateRowDescription({{ $index }})"
                                                            {{ in_array($goal->id, $optimalIds) ? 'checked' : '' }}>
-                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold font-mono shrink-0 whitespace-nowrap bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300/80 dark:border-emerald-700/60">
-                                                        {{ $goal->code }}
-                                                    </span>
-                                                    <span class="truncate text-[10px] text-slate-500 dark:text-slate-400 min-w-0" title="{{ $goal->description }}">{{ $goal->description }}</span>
+                                                    <span class="font-mono font-bold text-[10px] leading-none whitespace-nowrap">{{ $goal->code }}</span>
                                                 </label>
                                             @empty
-                                                <span class="text-[10px] text-slate-400 dark:text-slate-500 italic block py-1">Belum ada TP terdaftar</span>
+                                                <span class="text-[10px] text-slate-400 dark:text-slate-500 italic">Belum ada TP</span>
                                             @endforelse
                                         </div>
                                     </td>
-                                    <td class="p-3">
-                                        <div class="space-y-1.5 max-h-28 overflow-y-auto pr-1 scrollbar-thin">
+                                    <td class="col-span-2 lg:col-span-1 lg:table-cell lg:px-2 lg:py-1.5">
+                                        <div class="lg:hidden text-[10px] font-bold text-rose-700 dark:text-rose-400 mb-1">⚠️ Perlu Peningkatan:</div>
+                                        <div class="flex flex-wrap gap-1">
                                             @forelse($learningGoals as $goal)
-                                                <label class="flex items-center gap-1.5 py-1 px-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[11px] text-slate-700 dark:text-slate-300 cursor-pointer transition select-none min-w-0">
-                                                    <input type="checkbox" 
-                                                           name="scores[{{ $index }}][improvement_tp][]" 
-                                                           value="{{ $goal->id }}" 
-                                                           data-desc="{{ $goal->description }}" 
-                                                           class="rounded border-slate-300 text-rose-600 focus:ring-rose-500 tp-improvement-check shrink-0 cursor-pointer" 
+                                                <label title="{{ $goal->code }}: {{ $goal->description }}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-rose-200 dark:border-rose-800/80 bg-rose-50/70 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 cursor-pointer select-none transition has-checked:bg-rose-600 has-checked:border-rose-600 has-checked:text-white text-rose-800 dark:text-rose-300">
+                                                    <input type="checkbox"
+                                                           name="scores[{{ $index }}][improvement_tp][]"
+                                                           value="{{ $goal->id }}"
+                                                           data-desc="{{ $goal->description }}"
+                                                           class="w-3 h-3 rounded border-rose-400 text-rose-600 focus:ring-0 tp-improvement-check shrink-0 cursor-pointer accent-rose-600"
                                                            onchange="updateRowDescription({{ $index }})"
                                                            {{ in_array($goal->id, $improvementIds) ? 'checked' : '' }}>
-                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold font-mono shrink-0 whitespace-nowrap bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-300/80 dark:border-rose-700/60">
-                                                        {{ $goal->code }}
-                                                    </span>
-                                                    <span class="truncate text-[10px] text-slate-500 dark:text-slate-400 min-w-0" title="{{ $goal->description }}">{{ $goal->description }}</span>
+                                                    <span class="font-mono font-bold text-[10px] leading-none whitespace-nowrap">{{ $goal->code }}</span>
                                                 </label>
                                             @empty
-                                                <span class="text-[10px] text-slate-400 dark:text-slate-500 italic block py-1">Belum ada TP terdaftar</span>
+                                                <span class="text-[10px] text-slate-400 dark:text-slate-500 italic">Belum ada TP</span>
                                             @endforelse
                                         </div>
                                     </td>
-                                    <td class="p-3">
-                                        <textarea name="scores[{{ $index }}][full_description]" 
-                                                  id="desc_{{ $index }}" 
-                                                  rows="2" 
-                                                  placeholder="Deskripsi capaian rapor akan otomatis terisi saat TP dicentang..." 
-                                                  class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-[11px] p-2 leading-relaxed font-sans focus:border-indigo-500 min-w-[320px]">{{ $scoreData?->full_description }}</textarea>
+                                    <td class="col-span-2 lg:col-span-1 lg:table-cell lg:px-2.5 lg:py-1.5">
+                                        <textarea name="scores[{{ $index }}][full_description]"
+                                                  id="desc_{{ $index }}"
+                                                  rows="2"
+                                                  placeholder="Deskripsi capaian otomatis terisi saat TP dipilih..."
+                                                  class="w-full min-w-0 rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-[11px] px-2 py-1 leading-snug font-sans focus:border-indigo-500 resize-y">{{ $scoreData?->full_description }}</textarea>
                                     </td>
                                 </tr>
                             @endforeach
@@ -289,11 +314,11 @@
                     </table>
                 </div>
 
-                <div class="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                    <p class="text-xs text-slate-500">
-                        Pastikan memeriksa seluruh nilai dan deskripsi sebelum menekan tombol simpan.
+                <div class="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-[11px] text-slate-500">
+                        Cek nilai dan deskripsi capaian sebelum menyimpan.
                     </p>
-                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md shadow-indigo-600/30 transition cursor-pointer flex items-center gap-2">
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md shadow-indigo-600/25 transition cursor-pointer flex items-center gap-1.5 ml-auto">
                         <span>💾</span>
                         <span>Simpan Seluruh Nilai Rapor</span>
                     </button>
@@ -501,6 +526,31 @@ function autoGenerateAllDescriptions() {
     });
     alert('Deskripsi capaian rapor seluruh siswa berhasil diperbarui sesuai TP yang dicentang!');
 }
+
+function toggleScoreViewportMode(forceExpanded = null) {
+    const wrapper = document.getElementById('scoreTableScrollWrapper');
+    const label = document.getElementById('labelToggleScoreViewport');
+    if (!wrapper) return;
+
+    const isCurrentlyFit = wrapper.classList.contains('lg:max-h-[calc(100dvh-18.5rem)]');
+    const shouldExpand = forceExpanded !== null ? forceExpanded : isCurrentlyFit;
+
+    if (shouldExpand) {
+        wrapper.classList.remove('lg:max-h-[calc(100dvh-18.5rem)]', 'overflow-y-auto');
+        if (label) label.textContent = 'Mode 1 Layar';
+        localStorage.setItem('kurnas_score_fit_screen', 'expanded');
+    } else {
+        wrapper.classList.add('lg:max-h-[calc(100dvh-18.5rem)]', 'overflow-y-auto');
+        if (label) label.textContent = 'Bentangkan';
+        localStorage.setItem('kurnas_score_fit_screen', 'fit');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    if (localStorage.getItem('kurnas_score_fit_screen') === 'expanded') {
+        toggleScoreViewportMode(true);
+    }
+});
 </script>
 @endsection
 

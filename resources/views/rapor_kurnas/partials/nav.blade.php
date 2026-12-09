@@ -11,7 +11,7 @@
     $navActive = 'border-indigo-500/40 bg-indigo-600 text-white shadow-sm shadow-indigo-600/25';
 @endphp
 
-<nav aria-label="Navigasi Rapor Kurnas" class="bg-white/95 dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 shadow-xs mb-4 sm:mb-6 rounded-2xl p-2 xs:p-2.5 sm:p-3 space-y-2 max-w-full">
+<nav aria-label="Navigasi Rapor Kurnas" class="bg-white/95 dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 shadow-xs mb-3 rounded-2xl p-2 xs:p-2.5 sm:p-3 space-y-2 max-w-full">
     @if($canManage)
         {{-- Baris 1: Alur Penilaian, Kokurikuler, Monitoring & Cetak Nilai (e-Rapor SMA 2025.1) --}}
         <div class="flex flex-wrap items-center justify-start gap-1.5 pb-2 border-b border-slate-100 dark:border-slate-800/90">

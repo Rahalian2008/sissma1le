@@ -1775,7 +1775,11 @@ test('menu dan rute nilai pts telah dihapus dari rapor kurnas sesuai e-rapor sma
     $scoresPage->assertOk()
         ->assertDontSee('Input Nilai PTS', false)
         ->assertDontSee('Nilai PTS/STS', false)
-        ->assertDontSee('Mode PTS', false);
+        ->assertDontSee('Mode PTS', false)
+        ->assertDontSee('min-w-[1180px]', false)
+        ->assertDontSee('min-w-[320px]', false)
+        ->assertSee('lg:table-fixed', false)
+        ->assertSee('scoreTableScrollWrapper', false);
 
     $printPage = $this->actingAs($this->user)->get(route('rapor_kurnas.print_hub', ['class_id' => $class->id]));
     $printPage->assertOk()
