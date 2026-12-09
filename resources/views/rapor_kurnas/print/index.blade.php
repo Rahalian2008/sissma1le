@@ -34,10 +34,6 @@
             </form>
 
             @if($selectedClass)
-                <a href="{{ route('rapor_kurnas.print_leger_pts', $selectedClass->id) }}" target="_blank" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs shadow-md transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
-                    <span>⏱️</span>
-                    <span>Leger PTS</span>
-                </a>
                 <a href="{{ route('rapor_kurnas.print_leger', $selectedClass->id) }}" target="_blank" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs shadow-md transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
                     <span>📑</span>
                     <span>Cetak Leger Kelas</span>
@@ -116,12 +112,6 @@
                                         <a href="{{ route('rapor_kurnas.print_academic', $student->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 font-extrabold text-[11px] border border-indigo-200 dark:border-indigo-800 transition inline-flex items-center gap-1">
                                             <span>📊</span>
                                             <span>Nilai Rapor</span>
-                                        </a>
-
-                                        <!-- 3b. Rapor Tengah Semester (PTS/STS) -->
-                                        <a href="{{ route('rapor_kurnas.print_pts', $student->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-cyan-50 dark:bg-cyan-950/60 hover:bg-cyan-100 text-cyan-700 dark:text-cyan-300 font-extrabold text-[11px] border border-cyan-200 dark:border-cyan-800 transition inline-flex items-center gap-1">
-                                            <span>⏱️</span>
-                                            <span>Rapor PTS</span>
                                         </a>
 
                                         <!-- 4. Rapor Kokurikuler -->

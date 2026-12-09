@@ -98,12 +98,8 @@
                     <span>🎯</span> <span>Tujuan Pembelajaran (TP)</span>
                 </a>
 
-                <a href="{{ route('rapor_kurnas.scores') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.scores*') && request('mode') !== 'pts' ? $navActive : $navInactive }}">
+                <a href="{{ route('rapor_kurnas.scores') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.scores*') ? $navActive : $navInactive }}">
                     <span>📝</span> <span>Input Nilai Rapor</span>
-                </a>
-
-                <a href="{{ route('rapor_kurnas.scores', ['mode' => 'pts']) }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.scores*') && request('mode') === 'pts' ? $navActive : $navInactive }}">
-                    <span>⏱️</span> <span>Input Nilai PTS</span>
                 </a>
 
                 <a href="{{ route('rapor_kurnas.cocurricular') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.cocurricular*') ? $navActive : $navInactive }}">

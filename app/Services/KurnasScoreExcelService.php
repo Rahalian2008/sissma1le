@@ -25,8 +25,7 @@ class KurnasScoreExcelService
         KurnasSetting $setting,
         Collection $students,
         Collection $learningGoals,
-        Collection $existingScores,
-        string $mode = 'rapor'
+        Collection $existingScores
     ): string {
         $courseClass->loadMissing(['subject', 'schoolClass', 'teacher', 'academicYear']);
 
@@ -36,7 +35,7 @@ class KurnasScoreExcelService
         $academicYearName = (string) ($courseClass->academicYear->name ?? $setting->academicYear?->name ?? '2025/2026');
         $semesterLabel = (string) $setting->semester === '2' ? '2 (Genap)' : '1 (Ganjil)';
         $kktp = (float) ($courseClass->kktp ?? $courseClass->subject->kkm ?? 75);
-        $modeLabel = $mode === 'pts' ? 'NILAI PTS / STS & RAPOR' : 'NILAI AKHIR RAPOR & PTS/STS';
+        $modeLabel = 'NILAI AKHIR RAPOR';
 
         $sharedStrings = [];
         $sharedStringIndex = [];
@@ -62,7 +61,6 @@ class KurnasScoreExcelService
             ['col' => 4, 'style' => 1, 'type' => 'empty'],
             ['col' => 5, 'style' => 1, 'type' => 'empty'],
             ['col' => 6, 'style' => 1, 'type' => 'empty'],
-            ['col' => 7, 'style' => 1, 'type' => 'empty'],
         ];
 
         // Row 2: Metadata Baris 1
@@ -73,7 +71,6 @@ class KurnasScoreExcelService
             ['col' => 4, 'style' => 3, 'type' => 'empty'],
             ['col' => 5, 'style' => 2, 'type' => 's', 'val' => $addString('Kelas / Rombel')],
             ['col' => 6, 'style' => 3, 'type' => 's', 'val' => $addString(': '.$className)],
-            ['col' => 7, 'style' => 3, 'type' => 'empty'],
         ];
 
         // Row 3: Metadata Baris 2
@@ -84,18 +81,16 @@ class KurnasScoreExcelService
             ['col' => 4, 'style' => 3, 'type' => 'empty'],
             ['col' => 5, 'style' => 2, 'type' => 's', 'val' => $addString('Tahun / Semester')],
             ['col' => 6, 'style' => 3, 'type' => 's', 'val' => $addString(": {$academicYearName} - Smt {$semesterLabel} (KKTP: {$kktp})")],
-            ['col' => 7, 'style' => 3, 'type' => 'empty'],
         ];
 
         // Row 4: Petunjuk Pengisian
         $sheet1Rows[4] = [
-            ['col' => 1, 'style' => 4, 'type' => 's', 'val' => $addString('Petunjuk: Isi NILAI_AKHIR_RAPOR dan/atau NILAI_PTS_STS (angka 0-100). DESKRIPSI_CAPAIAN boleh dikosongkan agar otomatis dilengkapi dari TP. Anda juga dapat langsung mengunggah file Excel yang sudah jadi.')],
+            ['col' => 1, 'style' => 4, 'type' => 's', 'val' => $addString('Petunjuk: Isi kolom NILAI_AKHIR_RAPOR (angka 0-100). DESKRIPSI_CAPAIAN boleh dikosongkan agar otomatis dilengkapi dari TP. Anda juga dapat langsung mengunggah file Excel yang sudah jadi.')],
             ['col' => 2, 'style' => 4, 'type' => 'empty'],
             ['col' => 3, 'style' => 4, 'type' => 'empty'],
             ['col' => 4, 'style' => 4, 'type' => 'empty'],
             ['col' => 5, 'style' => 4, 'type' => 'empty'],
             ['col' => 6, 'style' => 4, 'type' => 'empty'],
-            ['col' => 7, 'style' => 4, 'type' => 'empty'],
         ];
 
         // Row 6: Table Header
@@ -105,8 +100,7 @@ class KurnasScoreExcelService
             ['col' => 3, 'style' => 5, 'type' => 's', 'val' => $addString('NISN')],
             ['col' => 4, 'style' => 5, 'type' => 's', 'val' => $addString('NAMA_SISWA')],
             ['col' => 5, 'style' => 5, 'type' => 's', 'val' => $addString('NILAI_AKHIR_RAPOR')],
-            ['col' => 6, 'style' => 5, 'type' => 's', 'val' => $addString('NILAI_PTS_STS')],
-            ['col' => 7, 'style' => 5, 'type' => 's', 'val' => $addString('DESKRIPSI_CAPAIAN')],
+            ['col' => 6, 'style' => 5, 'type' => 's', 'val' => $addString('DESKRIPSI_CAPAIAN')],
         ];
 
         // Row 7+: Data Siswa
@@ -121,7 +115,6 @@ class KurnasScoreExcelService
 
             $nisnText = (string) ($student->nisn ?: $student->nis ?: '');
             $scoreVal = $scoreRow?->score !== null ? (float) $scoreRow->score : null;
-            $ptsVal = $scoreRow?->mid_term_score !== null ? (float) $scoreRow->mid_term_score : null;
             $descVal = (string) ($scoreRow?->full_description ?? '');
 
             $rowCells = [
@@ -132,12 +125,9 @@ class KurnasScoreExcelService
                 $scoreVal !== null
                     ? ['col' => 5, 'style' => $numStyle, 'type' => 'n', 'val' => $scoreVal]
                     : ['col' => 5, 'style' => $numStyle, 'type' => 'empty'],
-                $ptsVal !== null
-                    ? ['col' => 6, 'style' => $numStyle, 'type' => 'n', 'val' => $ptsVal]
-                    : ['col' => 6, 'style' => $numStyle, 'type' => 'empty'],
                 $descVal !== ''
-                    ? ['col' => 7, 'style' => $textLeftStyle, 'type' => 's', 'val' => $addString($descVal)]
-                    : ['col' => 7, 'style' => $textLeftStyle, 'type' => 'empty'],
+                    ? ['col' => 6, 'style' => $textLeftStyle, 'type' => 's', 'val' => $addString($descVal)]
+                    : ['col' => 6, 'style' => $textLeftStyle, 'type' => 'empty'],
             ];
 
             $sheet1Rows[$rowIndex] = $rowCells;
@@ -199,8 +189,8 @@ class KurnasScoreExcelService
         $zip->addFromString('xl/sharedStrings.xml', $this->buildSharedStringsXml($sharedStrings));
         $zip->addFromString('xl/worksheets/sheet1.xml', $this->buildWorksheetXml(
             $sheet1Rows,
-            [6, 11, 16, 34, 20, 16, 58],
-            ['A1:G1', 'A2:B2', 'C2:D2', 'F2:G2', 'A3:B3', 'C3:D3', 'F3:G3', 'A4:G4'],
+            [6, 11, 16, 34, 22, 60],
+            ['A1:F1', 'A2:B2', 'C2:D2', 'A3:B3', 'C3:D3', 'A4:F4'],
             [1 => 28, 2 => 20, 3 => 20, 4 => 34, 6 => 24],
             true
         ));
@@ -230,7 +220,6 @@ class KurnasScoreExcelService
      * @return array{
      *   imported: int,
      *   updated_rapor: int,
-     *   updated_pts: int,
      *   auto_described: int,
      *   skipped_unmatched: int,
      *   warnings: array<int, string>
@@ -240,7 +229,6 @@ class KurnasScoreExcelService
         UploadedFile|string $file,
         CourseClass $courseClass,
         KurnasSetting $setting,
-        string $importTarget = 'auto',
         bool $autoGenerateDescription = true
     ): array {
         $path = $file instanceof UploadedFile ? $file->getRealPath() : $file;
@@ -257,7 +245,7 @@ class KurnasScoreExcelService
 
         $parsedTable = $this->detectBestScoreTable($sheets);
         if ($parsedTable === null) {
-            throw new RuntimeException('Kolom siswa dan nilai tidak ditemukan pada file Excel. Pastikan terdapat kolom Nama Siswa / NISN / ID_SISWA beserta kolom Nilai (misal: NILAI_AKHIR_RAPOR, NILAI_PTS_STS, Nilai Akhir, atau Nilai).');
+            throw new RuntimeException('Kolom siswa dan nilai tidak ditemukan pada file Excel. Pastikan terdapat kolom Nama Siswa / NISN / ID_SISWA beserta kolom Nilai (misal: NILAI_AKHIR_RAPOR, Nilai Akhir, Nilai, atau Skor).');
         }
 
         $students = Student::where('class_id', $courseClass->class_id)
@@ -293,7 +281,6 @@ class KurnasScoreExcelService
 
         $imported = 0;
         $updatedRapor = 0;
-        $updatedPts = 0;
         $autoDescribed = 0;
         $skippedUnmatched = 0;
         $warnings = [];
@@ -326,15 +313,13 @@ class KurnasScoreExcelService
             }
 
             $rawFinal = $colMap['nilai_akhir'] !== null ? ($row[$colMap['nilai_akhir']] ?? '') : '';
-            $rawPts = $colMap['nilai_pts'] !== null ? ($row[$colMap['nilai_pts']] ?? '') : '';
             $rawGeneric = $colMap['nilai_umum'] !== null ? ($row[$colMap['nilai_umum']] ?? '') : '';
 
             $finalScore = $this->parseScoreValue($rawFinal);
-            $ptsScore = $this->parseScoreValue($rawPts);
             $genericScore = $this->parseScoreValue($rawGeneric);
 
             // Deteksi error angka diluar 0..100
-            foreach ([$rawFinal => $finalScore, $rawPts => $ptsScore, $rawGeneric => $genericScore] as $rawCheck => $parsedCheck) {
+            foreach ([$rawFinal => $finalScore, $rawGeneric => $genericScore] as $rawCheck => $parsedCheck) {
                 if ($parsedCheck === false) {
                     if (count($warnings) < 5) {
                         $warnings[] = "Baris {$excelRowNum} ({$student->name}): Nilai '{$rawCheck}' harus antara 0 sampai 100.";
@@ -345,29 +330,12 @@ class KurnasScoreExcelService
             if ($finalScore === false) {
                 $finalScore = null;
             }
-            if ($ptsScore === false) {
-                $ptsScore = null;
-            }
             if ($genericScore === false) {
                 $genericScore = null;
             }
 
-            if ($importTarget === 'pts') {
-                if ($ptsScore === null) {
-                    $ptsScore = $genericScore ?? $finalScore;
-                }
-                // Jangan menimpa nilai rapor akhir ketika target impor adalah PTS/STS
-                $finalScore = null;
-            } elseif ($importTarget === 'rapor') {
-                if ($finalScore === null) {
-                    $finalScore = $genericScore ?? $ptsScore;
-                }
-                // Jangan menimpa nilai PTS/STS ketika target impor adalah Nilai Akhir Rapor
-                $ptsScore = null;
-            } else {
-                if ($genericScore !== null && $finalScore === null) {
-                    $finalScore = $genericScore;
-                }
+            if ($finalScore === null && $genericScore !== null) {
+                $finalScore = $genericScore;
             }
 
             $rawDesc = $colMap['deskripsi'] !== null ? trim((string) ($row[$colMap['deskripsi']] ?? '')) : '';
@@ -377,14 +345,13 @@ class KurnasScoreExcelService
             $rawImpCodes = $colMap['tp_perlu_peningkatan'] !== null ? trim((string) ($row[$colMap['tp_perlu_peningkatan']] ?? '')) : '';
 
             // Jika baris siswa belum punya nilai & deskripsi sama sekali, lewati tanpa error
-            if ($finalScore === null && $ptsScore === null && $descVal === '' && $rawOptCodes === '' && $rawImpCodes === '') {
+            if ($finalScore === null && $descVal === '' && $rawOptCodes === '' && $rawImpCodes === '') {
                 continue;
             }
 
             $matchedRecords[] = [
                 'student' => $student,
                 'final_score' => $finalScore,
-                'pts_score' => $ptsScore,
                 'description' => $descVal,
                 'opt_codes' => $rawOptCodes,
                 'imp_codes' => $rawImpCodes,
@@ -407,7 +374,6 @@ class KurnasScoreExcelService
             $autoGenerateDescription,
             &$imported,
             &$updatedRapor,
-            &$updatedPts,
             &$autoDescribed
         ) {
             foreach ($matchedRecords as $item) {
@@ -417,7 +383,6 @@ class KurnasScoreExcelService
                 $existing = $existingScores->get($student->id);
 
                 $finalScore = $item['final_score'];
-                $ptsScore = $item['pts_score'];
                 $descVal = $item['description'];
 
                 $optimalIds = $existing?->optimal_tp_ids ?? [];
@@ -460,10 +425,6 @@ class KurnasScoreExcelService
                     ? $finalScore
                     : ($existing ? (float) $existing->score : 0.0);
 
-                $persistedPts = $ptsScore !== null
-                    ? $ptsScore
-                    : ($existing?->mid_term_score !== null ? (float) $existing->mid_term_score : null);
-
                 $persistedFullDesc = $descVal !== ''
                     ? $descVal
                     : ($existing?->full_description ?? '');
@@ -477,7 +438,6 @@ class KurnasScoreExcelService
                     [
                         'academic_year_id' => $setting->academic_year_id,
                         'score' => $persistedScore,
-                        'mid_term_score' => $persistedPts,
                         'optimal_tp_ids' => $optimalIds,
                         'improvement_tp_ids' => $improvementIds,
                         'optimal_description' => $optimalDesc,
@@ -490,16 +450,12 @@ class KurnasScoreExcelService
                 if ($finalScore !== null) {
                     $updatedRapor++;
                 }
-                if ($ptsScore !== null) {
-                    $updatedPts++;
-                }
             }
         });
 
         return [
             'imported' => $imported,
             'updated_rapor' => $updatedRapor,
-            'updated_pts' => $updatedPts,
             'auto_described' => $autoDescribed,
             'skipped_unmatched' => $skippedUnmatched,
             'warnings' => $warnings,
@@ -1444,7 +1400,6 @@ class KurnasScoreExcelService
             'nis' => null,
             'nama' => null,
             'nilai_akhir' => null,
-            'nilai_pts' => null,
             'nilai_umum' => null,
             'deskripsi' => null,
             'tp_optimal' => null,
@@ -1498,13 +1453,6 @@ class KurnasScoreExcelService
                 continue;
             }
 
-            if ($columns['nilai_pts'] === null && in_array($token, ['nilai_pts_sts', 'nilai_pts', 'nilai_sts', 'pts_sts', 'nilai_uts', 'pts', 'sts', 'uts', 'mid_term_score', 'tengah_semester'], true)) {
-                $columns['nilai_pts'] = $idx;
-                $score += 3;
-
-                continue;
-            }
-
             if ($columns['deskripsi'] === null && in_array($token, ['deskripsi_capaian', 'deskripsi_capaian_rapor', 'deskripsi', 'capaian_kompetensi', 'deskripsi_kompetensi', 'capaian', 'keterangan', 'catatan', 'catatan_feedback_guru', 'full_description'], true)) {
                 $columns['deskripsi'] = $idx;
                 $score += 2;
@@ -1539,7 +1487,7 @@ class KurnasScoreExcelService
             if ($columns['nilai_umum'] === null && (
                 in_array($token, ['nilai', 'skor', 'score', 'nilai_total', 'rerata_nilai'], true)
                 || str_starts_with($token, 'skor_')
-                || (str_starts_with($token, 'nilai_') && ! in_array($token, ['nilai_huruf', 'predikat'], true) && $idx !== $columns['nilai_akhir'] && $idx !== $columns['nilai_pts'])
+                || (str_starts_with($token, 'nilai_') && ! in_array($token, ['nilai_huruf', 'predikat'], true) && $idx !== $columns['nilai_akhir'])
             )) {
                 $columns['nilai_umum'] = $idx;
                 $score += 2;
@@ -1547,7 +1495,7 @@ class KurnasScoreExcelService
         }
 
         $hasStudentCol = $columns['id_siswa'] !== null || $columns['nisn'] !== null || $columns['nis'] !== null || $columns['nama'] !== null;
-        $hasScoreCol = $columns['nilai_akhir'] !== null || $columns['nilai_pts'] !== null || $columns['nilai_umum'] !== null;
+        $hasScoreCol = $columns['nilai_akhir'] !== null || $columns['nilai_umum'] !== null;
 
         if (! $hasStudentCol || ! $hasScoreCol) {
             return null;
@@ -1676,7 +1624,7 @@ class KurnasScoreExcelService
      */
     protected function rowHasAnyNumericScore(array $row, array $colMap): bool
     {
-        foreach (['nilai_akhir', 'nilai_pts', 'nilai_umum'] as $key) {
+        foreach (['nilai_akhir', 'nilai_umum'] as $key) {
             if ($colMap[$key] !== null) {
                 $parsed = $this->parseScoreValue($row[$colMap[$key]] ?? '');
                 if ($parsed !== null && $parsed !== false) {

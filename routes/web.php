@@ -1213,10 +1213,6 @@ Route::middleware('auth')->group(function () {
         Route::put('/references/{type}/{id}', [RaporKurnasController::class, 'updateManualReference'])->name('references.update_manual');
         Route::delete('/references/{type}/{id}', [RaporKurnasController::class, 'destroyManualReference'])->name('references.destroy_manual');
 
-        // Cetak Rapor PTS & Leger PTS
-        Route::get('/print/pts/{student}', [RaporKurnasController::class, 'printPts'])->name('print_pts');
-        Route::get('/print/leger-pts/{schoolClass}', [RaporKurnasController::class, 'printLegerPts'])->name('print_leger_pts');
-
         // Pusat Backup & Restore e-Rapor SMA (Direct Sync PostgreSQL port 54945 & Backup Files .xsp/.sql)
         Route::get('/backup-restore', [RaporKurnasController::class, 'backupRestoreView'])->name('backup_restore');
         Route::post('/backup-restore/direct-sync-from-erapor', [RaporKurnasController::class, 'directSyncFromErapor'])->name('backup_restore.direct_sync_from_erapor');

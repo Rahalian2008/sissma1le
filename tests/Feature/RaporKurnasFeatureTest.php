@@ -21,6 +21,7 @@ use App\Models\Teacher;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -965,7 +966,6 @@ test('pengaturan cetak struktur mapel titimangsa parsial referensi master skL da
     $this->actingAs($this->user)->post(route('rapor_kurnas.settings.update'), [
         '_partial_titimangsa' => '1',
         'report_place' => 'Lengkong',
-        'mid_term_report_date' => '2026-10-15',
         'report_date' => '2026-12-20',
     ])->assertRedirect()->assertSessionHasNoErrors();
 
@@ -1443,10 +1443,11 @@ test('guru dapat mengunduh template excel xlsx asli dan mengimpor kembali file e
     $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
     $sharedXml = $zip->getFromName('xl/sharedStrings.xml');
     expect($sharedXml)->toContain('0085450382')
-        ->toContain('Nasyhra &amp; Co');
+        ->toContain('Nasyhra &amp; Co')
+        ->toContain('NILAI_AKHIR_RAPOR')
+        ->not->toContain('NILAI_PTS_STS');
 
     $sheetXml = str_replace('<c r="E7" s="8"/>', '<c r="E7" s="8"><v>91.5</v></c>', $sheetXml);
-    $sheetXml = str_replace('<c r="F7" s="8"/>', '<c r="F7" s="8"><v>88</v></c>', $sheetXml);
     $zip->addFromString('xl/worksheets/sheet1.xml', $sheetXml);
     $zip->close();
 
@@ -1454,7 +1455,6 @@ test('guru dapat mengunduh template excel xlsx asli dan mengimpor kembali file e
 
     $importResponse = $this->actingAs($teacherUser)->post(route('rapor_kurnas.scores.import', $courseClass->id), [
         'excel_file' => $uploaded,
-        'import_target' => 'auto',
         'auto_generate_description' => '1',
     ]);
 
@@ -1471,7 +1471,6 @@ test('guru dapat mengunduh template excel xlsx asli dan mengimpor kembali file e
 
     expect($saved)->not->toBeNull();
     expect((float) $saved->score)->toBe(91.5);
-    expect((float) $saved->mid_term_score)->toBe(88.0);
     expect($saved->full_description)->toContain('menganalisis konsep stoikiometri larutan secara akurat');
 });
 
@@ -1593,7 +1592,7 @@ test('guru dapat mengimpor file excel jadi buatan guru dan format xls buku nilai
     expect((float) KurnasCourseScore::where('course_class_id', $courseClass->id)->where('student_id', $s2->id)->value('score'))->toBe(89.25);
     expect(KurnasCourseScore::where('course_class_id', $courseClass->id)->where('student_id', $outsider->id)->exists())->toBeFalse();
 
-    // 3. Uji impor file Excel LMS Buku_Nilai (.xls berbasis HTML table) ke mode PTS tanpa menimpa Nilai Akhir Rapor & Deskripsi
+    // 3. Uji impor file Excel LMS Buku_Nilai (.xls berbasis HTML table) ke Nilai Akhir Rapor tanpa menimpa Deskripsi yang sudah ada
     $lmsHtmlXls = tempnam(sys_get_temp_dir(), 'lms_').'.xls';
     file_put_contents($lmsHtmlXls, '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><body>
         <table><tr><td colspan="5">BUKU REKAPITULASI NILAI</td></tr></table>
@@ -1610,14 +1609,14 @@ test('guru dapat mengimpor file excel jadi buatan guru dan format xls buku nilai
     $lmsUpload = new UploadedFile($lmsHtmlXls, 'Buku_Nilai_Ekonomi.xls', 'application/vnd.ms-excel', null, true);
     $respLms = $this->actingAs($ownerUser)->post(route('rapor_kurnas.scores.import', $courseClass->id), [
         'excel_file' => $lmsUpload,
-        'import_target' => 'pts',
     ]);
     @unlink($lmsHtmlXls);
 
     $respLms->assertRedirect()->assertSessionHas('success');
     $s1Updated = KurnasCourseScore::where('course_class_id', $courseClass->id)->where('student_id', $s1->id)->first();
-    expect((float) $s1Updated->mid_term_score)->toBe(84.5);
-    expect((float) $s1Updated->score)->toBe(87.5);
+    $s2Updated = KurnasCourseScore::where('course_class_id', $courseClass->id)->where('student_id', $s2->id)->first();
+    expect((float) $s1Updated->score)->toBe(84.5);
+    expect((float) $s2Updated->score)->toBe(90.0);
     expect($s1Updated->full_description)->toBe('Aktif berdiskusi ekonomi makro.');
 
     // 4. Uji penolakan file bukan Excel (mis. file gambar PNG)
@@ -1741,4 +1740,55 @@ test('impor nilai mendukung format xls spreadsheetml 2003 biff8 biner serta meng
 
     $lockedResp->assertRedirect()->assertSessionHas('error', 'Input nilai rapor sedang dikunci.');
     expect((float) KurnasCourseScore::where('course_class_id', $courseClass->id)->where('student_id', $student->id)->value('score'))->toBe(93.0);
+});
+
+test('menu dan rute nilai pts telah dihapus dari rapor kurnas sesuai e-rapor sma', function () {
+    $class = SchoolClass::firstOrCreate(
+        ['name' => 'XII-NO-PTS'],
+        ['grade' => 'XII', 'academic_year_id' => $this->academicYear->id]
+    );
+    $subject = Subject::firstOrCreate(
+        ['code' => 'MAT-NO-PTS'],
+        ['name' => 'Matematika Lanjut', 'grade' => 'XII', 'group' => 'B', 'kkm' => 75, 'color' => 'indigo', 'icon' => 'calculator', 'is_active' => true]
+    );
+    $teacherUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher']]);
+    $teacher = Teacher::create(['user_id' => $teacherUser->id, 'name' => 'Guru Matematika', 'is_active' => true]);
+    $courseClass = CourseClass::create([
+        'subject_id' => $subject->id,
+        'class_id' => $class->id,
+        'teacher_id' => $teacher->id,
+        'academic_year_id' => $this->academicYear->id,
+        'kktp' => 75,
+        'is_active' => true,
+    ]);
+    $student = Student::create([
+        'name' => 'Dewi Lestari',
+        'nisn' => '0081234567',
+        'nis' => '242510901',
+        'gender' => 'P',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $scoresPage = $this->actingAs($teacherUser)->get(route('rapor_kurnas.scores', ['course_class_id' => $courseClass->id]));
+    $scoresPage->assertOk()
+        ->assertDontSee('Input Nilai PTS', false)
+        ->assertDontSee('Nilai PTS/STS', false)
+        ->assertDontSee('Mode PTS', false);
+
+    $printPage = $this->actingAs($this->user)->get(route('rapor_kurnas.print_hub', ['class_id' => $class->id]));
+    $printPage->assertOk()
+        ->assertDontSee('Leger PTS', false)
+        ->assertDontSee('Rapor PTS', false);
+
+    $referencesPage = $this->actingAs($this->user)->get(route('rapor_kurnas.references'));
+    $referencesPage->assertOk()
+        ->assertDontSee('mid_term_report_date', false);
+
+    expect(Route::has('rapor_kurnas.print_pts'))->toBeFalse();
+    expect(Route::has('rapor_kurnas.print_leger_pts'))->toBeFalse();
+
+    $this->actingAs($this->user)->get("/rapor-kurnas/print/pts/{$student->id}")->assertNotFound();
+    $this->actingAs($this->user)->get("/rapor-kurnas/print/leger-pts/{$class->id}")->assertNotFound();
 });

@@ -58,11 +58,6 @@
                 </div>
 
                 <div>
-                    <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Tanggal Pembagian Rapor PTS / STS</label>
-                    <input type="date" name="mid_term_report_date" value="{{ $setting->mid_term_report_date ? $setting->mid_term_report_date->toDateString() : '' }}" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2">
-                </div>
-
-                <div>
                     <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Tanggal Pembagian Rapor Akhir Semester</label>
                     <input type="date" name="report_date" value="{{ $setting->report_date ? $setting->report_date->toDateString() : date('Y-m-d') }}" required class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2">
                 </div>

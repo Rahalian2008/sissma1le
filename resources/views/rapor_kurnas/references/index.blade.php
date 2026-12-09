@@ -1483,7 +1483,7 @@
             <div class="pb-3 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                     <h2 class="text-lg font-black text-slate-900 dark:text-white">Data Tanggal Rapor &amp; Setting Tampilan Tanda Tangan</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">Konfigurasi tempat cetak, tanggal rapor akhir &amp; PTS, label pejabat, serta posisi tanda tangan Kepala Sekolah</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Konfigurasi tempat cetak, tanggal pembagian rapor, label pejabat, serta posisi tanda tangan Kepala Sekolah</p>
                 </div>
                 <span class="px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-xs font-bold">
                     Semester {{ $setting->semester == '2' ? '2 (Genap)' : '1 (Ganjil)' }}
@@ -1508,15 +1508,9 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Tanggal Rapor Tengah Semester (PTS)</label>
-                            <input type="date" name="mid_term_report_date" value="{{ $setting->mid_term_report_date ? $setting->mid_term_report_date->format('Y-m-d') : '' }}" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                        </div>
-                        <div>
-                            <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Tanggal Cetak Rapor Akhir Semester</label>
-                            <input type="date" name="report_date" value="{{ $setting->report_date ? $setting->report_date->format('Y-m-d') : '' }}" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                        </div>
+                    <div>
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Tanggal Cetak Rapor Akhir Semester</label>
+                        <input type="date" name="report_date" value="{{ $setting->report_date ? $setting->report_date->format('Y-m-d') : '' }}" required class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

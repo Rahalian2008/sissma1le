@@ -4,10 +4,8 @@
 
 @section('content')
 @php
-    $isPtsMode = request()->query('mode') === 'pts';
     $totalStudentsCount = count($students ?? []);
     $filledRaporCount = collect($existingScores ?? [])->whereNotNull('score')->count();
-    $filledPtsCount = collect($existingScores ?? [])->whereNotNull('mid_term_score')->count();
     $filledDescCount = collect($existingScores ?? [])->filter(fn ($s) => filled($s->full_description))->count();
 @endphp
 <div class="space-y-6">
@@ -15,36 +13,21 @@
     @include('rapor_kurnas.partials.nav')
 
     <!-- Top Action & Selector Header -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 border {{ $isPtsMode ? 'border-cyan-300 dark:border-cyan-800' : 'border-slate-200/80 dark:border-slate-800' }} rounded-2xl p-5 shadow-xs">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
         <div>
             <div class="flex flex-wrap items-center gap-2">
                 <h1 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-white flex items-center gap-2.5">
-                    <span>{{ $isPtsMode ? '⏱️' : '📝' }}</span>
-                    <span>{{ $isPtsMode ? 'Input Nilai Tengah Semester (PTS / STS)' : 'Penilaian Mata Pelajaran & Capaian TP' }}</span>
+                    <span>📝</span>
+                    <span>Penilaian Mata Pelajaran &amp; Capaian TP</span>
                 </h1>
-                @if($isPtsMode)
-                    <span class="px-2.5 py-0.5 rounded-full bg-cyan-100 dark:bg-cyan-950 text-cyan-700 dark:text-cyan-300 text-[11px] font-black uppercase">Mode PTS</span>
-                @endif
             </div>
             <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                {{ $isPtsMode ? 'Fokus pengisian Nilai Tengah Semester (PTS/STS) sesuai menu Input Nilai PTS pada e-Rapor SMA.' : 'Input Nilai Akhir Rapor (0-100), tandai TP optimal & TP perlu bimbingan, lalu generate deskripsi capaian otomatis standar e-Rapor 2025.' }}
+                Input Nilai Akhir Rapor (0-100), tandai TP optimal &amp; TP perlu bimbingan, lalu generate deskripsi capaian otomatis standar e-Rapor 2025.
             </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-            <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-bold">
-                <a href="{{ route('rapor_kurnas.scores', ['course_class_id' => $selectedCourseClassId]) }}" class="px-3 py-1.5 rounded-lg transition {{ ! $isPtsMode ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600' }}">
-                    Rapor Akhir
-                </a>
-                <a href="{{ route('rapor_kurnas.scores', ['course_class_id' => $selectedCourseClassId, 'mode' => 'pts']) }}" class="px-3 py-1.5 rounded-lg transition {{ $isPtsMode ? 'bg-cyan-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-cyan-600' }}">
-                    Nilai PTS/STS
-                </a>
-            </div>
-
             <form method="GET" action="{{ route('rapor_kurnas.scores') }}" class="flex items-center gap-2">
-                @if($isPtsMode)
-                    <input type="hidden" name="mode" value="pts">
-                @endif
                 <label class="text-xs font-bold text-slate-500 shrink-0">Pilih Kelas Mapel:</label>
                 <select name="course_class_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2 font-semibold">
                     @forelse($courseClasses as $cc)
@@ -107,7 +90,7 @@
 
             <!-- Import / Export Excel Actions -->
             <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <a href="{{ route('rapor_kurnas.scores.template', ['courseClass' => $selectedCourse->id, 'mode' => $isPtsMode ? 'pts' : 'rapor']) }}" class="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-bold text-xs transition inline-flex items-center gap-1.5">
+                <a href="{{ route('rapor_kurnas.scores.template', ['courseClass' => $selectedCourse->id]) }}" class="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-bold text-xs transition inline-flex items-center gap-1.5">
                     <span>📥</span>
                     <span>Format Excel (.xlsx)</span>
                 </a>
@@ -131,9 +114,6 @@
                 <span class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold">
                     Nilai Rapor: {{ $filledRaporCount }}/{{ $totalStudentsCount }}
                 </span>
-                <span class="px-2.5 py-1 rounded-lg bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 font-bold">
-                    Nilai PTS: {{ $filledPtsCount }}/{{ $totalStudentsCount }}
-                </span>
                 <span class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold">
                     Deskripsi: {{ $filledDescCount }}/{{ $totalStudentsCount }}
                 </span>
@@ -141,8 +121,8 @@
             @php
                 $isCompleteSent = $totalStudentsCount > 0 && $filledRaporCount >= $totalStudentsCount && $filledDescCount >= $totalStudentsCount;
             @endphp
-            <span class="px-3 py-1 rounded-full font-black text-[11px] {{ $isCompleteSent ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300' : ($filledRaporCount > 0 || $filledPtsCount > 0 ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400') }}">
-                {{ $isCompleteSent ? '✅ Terkirim Lengkap' : ($filledRaporCount > 0 || $filledPtsCount > 0 ? '⏳ Terkirim Sebagian' : 'Belum Dikirim') }}
+            <span class="px-3 py-1 rounded-full font-black text-[11px] {{ $isCompleteSent ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300' : ($filledRaporCount > 0 ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400') }}">
+                {{ $isCompleteSent ? '✅ Terkirim Lengkap' : ($filledRaporCount > 0 ? '⏳ Terkirim Sebagian' : 'Belum Dikirim') }}
             </span>
         </div>
 
@@ -200,12 +180,6 @@
                                         ⚡ isi seragam
                                     </button>
                                 </th>
-                                <th class="p-3 w-28 text-center shrink-0 {{ $isPtsMode ? 'bg-cyan-100/80 dark:bg-cyan-950/60' : '' }}">
-                                    <div class="font-bold {{ $isPtsMode ? 'text-cyan-800 dark:text-cyan-200' : 'text-slate-700 dark:text-slate-200' }}">Nilai PTS/STS</div>
-                                    <button type="button" onclick="promptQuickFillPts()" class="text-[10px] text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer font-semibold capitalize">
-                                        ⚡ isi seragam
-                                    </button>
-                                </th>
                                 <th class="p-3 w-72 min-w-[280px]">
                                     <div class="flex items-center justify-between gap-1">
                                         <span class="text-emerald-700 dark:text-emerald-400 font-bold whitespace-nowrap">✨ Capaian Tertinggi (Optimal)</span>
@@ -259,17 +233,6 @@
                                                placeholder="0-100" 
                                                oninput="handleScoreChange({{ $index }}, this.value)"
                                                class="w-20 text-center font-black rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-2 py-1.5 focus:border-indigo-500 focus:bg-white score-input transition">
-                                    </td>
-                                    <td class="p-3 text-center">
-                                        <input type="number" 
-                                               step="0.01" 
-                                               min="0" 
-                                               max="100" 
-                                               name="scores[{{ $index }}][mid_term_score]" 
-                                               id="pts_input_{{ $index }}"
-                                               value="{{ $scoreData?->mid_term_score }}" 
-                                               placeholder="0-100" 
-                                               class="w-20 text-center font-black rounded-xl border {{ $isPtsMode ? 'border-cyan-400 ring-2 ring-cyan-400/40 bg-cyan-50 dark:bg-cyan-950/50' : 'border-cyan-200 dark:border-cyan-800 bg-cyan-50/50 dark:bg-cyan-950/30' }} text-cyan-800 dark:text-cyan-200 text-xs px-2 py-1.5 focus:border-cyan-500 pts-input transition">
                                     </td>
                                     <td class="p-3">
                                         <div class="space-y-1.5 max-h-28 overflow-y-auto pr-1 scrollbar-thin">
@@ -362,28 +325,18 @@
             <p class="font-bold">✨ Bisa Langsung Impor File Excel yang Sudah Jadi</p>
             <ul class="list-disc pl-4 space-y-0.5 text-emerald-900/90 dark:text-emerald-300/90">
                 <li>Mendukung <strong>Format Excel (.xlsx)</strong> resmi dari tombol <em>Format Excel (.xlsx)</em> maupun <strong>file Excel milik guru sendiri / ekspor Buku Nilai LMS</strong> (<code>.xlsx</code> atau <code>.xls</code>).</li>
-                <li>Sistem otomatis mencocokkan siswa berdasarkan <strong>NISN / NIS / Nama Siswa</strong> serta mengenali kolom <strong>Nilai Akhir Rapor</strong>, <strong>Nilai PTS/STS</strong>, atau <strong>Nilai</strong>.</li>
+                <li>Sistem otomatis mencocokkan siswa berdasarkan <strong>NISN / NIS / Nama Siswa</strong> serta mengenali kolom <strong>Nilai Akhir Rapor</strong>, <strong>Nilai</strong>, atau <strong>Skor</strong> dan <strong>Deskripsi Capaian</strong>.</li>
             </ul>
         </div>
 
         <form action="{{ route('rapor_kurnas.scores.import', $selectedCourse->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4 text-xs">
             @csrf
+            <input type="hidden" name="import_target" value="rapor">
             <div class="space-y-1.5">
                 <label class="block font-bold text-slate-700 dark:text-slate-300">
                     Pilih File Excel (.xlsx / .xls) <span class="text-rose-500">*</span>
                 </label>
                 <input type="file" name="excel_file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" required class="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-2 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 dark:file:bg-indigo-950 file:text-indigo-700 dark:file:text-indigo-300 hover:file:bg-indigo-100 cursor-pointer">
-            </div>
-
-            <div class="space-y-1.5">
-                <label class="block font-bold text-slate-700 dark:text-slate-300">
-                    Pemetaan Kolom &ldquo;Nilai&rdquo; Tunggal
-                </label>
-                <select name="import_target" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2 font-semibold">
-                    <option value="auto" {{ ! $isPtsMode ? 'selected' : '' }}>Otomatis (Kolom Rapor &rarr; Nilai Rapor; Kolom PTS &rarr; Nilai PTS/STS)</option>
-                    <option value="rapor">Simpan kolom &ldquo;Nilai / Skor&rdquo; ke Nilai Akhir Rapor</option>
-                    <option value="pts" {{ $isPtsMode ? 'selected' : '' }}>Simpan kolom &ldquo;Nilai / Skor&rdquo; ke Nilai PTS / STS</option>
-                </select>
             </div>
 
             <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 cursor-pointer select-none">
@@ -470,22 +423,6 @@ function promptQuickFillScore() {
         if (!input.value || input.value.trim() === '') {
             input.value = num;
             handleScoreChange(idx, num);
-        }
-    });
-}
-
-function promptQuickFillPts() {
-    const val = prompt('Masukkan nilai PTS/STS seragam untuk seluruh siswa yang belum terisi (0 - 100):', '80');
-    if (val === null || val.trim() === '') return;
-    const num = parseFloat(val);
-    if (isNaN(num) || num < 0 || num > 100) {
-        alert('Nilai harus berupa angka valid antara 0 sampai 100.');
-        return;
-    }
-    const inputs = document.querySelectorAll('.pts-input');
-    inputs.forEach((input) => {
-        if (!input.value || input.value.trim() === '') {
-            input.value = num;
         }
     });
 }
