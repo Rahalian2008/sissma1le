@@ -2,7 +2,7 @@
 <html lang="id" class="dark h-full">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kiosk Buku Tamu Mandiri - {{ $schoolName ?? 'SMAN 1 Lengkong' }}</title>
     <link rel="icon" type="image/png" href="{{ $schoolFaviconUrl ?? ($schoolLogo ?? asset('images/logo.png')) }}">
     <link rel="shortcut icon" href="{{ $schoolFaviconUrl ?? ($schoolLogo ?? asset('images/logo.png')) }}">
@@ -12,11 +12,15 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
     <style>
         html, body {
-            height: 100vh;
-            max-height: 100vh;
-            overflow: hidden;
             margin: 0;
             padding: 0;
+        }
+        @media (min-width: 1024px) {
+            html, body {
+                height: 100vh;
+                max-height: 100vh;
+                overflow: hidden;
+            }
         }
         body { 
             font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; 
@@ -45,17 +49,17 @@
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
 </head>
-<body class="h-screen max-h-screen overflow-hidden flex flex-col justify-between bg-[#050811] text-slate-100 selection:bg-indigo-500 selection:text-white">
+<body class="min-h-screen lg:h-screen lg:max-h-screen overflow-x-hidden overflow-y-auto lg:overflow-hidden flex flex-col justify-between bg-[#050811] text-slate-100 selection:bg-indigo-500 selection:text-white">
 
     <!-- Ambient Glow Background -->
     <div class="fixed top-0 left-1/4 w-80 h-80 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none z-0"></div>
     <div class="fixed bottom-0 right-1/4 w-80 h-80 bg-cyan-600/10 rounded-full blur-3xl pointer-events-none z-0"></div>
 
     <!-- =========================================================
-         TOP KIOSK HEADER BAR (SLEEK COMPACT ~54px)
+         TOP KIOSK HEADER BAR (FLEXIBLE + FITUR AUTO)
          ========================================================= -->
-    <header class="relative z-30 shrink-0 h-14 bg-gradient-to-r from-slate-900 via-indigo-950/70 to-slate-900 border-b border-slate-800/80 px-3 sm:px-6 shadow-xl backdrop-blur-xl flex items-center justify-between">
-        <div class="max-w-7xl mx-auto w-full flex items-center justify-between gap-3">
+    <header class="relative z-30 shrink-0 min-h-14 h-auto bg-gradient-to-r from-slate-900 via-indigo-950/70 to-slate-900 border-b border-slate-800/80 px-3 sm:px-6 py-1.5 sm:py-2 shadow-xl backdrop-blur-xl flex items-center justify-between">
+        <div class="max-w-[1920px] mx-auto w-full flex flex-wrap items-center justify-between gap-2 sm:gap-3">
             
             <!-- Branding Identitas Perpustakaan & Sekolah -->
             <div class="flex items-center gap-3 shrink-0 min-w-0">
@@ -85,8 +89,8 @@
                 </div>
             </div>
 
-            <!-- Jam Realtime, Counter & Unified Ecosystem Switcher -->
-            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+            <!-- Jam Realtime, Counter, Auto Scaler & Unified Ecosystem Switcher -->
+            <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0 flex-wrap justify-end">
                 <!-- Unified Kiosk Ecosystem Switcher -->
                 <div class="hidden md:flex items-center gap-1 bg-slate-950/80 border border-slate-800 rounded-xl p-1 text-[11px] font-bold overflow-x-auto no-scrollbar">
                     <a href="{{ route('kiosk.index') }}" target="_blank" class="px-2 py-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center gap-1 whitespace-nowrap" title="Buka Kios TV Display">
@@ -121,11 +125,9 @@
                     <div class="text-[8.5px] text-indigo-200 uppercase font-bold tracking-wider">Pengunjung</div>
                 </div>
 
-                <!-- Tombol Fullscreen & Admin Nav -->
-                <button type="button" onclick="toggleKioskFullscreen()" title="Layar Penuh (Fullscreen)" 
-                        class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition flex items-center justify-center text-xs cursor-pointer shadow-sm shrink-0">
-                    <span id="fullscreen-icon">⛶</span>
-                </button>
+                <!-- Auto Display Scaler, Fullscreen & Admin Nav -->
+                <x-display-auto-scaler mode="kiosk" variant="dark" accent="indigo" storage-key="perpus_kiosk_zoom_mode" />
+
                 <a href="{{ route('library.index') }}" title="Masuk ke Panel Pengelola Perpustakaan" 
                    class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition flex items-center justify-center text-xs cursor-pointer shadow-sm shrink-0">
                     <span>⚙️</span>
@@ -135,14 +137,14 @@
     </header>
 
     <!-- =========================================================
-         MAIN DUAL GRID (STRICTLY 1-SCREEN VIEWPORT FIT)
+         MAIN DUAL GRID (FLEXIBLE KIOSK & RESPONSIVE FIT)
          ========================================================= -->
-    <main class="flex-1 min-h-0 max-w-7xl w-full mx-auto p-2.5 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 overflow-hidden relative z-10">
+    <main class="flex-1 min-h-0 max-w-[1920px] w-full mx-auto p-2.5 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 overflow-visible lg:overflow-hidden relative z-10">
         
         <!-- =====================================================
              KOLOM KIRI: FORM ENTRI BUKU TAMU MANDIRI
              ===================================================== -->
-        <div class="lg:col-span-7 flex flex-col h-full min-h-0 bg-slate-900/85 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xl backdrop-blur-xl overflow-hidden">
+        <div class="lg:col-span-7 flex flex-col lg:h-full min-h-0 bg-slate-900/85 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xl backdrop-blur-xl overflow-hidden">
             
             <!-- Mini Form Header -->
             <div class="flex items-center justify-between pb-2 border-b border-slate-800/80 shrink-0">
@@ -299,7 +301,7 @@
         <!-- =====================================================
              KOLOM KANAN: LOG PENGUNJUNG HARI INI & STATISTIK
              ===================================================== -->
-        <div class="lg:col-span-5 flex flex-col h-full min-h-0 bg-slate-900/85 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xl backdrop-blur-xl overflow-hidden">
+        <div class="lg:col-span-5 flex flex-col min-h-[340px] lg:h-full lg:min-h-0 bg-slate-900/85 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xl backdrop-blur-xl overflow-hidden">
             
             <!-- Log Header -->
             <div class="flex items-center justify-between pb-2 border-b border-slate-800/80 shrink-0">
@@ -453,20 +455,7 @@
     setInterval(updateClock, 1000);
     updateClock();
 
-    // 2. Fullscreen Toggle
-    function toggleKioskFullscreen() {
-        if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen().catch(() => {});
-            const icon = document.getElementById('fullscreen-icon');
-            if (icon) icon.textContent = '✕';
-        } else {
-            if (document.exitFullscreen) {
-                document.exitFullscreen();
-                const icon = document.getElementById('fullscreen-icon');
-                if (icon) icon.textContent = '⛶';
-            }
-        }
-    }
+    // 2. Fullscreen & Auto-Scale ditangani oleh window.__sisAutoScaler (display-auto-scaler component)
 
     // 3. Visitor Type Switcher (Siswa, Guru, Umum)
     let currentVisitorType = 'siswa';

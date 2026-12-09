@@ -24,12 +24,12 @@
         h1, h2, h3, h4, h5, h6, .font-heading { font-family: 'Outfit', sans-serif; }
     </style>
 </head>
-<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col antialiased">
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen overflow-x-hidden flex flex-col antialiased">
 
-    <!-- Top Navigation Header -->
+    <!-- Top Navigation Header (Fleksibel + Fitur Auto) -->
     <header class="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-40">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-18 sm:h-20 flex items-center justify-between gap-4">
-            <a href="{{ route('website.home') }}" class="flex items-center gap-3 group">
+        <div class="max-w-5xl mx-auto px-3 sm:px-6 min-h-16 h-auto py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+            <a href="{{ route('website.home') }}" class="flex items-center gap-3 group min-w-0">
                 <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr from-rose-600 via-indigo-600 to-emerald-400 p-0.5 shadow-md shrink-0">
                     <div class="w-full h-full bg-white dark:bg-slate-900 rounded-[14px] flex items-center justify-center overflow-hidden p-1">
                         @if($compLogo)
@@ -39,24 +39,26 @@
                         @endif
                     </div>
                 </div>
-                <div>
-                    <h1 class="font-heading font-black text-slate-900 dark:text-white text-base sm:text-lg tracking-tight leading-none group-hover:text-indigo-600 transition-colors">
+                <div class="min-w-0">
+                    <h1 class="font-heading font-black text-slate-900 dark:text-white text-sm sm:text-lg tracking-tight leading-none group-hover:text-indigo-600 transition-colors truncate">
                         {{ $school->name ?? 'SMAN 1 LENGKONG' }}
                     </h1>
-                    <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1.5">
-                        <span class="inline-block w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
-                        Kanal Pengaduan & Aspirasi Terpadu
+                    <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1.5 truncate">
+                        <span class="inline-block w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0"></span>
+                        <span class="truncate">Kanal Pengaduan &amp; Aspirasi Terpadu</span>
                     </p>
                 </div>
             </a>
 
-            <div class="flex items-center gap-2">
-                <a href="{{ url('/pengaduan/tracking') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 border border-indigo-200 dark:border-indigo-800 transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap justify-end">
+                <x-display-auto-scaler mode="responsive" variant="adaptive" accent="rose" storage-key="complaints_zoom_mode" />
+
+                <a href="{{ url('/pengaduan/tracking') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 border border-indigo-200 dark:border-indigo-800 transition whitespace-nowrap">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                     <span>Cek Status Tiket</span>
                 </a>
-                <a href="{{ route('website.home') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                <a href="{{ route('website.home') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/60 dark:border-slate-800 transition whitespace-nowrap">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
                     <span class="hidden sm:inline">Website Sekolah</span>
                 </a>
             </div>
@@ -64,7 +66,7 @@
     </header>
 
     <!-- Main Container -->
-    <main class="flex-1 max-w-4xl mx-auto px-4 sm:px-6 py-8 w-full space-y-6">
+    <main class="flex-1 max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 w-full space-y-6">
 
         <!-- Hero Header -->
         <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 sm:p-10 text-white shadow-2xl border border-indigo-900/50">

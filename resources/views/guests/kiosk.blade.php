@@ -36,12 +36,12 @@
         }
     </style>
 </head>
-<body class="h-full font-sans antialiased text-slate-100 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
+<body class="min-h-screen overflow-x-hidden font-sans antialiased text-slate-100 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
 
-    <!-- Top Navigation Header -->
-    <header class="w-full bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-3 sm:px-6 py-2.5 sm:py-3 sticky top-0 z-40 shadow-xl">
-        <div class="max-w-7xl mx-auto flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
-            <div class="flex items-center space-x-3 shrink-0 min-w-0">
+    <!-- Top Navigation Header (Fleksibel + Fitur Auto) -->
+    <header class="w-full bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-3 sm:px-6 py-2 sm:py-2.5 sticky top-0 z-40 shadow-xl">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+            <div class="flex items-center gap-3 shrink-0 min-w-0">
                 @if(!empty($guestHeaderLogo))
                     <img src="{{ $guestHeaderLogo }}" alt="Logo" class="w-9 h-9 sm:w-10 sm:h-10 object-contain rounded-xl bg-white/10 p-1 shadow-md shrink-0">
                 @else
@@ -57,7 +57,7 @@
 
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap justify-end">
                 <!-- Unified Kiosk Ecosystem Switcher (Lengkap, Rapi & Fleksibel) -->
-                <div class="flex items-center gap-1 bg-slate-950/80 border border-slate-800 rounded-xl p-1 text-[11px] font-bold overflow-x-auto no-scrollbar">
+                <div class="flex items-center gap-1 bg-slate-950/80 border border-slate-800 rounded-xl p-1 text-[11px] font-bold overflow-x-auto no-scrollbar max-w-full">
                     <a href="{{ route('kiosk.index') }}" target="_blank" class="px-2 py-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center gap-1 whitespace-nowrap" title="Buka Kios TV Display">
                         <span>📺 Kios TV</span>
                     </a>
@@ -78,6 +78,9 @@
                     </a>
                 </div>
 
+                <!-- Auto Display Scaler & Fullscreen -->
+                <x-display-auto-scaler mode="responsive" variant="dark" accent="indigo" storage-key="guests_kiosk_zoom_mode" />
+
                 <button type="button" onclick="openCheckoutModal()" class="px-2.5 sm:px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white rounded-xl text-xs font-bold border border-slate-700 transition cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap shadow-xs">
                     <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
                     <span>Check-Out</span>
@@ -90,7 +93,7 @@
     </header>
 
     <!-- Main Content Form -->
-    <main class="flex-1 py-6 sm:py-8 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto w-full">
+    <main class="flex-1 py-6 sm:py-8 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full">
         
         <!-- Welcome Hero Banner -->
         <div class="text-center mb-6 sm:mb-8">

@@ -2,7 +2,7 @@
 <html lang="id" class="dark h-full">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kios Informasi Pos Satpam - Perizinan Siswa | {{ $school?->name ?? 'SMAN 1 Lengkong' }}</title>
     @php
         $satpamFavicon = $schoolFaviconUrl ?? ($school?->logo_url ?? asset('images/logo.png'));
@@ -19,11 +19,15 @@
 
     <style>
         html, body {
-            height: 100vh;
-            max-height: 100vh;
-            overflow: hidden;
             margin: 0;
             padding: 0;
+        }
+        @media (min-width: 1024px) {
+            html, body {
+                height: 100vh;
+                max-height: 100vh;
+                overflow: hidden;
+            }
         }
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
@@ -46,11 +50,11 @@
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
 </head>
-<body class="bg-slate-950 text-slate-100 h-screen max-h-screen overflow-hidden flex flex-col justify-between selection:bg-teal-500 selection:text-white">
+<body class="bg-slate-950 text-slate-100 min-h-screen lg:h-screen lg:max-h-screen overflow-x-hidden overflow-y-auto lg:overflow-hidden flex flex-col justify-between selection:bg-teal-500 selection:text-white">
 
-    <!-- Top Header Bar Kios Satpam (Clean, unified single-row layout) -->
-    <header class="h-14 shrink-0 bg-slate-900/95 border-b border-slate-800 z-40 backdrop-blur-md px-3 sm:px-6 shadow-xl flex items-center">
-        <div class="max-w-7xl w-full mx-auto flex items-center justify-between gap-3">
+    <!-- Top Header Bar Kios Satpam (Flexible Kiosk & Mobile Responsive) -->
+    <header class="min-h-14 h-auto shrink-0 bg-slate-900/95 border-b border-slate-800 z-40 backdrop-blur-md px-3 sm:px-6 py-1.5 sm:py-2 shadow-xl flex items-center">
+        <div class="max-w-[1920px] w-full mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3">
             
             <!-- Left: Brand Identity -->
             <div class="flex items-center gap-3 shrink-0 min-w-0">
@@ -103,22 +107,21 @@
                 </a>
             </div>
 
-            <!-- Right: Jam Digital & Controls -->
-            <div class="flex items-center gap-2 shrink-0">
+            <!-- Right: Jam Digital, Auto Scaler & Controls -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap justify-end">
                 <!-- Live Jam Digital Realtime -->
                 <div class="px-2.5 sm:px-3 py-1 rounded-xl bg-slate-800/80 border border-slate-700/80 text-right shrink-0">
                     <div id="live-clock" class="text-xs sm:text-sm font-black font-mono text-teal-400 tracking-wider leading-tight">--:--:-- WIB</div>
                     <div id="live-date" class="text-[9px] text-slate-400 font-semibold">{{ $today->translatedFormat('d M Y') }}</div>
                 </div>
 
-                <!-- Tombol Fullscreen & Navigasi -->
-                <button type="button" onclick="toggleFullScreen()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition flex items-center justify-center text-xs" title="Layar Penuh (F11)">
-                    <span id="fullscreen-icon">⛶</span>
-                </button>
-                <button type="button" onclick="window.location.reload()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-teal-400 hover:text-teal-300 border border-slate-700 transition flex items-center justify-center text-xs" title="Segarkan Data Sekarang">
+                <!-- Auto Display Scaler & Fullscreen (Fitur Auto Seperti Kios TV) -->
+                <x-display-auto-scaler mode="kiosk" variant="dark" accent="teal" storage-key="kios_satpam_zoom_mode" />
+
+                <button type="button" onclick="window.location.reload()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-teal-400 hover:text-teal-300 border border-slate-700 transition flex items-center justify-center text-xs cursor-pointer" title="Segarkan Data Sekarang">
                     <span>🔄</span>
                 </button>
-                <a href="{{ route('attendance.index') }}" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-xs font-bold transition flex items-center gap-1 shrink-0">
+                <a href="{{ route('attendance.index') }}" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-xs font-bold transition flex items-center gap-1 shrink-0 whitespace-nowrap">
                     <span>&larr; Dashboard</span>
                 </a>
             </div>
@@ -126,9 +129,9 @@
     </header>
 
     <!-- Top KPI & Search Bar Container (Shrink-0) -->
-    <div class="shrink-0 max-w-7xl w-full mx-auto px-3 sm:px-6 pt-2 pb-1 space-y-2">
+    <div class="shrink-0 max-w-[1920px] w-full mx-auto px-3 sm:px-6 pt-2 pb-1 space-y-2">
         <!-- Quick Search & Status Indicators Bar -->
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
             <div class="p-2 sm:p-2.5 rounded-xl bg-slate-900 border border-slate-800 shadow-sm flex items-center gap-2.5">
                 <div class="w-8 h-8 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center text-base shrink-0 font-bold">
                     🏃
@@ -210,12 +213,12 @@
         </div>
     </div>
 
-    <!-- Main Content Container (Strictly 1-Screen Viewport Fit) -->
-    <main class="flex-1 min-h-0 max-w-7xl w-full mx-auto px-3 sm:px-6 py-2 overflow-hidden flex flex-col">
+    <!-- Main Content Container (Flexible Viewport Fit Across Devices) -->
+    <main class="flex-1 min-h-0 max-w-[1920px] w-full mx-auto px-3 sm:px-6 py-2 overflow-visible lg:overflow-hidden flex flex-col">
 
-        <div class="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 overflow-hidden" id="kiosk-sections-grid">
+        <div class="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 overflow-visible lg:overflow-hidden" id="kiosk-sections-grid">
             <!-- Section 1: Izin Keluar Sekolah Sementara (School Pass) -->
-            <section id="section-exit-permit" class="h-full flex flex-col min-h-0 rounded-2xl bg-slate-900/70 border border-slate-800 p-3 sm:p-4 overflow-hidden">
+            <section id="section-exit-permit" class="min-h-[260px] lg:h-full flex flex-col lg:min-h-0 rounded-2xl bg-slate-900/70 border border-slate-800 p-3 sm:p-4 overflow-hidden">
                 <div class="flex items-center justify-between pb-2 border-b border-slate-800 shrink-0">
                     <div class="flex items-center gap-2">
                         <span class="text-base sm:text-lg">🚪</span>
@@ -331,7 +334,7 @@
             </section>
 
             <!-- Section 2: Izin Pulang Cepat Hari Ini -->
-            <section id="section-early-leave" class="h-full flex flex-col min-h-0 rounded-2xl bg-slate-900/70 border border-slate-800 p-3 sm:p-4 overflow-hidden">
+            <section id="section-early-leave" class="min-h-[260px] lg:h-full flex flex-col lg:min-h-0 rounded-2xl bg-slate-900/70 border border-slate-800 p-3 sm:p-4 overflow-hidden">
                 <div class="flex items-center justify-between pb-2 border-b border-slate-800 shrink-0">
                     <div class="flex items-center gap-2">
                         <span class="text-base sm:text-lg">🏃</span>
@@ -396,7 +399,7 @@
             </section>
 
             <!-- Section 3: Buku Tamu Digital Terpadu di Lingkungan Sekolah -->
-            <section id="section-guests" class="h-full flex flex-col min-h-0 rounded-2xl bg-slate-900/70 border border-slate-800 p-3 sm:p-4 overflow-hidden">
+            <section id="section-guests" class="min-h-[260px] lg:h-full flex flex-col lg:min-h-0 rounded-2xl bg-slate-900/70 border border-slate-800 p-3 sm:p-4 overflow-hidden">
                 <div class="flex items-center justify-between pb-2 border-b border-slate-800 shrink-0">
                     <div class="flex items-center gap-2">
                         <span class="text-base sm:text-lg">👥</span>
@@ -568,41 +571,26 @@
                 if (secExit) secExit.classList.remove('hidden');
                 if (secEarly) secEarly.classList.remove('hidden');
                 if (secGuests) secGuests.classList.remove('hidden');
-                if (grid) grid.className = 'flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 overflow-hidden';
+                if (grid) grid.className = 'flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 overflow-visible lg:overflow-hidden';
                 if (btnAll) btnAll.className = 'px-2.5 py-1 rounded-md bg-teal-600 text-white font-bold transition whitespace-nowrap';
             } else if (type === 'exit-permit') {
                 if (secExit) secExit.classList.remove('hidden');
                 if (secEarly) secEarly.classList.add('hidden');
                 if (secGuests) secGuests.classList.add('hidden');
-                if (grid) grid.className = 'flex-1 min-h-0 grid grid-cols-1 gap-3.5 overflow-hidden';
+                if (grid) grid.className = 'flex-1 min-h-0 grid grid-cols-1 gap-3.5 overflow-visible lg:overflow-hidden';
                 if (btnExit) btnExit.className = 'px-2.5 py-1 rounded-md bg-teal-600 text-white font-bold transition whitespace-nowrap';
             } else if (type === 'early-leave') {
                 if (secExit) secExit.classList.add('hidden');
                 if (secEarly) secEarly.classList.remove('hidden');
                 if (secGuests) secGuests.classList.add('hidden');
-                if (grid) grid.className = 'flex-1 min-h-0 grid grid-cols-1 gap-3.5 overflow-hidden';
+                if (grid) grid.className = 'flex-1 min-h-0 grid grid-cols-1 gap-3.5 overflow-visible lg:overflow-hidden';
                 if (btnEarly) btnEarly.className = 'px-2.5 py-1 rounded-md bg-teal-600 text-white font-bold transition whitespace-nowrap';
             } else if (type === 'guests') {
                 if (secExit) secExit.classList.add('hidden');
                 if (secEarly) secEarly.classList.add('hidden');
                 if (secGuests) secGuests.classList.remove('hidden');
-                if (grid) grid.className = 'flex-1 min-h-0 grid grid-cols-1 gap-3.5 overflow-hidden';
+                if (grid) grid.className = 'flex-1 min-h-0 grid grid-cols-1 gap-3.5 overflow-visible lg:overflow-hidden';
                 if (btnGuests) btnGuests.className = 'px-2.5 py-1 rounded-md bg-teal-600 text-white font-bold transition whitespace-nowrap';
-            }
-        }
-
-        // Fullscreen Mode
-        function toggleFullScreen() {
-            if (!document.fullscreenElement) {
-                document.documentElement.requestFullscreen().catch(err => {});
-                const icon = document.getElementById('fullscreen-icon');
-                if (icon) icon.textContent = '✕';
-            } else {
-                if (document.exitFullscreen) {
-                    document.exitFullscreen().catch(err => {});
-                    const icon = document.getElementById('fullscreen-icon');
-                    if (icon) icon.textContent = '⛶';
-                }
             }
         }
     </script>

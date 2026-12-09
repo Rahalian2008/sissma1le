@@ -4,10 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bilik Suara Mandiri E-Voting - {{ $voter ? $voter->name . ' | ' : '' }}{{ $schoolName }}</title>
+    @php
+        $boothLogoUrl = $schoolLogoUrl ?? ($school?->logo_url ?? asset('images/logo.png'));
+        $boothFaviconUrl = $schoolFaviconUrl ?? $boothLogoUrl;
+    @endphp
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="icon" type="image/png" href="{{ $school->logo_url ?? asset('images/logo.png') }}">
+    <link rel="icon" type="image/png" href="{{ $boothFaviconUrl }}">
+    <link rel="shortcut icon" href="{{ $boothFaviconUrl }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <script defer src="{{ asset('js/alpine.min.js') }}"></script>
     <style>
@@ -15,7 +20,7 @@
         [x-cloak] { display: none !important; }
     </style>
 </head>
-<body class="min-h-full flex flex-col bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-slate-100"
+<body class="min-h-full overflow-x-hidden flex flex-col bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-slate-100"
       x-data="{
           confirmOpen: false,
           submitting: false,
@@ -41,14 +46,14 @@
           }
       }">
 
-    <!-- Top Navigation Bar (Serupa Portal Orang Tua) -->
-    <header class="border-b border-slate-800/80 bg-slate-900/65 backdrop-blur-xl sticky top-0 z-40">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+    <!-- Top Navigation Bar (Fleksibel dengan Fitur Auto) -->
+    <header class="border-b border-slate-800/80 bg-slate-900/75 backdrop-blur-xl sticky top-0 z-40">
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-6 min-h-16 h-auto py-2 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
             <div class="flex items-center gap-3 min-w-0">
                 <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-emerald-400 p-0.5 shadow-md shadow-indigo-500/20 shrink-0">
                     <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center text-white font-black text-sm overflow-hidden">
-                        @if($school->has_logo)
-                            <img src="{{ $school->logo_url }}" alt="Logo" class="w-full h-full object-contain p-1 rounded-[10px]">
+                        @if(!empty($boothLogoUrl))
+                            <img src="{{ $boothLogoUrl }}" alt="Logo {{ $schoolName }}" class="w-full h-full object-contain p-0.5 rounded-[10px]">
                         @else
                             1LE
                         @endif
@@ -65,16 +70,18 @@
                 </div>
             </div>
 
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap justify-end">
+                <x-display-auto-scaler mode="responsive" variant="dark" accent="emerald" storage-key="voting_booth_zoom_mode" />
+
                 @if($activeMonitorElection)
                 <a href="{{ route('public.elections.monitor', $activeMonitorElection) }}" target="_blank"
-                   class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-xs font-bold border border-emerald-500/30 flex items-center gap-1.5 transition">
+                   class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-xs font-bold border border-emerald-500/30 flex items-center gap-1.5 transition whitespace-nowrap">
                     <span>📺</span>
                     <span class="hidden sm:inline">Monitor Real-Time</span>
                 </a>
                 @endif
                 <a href="{{ route('portal.select') }}"
-                   class="px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 text-xs font-bold border border-slate-700 flex items-center gap-1.5 transition">
+                   class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 text-xs font-bold border border-slate-700 flex items-center gap-1.5 transition whitespace-nowrap">
                     <span>Portal Sekolah</span>
                     <span class="text-slate-400">→</span>
                 </a>
@@ -82,7 +89,7 @@
         </div>
     </header>
 
-    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
         <!-- Flash Notifications -->
         @if(session('vote_completed'))
             @php $vc = session('vote_completed'); @endphp
@@ -299,7 +306,7 @@
                                     </div>
                                 </div>
                             @elseif($st['eligible'])
-                                <div class="grid grid-cols-1 md:grid-cols-2 {{ $el->candidates->count() >= 3 ? 'lg:grid-cols-3' : '' }} gap-4">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 {{ $el->candidates->count() >= 3 ? 'lg:grid-cols-3' : '' }} {{ $el->candidates->count() >= 4 ? 'xl:grid-cols-4' : '' }} gap-4">
                                     @foreach($el->candidates as $cand)
                                     <div class="rounded-2xl bg-slate-950/70 border border-slate-800 hover:border-emerald-400/70 transition overflow-hidden flex flex-col justify-between">
                                         <div class="px-4 py-3 bg-slate-900 border-b border-slate-800 flex items-center justify-between">

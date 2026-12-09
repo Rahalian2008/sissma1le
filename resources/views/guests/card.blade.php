@@ -11,9 +11,12 @@
     <link href="https://fonts.bunny.net/css?family=inter:300,400,500,600,700,800" rel="stylesheet" />
     @vite(['resources/css/app.css'])
 </head>
-<body class="h-full font-sans antialiased text-slate-100 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 flex flex-col justify-between p-4 sm:p-8">
+<body class="min-h-screen overflow-x-hidden font-sans antialiased text-slate-100 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 flex flex-col justify-between p-4 sm:p-8">
 
-    <div class="max-w-xl mx-auto w-full space-y-6 my-auto">
+    <div class="max-w-xl mx-auto w-full space-y-4 my-auto">
+        <div class="flex justify-end">
+            <x-display-auto-scaler mode="responsive" variant="dark" accent="indigo" storage-key="guests_kiosk_zoom_mode" />
+        </div>
 
         @if(session('success'))
             <div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs flex items-center gap-3">

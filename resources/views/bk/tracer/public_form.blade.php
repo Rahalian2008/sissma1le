@@ -24,12 +24,12 @@
         h1, h2, h3, h4, h5, h6, .font-heading { font-family: 'Outfit', sans-serif; }
     </style>
 </head>
-<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col antialiased">
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen overflow-x-hidden flex flex-col antialiased">
 
-    <!-- Top Navigation Header -->
+    <!-- Top Navigation Header (Fleksibel + Fitur Auto) -->
     <header class="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-40">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-4">
-            <a href="{{ route('website.home') }}" class="flex items-center gap-3 group">
+        <div class="max-w-5xl mx-auto px-3 sm:px-6 min-h-16 h-auto py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+            <a href="{{ route('website.home') }}" class="flex items-center gap-3 group min-w-0">
                 <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500 via-indigo-600 to-emerald-400 p-0.5 shadow-md shrink-0">
                     <div class="w-full h-full bg-white dark:bg-slate-900 rounded-[14px] flex items-center justify-center overflow-hidden p-1">
                         @if($compLogo)
@@ -39,19 +39,21 @@
                         @endif
                     </div>
                 </div>
-                <div>
-                    <h1 class="font-heading font-black text-slate-900 dark:text-white text-base sm:text-lg tracking-tight leading-none group-hover:text-indigo-600 transition-colors">
+                <div class="min-w-0">
+                    <h1 class="font-heading font-black text-slate-900 dark:text-white text-sm sm:text-lg tracking-tight leading-none group-hover:text-indigo-600 transition-colors truncate">
                         {{ $school->name ?? 'SMAN 1 LENGKONG' }}
                     </h1>
-                    <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1.5">
-                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        Tracer Study &amp; Penelusuran Tamatan Standar Kemdikbudristek
+                    <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1.5 truncate">
+                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                        <span class="truncate">Tracer Study &amp; Penelusuran Tamatan Standar Kemdikbudristek</span>
                     </p>
                 </div>
             </a>
 
-            <div class="flex items-center gap-2">
-                <a href="{{ route('website.home') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap justify-end">
+                <x-display-auto-scaler mode="responsive" variant="adaptive" accent="indigo" storage-key="tracer_alumni_zoom_mode" />
+
+                <a href="{{ route('website.home') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/60 dark:border-slate-800 transition whitespace-nowrap">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
                     <span>Website Sekolah</span>
                 </a>
@@ -60,7 +62,7 @@
     </header>
 
     <!-- Main Content Container -->
-    <main class="flex-1 max-w-4xl mx-auto w-full px-4 sm:px-6 py-8">
+    <main class="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8">
         
         <!-- Hero Header -->
         <div class="bg-gradient-to-br from-indigo-900 via-slate-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden mb-8 border border-indigo-800/40">
@@ -773,11 +775,11 @@
             </div>
 
             <!-- Tombol Kirim Form -->
-            <div class="flex items-center justify-between gap-4 pt-2">
-                <a href="{{ route('website.home') }}" class="px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-2">
+                <a href="{{ route('website.home') }}" class="w-full sm:w-auto text-center px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                     ← Kembali
                 </a>
-                <button type="submit" class="px-8 py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white font-extrabold text-sm shadow-lg shadow-indigo-600/30 transition flex items-center gap-2 transform hover:-translate-y-0.5">
+                <button type="submit" class="w-full sm:w-auto justify-center px-8 py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white font-extrabold text-sm shadow-lg shadow-indigo-600/30 transition flex items-center gap-2 transform hover:-translate-y-0.5 cursor-pointer">
                     <svg class="w-5 h-5 text-indigo-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                     <span>Kirim Kuesioner Tracer Alumni</span>
                 </button>
