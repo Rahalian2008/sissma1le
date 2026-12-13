@@ -797,7 +797,22 @@ class CbtController extends Controller
         $selectedRoom = trim((string) $request->query('room', ''));
 
         $sessionsQuery = $exam->sessions()
-            ->with(['student.schoolClass:id,name'])
+            ->select([
+                'id',
+                'cbt_exam_id',
+                'student_id',
+                'room_name',
+                'status',
+                'is_blocked',
+                'is_allowed',
+                'violation_count',
+                'remaining_seconds',
+                'camera_status',
+                'last_camera_snapshot_path',
+                'last_camera_at',
+                'updated_at',
+            ])
+            ->with(['student:id,name,nis,class_id', 'student.schoolClass:id,name'])
             ->orderByDesc('last_camera_at')
             ->latest('updated_at');
 
@@ -809,9 +824,9 @@ class CbtController extends Controller
         $now = now();
 
         $mapped = $sessions->map(function (CbtSession $s) use ($exam, $now): array {
-            $hasSnapshot = ! empty($s->last_camera_snapshot_path) && Storage::disk('local')->exists($s->last_camera_snapshot_path);
+            $hasSnapshot = ! empty($s->last_camera_snapshot_path);
             $secondsAgo = $s->last_camera_at ? (int) $s->last_camera_at->diffInSeconds($now) : null;
-            $isStale = $s->status === 'in_progress' && ($secondsAgo === null || $secondsAgo > 25);
+            $isStale = $s->status === 'in_progress' && ($secondsAgo === null || $secondsAgo > 75);
 
             return [
                 'id' => $s->id,
@@ -862,7 +877,7 @@ class CbtController extends Controller
         if (! empty($session->last_camera_snapshot_path) && Storage::disk('local')->exists($session->last_camera_snapshot_path)) {
             return response()->file(
                 Storage::disk('local')->path($session->last_camera_snapshot_path),
-                ['Cache-Control' => 'no-store, no-cache, must-revalidate']
+                ['Cache-Control' => 'private, max-age=15']
             );
         }
 

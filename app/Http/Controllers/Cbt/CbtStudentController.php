@@ -226,14 +226,15 @@ class CbtStudentController extends Controller
     public function saveAnswer(Request $request, CbtExam $exam, CbtGradingService $grading): JsonResponse
     {
         $user = Auth::user();
-        $student = Student::where('user_id', $user->id)->first();
+        $studentId = Student::where('user_id', $user->id)->value('id');
 
-        if (! $student) {
+        if (! $studentId) {
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
         }
 
-        $session = CbtSession::where('cbt_exam_id', $exam->id)
-            ->where('student_id', $student->id)
+        $session = CbtSession::select(['id', 'cbt_exam_id', 'student_id', 'status', 'is_blocked', 'remaining_seconds'])
+            ->where('cbt_exam_id', $exam->id)
+            ->where('student_id', $studentId)
             ->first();
 
         if (! $session || $session->status === 'submitted') {
@@ -251,7 +252,14 @@ class CbtStudentController extends Controller
 
         // Update sisa waktu jika dikirimkan
         if ($remainingSeconds !== null && $remainingSeconds >= 0) {
-            $session->update(['remaining_seconds' => $remainingSeconds]);
+            CbtSession::where('id', $session->id)->update(['remaining_seconds' => $remainingSeconds]);
+        }
+
+        if ($questionId <= 0 || $request->boolean('timer_only')) {
+            return response()->json([
+                'success' => true,
+                'timer_synced' => true,
+            ]);
         }
 
         // Simpan atau update jawaban
@@ -285,14 +293,15 @@ class CbtStudentController extends Controller
     public function uploadCameraSnapshot(Request $request, CbtExam $exam): JsonResponse
     {
         $user = Auth::user();
-        $student = Student::where('user_id', $user->id)->first();
+        $studentId = Student::where('user_id', $user->id)->value('id');
 
-        if (! $student) {
+        if (! $studentId) {
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
         }
 
-        $session = CbtSession::where('cbt_exam_id', $exam->id)
-            ->where('student_id', $student->id)
+        $session = CbtSession::select(['id', 'cbt_exam_id', 'student_id', 'status', 'camera_status', 'last_camera_snapshot_path', 'last_camera_at'])
+            ->where('cbt_exam_id', $exam->id)
+            ->where('student_id', $studentId)
             ->first();
 
         if (! $session || $session->status === 'submitted') {
@@ -307,7 +316,10 @@ class CbtStudentController extends Controller
         $binary = null;
 
         if ($request->hasFile('snapshot') && $request->file('snapshot')?->isValid()) {
-            $binary = file_get_contents($request->file('snapshot')->getRealPath());
+            $uploaded = $request->file('snapshot');
+            if ($uploaded->getSize() <= 700_000) {
+                $binary = file_get_contents($uploaded->getRealPath());
+            }
         } elseif ($request->filled('image_data')) {
             $rawData = (string) $request->input('image_data');
             if (preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/i', $rawData, $matches)) {
@@ -325,20 +337,17 @@ class CbtStudentController extends Controller
             $cameraStatus = 'active';
         }
 
-        $updates = [];
-        if (Schema::hasTable('cbt_sessions') && Schema::hasColumn('cbt_sessions', 'camera_status')) {
-            $updates['camera_status'] = $cameraStatus;
-            $updates['last_camera_snapshot_path'] = $snapshotPath;
-            $updates['last_camera_at'] = now();
-        }
-        if (! empty($updates)) {
-            $session->update($updates);
-        }
+        $capturedAt = now();
+        CbtSession::where('id', $session->id)->update([
+            'camera_status' => $cameraStatus,
+            'last_camera_snapshot_path' => $snapshotPath,
+            'last_camera_at' => $capturedAt,
+        ]);
 
         return response()->json([
             'success' => true,
             'camera_status' => $cameraStatus,
-            'captured_at' => now()->toIso8601String(),
+            'captured_at' => $capturedAt->toIso8601String(),
         ]);
     }
 

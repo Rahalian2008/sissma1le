@@ -15,7 +15,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class CbtRoomController extends Controller
@@ -401,6 +400,7 @@ class CbtRoomController extends Controller
     protected function buildRoomMonitorPayload(?int $selectedRoomId): array
     {
         $allRooms = CbtRoom::with('roomStudents:id,cbt_room_id,student_id')
+            ->select(['id', 'name', 'code', 'location', 'proctor_name', 'sort_order'])
             ->where('is_active', true)
             ->orderBy('sort_order')
             ->orderBy('name')
@@ -412,8 +412,10 @@ class CbtRoomController extends Controller
 
         $rosters = CbtRoomStudent::with([
             'room:id,name,code,location,proctor_name',
+            'student:id,name,nis,class_id',
             'student.schoolClass:id,name,grade',
         ])
+            ->select(['id', 'cbt_room_id', 'student_id', 'seat_number'])
             ->whereIn('cbt_room_id', $targetRooms->pluck('id')->all())
             ->orderBy('cbt_room_id')
             ->orderBy('seat_number')
@@ -425,7 +427,21 @@ class CbtRoomController extends Controller
 
         $publishedExamIds = CbtExam::where('status', 'published')->pluck('id')->all();
 
-        $sessionsByStudent = CbtSession::with(['exam.subject:id,name'])
+        $sessionsByStudent = CbtSession::with(['exam:id,title,subject_id', 'exam.subject:id,name'])
+            ->select([
+                'id',
+                'cbt_exam_id',
+                'student_id',
+                'status',
+                'is_blocked',
+                'is_allowed',
+                'violation_count',
+                'remaining_seconds',
+                'camera_status',
+                'last_camera_snapshot_path',
+                'last_camera_at',
+                'updated_at',
+            ])
             ->whereIn('student_id', ! empty($allStudentIdsInRooms) ? $allStudentIdsInRooms : [-1])
             ->where(function ($q) use ($publishedExamIds): void {
                 $q->whereIn('status', ['in_progress', 'blocked', 'submitted']);
@@ -461,8 +477,7 @@ class CbtRoomController extends Controller
             }
 
             if ($activeSession->status === 'submitted') {
-                $hasSnap = ! empty($activeSession->last_camera_snapshot_path)
-                    && Storage::disk('local')->exists($activeSession->last_camera_snapshot_path);
+                $hasSnap = ! empty($activeSession->last_camera_snapshot_path);
 
                 return [
                     'presence_state' => 'submitted',
@@ -475,10 +490,9 @@ class CbtRoomController extends Controller
                 ];
             }
 
-            $hasSnap = ! empty($activeSession->last_camera_snapshot_path)
-                && Storage::disk('local')->exists($activeSession->last_camera_snapshot_path);
+            $hasSnap = ! empty($activeSession->last_camera_snapshot_path);
             $secondsAgo = $activeSession->last_camera_at ? (int) $activeSession->last_camera_at->diffInSeconds($now) : null;
-            $isStale = $secondsAgo === null || $secondsAgo > 25;
+            $isStale = $secondsAgo === null || $secondsAgo > 75;
             $camOff = in_array($activeSession->camera_status, ['off', 'denied'], true);
 
             if ($activeSession->is_blocked) {

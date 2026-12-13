@@ -11,6 +11,8 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
@@ -406,4 +408,117 @@ test('monitoring kamera berbasis ruang melacak siswa online meninggalkan dan tid
         'offline' => 0,
     ]);
     expect($resRoom2['students'][0]['student_id'])->toBe($this->studentXI2->id);
+});
+
+test('optimasi skala 1000 siswa mendukung upload kamera binary blob ambang sinyal 75 detik dan sinkronisasi timer ringan', function () {
+    Storage::fake('local');
+
+    $room1 = CbtRoom::create([
+        'name' => 'Ruang Skala 01',
+        'code' => 'RS01',
+        'capacity' => 36,
+        'is_active' => true,
+        'created_by' => $this->adminUser->id,
+    ]);
+    CbtRoomStudent::create(['cbt_room_id' => $room1->id, 'student_id' => $this->studentX1->id, 'seat_number' => 'RS01-01']);
+
+    $exam = CbtExam::create([
+        'title' => 'SAS Matematika Skala Besar',
+        'exam_code' => 'SAS-SCALE-01',
+        'exam_type' => 'SAS',
+        'subject_id' => $this->subjectMath->id,
+        'teacher_id' => $this->teacher->id,
+        'duration_minutes' => 90,
+        'require_token' => false,
+        'enable_geofence' => false,
+        'enable_camera' => true,
+        'status' => 'published',
+        'start_time' => now()->subHour(),
+        'end_time' => now()->addHours(2),
+        'created_by' => $this->teacherUser->id,
+    ]);
+    $exam->classes()->attach($this->classX->id);
+
+    CbtExamQuestion::create([
+        'cbt_exam_id' => $exam->id,
+        'question_number' => 1,
+        'question_type' => 'multiple_choice',
+        'question_text' => 'Berapa 5 x 5?',
+        'options' => [
+            ['label' => 'A', 'text' => '25'],
+            ['label' => 'B', 'text' => '20'],
+        ],
+        'correct_answer' => 'A',
+        'score_weight' => 10,
+    ]);
+
+    $studentUser = User::findOrFail($this->studentX1->user_id);
+
+    $this->actingAs($studentUser)
+        ->post(route('cbt.student.start', $exam->id))
+        ->assertRedirect(route('cbt.student.take', $exam->id));
+
+    // Player renders scale optimizations (240x180 canvas, Blob upload, 25s + jitter)
+    $this->actingAs($studentUser)
+        ->get(route('cbt.student.take', $exam->id))
+        ->assertOk()
+        ->assertSee('width="240" height="180"', false)
+        ->assertSee('scheduleNextCameraSnapshot', false);
+
+    // Binary Blob upload succeeds and saves file + active status
+    $blobFile = UploadedFile::fake()->create('cam.jpg', 4, 'image/jpeg');
+    $this->actingAs($studentUser)
+        ->post(route('cbt.student.camera_snapshot', $exam->id), [
+            'camera_status' => 'active',
+            'snapshot' => $blobFile,
+        ])
+        ->assertOk()
+        ->assertJson([
+            'success' => true,
+            'camera_status' => 'active',
+        ]);
+
+    $session = CbtSession::where('cbt_exam_id', $exam->id)
+        ->where('student_id', $this->studentX1->id)
+        ->firstOrFail();
+
+    Storage::disk('local')->assertExists($session->last_camera_snapshot_path);
+
+    // Lightweight timer-only ping updates remaining_seconds without creating bogus answers
+    $this->actingAs($studentUser)
+        ->postJson(route('cbt.student.save_answer', $exam->id), [
+            'question_id' => 0,
+            'remaining_seconds' => 4200,
+            'timer_only' => 1,
+        ])
+        ->assertOk()
+        ->assertJson([
+            'success' => true,
+            'timer_synced' => true,
+        ]);
+
+    expect($session->fresh()->remaining_seconds)->toBe(4200);
+
+    // Snapshot 50s ago stays ONLINE (within 75s threshold for 25-30s jitter cadence)
+    $session->update(['last_camera_at' => now()->subSeconds(50)]);
+    $feedFresh = $this->actingAs($this->wakasek)
+        ->getJson(route('cbt.rooms.monitor_feed', ['room_id' => $room1->id]))
+        ->assertOk()
+        ->json();
+    expect($feedFresh['students'][0]['presence_state'])->toBe('online');
+
+    // Snapshot 80s ago switches to AWAY
+    $session->update(['last_camera_at' => now()->subSeconds(80)]);
+    $feedStale = $this->actingAs($this->wakasek)
+        ->getJson(route('cbt.rooms.monitor_feed', ['room_id' => $room1->id]))
+        ->assertOk()
+        ->json();
+    expect($feedStale['students'][0]['presence_state'])->toBe('away');
+
+    // Monitor view exposes 12s auto-sync & pagination controls
+    $this->actingAs($this->wakasek)
+        ->get(route('cbt.rooms.monitor', ['room_id' => $room1->id]))
+        ->assertOk()
+        ->assertSee('Auto-Sync 12 dtk: AKTIF', false)
+        ->assertSee('ROOM_MONITOR_PAGE_SIZE = 36', false);
 });

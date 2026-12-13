@@ -521,7 +521,7 @@
                    x-show="hasEnteredFullscreen && cameraReady && !cameraOfflineLock && !isBlocked && !examClosed"
                    autoplay muted playsinline
                    class="fixed bottom-16 right-3 z-20 w-24 h-18 sm:w-28 sm:h-20 rounded-xl object-cover border-2 border-emerald-400 shadow-lg pointer-events-none opacity-95 bg-slate-900"></video>
-            <canvas x-ref="snapshotCanvas" width="320" height="240" class="hidden"></canvas>
+            <canvas x-ref="snapshotCanvas" width="240" height="180" class="hidden"></canvas>
         </div>
     </template>
 
@@ -766,7 +766,12 @@
                     }
                     if (this.enableCamera) {
                         this.attachLivePiPStream();
-                        this.sendCameraSnapshot();
+                        const initialJitterMs = 800 + Math.floor(Math.random() * 4200);
+                        setTimeout(() => {
+                            if (!this.isFinishing && !this.examClosed && this.hasEnteredFullscreen) {
+                                this.sendCameraSnapshot();
+                            }
+                        }, initialJitterMs);
                         this.startCameraProctoringLoop();
                     }
                     this.renderMath();
@@ -785,7 +790,7 @@
                             this.mediaStream.getTracks().forEach((t) => t.stop());
                         }
                         const stream = await navigator.mediaDevices.getUserMedia({
-                            video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } },
+                            video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
                             audio: false
                         });
                         this.mediaStream = stream;
@@ -826,15 +831,10 @@
                 },
 
                 startCameraProctoringLoop() {
-                    if (this.cameraInterval) clearInterval(this.cameraInterval);
+                    if (this.cameraInterval) clearTimeout(this.cameraInterval);
                     if (this.cameraWatchInterval) clearInterval(this.cameraWatchInterval);
 
-                    this.cameraInterval = setInterval(() => {
-                        if (this.isFinishing || this.examClosed || !this.hasEnteredFullscreen) return;
-                        if (this.isCameraTrackHealthy()) {
-                            this.sendCameraSnapshot();
-                        }
-                    }, 5000);
+                    this.scheduleNextCameraSnapshot();
 
                     this.cameraWatchInterval = setInterval(() => {
                         if (this.isFinishing || this.examClosed || !this.hasEnteredFullscreen) return;
@@ -842,6 +842,18 @@
                             this.onCameraLost();
                         }
                     }, 2500);
+                },
+
+                scheduleNextCameraSnapshot() {
+                    if (this.cameraInterval) clearTimeout(this.cameraInterval);
+                    const jitterMs = Math.floor(Math.random() * 5000);
+                    this.cameraInterval = setTimeout(() => {
+                        if (this.isFinishing || this.examClosed) return;
+                        if (this.hasEnteredFullscreen && this.isCameraTrackHealthy()) {
+                            this.sendCameraSnapshot();
+                        }
+                        this.scheduleNextCameraSnapshot();
+                    }, 25000 + jitterMs);
                 },
 
                 isCameraTrackHealthy() {
@@ -876,8 +888,27 @@
                     const ctx = canvas.getContext('2d');
                     if (!ctx) return;
                     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                    const dataUrl = canvas.toDataURL('image/jpeg', 0.58);
 
+                    if (typeof canvas.toBlob === 'function') {
+                        canvas.toBlob((blob) => {
+                            if (!blob) return;
+                            const formData = new FormData();
+                            formData.append('camera_status', 'active');
+                            formData.append('snapshot', blob, 'cam.jpg');
+
+                            fetch(this.cameraSnapshotUrl, {
+                                method: 'POST',
+                                headers: {
+                                    'X-CSRF-TOKEN': this.csrfToken,
+                                    'Accept': 'application/json'
+                                },
+                                body: formData
+                            }).catch(() => {});
+                        }, 'image/jpeg', 0.45);
+                        return;
+                    }
+
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.45);
                     fetch(this.cameraSnapshotUrl, {
                         method: 'POST',
                         headers: {
@@ -906,7 +937,7 @@
                 },
 
                 stopCameraStream() {
-                    if (this.cameraInterval) clearInterval(this.cameraInterval);
+                    if (this.cameraInterval) clearTimeout(this.cameraInterval);
                     if (this.cameraWatchInterval) clearInterval(this.cameraWatchInterval);
                     if (this.mediaStream) {
                         this.mediaStream.getTracks().forEach((t) => t.stop());
@@ -1064,7 +1095,8 @@
                             question_id: this.currentQuestion.id,
                             answer: this.currentAnswer,
                             is_doubtful: this.isCurrentDoubtful,
-                            remaining_seconds: this.remainingSeconds
+                            remaining_seconds: this.remainingSeconds,
+                            timer_only: silent ? 1 : 0
                         })
                     })
                     .then(res => res.json())

@@ -33,7 +33,7 @@
 
             <button type="button" id="autoSyncToggleBtn" onclick="toggleAutoSync()"
                     class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-xs transition">
-                Auto-Sync 5 dtk: AKTIF
+                Auto-Sync 12 dtk: AKTIF
             </button>
 
             <button type="button" onclick="fetchRoomMonitorFeed(true)"
@@ -134,7 +134,7 @@
             </div>
 
             <div class="w-full md:w-72">
-                <input type="text" id="monitorSearchInput" oninput="renderStudentGrid()"
+                <input type="text" id="monitorSearchInput" oninput="currentPage = 1; renderStudentGrid();"
                        placeholder="Cari siswa, NIS, kelas, atau mapel..."
                        class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500">
             </div>
@@ -143,6 +143,10 @@
         <!-- LIVE CAMERA PROCTORING GRID -->
         <div id="cameraGridContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             <!-- Populated via JS -->
+        </div>
+
+        <!-- PAGINATION BAR (MAX 36 KARTU PER HALAMAN UNTUK SKALA 1000 SISWA) -->
+        <div id="cameraPaginationBar" class="hidden flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs">
         </div>
     @endif
 
@@ -176,10 +180,12 @@
 <script>
     const MONITOR_FEED_URL = @json(route('cbt.rooms.monitor_feed'));
     const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const ROOM_MONITOR_PAGE_SIZE = 36;
 
     let currentPayload = @json($initialPayload);
     let selectedRoomId = currentPayload.selected_room_id || null;
     let activeStatusFilter = 'all';
+    let currentPage = 1;
     let autoSyncEnabled = true;
     let autoSyncTimer = null;
     let isFetchingFeed = false;
@@ -204,6 +210,7 @@
 
     function selectRoomTab(roomId) {
         selectedRoomId = roomId === null ? null : Number(roomId);
+        currentPage = 1;
         const url = new URL(window.location.href);
         if (selectedRoomId === null) {
             url.searchParams.delete('room_id');
@@ -216,6 +223,7 @@
 
     function setStatusFilter(state) {
         activeStatusFilter = state;
+        currentPage = 1;
         document.querySelectorAll('.status-filter-btn').forEach((btn) => {
             const active = btn.getAttribute('data-status-filter') === state;
             btn.className = active
@@ -225,12 +233,17 @@
         renderStudentGrid();
     }
 
+    function goToMonitorPage(page) {
+        currentPage = Math.max(1, Number(page) || 1);
+        renderStudentGrid();
+    }
+
     function toggleAutoSync() {
         autoSyncEnabled = !autoSyncEnabled;
         const btn = document.getElementById('autoSyncToggleBtn');
         const dot = document.getElementById('livePulseDot');
         if (autoSyncEnabled) {
-            btn.textContent = 'Auto-Sync 5 dtk: AKTIF';
+            btn.textContent = 'Auto-Sync 12 dtk: AKTIF';
             btn.className = 'px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-xs transition';
             dot.classList.add('animate-pulse', 'bg-emerald-400');
             dot.classList.remove('bg-slate-500');
@@ -255,7 +268,7 @@
             if (autoSyncEnabled && !document.hidden) {
                 fetchRoomMonitorFeed(false);
             }
-        }, 5000);
+        }, 12000);
     }
 
     async function fetchRoomMonitorFeed(force = false) {
@@ -411,16 +424,56 @@
             return true;
         });
 
+        const paginationBar = document.getElementById('cameraPaginationBar');
+
         if (list.length === 0) {
             grid.innerHTML = `
                 <div class="col-span-full p-10 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-sm text-slate-500 dark:text-slate-400">
                     Tidak ada peserta di ruang ini yang sesuai filter status/pencarian.
                 </div>
             `;
+            if (paginationBar) {
+                paginationBar.classList.add('hidden');
+                paginationBar.innerHTML = '';
+            }
             return;
         }
 
-        grid.innerHTML = list.map((item) => {
+        const totalItems = list.length;
+        const totalPages = Math.max(1, Math.ceil(totalItems / ROOM_MONITOR_PAGE_SIZE));
+        if (currentPage > totalPages) {
+            currentPage = totalPages;
+        }
+        const startIdx = (currentPage - 1) * ROOM_MONITOR_PAGE_SIZE;
+        const pageItems = list.slice(startIdx, startIdx + ROOM_MONITOR_PAGE_SIZE);
+
+        if (paginationBar) {
+            if (totalPages > 1) {
+                const shownFrom = startIdx + 1;
+                const shownTo = Math.min(totalItems, startIdx + pageItems.length);
+                paginationBar.classList.remove('hidden');
+                paginationBar.innerHTML = `
+                    <div class="font-semibold text-slate-600 dark:text-slate-300">
+                        Menampilkan <strong>${shownFrom}–${shownTo}</strong> dari <strong>${totalItems}</strong> peserta (Halaman ${currentPage}/${totalPages})
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="goToMonitorPage(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''}
+                                class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold disabled:opacity-40 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                            ‹ Sebelumnya
+                        </button>
+                        <button type="button" onclick="goToMonitorPage(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''}
+                                class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold disabled:opacity-40 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                            Berikutnya ›
+                        </button>
+                    </div>
+                `;
+            } else {
+                paginationBar.classList.add('hidden');
+                paginationBar.innerHTML = '';
+            }
+        }
+
+        grid.innerHTML = pageItems.map((item) => {
             const style = getPresenceStyle(item.presence_state);
             const hasCameraImage = Boolean(item.camera_feed_url);
             const agoText = item.last_camera_seconds_ago !== null && item.last_camera_seconds_ago !== undefined
@@ -432,6 +485,7 @@
                 cameraViewportHtml = `
                     <img src="${escapeHtml(item.camera_feed_url)}"
                          alt="Kamera ${escapeHtml(item.student_name)}"
+                         loading="lazy" decoding="async"
                          onclick="openZoomModal(${Number(item.student_id)})"
                          class="w-full h-full object-cover cursor-zoom-in transition hover:scale-[1.02]">
                 `;
