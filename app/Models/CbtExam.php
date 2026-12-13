@@ -29,6 +29,7 @@ class CbtExam extends Model
         'randomize_options',
         'show_result_to_student',
         'enable_security_block',
+        'enable_camera',
         'max_violations',
         'enable_geofence',
         'geofence_latitude',
@@ -51,6 +52,7 @@ class CbtExam extends Model
             'randomize_options' => 'boolean',
             'show_result_to_student' => 'boolean',
             'enable_security_block' => 'boolean',
+            'enable_camera' => 'boolean',
             'max_violations' => 'integer',
             'enable_geofence' => 'boolean',
             'geofence_latitude' => 'decimal:8',
@@ -113,17 +115,53 @@ class CbtExam extends Model
         return true;
     }
 
+    /**
+     * Daftar tipe asesmen resmi sesuai aturan terbaru Kemendikdasmen & Kurikulum Nasional.
+     *
+     * @var array<string, string>
+     */
+    public const OFFICIAL_EXAM_TYPES = [
+        'ASESMEN_FORMATIF' => 'Asesmen Formatif (Lingkup Materi)',
+        'STS' => 'Sumatif Tengah Semester (STS)',
+        'SAS' => 'Sumatif Akhir Semester (SAS)',
+        'SAT' => 'Sumatif Akhir Tahun (SAT)',
+        'PSAJ' => 'Penilaian Sumatif Akhir Jenjang (PSAJ)',
+        'TKA' => 'Tes Kemampuan Akademik (TKA SMA)',
+        'ANBK' => 'Asesmen Nasional (ANBK / AKM)',
+        'ASESMEN_AWAL' => 'Asesmen Awal Pembelajaran (Diagnostik)',
+    ];
+
     public function getTypeLabelAttribute(): string
     {
-        return match ($this->exam_type) {
-            'UH' => 'Ulangan Harian',
-            'PTS' => 'Penilaian Tengah Semester',
-            'PAS' => 'Penilaian Akhir Semester',
-            'PAT' => 'Penilaian Akhir Tahun',
-            'US' => 'Ujian Sekolah',
-            'ANBK' => 'Simulasi Asesmen Nasional',
-            'DIAGNOSTIK' => 'Asesmen Diagnostik',
-            default => $this->exam_type ?? 'Ujian CBT',
+        $code = strtoupper(trim((string) $this->exam_type));
+
+        return match ($code) {
+            'ASESMEN_FORMATIF', 'UH' => 'Asesmen Formatif (Lingkup Materi)',
+            'STS', 'PTS' => 'Sumatif Tengah Semester (STS)',
+            'SAS', 'PAS', 'AAS' => 'Sumatif Akhir Semester (SAS)',
+            'SAT', 'PAT' => 'Sumatif Akhir Tahun (SAT)',
+            'PSAJ', 'US' => 'Penilaian Sumatif Akhir Jenjang (PSAJ)',
+            'TKA' => 'Tes Kemampuan Akademik (TKA SMA)',
+            'ANBK' => 'Asesmen Nasional (ANBK / AKM)',
+            'ASESMEN_AWAL', 'DIAGNOSTIK' => 'Asesmen Awal Pembelajaran (Diagnostik)',
+            default => $this->exam_type ?? 'Asesmen CBT',
+        };
+    }
+
+    public function getShortTypeCodeAttribute(): string
+    {
+        $code = strtoupper(trim((string) $this->exam_type));
+
+        return match ($code) {
+            'ASESMEN_FORMATIF', 'UH' => 'FORMATIF',
+            'STS', 'PTS' => 'STS',
+            'SAS', 'PAS', 'AAS' => 'SAS',
+            'SAT', 'PAT' => 'SAT',
+            'PSAJ', 'US' => 'PSAJ',
+            'TKA' => 'TKA SMA',
+            'ANBK' => 'ANBK',
+            'ASESMEN_AWAL', 'DIAGNOSTIK' => 'ASESMEN AWAL',
+            default => $code ?: 'CBT',
         };
     }
 }

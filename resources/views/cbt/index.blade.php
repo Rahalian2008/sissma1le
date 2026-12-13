@@ -75,14 +75,10 @@
 
             <div class="flex items-center gap-2 flex-wrap">
                 <select name="type" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none">
-                    <option value="">Semua Tipe Ujian</option>
-                    <option value="UH" {{ request('type') === 'UH' ? 'selected' : '' }}>Ulangan Harian (UH)</option>
-                    <option value="PTS" {{ request('type') === 'PTS' ? 'selected' : '' }}>Penilaian Tengah Semester (PTS)</option>
-                    <option value="PAS" {{ request('type') === 'PAS' ? 'selected' : '' }}>Penilaian Akhir Semester (PAS)</option>
-                    <option value="PAT" {{ request('type') === 'PAT' ? 'selected' : '' }}>Penilaian Akhir Tahun (PAT)</option>
-                    <option value="US" {{ request('type') === 'US' ? 'selected' : '' }}>Ujian Sekolah (US)</option>
-                    <option value="ANBK" {{ request('type') === 'ANBK' ? 'selected' : '' }}>Simulasi ANBK / Asesmen Nasional</option>
-                    <option value="DIAGNOSTIK" {{ request('type') === 'DIAGNOSTIK' ? 'selected' : '' }}>Asesmen Diagnostik</option>
+                    <option value="">Semua Tipe Asesmen</option>
+                    @foreach(\App\Models\CbtExam::OFFICIAL_EXAM_TYPES as $typeCode => $typeLabel)
+                        <option value="{{ $typeCode }}" {{ request('type') === $typeCode ? 'selected' : '' }}>{{ $typeLabel }}</option>
+                    @endforeach
                 </select>
 
                 <select name="status" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none">
@@ -127,8 +123,8 @@
                     <div class="p-5 sm:p-6 space-y-4">
                         <!-- Header Card: Tipe, Status, Token -->
                         <div class="flex items-center justify-between gap-2">
-                            <span class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">
-                                {{ $exam->exam_type }}
+                            <span class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20 truncate max-w-[180px]" title="{{ $exam->type_label }}">
+                                {{ $exam->short_type_code }}
                             </span>
 
                             <div class="flex items-center gap-1.5">

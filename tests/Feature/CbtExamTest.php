@@ -543,4 +543,141 @@ class CbtExamTest extends TestCase
             ->assertSee('Ujian Selesai &amp; Ditutup', false)
             ->assertSee('window.close()', false);
     }
+
+    public function test_manual_room_assignment_official_exam_types_and_live_camera_proctoring_by_admin_and_wakasek(): void
+    {
+        $wakasek = User::factory()->create([
+            'name' => 'Wakasek Kurikulum Uji',
+            'role' => 'wakasek_kurikulum',
+            'roles' => ['wakasek_kurikulum'],
+        ]);
+        $superAdmin = User::factory()->create([
+            'name' => 'Administrator Sistem',
+            'role' => 'super_admin',
+            'roles' => ['super_admin'],
+        ]);
+
+        $otherClass = SchoolClass::create([
+            'name' => 'XI-2',
+            'grade' => '11',
+            'major' => 'MIPA',
+        ]);
+        $studentTwoUser = User::factory()->create(['name' => 'Siti Peserta', 'role' => 'siswa']);
+        $studentTwo = Student::create([
+            'user_id' => $studentTwoUser->id,
+            'name' => 'Siti Peserta',
+            'nis' => '20261099',
+            'nisn' => '0081239999',
+            'class_id' => $otherClass->id,
+            'is_active' => true,
+        ]);
+
+        // 1. Cek halaman create & nama tipe asesmen baru + default kamera wajib aktif
+        $this->actingAs($wakasek)->get(route('cbt.exams.create'))
+            ->assertOk()
+            ->assertSee('Asesmen Formatif (Lingkup Materi)')
+            ->assertSee('Sumatif Tengah Semester (STS)')
+            ->assertSee('Sumatif Akhir Semester (SAS)')
+            ->assertSee('Tes Kemampuan Akademik (TKA SMA)')
+            ->assertSee('Wajib Kamera Wajah Menyala')
+            ->assertDontSee('Ulangan Harian');
+
+        $exam = CbtExam::create([
+            'title' => 'Sumatif Akhir Semester Matematika',
+            'exam_code' => 'SAS-MTK-99',
+            'exam_type' => 'SAS',
+            'subject_id' => $this->subject->id,
+            'teacher_id' => $this->teacher->id,
+            'duration_minutes' => 90,
+            'status' => 'published',
+            'require_token' => false,
+            'enable_geofence' => false,
+            'enable_camera' => true,
+            'enable_security_block' => true,
+            'max_violations' => 3,
+        ]);
+        $exam->classes()->attach($this->schoolClass->id);
+
+        expect($exam->type_label)->toBe('Sumatif Akhir Semester (SAS)');
+        $legacyExam = new CbtExam(['exam_type' => 'UH']);
+        expect($legacyExam->type_label)->toBe('Asesmen Formatif (Lingkup Materi)');
+
+        // 2. Pengaturan ruang manual & memilih siswa siapa saja di dalam ruang tersebut (termasuk lintas kelas)
+        $this->actingAs($wakasek)->post(route('cbt.exams.store_rooms', $exam->id), [
+            'rooms' => 'Ruang 01 (Lab A), Ruang 02 (Lab B)',
+        ])->assertRedirect();
+
+        $this->actingAs($wakasek)->post(route('cbt.exams.assign_room_students', $exam->id), [
+            'room_name' => 'Ruang 01 (Lab A)',
+            'student_ids' => [$this->student->id, $studentTwo->id],
+            'sync_room' => '1',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('cbt_sessions', [
+            'cbt_exam_id' => $exam->id,
+            'student_id' => $this->student->id,
+            'room_name' => 'Ruang 01 (Lab A)',
+        ]);
+        $this->assertDatabaseHas('cbt_sessions', [
+            'cbt_exam_id' => $exam->id,
+            'student_id' => $studentTwo->id,
+            'room_name' => 'Ruang 01 (Lab A)',
+        ]);
+
+        // Siswa lintas kelas yang ditempatkan ke ruang ujian juga melihat ujian & label ruangnya di portal
+        $this->actingAs($studentTwoUser)->get(route('cbt.student.index'))
+            ->assertOk()
+            ->assertSee('Sumatif Akhir Semester Matematika')
+            ->assertSee('Ruang 01 (Lab A)')
+            ->assertSee('Wajib Kamera Aktif');
+
+        // 3. Siswa memulai ujian & mengunggah snapshot kamera wajah
+        $this->actingAs($this->studentUser)->post(route('cbt.student.start', $exam->id))
+            ->assertRedirect(route('cbt.student.take', $exam->id));
+
+        $this->actingAs($this->studentUser)->get(route('cbt.student.take', $exam->id))
+            ->assertOk()
+            ->assertSee('Verifikasi Kamera Wajah (Wajib Aktif)')
+            ->assertSee('Kamera Wajah Wajib Menyala!');
+
+        $sampleJpeg = base64_encode(str_repeat("\xFF\xD8\xFF\xE0", 40));
+        $snapResp = $this->actingAs($this->studentUser)->postJson(route('cbt.student.camera_snapshot', $exam->id), [
+            'camera_status' => 'active',
+            'image_data' => 'data:image/jpeg;base64,'.$sampleJpeg,
+        ]);
+        $snapResp->assertOk()->assertJson([
+            'success' => true,
+            'camera_status' => 'active',
+        ]);
+
+        $session = CbtSession::where('cbt_exam_id', $exam->id)
+            ->where('student_id', $this->student->id)
+            ->firstOrFail();
+        expect($session->camera_status)->toBe('active');
+        expect($session->last_camera_snapshot_path)->not->toBeNull();
+
+        // 4. Admin, Administrator (Super Admin), & Wakasek Kurikulum dapat memantau & melihat kamera wajah siswa; siswa ditolak 403
+        foreach ([$this->adminUser, $superAdmin, $wakasek] as $proctor) {
+            $this->actingAs($proctor)->get(route('cbt.exams.monitor', $exam->id))
+                ->assertOk()
+                ->assertSee('Pantauan Kamera Wajah Peserta');
+
+            $this->actingAs($proctor)->getJson(route('cbt.exams.monitor_feed', ['exam' => $exam->id, 'room' => 'Ruang 01 (Lab A)']))
+                ->assertOk()
+                ->assertJsonPath('stats.camera_active', 1)
+                ->assertJsonPath('sessions.0.room_name', 'Ruang 01 (Lab A)')
+                ->assertJsonPath('sessions.0.has_snapshot', true);
+
+            $this->actingAs($proctor)->get(route('cbt.exams.camera_feed', [$exam->id, $session->id]))
+                ->assertOk();
+        }
+
+        // Siswa dilarang mengakses monitor proktor, feed kamera, maupun mengatur ruang
+        $this->actingAs($this->studentUser)->get(route('cbt.exams.monitor', $exam->id))->assertForbidden();
+        $this->actingAs($this->studentUser)->get(route('cbt.exams.camera_feed', [$exam->id, $session->id]))->assertForbidden();
+        $this->actingAs($this->studentUser)->post(route('cbt.exams.assign_room_students', $exam->id), [
+            'room_name' => 'Ruang 01 (Lab A)',
+            'student_ids' => [$this->student->id],
+        ])->assertForbidden();
+    }
 }

@@ -1006,6 +1006,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/exams/{exam}/start', [CbtStudentController::class, 'start'])->name('student.start');
         Route::get('/exams/{exam}/take', [CbtStudentController::class, 'take'])->name('student.take');
         Route::post('/exams/{exam}/save-answer', [CbtStudentController::class, 'saveAnswer'])->name('student.save_answer');
+        Route::post('/exams/{exam}/camera-snapshot', [CbtStudentController::class, 'uploadCameraSnapshot'])->name('student.camera_snapshot');
         Route::post('/exams/{exam}/report-violation', [CbtStudentController::class, 'reportViolation'])->name('student.report_violation');
         Route::post('/exams/{exam}/finish', [CbtStudentController::class, 'finish'])->name('student.finish');
         Route::get('/exams/{exam}/closed', [CbtStudentController::class, 'closed'])->name('student.closed');
@@ -1027,10 +1028,14 @@ Route::middleware('auth')->group(function () {
         Route::post('/exams/{exam}/ai-generate', [CbtController::class, 'generateAi'])->name('exams.ai_generate');
         Route::post('/exams/{exam}/import', [CbtController::class, 'importQuestions'])->name('exams.import');
 
-        // Monitoring & Kontrol Pelanggaran & Akses Siswa
+        // Monitoring & Kontrol Pelanggaran, Kamera Proctoring & Akses Siswa
         Route::get('/exams/{exam}/monitor', [CbtController::class, 'monitor'])->name('exams.monitor');
+        Route::get('/exams/{exam}/monitor-feed', [CbtController::class, 'monitorFeed'])->name('exams.monitor_feed');
+        Route::get('/exams/{exam}/sessions/{session}/camera-feed', [CbtController::class, 'cameraFeed'])->name('exams.camera_feed');
         Route::post('/exams/{exam}/sessions/{session}/unblock', [CbtController::class, 'unblockStudent'])->name('exams.unblock');
         Route::post('/exams/{exam}/distribute-rooms', [CbtController::class, 'distributeRooms'])->name('exams.distribute_rooms');
+        Route::post('/exams/{exam}/rooms/config', [CbtController::class, 'storeRooms'])->name('exams.store_rooms');
+        Route::post('/exams/{exam}/rooms/assign-students', [CbtController::class, 'assignRoomStudents'])->name('exams.assign_room_students');
         Route::post('/exams/{exam}/sessions/{session}/toggle-access', [CbtController::class, 'toggleStudentAccess'])->name('exams.toggle_access');
         Route::post('/exams/{exam}/sessions/{session}/update-room', [CbtController::class, 'updateStudentRoom'])->name('exams.update_room');
         Route::post('/exams/{exam}/bulk-access', [CbtController::class, 'bulkUpdateAccess'])->name('exams.bulk_access');

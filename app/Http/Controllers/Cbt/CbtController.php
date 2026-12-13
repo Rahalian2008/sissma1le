@@ -7,22 +7,55 @@ use App\Models\CbtExam;
 use App\Models\CbtExamQuestion;
 use App\Models\CbtSession;
 use App\Models\SchoolClass;
+use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
+use App\Models\User;
 use App\Services\CbtAiService;
 use App\Services\CbtDocumentService;
 use App\Services\CbtGradingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CbtController extends Controller
 {
+    /**
+     * Pastikan hanya Administrator, Super Admin, Wakasek Kurikulum, atau Guru/Pengawas yang dapat mengelola & memantau kamera CBT.
+     */
+    protected function canMonitorOrManageCbt(?User $user = null): bool
+    {
+        $u = $user ?? Auth::user();
+        if (! $u) {
+            return false;
+        }
+
+        return $u->isSuperAdmin()
+            || $u->isAdmin()
+            || $u->isWakasekKurikulum()
+            || $u->isKepalaSekolah()
+            || $u->hasAnyRole(['guru', 'wali_kelas', 'guru_piket', 'tu', 'staff'])
+            || (bool) $u->teacher;
+    }
+
+    protected function requireProctorAccess(): User
+    {
+        $u = Auth::user();
+        if (! $this->canMonitorOrManageCbt($u)) {
+            abort(403, 'Akses pengawasan ruang & kamera wajah CBT hanya diperuntukkan bagi Administrator, Wakasek Kurikulum, dan Pengawas Ujian.');
+        }
+
+        return $u;
+    }
+
     /**
      * Dashboard Utama Manajemen Ujian Online (CBT).
      */
@@ -64,7 +97,18 @@ class CbtController extends Controller
         }
 
         if ($request->filled('type')) {
-            $query->where('exam_type', $request->type);
+            $typeFilter = strtoupper((string) $request->type);
+            $aliasMap = [
+                'ASESMEN_FORMATIF' => ['ASESMEN_FORMATIF', 'UH'],
+                'STS' => ['STS', 'PTS'],
+                'SAS' => ['SAS', 'PAS', 'AAS'],
+                'SAT' => ['SAT', 'PAT'],
+                'PSAJ' => ['PSAJ', 'US'],
+                'TKA' => ['TKA'],
+                'ANBK' => ['ANBK'],
+                'ASESMEN_AWAL' => ['ASESMEN_AWAL', 'DIAGNOSTIK'],
+            ];
+            $query->whereIn('exam_type', $aliasMap[$typeFilter] ?? [$request->type]);
         }
 
         if ($request->filled('status')) {
@@ -121,6 +165,11 @@ class CbtController extends Controller
             'description' => 'nullable|string',
         ]);
 
+        $roomsInput = trim((string) $request->input('rooms_text', ''));
+        $availableRooms = ! empty($roomsInput)
+            ? array_values(array_unique(array_filter(array_map('trim', preg_split('/[\r\n,]+/', $roomsInput)))))
+            : ['Ruang 01'];
+
         $exam = CbtExam::create([
             'title' => $validated['title'],
             'exam_code' => strtoupper($validated['exam_code']),
@@ -130,12 +179,14 @@ class CbtController extends Controller
             'duration_minutes' => $validated['duration_minutes'],
             'token' => strtoupper($validated['token'] ?: Str::random(5)),
             'require_token' => $request->boolean('require_token'),
+            'available_rooms' => $availableRooms,
             'start_time' => $validated['start_time'] ?? now(),
             'end_time' => $validated['end_time'] ?? now()->addDays(7),
             'randomize_questions' => $request->boolean('randomize_questions'),
             'randomize_options' => $request->boolean('randomize_options'),
             'show_result_to_student' => $request->boolean('show_result_to_student'),
             'enable_security_block' => $request->boolean('enable_security_block', true),
+            'enable_camera' => $request->boolean('enable_camera', true),
             'max_violations' => $validated['max_violations'] ?? 3,
             'enable_geofence' => $request->boolean('enable_geofence', true),
             'geofence_latitude' => $request->filled('geofence_latitude') ? (float) $request->geofence_latitude : null,
@@ -150,19 +201,33 @@ class CbtController extends Controller
         $exam->classes()->sync($validated['class_ids']);
 
         return redirect()->route('cbt.exams.show', $exam->id)
-            ->with('success', "Paket ujian '{$exam->title}' berhasil dibuat. Silakan tambahkan butir soal secara manual, generate AI, atau import.");
+            ->with('success', "Paket ujian '{$exam->title}' berhasil dibuat. Silakan tambahkan butir soal dan atur siswa per ruang ujian.");
     }
 
     /**
-     * Detail Paket Ujian & Manajer Soal.
+     * Detail Paket Ujian & Manajer Soal serta Ruang Ujian.
      */
     public function show(CbtExam $exam, CbtDocumentService $docService): View
     {
         $exam->load(['subject', 'teacher.user', 'classes.students', 'questions']);
         $sessions = $exam->sessions()->with(['student.schoolClass'])->get();
         $availableRooms = $docService->getAvailableRooms($exam);
+        $allClasses = SchoolClass::orderBy('grade')->orderBy('name')->get(['id', 'name', 'grade']);
+        $allStudents = Student::with('schoolClass:id,name')
+            ->where('is_active', true)
+            ->orderBy('class_id')
+            ->orderBy('name')
+            ->get(['id', 'name', 'nis', 'class_id']);
+        $sessionsByStudent = $sessions->keyBy('student_id');
 
-        return view('cbt.exams.show', compact('exam', 'sessions', 'availableRooms'));
+        return view('cbt.exams.show', compact(
+            'exam',
+            'sessions',
+            'availableRooms',
+            'allClasses',
+            'allStudents',
+            'sessionsByStudent'
+        ));
     }
 
     /**
@@ -215,6 +280,7 @@ class CbtController extends Controller
             'randomize_options' => $request->boolean('randomize_options'),
             'show_result_to_student' => $request->boolean('show_result_to_student'),
             'enable_security_block' => $request->boolean('enable_security_block'),
+            'enable_camera' => $request->boolean('enable_camera'),
             'max_violations' => $validated['max_violations'] ?? 3,
             'enable_geofence' => $request->boolean('enable_geofence'),
             'geofence_latitude' => $request->filled('geofence_latitude') ? (float) $request->geofence_latitude : null,
@@ -695,11 +761,15 @@ class CbtController extends Controller
     }
 
     /**
-     * Live Monitoring Ujian untuk Pengawas & Guru.
+     * Live Monitoring Ujian & Kamera Wajah Peserta untuk Admin, Wakasek Kurikulum & Pengawas.
      */
-    public function monitor(CbtExam $exam): View
+    public function monitor(Request $request, CbtExam $exam, CbtDocumentService $docService): View
     {
+        $this->requireProctorAccess();
         $exam->load(['classes', 'subject']);
+        $availableRooms = $docService->getAvailableRooms($exam);
+        $selectedRoom = trim((string) $request->query('room', ''));
+
         $sessions = $exam->sessions()
             ->with(['student.schoolClass', 'violations'])
             ->latest('updated_at')
@@ -711,9 +781,101 @@ class CbtController extends Controller
             'submitted' => $sessions->where('status', 'submitted')->count(),
             'blocked' => $sessions->where('is_blocked', true)->count(),
             'not_started' => $sessions->where('status', 'not_started')->count(),
+            'camera_active' => $sessions->where('camera_status', 'active')->count(),
+            'camera_off' => $sessions->where('status', 'in_progress')->whereIn('camera_status', ['off', 'denied'])->count(),
         ];
 
-        return view('cbt.exams.monitor', compact('exam', 'sessions', 'stats'));
+        return view('cbt.exams.monitor', compact('exam', 'sessions', 'stats', 'availableRooms', 'selectedRoom'));
+    }
+
+    /**
+     * Endpoint JSON Polling Kamera Proctoring & Status Peserta Real-Time.
+     */
+    public function monitorFeed(Request $request, CbtExam $exam): JsonResponse
+    {
+        $this->requireProctorAccess();
+        $selectedRoom = trim((string) $request->query('room', ''));
+
+        $sessionsQuery = $exam->sessions()
+            ->with(['student.schoolClass:id,name'])
+            ->orderByDesc('last_camera_at')
+            ->latest('updated_at');
+
+        if ($selectedRoom !== '') {
+            $sessionsQuery->where('room_name', $selectedRoom);
+        }
+
+        $sessions = $sessionsQuery->get();
+        $now = now();
+
+        $mapped = $sessions->map(function (CbtSession $s) use ($exam, $now): array {
+            $hasSnapshot = ! empty($s->last_camera_snapshot_path) && Storage::disk('local')->exists($s->last_camera_snapshot_path);
+            $secondsAgo = $s->last_camera_at ? (int) $s->last_camera_at->diffInSeconds($now) : null;
+            $isStale = $s->status === 'in_progress' && ($secondsAgo === null || $secondsAgo > 25);
+
+            return [
+                'id' => $s->id,
+                'student_name' => $s->student?->name ?? 'Siswa #'.$s->student_id,
+                'student_nis' => $s->student?->nis ?? '-',
+                'class_name' => $s->student?->schoolClass?->name ?? '-',
+                'room_name' => $s->room_name ?? 'Ruang 01',
+                'status' => $s->status,
+                'is_blocked' => (bool) $s->is_blocked,
+                'is_allowed' => (bool) $s->is_allowed,
+                'violation_count' => (int) $s->violation_count,
+                'remaining_seconds' => (int) ($s->remaining_seconds ?? 0),
+                'camera_status' => $s->camera_status ?? 'inactive',
+                'has_snapshot' => $hasSnapshot,
+                'is_camera_stale' => $isStale,
+                'last_camera_at' => $s->last_camera_at?->format('H:i:s'),
+                'last_camera_seconds_ago' => $secondsAgo,
+                'camera_feed_url' => route('cbt.exams.camera_feed', [$exam->id, $s->id]).'?v='.($s->last_camera_at?->timestamp ?? 0),
+            ];
+        })->values();
+
+        return response()->json([
+            'success' => true,
+            'server_time' => $now->format('H:i:s'),
+            'stats' => [
+                'total' => $sessions->count(),
+                'in_progress' => $sessions->where('status', 'in_progress')->count(),
+                'submitted' => $sessions->where('status', 'submitted')->count(),
+                'blocked' => $sessions->where('is_blocked', true)->count(),
+                'not_started' => $sessions->where('status', 'not_started')->count(),
+                'camera_active' => $sessions->where('camera_status', 'active')->count(),
+                'camera_off' => $sessions->where('status', 'in_progress')->whereIn('camera_status', ['off', 'denied'])->count(),
+            ],
+            'sessions' => $mapped,
+        ]);
+    }
+
+    /**
+     * Sajikan Snapshot Terbaru Kamera Wajah Siswa (Private, Khusus Admin / Wakasek Kurikulum / Pengawas).
+     */
+    public function cameraFeed(CbtExam $exam, CbtSession $session): BinaryFileResponse|Response
+    {
+        $this->requireProctorAccess();
+        if ((int) $session->cbt_exam_id !== (int) $exam->id) {
+            abort(404);
+        }
+
+        if (! empty($session->last_camera_snapshot_path) && Storage::disk('local')->exists($session->last_camera_snapshot_path)) {
+            return response()->file(
+                Storage::disk('local')->path($session->last_camera_snapshot_path),
+                ['Cache-Control' => 'no-store, no-cache, must-revalidate']
+            );
+        }
+
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240">'
+            .'<rect width="320" height="240" fill="#0f172a"/>'
+            .'<text x="50%" y="46%" dominant-baseline="middle" text-anchor="middle" fill="#64748b" font-family="sans-serif" font-size="14" font-weight="bold">KAMERA BELUM AKTIF</text>'
+            .'<text x="50%" y="58%" dominant-baseline="middle" text-anchor="middle" fill="#475569" font-family="sans-serif" font-size="11">Menunggu siswa menyalakan kamera</text>'
+            .'</svg>';
+
+        return response($svg, 200, [
+            'Content-Type' => 'image/svg+xml',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
     }
 
     /**
@@ -721,6 +883,7 @@ class CbtController extends Controller
      */
     public function unblockStudent(CbtExam $exam, CbtSession $session): JsonResponse|RedirectResponse
     {
+        $this->requireProctorAccess();
         $session->update([
             'is_blocked' => false,
             'status' => 'in_progress',
@@ -739,10 +902,79 @@ class CbtController extends Controller
     }
 
     /**
+     * Simpan Daftar Ruang Ujian Custom untuk Paket Ujian Ini.
+     */
+    public function storeRooms(Request $request, CbtExam $exam): RedirectResponse
+    {
+        $this->requireProctorAccess();
+        $validated = $request->validate([
+            'rooms' => 'required|string|max:1000',
+        ]);
+
+        $rooms = array_values(array_unique(array_filter(array_map('trim', preg_split('/[\r\n,]+/', $validated['rooms'])))));
+        if (empty($rooms)) {
+            $rooms = ['Ruang 01'];
+        }
+
+        $exam->update(['available_rooms' => $rooms]);
+
+        return back()->with('cbt_active_tab', 'students')->with('success', 'Daftar ruang ujian berhasil diperbarui ('.count($rooms).' ruang).');
+    }
+
+    /**
+     * Atur Siswa ke Ruang Ujian Secara Manual (Multi-Select per Ruang).
+     */
+    public function assignRoomStudents(Request $request, CbtExam $exam): RedirectResponse
+    {
+        $this->requireProctorAccess();
+        $validated = $request->validate([
+            'room_name' => 'required|string|max:50',
+            'student_ids' => 'required|array|min:1',
+            'student_ids.*' => 'exists:students,id',
+            'sync_room' => 'nullable|boolean',
+        ]);
+
+        $roomName = trim($validated['room_name']);
+        $studentIds = array_values(array_unique(array_map('intval', $validated['student_ids'])));
+
+        if ($request->boolean('sync_room') && Schema::hasColumn('cbt_sessions', 'room_name')) {
+            $exam->sessions()
+                ->where('room_name', $roomName)
+                ->whereNotIn('student_id', $studentIds)
+                ->update(['room_name' => 'Belum Diatur']);
+        }
+
+        foreach ($studentIds as $studentId) {
+            $session = $exam->sessions()->firstOrCreate(
+                ['student_id' => $studentId],
+                [
+                    'status' => 'not_started',
+                    'remaining_seconds' => $exam->duration_minutes * 60,
+                    'is_allowed' => true,
+                ]
+            );
+            $session->ensureCredentials();
+
+            if (Schema::hasColumn('cbt_sessions', 'room_name')) {
+                $session->update(['room_name' => $roomName]);
+            }
+        }
+
+        $existingRooms = is_array($exam->available_rooms) ? $exam->available_rooms : [];
+        if (! in_array($roomName, $existingRooms, true)) {
+            $existingRooms[] = $roomName;
+            $exam->update(['available_rooms' => array_values(array_unique($existingRooms))]);
+        }
+
+        return back()->with('cbt_active_tab', 'students')->with('success', 'Berhasil menempatkan '.count($studentIds)." siswa ke {$roomName}.");
+    }
+
+    /**
      * Distribusi Siswa ke Ruang Ujian (Otomatis Zig-Zag Rombel / Sequential).
      */
     public function distributeRooms(Request $request, CbtExam $exam, CbtDocumentService $docService): RedirectResponse
     {
+        $this->requireProctorAccess();
         $request->validate([
             'rooms' => 'required|string',
             'capacity' => 'required|integer|min:1|max:100',
@@ -761,7 +993,7 @@ class CbtController extends Controller
             $request->mode
         );
 
-        return back()->with('success', "✨ Berhasil mendistribusikan {$count} siswa ke dalam ".count($roomNames).' ruang ujian.');
+        return back()->with('cbt_active_tab', 'students')->with('success', "✨ Berhasil mendistribusikan {$count} siswa ke dalam ".count($roomNames).' ruang ujian.');
     }
 
     /**
@@ -769,6 +1001,7 @@ class CbtController extends Controller
      */
     public function toggleStudentAccess(Request $request, CbtExam $exam, CbtSession $session): JsonResponse|RedirectResponse
     {
+        $this->requireProctorAccess();
         $session->update([
             'is_allowed' => ! $session->is_allowed,
         ]);
@@ -791,6 +1024,7 @@ class CbtController extends Controller
      */
     public function updateStudentRoom(Request $request, CbtExam $exam, CbtSession $session): JsonResponse|RedirectResponse
     {
+        $this->requireProctorAccess();
         $request->validate([
             'room_name' => 'required|string|max:50',
         ]);
@@ -815,6 +1049,7 @@ class CbtController extends Controller
      */
     public function bulkUpdateAccess(Request $request, CbtExam $exam): RedirectResponse
     {
+        $this->requireProctorAccess();
         $request->validate([
             'action' => 'required|in:allow_all,block_all',
             'room_name' => 'nullable|string',

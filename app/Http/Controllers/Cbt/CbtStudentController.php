@@ -14,6 +14,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -33,11 +35,15 @@ class CbtStudentController extends Controller
 
         $classId = $student->class_id;
 
-        // Ambil ujian yang ditugaskan ke kelas siswa
+        // Ambil ujian yang ditugaskan ke kelas siswa atau secara manual ke ruang ujian siswa
         $exams = CbtExam::with(['subject', 'teacher.user'])
             ->where('status', 'published')
-            ->whereHas('classes', function ($q) use ($classId) {
-                $q->where('school_classes.id', $classId);
+            ->where(function ($q) use ($classId, $student): void {
+                $q->whereHas('classes', function ($sub) use ($classId): void {
+                    $sub->where('school_classes.id', $classId);
+                })->orWhereHas('sessions', function ($sub) use ($student): void {
+                    $sub->where('student_id', $student->id);
+                });
             })
             ->latest('start_time')
             ->get();
@@ -250,6 +256,69 @@ class CbtStudentController extends Controller
             'success' => true,
             'answered_count' => $answeredCount,
             'is_doubtful' => $isDoubtful,
+        ]);
+    }
+
+    /**
+     * Terima Snapshot Kamera Wajah Siswa Secara Berkala untuk Pantauan Pengawas / Admin / Wakasek Kurikulum.
+     */
+    public function uploadCameraSnapshot(Request $request, CbtExam $exam): JsonResponse
+    {
+        $user = Auth::user();
+        $student = Student::where('user_id', $user->id)->first();
+
+        if (! $student) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $session = CbtSession::where('cbt_exam_id', $exam->id)
+            ->where('student_id', $student->id)
+            ->first();
+
+        if (! $session || $session->status === 'submitted') {
+            return response()->json(['success' => false, 'message' => 'Sesi ujian telah berakhir'], 400);
+        }
+
+        $cameraStatus = in_array($request->input('camera_status'), ['active', 'off', 'denied', 'inactive'], true)
+            ? (string) $request->input('camera_status')
+            : 'active';
+
+        $snapshotPath = $session->last_camera_snapshot_path;
+        $binary = null;
+
+        if ($request->hasFile('snapshot') && $request->file('snapshot')?->isValid()) {
+            $binary = file_get_contents($request->file('snapshot')->getRealPath());
+        } elseif ($request->filled('image_data')) {
+            $rawData = (string) $request->input('image_data');
+            if (preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/i', $rawData, $matches)) {
+                $decoded = base64_decode($matches[2], true);
+                if ($decoded !== false && strlen($decoded) <= 700_000) {
+                    $binary = $decoded;
+                }
+            }
+        }
+
+        if ($binary !== null && strlen($binary) > 100 && strlen($binary) <= 700_000) {
+            $relativePath = "cbt_proctoring/{$exam->id}/session_{$session->id}.jpg";
+            Storage::disk('local')->put($relativePath, $binary);
+            $snapshotPath = $relativePath;
+            $cameraStatus = 'active';
+        }
+
+        $updates = [];
+        if (Schema::hasTable('cbt_sessions') && Schema::hasColumn('cbt_sessions', 'camera_status')) {
+            $updates['camera_status'] = $cameraStatus;
+            $updates['last_camera_snapshot_path'] = $snapshotPath;
+            $updates['last_camera_at'] = now();
+        }
+        if (! empty($updates)) {
+            $session->update($updates);
+        }
+
+        return response()->json([
+            'success' => true,
+            'camera_status' => $cameraStatus,
+            'captured_at' => now()->toIso8601String(),
         ]);
     }
 

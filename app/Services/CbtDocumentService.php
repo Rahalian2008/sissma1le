@@ -213,8 +213,16 @@ class CbtDocumentService
             $query->where('class_id', $classId);
         } else {
             $classIds = $exam->classes->pluck('id')->toArray();
-            if (! empty($classIds)) {
-                $query->whereIn('class_id', $classIds);
+            $assignedStudentIds = $exam->sessions()->pluck('student_id')->toArray();
+            if (! empty($classIds) || ! empty($assignedStudentIds)) {
+                $query->where(function ($sub) use ($classIds, $assignedStudentIds): void {
+                    if (! empty($classIds)) {
+                        $sub->whereIn('class_id', $classIds);
+                    }
+                    if (! empty($assignedStudentIds)) {
+                        $sub->orWhereIn('id', $assignedStudentIds);
+                    }
+                });
             }
         }
 

@@ -178,10 +178,15 @@
                     @endphp
                     <div class="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-4">
                         <div class="space-y-3">
-                            <div class="flex items-center justify-between">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
                                 <span class="px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] border border-indigo-200/60 dark:border-indigo-800/60">
                                     {{ $exam->subject?->name ?? 'Mata Pelajaran' }}
                                 </span>
+                                @if($session?->room_name)
+                                    <span class="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 font-bold text-[11px] border border-amber-200/70 dark:border-amber-800/60">
+                                        🏛️ {{ $session->room_name }}
+                                    </span>
+                                @endif
                                 @if($isSubmitted)
                                     <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 font-bold text-[11px]">
                                         ✓ Selesai
@@ -235,7 +240,12 @@
                                 </div>
                             </div>
 
-                            <div class="flex items-center gap-2 text-[11px]">
+                            <div class="flex items-center gap-2 text-[11px] flex-wrap">
+                                @if($exam->enable_camera ?? true)
+                                    <span class="text-indigo-600 dark:text-indigo-400 flex items-center gap-1 font-semibold" title="Kamera wajah wajib aktif selama ujian">
+                                        📹 Wajib Kamera Aktif
+                                    </span>
+                                @endif
                                 @if($exam->enable_security_block)
                                     <span class="text-rose-600 dark:text-rose-400 flex items-center gap-1 font-semibold" title="Auto-block jika pindah tab atau aplikasi">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>

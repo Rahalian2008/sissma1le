@@ -20,6 +20,9 @@ class CbtSession extends Model
         'cbt_password',
         'room_name',
         'is_allowed',
+        'camera_status',
+        'last_camera_snapshot_path',
+        'last_camera_at',
         'started_at',
         'finished_at',
         'remaining_seconds',
@@ -47,6 +50,7 @@ class CbtSession extends Model
     {
         return [
             'is_allowed' => 'boolean',
+            'last_camera_at' => 'datetime',
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
             'blocked_at' => 'datetime',

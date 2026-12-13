@@ -108,11 +108,13 @@
           durationSeconds: {{ max(0, $session->remaining_seconds ?? ($exam->duration_minutes * 60)) }},
           isBlockedInitial: {{ $session->is_blocked ? 'true' : 'false' }},
           enableSecurity: {{ $exam->enable_security_block ? 'true' : 'false' }},
+          enableCamera: {{ ($exam->enable_camera ?? true) ? 'true' : 'false' }},
           maxViolations: {{ $exam->max_violations ?? 3 }},
           violationCount: {{ $session->violation_count ?? 0 }},
           questions: {{ Js::from($questions) }},
           initialAnswers: {{ Js::from($answers) }},
           saveUrl: '{{ route('cbt.student.save_answer', $exam->id) }}',
+          cameraSnapshotUrl: '{{ route('cbt.student.camera_snapshot', $exam->id) }}',
           violationUrl: '{{ route('cbt.student.report_violation', $exam->id) }}',
           finishUrl: '{{ route('cbt.student.finish', $exam->id) }}',
           closedUrl: '{{ route('cbt.student.closed', $exam->id) }}',
@@ -142,8 +144,8 @@
                         <div class="col-span-2 px-4 py-2.5 font-extrabold text-slate-900">{{ $student->name }} ({{ $student->nis }})</div>
                     </div>
                     <div class="grid grid-cols-3 border-b border-slate-200">
-                        <div class="px-4 py-2.5 bg-slate-50 font-bold text-slate-600">Kelas / Rombel</div>
-                        <div class="col-span-2 px-4 py-2.5 font-bold text-slate-800">{{ $student->schoolClass?->name ?? '-' }}</div>
+                        <div class="px-4 py-2.5 bg-slate-50 font-bold text-slate-600">Kelas / Ruang</div>
+                        <div class="col-span-2 px-4 py-2.5 font-bold text-slate-800">{{ $student->schoolClass?->name ?? '-' }} &bull; {{ $session->room_name ?? 'Ruang 01' }}</div>
                     </div>
                     <div class="grid grid-cols-3 border-b border-slate-200">
                         <div class="px-4 py-2.5 bg-slate-50 font-bold text-slate-600">Mata Uji / Tes</div>
@@ -159,6 +161,30 @@
                     </div>
                 </div>
 
+                <template x-if="enableCamera">
+                    <div class="p-3.5 rounded-xl border text-xs space-y-2.5"
+                         :class="cameraReady ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-extrabold flex items-center gap-1.5">
+                                <span>📹</span>
+                                <span>Verifikasi Kamera Wajah (Wajib Aktif)</span>
+                            </span>
+                            <span class="px-2 py-0.5 rounded font-black text-[10px]"
+                                  :class="cameraReady ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'"
+                                  x-text="cameraReady ? 'KAMERA SIAP' : 'WAJIB NYALA'"></span>
+                        </div>
+                        <div class="flex flex-col sm:flex-row items-center gap-3">
+                            <video x-ref="previewVideo" autoplay muted playsinline class="w-36 h-24 rounded-lg bg-slate-900 object-cover border border-slate-300 shrink-0"></video>
+                            <div class="space-y-2 flex-1">
+                                <p class="text-[11px] leading-relaxed" x-text="cameraReady ? 'Kamera wajah aktif dan siap dipantau langsung oleh Admin / Wakasek Kurikulum / Pengawas selama ujian berlangsung.' : (cameraError || 'Silakan izinkan akses kamera depan perangkat Anda agar tombol MULAI TES dapat ditekan.')"></p>
+                                <button type="button" @click="startCameraStream()" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold text-[11px] cursor-pointer">
+                                    📹 Aktifkan / Uji Kamera Wajah
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+
                 <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
                     <div class="font-extrabold">Perhatian Sebelum Memulai:</div>
                     <p class="leading-relaxed text-[11px]">
@@ -167,7 +193,8 @@
                 </div>
 
                 <button type="button" @click="enterFullscreenExam()"
-                        class="w-full py-3.5 px-6 rounded-xl text-white font-black text-sm tracking-wide shadow-lg transition cursor-pointer flex items-center justify-center gap-2"
+                        :disabled="enableCamera && !cameraReady"
+                        class="w-full py-3.5 px-6 rounded-xl text-white font-black text-sm tracking-wide shadow-lg transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed"
                         style="background-color: #1d4f91;">
                     <span>▶</span>
                     <span>MULAI TES (MASUK LAYAR PENUH)</span>
@@ -241,6 +268,11 @@
                 </template>
             </div>
             <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500">
+                <template x-if="enableCamera">
+                    <span class="px-2.5 py-0.5 rounded-md font-bold border"
+                          :class="cameraReady && !cameraOfflineLock ? 'text-cyan-700 bg-cyan-50 border-cyan-200' : 'text-rose-700 bg-rose-50 border-rose-200'"
+                          x-text="cameraReady && !cameraOfflineLock ? '📹 Kamera Aktif' : '⚠️ Kamera Terputus'"></span>
+                </template>
                 <span class="hidden sm:inline text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md font-bold">
                     🔒 Mode Layar Penuh Aktif
                 </span>
@@ -482,6 +514,36 @@
         </div>
     </div>
 
+    <!-- MINI PREVIEW KAMERA WAJAH & CANVAS SNAPSHOT -->
+    <template x-if="enableCamera">
+        <div>
+            <video x-ref="livePiPVideo"
+                   x-show="hasEnteredFullscreen && cameraReady && !cameraOfflineLock && !isBlocked && !examClosed"
+                   autoplay muted playsinline
+                   class="fixed bottom-16 right-3 z-20 w-24 h-18 sm:w-28 sm:h-20 rounded-xl object-cover border-2 border-emerald-400 shadow-lg pointer-events-none opacity-95 bg-slate-900"></video>
+            <canvas x-ref="snapshotCanvas" width="320" height="240" class="hidden"></canvas>
+        </div>
+    </template>
+
+    <!-- OVERLAY WAJIB KAMERA AKTIF (JIKA KAMERA DIMATIKAN DI TENGAH UJIAN) -->
+    <div x-show="hasEnteredFullscreen && enableCamera && cameraOfflineLock && !isBlocked && !examClosed" x-cloak
+         class="fixed inset-0 z-[71] bg-slate-950/98 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl border-2 border-rose-500 text-center space-y-4">
+            <div class="w-16 h-16 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-3xl">📹</div>
+            <div>
+                <h3 class="text-lg font-black text-slate-900">Kamera Wajah Wajib Menyala!</h3>
+                <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                    Kamera Anda terdeteksi mati, terhalang, atau izinnya dicabut. Nyalakan kembali kamera depan agar wajah Anda dapat dipantau pengawas dan Anda dapat melanjutkan ujian.
+                </p>
+            </div>
+            <button type="button" @click="reEnableCamera()"
+                    class="w-full py-3 px-4 rounded-xl text-white font-black text-xs sm:text-sm cursor-pointer shadow-md"
+                    style="background-color: #1d4f91;">
+                📹 Nyalakan Kembali Kamera &amp; Lanjut Ujian
+            </button>
+        </div>
+    </div>
+
     <!-- OVERLAY KUNCI LAYAR PENUH (ANTI-MINIMIZE / KELUAR FULLSCREEN) -->
     <div x-show="hasEnteredFullscreen && showFullscreenLock && !isBlocked && !examClosed" x-cloak
          class="fixed inset-0 z-[70] bg-slate-950/98 flex items-center justify-center p-4">
@@ -613,11 +675,13 @@
                 remainingSeconds: config.durationSeconds,
                 isBlocked: config.isBlockedInitial,
                 enableSecurity: config.enableSecurity,
+                enableCamera: config.enableCamera,
                 maxViolations: config.maxViolations,
                 violationCount: config.violationCount,
                 questions: config.questions || [],
                 answersMap: config.initialAnswers || {},
                 saveUrl: config.saveUrl,
+                cameraSnapshotUrl: config.cameraSnapshotUrl,
                 violationUrl: config.violationUrl,
                 finishUrl: config.finishUrl,
                 closedUrl: config.closedUrl,
@@ -630,6 +694,12 @@
                 hasEnteredFullscreen: false,
                 hasUsedFullscreenApi: false,
                 showFullscreenLock: false,
+                cameraReady: false,
+                cameraOfflineLock: false,
+                cameraError: '',
+                mediaStream: null,
+                cameraInterval: null,
+                cameraWatchInterval: null,
                 showFinishModal: false,
                 confirmFinishChecked: false,
                 submittingFinish: false,
@@ -673,6 +743,9 @@
 
                 initPlayer() {
                     this.setupAntiCheat();
+                    if (this.enableCamera) {
+                        this.startCameraStream();
+                    }
                     this.$watch('currentIndex', () => {
                         this.renderMath();
                     });
@@ -680,6 +753,10 @@
                 },
 
                 async enterFullscreenExam() {
+                    if (this.enableCamera && !this.cameraReady) {
+                        await this.startCameraStream();
+                        if (!this.cameraReady) return;
+                    }
                     await this.requestStrictFullscreen();
                     await this.lockExamKeys();
                     this.hasEnteredFullscreen = true;
@@ -687,7 +764,154 @@
                     if (!this.timerInterval) {
                         this.startTimer();
                     }
+                    if (this.enableCamera) {
+                        this.attachLivePiPStream();
+                        this.sendCameraSnapshot();
+                        this.startCameraProctoringLoop();
+                    }
                     this.renderMath();
+                },
+
+                async startCameraStream() {
+                    this.cameraError = '';
+                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                        this.cameraReady = false;
+                        this.cameraError = 'Perangkat atau browser ini tidak mendukung akses kamera web.';
+                        this.notifyCameraStatus('denied');
+                        return;
+                    }
+                    try {
+                        if (this.mediaStream) {
+                            this.mediaStream.getTracks().forEach((t) => t.stop());
+                        }
+                        const stream = await navigator.mediaDevices.getUserMedia({
+                            video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } },
+                            audio: false
+                        });
+                        this.mediaStream = stream;
+                        this.cameraReady = true;
+                        this.cameraOfflineLock = false;
+
+                        this.$nextTick(() => {
+                            if (this.$refs.previewVideo) {
+                                this.$refs.previewVideo.srcObject = stream;
+                            }
+                            this.attachLivePiPStream();
+                        });
+
+                        const videoTrack = stream.getVideoTracks()[0];
+                        if (videoTrack) {
+                            videoTrack.addEventListener('ended', () => {
+                                if (!this.isFinishing && !this.examClosed && this.hasEnteredFullscreen) {
+                                    this.onCameraLost();
+                                }
+                            });
+                            videoTrack.addEventListener('mute', () => {
+                                if (!this.isFinishing && !this.examClosed && this.hasEnteredFullscreen) {
+                                    this.onCameraLost();
+                                }
+                            });
+                        }
+                    } catch (e) {
+                        this.cameraReady = false;
+                        this.cameraError = 'Izin kamera ditolak atau tidak tersedia. Pastikan kamera depan aktif lalu klik Aktifkan Kamera.';
+                        this.notifyCameraStatus('denied');
+                    }
+                },
+
+                attachLivePiPStream() {
+                    if (this.mediaStream && this.$refs.livePiPVideo) {
+                        this.$refs.livePiPVideo.srcObject = this.mediaStream;
+                    }
+                },
+
+                startCameraProctoringLoop() {
+                    if (this.cameraInterval) clearInterval(this.cameraInterval);
+                    if (this.cameraWatchInterval) clearInterval(this.cameraWatchInterval);
+
+                    this.cameraInterval = setInterval(() => {
+                        if (this.isFinishing || this.examClosed || !this.hasEnteredFullscreen) return;
+                        if (this.isCameraTrackHealthy()) {
+                            this.sendCameraSnapshot();
+                        }
+                    }, 5000);
+
+                    this.cameraWatchInterval = setInterval(() => {
+                        if (this.isFinishing || this.examClosed || !this.hasEnteredFullscreen) return;
+                        if (!this.isCameraTrackHealthy() && !this.cameraOfflineLock) {
+                            this.onCameraLost();
+                        }
+                    }, 2500);
+                },
+
+                isCameraTrackHealthy() {
+                    if (!this.mediaStream) return false;
+                    const tracks = this.mediaStream.getVideoTracks();
+                    if (!tracks || tracks.length === 0) return false;
+                    const track = tracks[0];
+                    return track.readyState === 'live' && track.enabled && !track.muted;
+                },
+
+                onCameraLost() {
+                    this.cameraReady = false;
+                    this.cameraOfflineLock = true;
+                    this.notifyCameraStatus('off');
+                    this.handleViolation('camera_off', 'Kamera wajah dimatikan atau dicabut saat mengerjakan ujian');
+                },
+
+                async reEnableCamera() {
+                    await this.startCameraStream();
+                    await this.requestStrictFullscreen();
+                    if (this.cameraReady) {
+                        this.sendCameraSnapshot();
+                    }
+                },
+
+                sendCameraSnapshot() {
+                    if (!this.cameraSnapshotUrl || !this.isCameraTrackHealthy()) return;
+                    const video = this.$refs.livePiPVideo || this.$refs.previewVideo;
+                    const canvas = this.$refs.snapshotCanvas;
+                    if (!video || !canvas || video.videoWidth === 0 || video.videoHeight === 0) return;
+
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) return;
+                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.58);
+
+                    fetch(this.cameraSnapshotUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': this.csrfToken,
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            camera_status: 'active',
+                            image_data: dataUrl
+                        })
+                    }).catch(() => {});
+                },
+
+                notifyCameraStatus(status) {
+                    if (!this.cameraSnapshotUrl) return;
+                    fetch(this.cameraSnapshotUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': this.csrfToken,
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({ camera_status: status })
+                    }).catch(() => {});
+                },
+
+                stopCameraStream() {
+                    if (this.cameraInterval) clearInterval(this.cameraInterval);
+                    if (this.cameraWatchInterval) clearInterval(this.cameraWatchInterval);
+                    if (this.mediaStream) {
+                        this.mediaStream.getTracks().forEach((t) => t.stop());
+                        this.mediaStream = null;
+                    }
                 },
 
                 async reEnterFullscreenLock() {
@@ -860,6 +1084,7 @@
                     this.submittingFinish = true;
                     this.isFinishing = true;
                     window.onbeforeunload = null;
+                    this.stopCameraStream();
 
                     if (this.timerInterval) {
                         clearInterval(this.timerInterval);

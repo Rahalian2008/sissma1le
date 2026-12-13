@@ -51,13 +51,24 @@
                         <input type="text" name="exam_code" value="{{ old('exam_code', $exam->exam_code) }}" required class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 uppercase">
                     </div>
 
+                    @php
+                        $normalizedExamType = match (strtoupper((string) old('exam_type', $exam->exam_type))) {
+                            'UH' => 'ASESMEN_FORMATIF',
+                            'PTS' => 'STS',
+                            'PAS', 'AAS' => 'SAS',
+                            'PAT' => 'SAT',
+                            'US' => 'PSAJ',
+                            'DIAGNOSTIK' => 'ASESMEN_AWAL',
+                            default => old('exam_type', $exam->exam_type),
+                        };
+                    @endphp
                     <div class="space-y-1">
                         <label class="text-xs font-bold text-slate-700 dark:text-slate-300">
-                            Tipe Asesmen / Ujian <span class="text-rose-500">*</span>
+                            Tipe Asesmen (Aturan Terbaru) <span class="text-rose-500">*</span>
                         </label>
                         <select name="exam_type" required class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
-                            @foreach(['UH' => 'Ulangan Harian (UH)', 'PTS' => 'Penilaian Tengah Semester (PTS)', 'PAS' => 'Penilaian Akhir Semester (PAS)', 'PAT' => 'Penilaian Akhir Tahun (PAT)', 'US' => 'Ujian Sekolah (US)', 'ANBK' => 'Simulasi ANBK', 'DIAGNOSTIK' => 'Asesmen Diagnostik'] as $k => $label)
-                                <option value="{{ $k }}" {{ old('exam_type', $exam->exam_type) === $k ? 'selected' : '' }}>{{ $label }}</option>
+                            @foreach(\App\Models\CbtExam::OFFICIAL_EXAM_TYPES as $k => $label)
+                                <option value="{{ $k }}" {{ $normalizedExamType === $k ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -186,11 +197,25 @@
                 </div>
             </div>
 
-            <!-- SECTION 3: KEAMANAN ANTI-CHEAT -->
+            <!-- SECTION 3: KEAMANAN KAMERA & ANTI-CHEAT -->
             <div class="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
                 <div class="text-xs font-black uppercase tracking-wider text-rose-600 dark:text-rose-400 flex items-center gap-1.5 pb-2 border-b border-slate-100 dark:border-slate-800">
                     <span>🛡️</span>
-                    <span>3. Proteksi Keamanan & Anti-Cheat (Auto-Block)</span>
+                    <span>3. Proteksi Kamera Wajah, Keamanan &amp; Anti-Cheat</span>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-indigo-500/5 border border-indigo-500/20">
+                    <label class="flex items-start gap-3 cursor-pointer select-none">
+                        <input type="checkbox" name="enable_camera" value="1" {{ old('enable_camera', $exam->enable_camera ?? true) ? 'checked' : '' }} class="rounded text-indigo-600 focus:ring-0 mt-0.5">
+                        <div>
+                            <div class="text-xs font-black text-indigo-900 dark:text-indigo-300">
+                                📹 Wajib Kamera Wajah Menyala (Pantau Live Admin &amp; Wakasek Kurikulum)
+                            </div>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                Mewajibkan kamera siswa aktif selama ujian agar dapat dipantau langsung oleh Admin dan Wakasek Kurikulum.
+                            </p>
+                        </div>
+                    </label>
                 </div>
 
                 <div class="p-4 rounded-2xl bg-rose-500/5 border border-rose-500/20 space-y-4">

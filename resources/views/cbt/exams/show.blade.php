@@ -32,12 +32,18 @@
 
 @section('content')
 <div class="space-y-6" x-data="{ 
-    activeTab: 'questions', 
+    activeTab: '{{ request('tab', session('cbt_active_tab', 'questions')) }}', 
     manualModal: false, 
     aiModal: false, 
     importModal: false,
     distributeModal: false,
+    manualRoomModal: false,
     printModal: false,
+    roomFilter: '',
+    roomTarget: '{{ $availableRooms[0] ?? 'Ruang 01' }}',
+    roomCustom: '',
+    studentFilterClass: '',
+    studentFilterText: '',
     selectedType: 'multiple_choice',
     questionText: '',
     stimulusText: '',
@@ -100,6 +106,17 @@
 
         let q = params.toString();
         return base + (q ? ('?' + q) : '');
+    },
+
+    toggleVisibleRoomCheckboxes(checked) {
+        document.querySelectorAll('.manual-room-student-row').forEach((row) => {
+            const matchesClass = !this.studentFilterClass || row.dataset.classId === this.studentFilterClass;
+            const matchesText = !this.studentFilterText || row.dataset.search.includes(this.studentFilterText.toLowerCase());
+            if (matchesClass && matchesText) {
+                const cb = row.querySelector('input[type=checkbox]');
+                if (cb) cb.checked = checked;
+            }
+        });
     }
 }">
 
@@ -114,8 +131,13 @@
                     </a>
                     <span class="text-slate-500">•</span>
                     <span class="px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
-                        {{ $exam->exam_type }}
+                        {{ $exam->type_label }}
                     </span>
+                    @if($exam->enable_camera ?? true)
+                        <span class="px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-cyan-500/20 text-cyan-200 border border-cyan-400/30">
+                            📹 Wajib Kamera Aktif
+                        </span>
+                    @endif
                     <span class="px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider {{ $exam->status === 'published' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-slate-700 text-slate-300' }}">
                         {{ ucfirst($exam->status) }}
                     </span>
@@ -474,9 +496,41 @@
                     </button>
                 </form>
 
-                <button type="button" @click="distributeModal = true" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-xs transition flex items-center gap-1 cursor-pointer">
-                    <span>⚡ Atur / Bagi Ruang Ujian</span>
+                <button type="button" @click="manualRoomModal = true" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs shadow-xs transition flex items-center gap-1 cursor-pointer">
+                    <span>🧑‍🎓 Pilih Siswa per Ruang (Manual)</span>
                 </button>
+
+                <button type="button" @click="distributeModal = true" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-xs transition flex items-center gap-1 cursor-pointer">
+                    <span>⚡ Bagi Ruang Otomatis (Zig-Zag)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- PENGATURAN NAMA RUANG & FILTER PER RUANGAN -->
+        <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3">
+            <form action="{{ route('cbt.exams.store_rooms', $exam->id) }}" method="POST" class="flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
+                @csrf
+                <label class="font-bold text-slate-700 dark:text-slate-200 shrink-0">Daftar Ruang Ujian:</label>
+                <input type="text" name="rooms" value="{{ implode(', ', $availableRooms) }}" required placeholder="Contoh: Ruang 01, Ruang 02, Ruang Lab 1" class="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white">
+                <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold shrink-0 cursor-pointer">
+                    Simpan Nama Ruang
+                </button>
+            </form>
+
+            <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <button type="button" @click="roomFilter = ''"
+                        :class="roomFilter === '' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'"
+                        class="px-3 py-1 rounded-xl font-bold cursor-pointer">
+                    Semua Ruang ({{ $sessions->count() }})
+                </button>
+                @foreach($availableRooms as $r)
+                    @php $rCount = $sessions->where('room_name', $r)->count(); @endphp
+                    <button type="button" @click="roomFilter = '{{ addslashes($r) }}'"
+                            :class="roomFilter === '{{ addslashes($r) }}' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'"
+                            class="px-3 py-1 rounded-xl font-bold cursor-pointer">
+                        {{ $r }} ({{ $rCount }})
+                    </button>
+                @endforeach
             </div>
         </div>
 
@@ -497,8 +551,11 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                         @forelse($sessions as $index => $sess)
-                            @php $student = $sess->student; @endphp
-                            <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
+                            @php
+                                $student = $sess->student;
+                                $sessRoom = $sess->room_name ?? 'Ruang 01';
+                            @endphp
+                            <tr x-show="roomFilter === '' || roomFilter === '{{ addslashes($sessRoom) }}'" class="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
                                 <td class="p-3 text-center font-bold text-slate-400">{{ $index + 1 }}</td>
                                 <td class="p-3 font-semibold text-slate-900 dark:text-white">
                                     {{ $student?->name ?? 'Siswa' }}
@@ -1001,6 +1058,105 @@
                     <button type="button" @click="distributeModal = false" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Batal</button>
                     <button type="submit" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 text-slate-950 font-black text-xs shadow-md shadow-amber-500/20">
                         ⚡ Jalankan Distribusi Ruang Sekarang
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 4B: ATUR SISWA PER RUANG UJIAN SECARA MANUAL -->
+    <!-- ===================================================================== -->
+    <div x-show="manualRoomModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-3xl rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-7 space-y-4 shadow-2xl my-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">🧑‍🎓</span>
+                    <div>
+                        <h3 class="text-base font-black text-slate-900 dark:text-white">Atur Siswa ke Dalam Ruang Ujian (Manual)</h3>
+                        <p class="text-[11px] text-slate-400">Pilih ruangan tujuan lalu centang siapa saja siswa yang masuk di ruangan tersebut.</p>
+                    </div>
+                </div>
+                <button type="button" @click="manualRoomModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
+            </div>
+
+            <form action="{{ route('cbt.exams.assign_room_students', $exam->id) }}" method="POST" class="space-y-4 text-xs">
+                @csrf
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block">1. Pilih Ruang Tujuan *</label>
+                        <select x-model="roomTarget" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
+                            @foreach($availableRooms as $r)
+                                <option value="{{ $r }}">{{ $r }}</option>
+                            @endforeach
+                            <option value="__custom__">+ Buat Nama Ruang Baru...</option>
+                        </select>
+                    </div>
+
+                    <div class="space-y-1">
+                        <label class="font-bold text-slate-700 dark:text-slate-300 block">Nama Ruang Tersimpan</label>
+                        <input type="text" name="room_name"
+                               :value="roomTarget === '__custom__' ? roomCustom : roomTarget"
+                               @input="if (roomTarget === '__custom__') roomCustom = $event.target.value"
+                               required placeholder="Contoh: Ruang 04"
+                               class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
+                    </div>
+                </div>
+
+                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 cursor-pointer">
+                    <input type="checkbox" name="sync_room" value="1" class="rounded text-amber-600">
+                    <span class="font-semibold text-amber-900 dark:text-amber-200">
+                        Jadikan daftar centang ini isi pasti ruang tersebut (keluarkan siswa lain yang tidak dicentang dari ruang ini)
+                    </span>
+                </label>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div class="flex items-center gap-2 flex-1">
+                        <input type="text" x-model="studentFilterText" placeholder="Cari nama / NIS siswa..." class="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                        <select x-model="studentFilterClass" class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
+                            <option value="">Semua Kelas</option>
+                            @foreach($allClasses as $cls)
+                                <option value="{{ $cls->id }}">{{ $cls->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" @click="toggleVisibleRoomCheckboxes(true)" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-bold cursor-pointer">Centang Tampil</button>
+                        <button type="button" @click="toggleVisibleRoomCheckboxes(false)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-600 font-bold cursor-pointer">Reset</button>
+                    </div>
+                </div>
+
+                <div class="max-h-64 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
+                    @foreach($allStudents as $st)
+                        @php
+                            $stSession = $sessionsByStudent->get($st->id);
+                            $currentStRoom = $stSession?->room_name ?? 'Belum Diatur';
+                            $searchStr = strtolower($st->name . ' ' . $st->nis . ' ' . ($st->schoolClass?->name ?? ''));
+                        @endphp
+                        <label class="manual-room-student-row flex items-center justify-between gap-3 px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer"
+                               data-class-id="{{ $st->class_id }}"
+                               data-search="{{ $searchStr }}"
+                               x-show="(!studentFilterClass || '{{ $st->class_id }}' === studentFilterClass) && (!studentFilterText || '{{ addslashes($searchStr) }}'.includes(studentFilterText.toLowerCase()))">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <input type="checkbox" name="student_ids[]" value="{{ $st->id }}"
+                                       class="rounded text-indigo-600 shrink-0">
+                                <div class="min-w-0">
+                                    <div class="font-bold text-slate-900 dark:text-white truncate">{{ $st->name }}</div>
+                                    <div class="text-[10px] text-slate-400">NIS: {{ $st->nis }} &bull; Kelas {{ $st->schoolClass?->name ?? '-' }}</div>
+                                </div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold shrink-0 {{ $stSession ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800' }}">
+                                {{ $currentStRoom }}
+                            </span>
+                        </label>
+                    @endforeach
+                </div>
+
+                <div class="pt-3 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" @click="manualRoomModal = false" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold cursor-pointer">Batal</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black shadow-md cursor-pointer">
+                        ✓ Simpan Siswa ke Ruang Terpilih
                     </button>
                 </div>
             </form>

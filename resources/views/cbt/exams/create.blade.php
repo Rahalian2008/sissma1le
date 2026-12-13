@@ -37,9 +37,9 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="space-y-1 md:col-span-2">
                         <label class="text-xs font-bold text-slate-700 dark:text-slate-300">
-                            Judul / Nama Ujian <span class="text-rose-500">*</span>
+                            Judul / Nama Asesmen <span class="text-rose-500">*</span>
                         </label>
-                        <input type="text" name="title" value="{{ old('title') }}" required placeholder="Contoh: Penilaian Akhir Semester (PAS) Ganjil Matematika Kelas X" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                        <input type="text" name="title" value="{{ old('title') }}" required placeholder="Contoh: Sumatif Akhir Semester (SAS) Ganjil Matematika Kelas X" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
                         @error('title') <span class="text-[11px] text-rose-500">{{ $message }}</span> @enderror
                     </div>
 
@@ -53,16 +53,12 @@
 
                     <div class="space-y-1">
                         <label class="text-xs font-bold text-slate-700 dark:text-slate-300">
-                            Tipe Asesmen / Ujian <span class="text-rose-500">*</span>
+                            Tipe Asesmen (Aturan Terbaru) <span class="text-rose-500">*</span>
                         </label>
                         <select name="exam_type" required class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
-                            <option value="UH">Ulangan Harian (UH / Formatif)</option>
-                            <option value="PTS">Penilaian Tengah Semester (PTS / Sumatif Tengah)</option>
-                            <option value="PAS" selected>Penilaian Akhir Semester (PAS / Sumatif Akhir)</option>
-                            <option value="PAT">Penilaian Akhir Tahun (PAT)</option>
-                            <option value="US">Ujian Sekolah (US)</option>
-                            <option value="ANBK">Simulasi ANBK / Asesmen Nasional</option>
-                            <option value="DIAGNOSTIK">Asesmen Diagnostik Awal Pembelajaran</option>
+                            @foreach(\App\Models\CbtExam::OFFICIAL_EXAM_TYPES as $typeCode => $typeLabel)
+                                <option value="{{ $typeCode }}" {{ old('exam_type', 'SAS') === $typeCode ? 'selected' : '' }}>{{ $typeLabel }}</option>
+                            @endforeach
                         </select>
                     </div>
 
@@ -110,6 +106,15 @@
                         @endforeach
                     </div>
                     @error('class_ids') <span class="text-[11px] text-rose-500">{{ $message }}</span> @enderror
+                </div>
+
+                <!-- DAFTAR RUANG UJIAN -->
+                <div class="space-y-1.5 pt-2">
+                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">
+                        Pembagian Ruang Ujian (Pisahkan dengan koma)
+                    </label>
+                    <input type="text" name="rooms_text" value="{{ old('rooms_text', 'Ruang 01, Ruang 02, Ruang 03') }}" placeholder="Contoh: Ruang 01, Ruang 02, Lab Komputer 1" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                    <p class="text-[11px] text-slate-400">Siswa yang masuk ke tiap ruangan dapat Anda pilih langsung setelah paket ujian disimpan.</p>
                 </div>
             </div>
 
@@ -182,11 +187,25 @@
                 </div>
             </div>
 
-            <!-- SECTION 3: KEAMANAN ANTI-CHEAT & LOCKOUT -->
+            <!-- SECTION 3: KEAMANAN ANTI-CHEAT, KAMERA WAJAH & LOCKOUT -->
             <div class="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
                 <div class="text-xs font-black uppercase tracking-wider text-rose-600 dark:text-rose-400 flex items-center gap-1.5 pb-2 border-b border-slate-100 dark:border-slate-800">
                     <span>🛡️</span>
-                    <span>3. Proteksi Keamanan & Anti-Cheat (Auto-Block)</span>
+                    <span>3. Proteksi Kamera Wajah, Keamanan &amp; Anti-Cheat</span>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-indigo-500/5 border border-indigo-500/20">
+                    <label class="flex items-start gap-3 cursor-pointer select-none">
+                        <input type="checkbox" name="enable_camera" value="1" checked class="rounded text-indigo-600 focus:ring-0 mt-0.5">
+                        <div>
+                            <div class="text-xs font-black text-indigo-900 dark:text-indigo-300">
+                                📹 Wajib Kamera Wajah Menyala (Pantau Live Admin &amp; Wakasek Kurikulum)
+                            </div>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                Siswa wajib menyalakan kamera depan selama mengerjakan ujian dan hasil tangkapan wajah tampil langsung di Live Monitor Pengawas.
+                            </p>
+                        </div>
+                    </label>
                 </div>
 
                 <div class="p-4 rounded-2xl bg-rose-500/5 border border-rose-500/20 space-y-4">
