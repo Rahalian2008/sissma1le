@@ -25,6 +25,7 @@ use App\Http\Controllers\Cbt\CbtStudentController;
 use App\Http\Controllers\ComplaintController;
 use App\Http\Controllers\CurriculumDocumentController;
 use App\Http\Controllers\CurriculumPlanController;
+use App\Http\Controllers\CurriculumTimetableController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DisciplineController;
 use App\Http\Controllers\EarlyLeaveController;
@@ -193,6 +194,7 @@ Route::prefix('school-bell')->name('school_bell.')->group(function () {
     Route::get('/kiosk', [SchoolBellController::class, 'kiosk'])->name('kiosk');
     Route::post('/', [SchoolBellController::class, 'store'])->name('store');
     Route::post('/reset-defaults', [SchoolBellController::class, 'resetDefaults'])->name('reset_defaults');
+    Route::post('/sync-from-timetable', [SchoolBellController::class, 'syncFromTimetable'])->name('sync_from_timetable');
     Route::post('/clear-all', [SchoolBellController::class, 'clearAll'])->name('clear_all');
     Route::put('/{schoolBell}', [SchoolBellController::class, 'update'])->name('update');
     Route::post('/{schoolBell}/toggle', [SchoolBellController::class, 'toggle'])->name('toggle');
@@ -1107,6 +1109,40 @@ Route::middleware('auth')->group(function () {
         // Pengaturan & Penugasan Pengelola Perpustakaan (Admin)
         Route::get('/settings', [LibraryController::class, 'settings'])->name('settings');
         Route::post('/settings', [LibraryController::class, 'updateSettings'])->name('settings.update');
+    });
+
+    // Pembuatan Jadwal Pembelajaran Anti-Bentrok Kurikulum (Terhubung LMS & Bel Sekolah)
+    Route::prefix('curriculum-schedules')->name('curriculum_schedules.')->group(function () {
+        Route::get('/', [CurriculumTimetableController::class, 'index'])->name('index');
+        Route::post('/', [CurriculumTimetableController::class, 'storeTimetable'])->name('store');
+        Route::delete('/{timetable}', [CurriculumTimetableController::class, 'destroyTimetable'])->name('destroy');
+
+        // Struktur Jam Pelajaran & Istirahat (Sinkron Bel)
+        Route::post('/{timetable}/periods/preset', [CurriculumTimetableController::class, 'applyPeriodPreset'])->name('periods.preset');
+        Route::post('/{timetable}/periods', [CurriculumTimetableController::class, 'storePeriod'])->name('periods.store');
+        Route::put('/{timetable}/periods/{period}', [CurriculumTimetableController::class, 'updatePeriod'])->name('periods.update');
+        Route::delete('/{timetable}/periods/{period}', [CurriculumTimetableController::class, 'destroyPeriod'])->name('periods.destroy');
+
+        // Alokasi Beban JP & Pembagian Tugas Guru-Rombel
+        Route::post('/{timetable}/allocations/sync-master', [CurriculumTimetableController::class, 'syncAllocationsFromMaster'])->name('allocations.sync_master');
+        Route::post('/{timetable}/allocations', [CurriculumTimetableController::class, 'storeAllocation'])->name('allocations.store');
+        Route::put('/{timetable}/allocations/{allocation}', [CurriculumTimetableController::class, 'updateAllocation'])->name('allocations.update');
+        Route::delete('/{timetable}/allocations/{allocation}', [CurriculumTimetableController::class, 'destroyAllocation'])->name('allocations.destroy');
+
+        // Auto-Generator Anti-Bentrok, Edit Manual & Tukar Aman
+        Route::post('/{timetable}/generate', [CurriculumTimetableController::class, 'generate'])->name('generate');
+        Route::post('/{timetable}/entries', [CurriculumTimetableController::class, 'placeEntry'])->name('entries.store');
+        Route::post('/{timetable}/entries/{entry}/move', [CurriculumTimetableController::class, 'moveEntry'])->name('entries.move');
+        Route::post('/{timetable}/entries/{entry}/toggle-lock', [CurriculumTimetableController::class, 'toggleLockEntry'])->name('entries.toggle_lock');
+        Route::delete('/{timetable}/entries/{entry}', [CurriculumTimetableController::class, 'destroyEntry'])->name('entries.destroy');
+
+        // Publikasi & Sinkronisasi ke LMS + Bel Sekolah
+        Route::post('/{timetable}/publish-sync', [CurriculumTimetableController::class, 'publishAndSync'])->name('publish_sync');
+        Route::get('/api/lms-recommended', [CurriculumTimetableController::class, 'lmsRecommendedJson'])->name('api.lms_recommended');
+
+        // Cetak & Ekspor
+        Route::get('/{timetable}/print', [CurriculumTimetableController::class, 'printSchedule'])->name('print');
+        Route::get('/{timetable}/export-csv', [CurriculumTimetableController::class, 'exportCsv'])->name('export_csv');
     });
 
     // Rapor Kurikulum Nasional (Kurnas) SMA Standar e-Rapor 2025

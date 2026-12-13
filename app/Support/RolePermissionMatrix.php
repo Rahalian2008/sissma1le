@@ -145,6 +145,11 @@ class RolePermissionMatrix
                 'wakasek_kurikulum', 'kurikulum', 'guru', 'siswa', 'wali_kelas',
             ],
 
+            'curriculum_schedules' => [
+                'super_admin', 'admin', 'kepala_sekolah',
+                'wakasek_kurikulum', 'kurikulum', 'guru', 'wali_kelas',
+            ],
+
             'rapor_kurnas' => [
                 'super_admin', 'admin', 'kepala_sekolah',
                 'wakasek_kurikulum', 'kurikulum', 'operator', 'operator_dapodik',

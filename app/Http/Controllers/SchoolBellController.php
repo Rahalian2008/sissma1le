@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\CurriculumTimetable;
 use App\Models\SchoolBell;
 use App\Models\SchoolSetting;
+use App\Services\CurriculumTimetableService;
 use App\Services\NationalAnthemService;
 use App\Services\QuranDataService;
 use Carbon\Carbon;
@@ -49,6 +51,8 @@ class SchoolBellController extends Controller
             'soundboard_count' => count($instantSounds),
         ];
 
+        $activeCurriculumTimetable = CurriculumTimetable::activePublished() ?? CurriculumTimetable::latest('id')->first();
+
         return view('school_bell.index', compact(
             'allBells',
             'todayBells',
@@ -59,7 +63,8 @@ class SchoolBellController extends Controller
             'featuredSurahs',
             'nationalAnthems',
             'instantSounds',
-            'stats'
+            'stats',
+            'activeCurriculumTimetable'
         ));
     }
 
@@ -257,6 +262,29 @@ class SchoolBellController extends Controller
         AuditLog::log('RESET_DEFAULT_SCHOOL_BELLS', 'SchoolBell');
 
         return back()->with('success', 'Jadwal bel sekolah berhasil disinkronkan ke jadwal resmi SMAN 1 Lengkong TP 2026/2027 (53 jadwal lengkap).');
+    }
+
+    /**
+     * Sinkronkan jadwal bel sekolah langsung dari Jadwal Pembelajaran Kurikulum aktif.
+     */
+    public function syncFromTimetable(CurriculumTimetableService $timetableService): RedirectResponse
+    {
+        $this->authorizeBellManager();
+
+        $timetable = CurriculumTimetable::activePublished() ?? CurriculumTimetable::latest('id')->first();
+        if (! $timetable) {
+            return back()->with('error', 'Belum ada Jadwal Pembelajaran pada menu Kurikulum. Silakan buat struktur jam pada menu Kurikulum -> Jadwal Pembelajaran terlebih dahulu.');
+        }
+
+        try {
+            $count = $timetableService->syncToSchoolBells($timetable, true);
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        AuditLog::log('SYNC_BELLS_FROM_TIMETABLE', 'SchoolBell', $timetable->id, null, ['bells_synced' => $count]);
+
+        return back()->with('success', "Berhasil menarik {$count} jadwal bel langsung dari Jadwal Pembelajaran Kurikulum ('{$timetable->name}').");
     }
 
     /**

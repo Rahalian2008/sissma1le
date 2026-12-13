@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AcademicYear;
 use App\Models\AuditLog;
 use App\Models\CourseClass;
+use App\Models\CurriculumTimetable;
 use App\Models\LearningObjective;
 use App\Models\LessonPlan;
 use App\Models\LmsAssignment;
@@ -27,6 +28,7 @@ use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeachingJournal;
 use App\Services\CurriculumPlanService;
+use App\Services\CurriculumTimetableService;
 use App\Services\LmsProgressionService;
 use App\Services\LmsQuranAyahService;
 use Carbon\Carbon;
@@ -2578,9 +2580,11 @@ class LmsController extends Controller
             $subjects = $allSubjects;
         }
 
+        $activeCurriculumTimetable = CurriculumTimetable::activePublished();
+
         return view('lms.master_subjects', compact(
             'subjects', 'allSubjects', 'mySubjects', 'teachers', 'classes', 'academicYears', 'courseClasses',
-            'isTeacher', 'isAdminOrKurikulum', 'currentTeacher'
+            'isTeacher', 'isAdminOrKurikulum', 'currentTeacher', 'activeCurriculumTimetable'
         ));
     }
 
@@ -2745,8 +2749,32 @@ class LmsController extends Controller
         $primaryStart = $schedules[0]['start_time'] ?? '07:30';
         $primaryEnd = $schedules[0]['end_time'] ?? '09:00';
 
+        $timetableService = app(CurriculumTimetableService::class);
+        $useTimetable = $request->boolean('use_curriculum_schedule', false);
+
         $assignedClassNames = [];
         foreach ($targetClassIds as $targetClassId) {
+            $effectiveSchedules = $schedules;
+            $effectiveDay = $primaryDay;
+            $effectiveStart = $primaryStart;
+            $effectiveEnd = $primaryEnd;
+            $effectiveTeacherId = $validated['teacher_id'];
+            $sourceTimetableId = null;
+
+            if ($useTimetable) {
+                $recommended = $timetableService->getRecommendedLmsSchedule((int) $validated['subject_id'], (int) $targetClassId);
+                if ($recommended && ! empty($recommended['schedules'])) {
+                    $effectiveSchedules = $recommended['schedules'];
+                    $effectiveDay = implode(', ', array_values(array_unique(array_column($effectiveSchedules, 'day'))));
+                    $effectiveStart = $effectiveSchedules[0]['start_time'];
+                    $effectiveEnd = $effectiveSchedules[0]['end_time'];
+                    $sourceTimetableId = $recommended['timetable_id'];
+                    if ($isAdminOrKurikulum && ! empty($recommended['teacher_id'])) {
+                        $effectiveTeacherId = $recommended['teacher_id'];
+                    }
+                }
+            }
+
             $courseClass = CourseClass::updateOrCreate(
                 [
                     'subject_id' => $validated['subject_id'],
@@ -2754,11 +2782,12 @@ class LmsController extends Controller
                     'academic_year_id' => $validated['academic_year_id'],
                 ],
                 [
-                    'teacher_id' => $validated['teacher_id'],
-                    'day_of_week' => $primaryDay,
-                    'start_time' => $primaryStart,
-                    'end_time' => $primaryEnd,
-                    'schedules' => $schedules,
+                    'teacher_id' => $effectiveTeacherId,
+                    'source_timetable_id' => $sourceTimetableId,
+                    'day_of_week' => $effectiveDay,
+                    'start_time' => $effectiveStart,
+                    'end_time' => $effectiveEnd,
+                    'schedules' => $effectiveSchedules,
                     'description' => $validated['description'] ?? null,
                     'is_active' => true,
                 ]
@@ -2771,10 +2800,10 @@ class LmsController extends Controller
                     $q->where('schedule_type', 'auto')->orWhereNull('schedule_type');
                 })
                 ->update([
-                    'start_time' => $primaryStart,
-                    'end_time' => $primaryEnd,
-                    'recurring_days' => array_values(array_unique(array_column($schedules, 'day'))),
-                    'recurring_schedules' => $schedules,
+                    'start_time' => $effectiveStart,
+                    'end_time' => $effectiveEnd,
+                    'recurring_days' => array_values(array_unique(array_column($effectiveSchedules, 'day'))),
+                    'recurring_schedules' => $effectiveSchedules,
                 ]);
 
             $courseClass->loadMissing('schoolClass');

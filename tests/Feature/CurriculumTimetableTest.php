@@ -1,0 +1,314 @@
+<?php
+
+use App\Models\AcademicYear;
+use App\Models\CourseClass;
+use App\Models\CurriculumTimetable;
+use App\Models\CurriculumTimetableEntry;
+use App\Models\CurriculumTimetablePeriod;
+use App\Models\LmsSubjectAttendance;
+use App\Models\Room;
+use App\Models\SchoolBell;
+use App\Models\SchoolClass;
+use App\Models\Subject;
+use App\Models\Teacher;
+use App\Models\User;
+use App\Services\CurriculumTimetableService;
+use App\Support\RolePermissionMatrix;
+
+beforeEach(function () {
+    $this->academicYear = AcademicYear::where('is_active', true)->first()
+        ?? AcademicYear::create([
+            'name' => '2025/2026',
+            'semester' => '1',
+            'is_active' => true,
+            'start_date' => '2025-07-14',
+            'end_date' => '2026-06-26',
+        ]);
+
+    $this->wakasek = User::factory()->create([
+        'role' => 'wakasek_kurikulum',
+        'roles' => ['wakasek_kurikulum'],
+    ]);
+    $this->teacherUser = User::factory()->create([
+        'role' => 'guru',
+        'roles' => ['guru'],
+    ]);
+    $this->studentUser = User::factory()->create([
+        'role' => 'siswa',
+        'roles' => ['siswa'],
+    ]);
+});
+
+test('menu kurikulum jadwal pembelajaran muncul dengan otorisasi peran yang tepat', function () {
+    expect(RolePermissionMatrix::canAccess($this->wakasek, 'curriculum_schedules', 'wakasek_kurikulum'))->toBeTrue();
+    expect(RolePermissionMatrix::canAccess($this->teacherUser, 'curriculum_schedules', 'guru'))->toBeTrue();
+    expect(RolePermissionMatrix::canAccess($this->studentUser, 'curriculum_schedules', 'siswa'))->toBeFalse();
+
+    $this->actingAs($this->wakasek)->get(route('curriculum_schedules.index'))
+        ->assertOk()
+        ->assertSee('Pembuatan Jadwal Pembelajaran Anti-Bentrok', false);
+
+    $this->actingAs($this->studentUser)->get(route('curriculum_schedules.index'))->assertForbidden();
+
+    $this->actingAs($this->teacherUser)->post(route('curriculum_schedules.store'), [
+        'name' => 'Unauthorized',
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'preset_key' => 'sman1_47jp',
+    ])->assertForbidden();
+});
+
+test('mesin generator menyusun jadwal multi kelas tanpa bentrok guru, kelas, ruangan, atau jam istirahat', function () {
+    $class1 = SchoolClass::create(['name' => 'X-Timetable-1', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id]);
+    $class2 = SchoolClass::create(['name' => 'X-Timetable-2', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id]);
+
+    $subMath = Subject::firstOrCreate(['code' => 'MAT-TT'], ['name' => 'Matematika', 'grade' => 'X', 'group' => 'A', 'kkm' => 75, 'is_active' => true]);
+    $subInfo = Subject::firstOrCreate(['code' => 'INF-TT'], ['name' => 'Informatika', 'grade' => 'X', 'group' => 'A', 'kkm' => 75, 'is_active' => true]);
+    $subIndo = Subject::firstOrCreate(['code' => 'IND-TT'], ['name' => 'Bahasa Indonesia', 'grade' => 'X', 'group' => 'A', 'kkm' => 75, 'is_active' => true]);
+
+    $teacherA = Teacher::create(['name' => 'Guru Matematika Bersama', 'gender' => 'L', 'is_active' => true]);
+    $teacherB = Teacher::create(['name' => 'Guru Informatika Lab', 'gender' => 'P', 'is_active' => true]);
+    $teacherC = Teacher::create(['user_id' => $this->teacherUser->id, 'name' => 'Guru Bahasa Indonesia', 'gender' => 'P', 'is_active' => true]);
+
+    $labRoom = Room::create(['code' => 'LAB-KOMP-TT', 'name' => 'Lab Komputer 1', 'capacity' => 36]);
+
+    // Guru A mengajar 2 kelas sekaligus (4 JP per kelas); Guru B menggunakan 1 ruangan Lab Komputer untuk 2 kelas (4 JP per kelas)
+    $this->actingAs($this->wakasek)->post(route('curriculum_schedules.store'), [
+        'name' => 'Jadwal Uji Anti-Bentrok 2025',
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'preset_key' => 'sman1_47jp',
+        'auto_sync_master' => '0',
+    ])->assertRedirect();
+
+    $timetable = CurriculumTimetable::where('name', 'Jadwal Uji Anti-Bentrok 2025')->firstOrFail();
+
+    foreach ([$class1, $class2] as $cls) {
+        $this->actingAs($this->wakasek)->post(route('curriculum_schedules.allocations.store', $timetable->id), [
+            'school_class_id' => $cls->id,
+            'subject_id' => $subMath->id,
+            'teacher_id' => $teacherA->id,
+            'weekly_jp' => 4,
+            'max_jp_per_day' => 2,
+            'blocked_days' => ['Jumat'],
+        ])->assertRedirect();
+
+        $this->actingAs($this->wakasek)->post(route('curriculum_schedules.allocations.store', $timetable->id), [
+            'school_class_id' => $cls->id,
+            'subject_id' => $subInfo->id,
+            'teacher_id' => $teacherB->id,
+            'room_id' => $labRoom->id,
+            'weekly_jp' => 4,
+            'max_jp_per_day' => 2,
+        ])->assertRedirect();
+
+        $this->actingAs($this->wakasek)->post(route('curriculum_schedules.allocations.store', $timetable->id), [
+            'school_class_id' => $cls->id,
+            'subject_id' => $subIndo->id,
+            'teacher_id' => $teacherC->id,
+            'weekly_jp' => 3,
+            'max_jp_per_day' => 2,
+        ])->assertRedirect();
+    }
+
+    $genResp = $this->actingAs($this->wakasek)->post(route('curriculum_schedules.generate', $timetable->id), [
+        'preserve_locked' => '1',
+    ]);
+    $genResp->assertRedirect()->assertSessionHas('success');
+
+    $timetable->refresh();
+    expect($timetable->generation_summary['placed_jp'])->toBe(22);
+    expect($timetable->generation_summary['target_jp'])->toBe(22);
+    expect($timetable->generation_summary['conflicts_count'])->toBe(0);
+
+    // Pastikan tidak ada jadwal Matematika milik Guru A jatuh pada hari Jumat (diblokir)
+    expect(CurriculumTimetableEntry::where('timetable_id', $timetable->id)->where('teacher_id', $teacherA->id)->where('day', 'Jumat')->count())->toBe(0);
+
+    // Audit ketat seluruh pasangan (day, period_number) tidak bentrok guru, kelas, ataupun Lab Komputer
+    $audit = app(CurriculumTimetableService::class)->auditConflicts($timetable);
+    expect($audit['total_conflicts'])->toBe(0);
+
+    // Pastikan tidak ada entri menimpa slot non-KBM (break/ceremony/ishoma)
+    $nonKbmIds = CurriculumTimetablePeriod::where('timetable_id', $timetable->id)->where('is_kbm_slot', false)->pluck('id');
+    expect(CurriculumTimetableEntry::where('timetable_id', $timetable->id)->whereIn('period_id', $nonKbmIds)->count())->toBe(0);
+});
+
+test('penempatan manual dan tukar slot menjaga validasi anti bentrok serta mempertahankan slot terkunci', function () {
+    $class1 = SchoolClass::create(['name' => 'XI-Swap-1', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id]);
+    $class2 = SchoolClass::create(['name' => 'XI-Swap-2', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id]);
+    $sub1 = Subject::firstOrCreate(['code' => 'FIS-SW'], ['name' => 'Fisika', 'grade' => 'XI', 'group' => 'B', 'kkm' => 75, 'is_active' => true]);
+    $sub2 = Subject::firstOrCreate(['code' => 'KIM-SW'], ['name' => 'Kimia', 'grade' => 'XI', 'group' => 'B', 'kkm' => 75, 'is_active' => true]);
+    $t1 = Teacher::create(['name' => 'Guru Fisika', 'gender' => 'L', 'is_active' => true]);
+    $t2 = Teacher::create(['name' => 'Guru Kimia', 'gender' => 'P', 'is_active' => true]);
+
+    $timetable = CurriculumTimetable::create([
+        'name' => 'Jadwal Manual Guard',
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'preset_key' => 'sman1_47jp',
+    ]);
+    app(CurriculumTimetableService::class)->seedPresetPeriods($timetable, 'sman1_47jp');
+
+    $senin1 = CurriculumTimetablePeriod::where('timetable_id', $timetable->id)->where('day', 'Senin')->where('period_number', 1)->firstOrFail();
+    $senin2 = CurriculumTimetablePeriod::where('timetable_id', $timetable->id)->where('day', 'Senin')->where('period_number', 2)->firstOrFail();
+    $istirahat = CurriculumTimetablePeriod::where('timetable_id', $timetable->id)->where('day', 'Senin')->where('slot_type', 'break')->firstOrFail();
+
+    // 1. Ditolak menempatkan pada slot istirahat
+    $this->actingAs($this->wakasek)->post(route('curriculum_schedules.entries.store', $timetable->id), [
+        'period_id' => $istirahat->id,
+        'school_class_id' => $class1->id,
+        'subject_id' => $sub1->id,
+        'teacher_id' => $t1->id,
+    ])->assertRedirect()->assertSessionHas('error');
+
+    // 2. Tempatkan Guru Fisika di Kelas 1 Senin Jam 1 (kunci slot)
+    $this->actingAs($this->wakasek)->post(route('curriculum_schedules.entries.store', $timetable->id), [
+        'period_id' => $senin1->id,
+        'school_class_id' => $class1->id,
+        'subject_id' => $sub1->id,
+        'teacher_id' => $t1->id,
+        'is_locked' => '1',
+    ])->assertRedirect()->assertSessionHas('success');
+
+    // 3. Ditolak menempatkan Guru Fisika yang sama di Kelas 2 pada Senin Jam 1 (Bentrok Guru!)
+    $this->actingAs($this->wakasek)->post(route('curriculum_schedules.entries.store', $timetable->id), [
+        'period_id' => $senin1->id,
+        'school_class_id' => $class2->id,
+        'subject_id' => $sub1->id,
+        'teacher_id' => $t1->id,
+    ])->assertRedirect()->assertSessionHas('error');
+
+    // 4. Tempatkan Guru Kimia di Kelas 1 Senin Jam 2, lalu tukar aman Jam 1 <-> Jam 2
+    $this->actingAs($this->wakasek)->post(route('curriculum_schedules.entries.store', $timetable->id), [
+        'period_id' => $senin2->id,
+        'school_class_id' => $class1->id,
+        'subject_id' => $sub2->id,
+        'teacher_id' => $t2->id,
+    ])->assertRedirect()->assertSessionHas('success');
+
+    $entryFis = CurriculumTimetableEntry::where('timetable_id', $timetable->id)->where('period_id', $senin1->id)->firstOrFail();
+    $this->actingAs($this->wakasek)->post(route('curriculum_schedules.entries.move', [$timetable->id, $entryFis->id]), [
+        'target_period_id' => $senin2->id,
+        'allow_swap' => '1',
+    ])->assertRedirect()->assertSessionHas('success');
+
+    expect($entryFis->fresh()->period_number)->toBe(2);
+    expect(CurriculumTimetableEntry::where('timetable_id', $timetable->id)->where('period_id', $senin1->id)->value('subject_id'))->toBe($sub2->id);
+});
+
+test('publikasi jadwal otomatis memperbarui jadwal lms, formulir pembuatan kelas lms, dan jadwal bel sekolah', function () {
+    $class = SchoolClass::create(['name' => 'XII-Sync-LMS', 'grade' => 'XII', 'academic_year_id' => $this->academicYear->id]);
+    $subject = Subject::firstOrCreate(['code' => 'BIO-LMS'], ['name' => 'Biologi', 'grade' => 'XII', 'group' => 'B', 'kkm' => 75, 'is_active' => true]);
+    $teacher = Teacher::create(['name' => 'Guru Biologi Resmi', 'gender' => 'P', 'is_active' => true]);
+
+    $timetable = CurriculumTimetable::create([
+        'name' => 'Jadwal Resmi Sinkron LMS & Bel',
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'preset_key' => 'sman1_47jp',
+    ]);
+    $service = app(CurriculumTimetableService::class);
+    $service->seedPresetPeriods($timetable, 'sman1_47jp');
+
+    // Tempatkan Biologi 2 JP berurutan (Senin Jam 1 07:15-08:00 & Jam 2 08:00-08:45)
+    $senin1 = CurriculumTimetablePeriod::where('timetable_id', $timetable->id)->where('day', 'Senin')->where('period_number', 1)->firstOrFail();
+    $senin2 = CurriculumTimetablePeriod::where('timetable_id', $timetable->id)->where('day', 'Senin')->where('period_number', 2)->firstOrFail();
+
+    foreach ([$senin1, $senin2] as $p) {
+        CurriculumTimetableEntry::create([
+            'timetable_id' => $timetable->id,
+            'period_id' => $p->id,
+            'school_class_id' => $class->id,
+            'subject_id' => $subject->id,
+            'teacher_id' => $teacher->id,
+            'day' => $p->day,
+            'period_number' => $p->period_number,
+            'start_time' => $p->start_time,
+            'end_time' => $p->end_time,
+        ]);
+    }
+
+    // Buat sesi presensi berulang otomatis di LMS sebelum sinkronisasi untuk memverifikasi sinkronisasi presensi
+    $existingCourse = CourseClass::create([
+        'subject_id' => $subject->id,
+        'class_id' => $class->id,
+        'teacher_id' => $teacher->id,
+        'academic_year_id' => $this->academicYear->id,
+        'day_of_week' => 'Rabu',
+        'start_time' => '10:00',
+        'end_time' => '11:00',
+        'is_active' => true,
+    ]);
+    $att = LmsSubjectAttendance::create([
+        'course_class_id' => $existingCourse->id,
+        'meeting_number' => 1,
+        'title' => 'Presensi Otomatis',
+        'meeting_date' => now()->toDateString(),
+        'is_open' => true,
+        'is_recurring' => true,
+        'schedule_type' => 'auto',
+        'created_by' => $existingCourse->teacher_id,
+    ]);
+
+    // 1. Publikasikan & sinkronkan sekaligus ke LMS + Bel Sekolah
+    $this->actingAs($this->wakasek)->post(route('curriculum_schedules.publish_sync', $timetable->id), [
+        'sync_lms' => '1',
+        'sync_bells' => '1',
+    ])->assertRedirect()->assertSessionHas('success');
+
+    expect($timetable->fresh()->is_active)->toBeTrue();
+
+    // LMS CourseClass ter-update dengan rentang jam gabungan 07:15 - 08:45 pada Senin
+    $existingCourse->refresh();
+    expect($existingCourse->source_timetable_id)->toBe($timetable->id);
+    expect($existingCourse->day_of_week)->toBe('Senin');
+    expect($existingCourse->start_time)->toBe('07:15');
+    expect($existingCourse->end_time)->toBe('08:45');
+    expect($existingCourse->schedules)->toHaveCount(1);
+    expect($existingCourse->schedules[0])->toMatchArray(['day' => 'Senin', 'start_time' => '07:15', 'end_time' => '08:45']);
+    expect($att->fresh()->start_time)->toBe('07:15');
+    expect($att->fresh()->end_time)->toBe('08:45');
+
+    // Bel Sekolah tersinkron dengan source_timetable_id dari jadwal kurikulum ini
+    expect(SchoolBell::where('source_timetable_id', $timetable->id)->count())->toBeGreaterThan(10);
+    expect(SchoolBell::where('source_timetable_id', $timetable->id)->where('time', '07:15')->exists())->toBeTrue();
+
+    // 2. Endpoint API rekomendasi LMS & pembuatan course baru di LMS langsung menarik jadwal resmi
+    $this->actingAs($this->wakasek)->getJson(route('curriculum_schedules.api.lms_recommended', [
+        'subject_id' => $subject->id,
+        'class_id' => $class->id,
+    ]))->assertOk()->assertJsonPath('found', true)->assertJsonPath('data.schedules.0.start_time', '07:15');
+
+    $existingCourse->delete();
+    $this->actingAs($this->wakasek)->post(route('lms.master.course_classes.store'), [
+        'subject_id' => $subject->id,
+        'class_ids' => [$class->id],
+        'teacher_id' => $teacher->id,
+        'academic_year_id' => $this->academicYear->id,
+        'use_curriculum_schedule' => '1',
+        'schedule_days' => ['Kamis'],
+        'schedule_starts' => ['13:00'],
+        'schedule_ends' => ['14:00'],
+    ])->assertRedirect()->assertSessionHas('success');
+
+    $recreated = CourseClass::where('subject_id', $subject->id)->where('class_id', $class->id)->firstOrFail();
+    expect($recreated->start_time)->toBe('07:15');
+    expect($recreated->end_time)->toBe('08:45');
+    expect($recreated->source_timetable_id)->toBe($timetable->id);
+
+    // 3. Tombol Tarik Jam Bel di modul Bel Sekolah juga bekerja menarik dari jadwal aktif
+    SchoolBell::query()->delete();
+    $this->actingAs($this->wakasek)->post(route('school_bell.sync_from_timetable'))
+        ->assertRedirect()->assertSessionHas('success');
+    expect(SchoolBell::where('source_timetable_id', $timetable->id)->count())->toBeGreaterThan(10);
+
+    // 4. Cetak resmi & export CSV jadwal
+    $this->actingAs($this->wakasek)->get(route('curriculum_schedules.print', ['timetable' => $timetable->id, 'mode' => 'class', 'class_id' => $class->id]))
+        ->assertOk()
+        ->assertSee('JADWAL PEMBELAJARAN KURIKULUM NASIONAL', false)
+        ->assertSee('Biologi', false);
+
+    $this->actingAs($this->wakasek)->get(route('curriculum_schedules.export_csv', $timetable->id))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+});

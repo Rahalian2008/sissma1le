@@ -7,6 +7,7 @@ use App\Services\QuranDataService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -31,6 +32,7 @@ class SchoolBell extends Model
         'voice_text',
         'is_active',
         'order',
+        'source_timetable_id',
     ];
 
     protected $casts = [
@@ -1060,5 +1062,10 @@ class SchoolBell extends Model
         }
 
         SchoolSetting::set('school_bells_initialized', '1', 'school_bell', 'Status inisialisasi jadwal bel sekolah');
+    }
+
+    public function sourceTimetable(): BelongsTo
+    {
+        return $this->belongsTo(CurriculumTimetable::class, 'source_timetable_id');
     }
 }

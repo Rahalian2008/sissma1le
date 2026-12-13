@@ -258,6 +258,12 @@
                     {{ ($isTeacher && !$isAdminOrKurikulum) ? 'Daftar rombel/kelas, jadwal belajar, dan tautan langsung ke LMS untuk kelas yang Anda ampu' : 'Kombinasi mata pelajaran, rombel/kelas, guru pengampu, serta jadwal pembelajaran mingguan' }}
                 </p>
             </div>
+            @if(!empty($activeCurriculumTimetable))
+                <a href="{{ route('curriculum_schedules.index', ['timetable_id' => $activeCurriculumTimetable->id]) }}"
+                   class="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold hover:bg-emerald-100 transition shrink-0">
+                    🗓️ Terhubung ke Jadwal Kurikulum: {{ $activeCurriculumTimetable->name }}
+                </a>
+            @endif
         </div>
 
         <div class="overflow-x-auto">
@@ -555,6 +561,20 @@
                 </div>
 
                 <div>
+                    <div class="p-3 mb-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="inline-flex items-center gap-2 text-xs font-bold text-indigo-800 dark:text-indigo-200 cursor-pointer">
+                                <input type="checkbox" name="use_curriculum_schedule" value="1" checked class="rounded text-indigo-600">
+                                <span>Otomatis ikuti Jadwal Pembelajaran Kurikulum (jika tersedia)</span>
+                            </label>
+                            <button type="button" onclick="pullCurriculumScheduleIntoModal()" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer">
+                                ⚡ Pratinjau Jadwal Resmi
+                            </button>
+                        </div>
+                        <p id="curriculum-schedule-preview-hint" class="text-[10px] text-indigo-700/80 dark:text-indigo-300/80">
+                            Saat disimpan untuk beberapa kelas sekaligus, tiap kelas otomatis memakai jam mengajar resminya masing-masing dari aplikasi Jadwal Pembelajaran Kurikulum.
+                        </p>
+                    </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">
                             Jadwal Pembelajaran (Bisa Lebih dari 1 Hari / Minggu) *
@@ -752,6 +772,46 @@ function removeCourseScheduleRow(btn) {
         btn.closest('.course-schedule-row').remove();
     } else {
         alert('Minimal harus ada 1 jadwal hari pembelajaran.');
+    }
+}
+
+async function pullCurriculumScheduleIntoModal() {
+    const subjectId = document.getElementById('modal_select_subject')?.value;
+    const firstChecked = document.querySelector('.course-class-checkbox:checked');
+    const hint = document.getElementById('curriculum-schedule-preview-hint');
+
+    if (!subjectId || !firstChecked) {
+        if (hint) hint.textContent = 'Pilih mata pelajaran dan centang minimal 1 rombel terlebih dahulu untuk melihat pratinjau jam dari Jadwal Kurikulum.';
+        return;
+    }
+
+    try {
+        const res = await fetch(`{{ route('curriculum_schedules.api.lms_recommended') }}?subject_id=${encodeURIComponent(subjectId)}&class_id=${encodeURIComponent(firstChecked.value)}`);
+        const json = await res.json();
+        if (!json.found || !json.data?.schedules?.length) {
+            if (hint) hint.textContent = json.message || 'Jadwal resmi untuk mapel & kelas ini belum tersedia pada Jadwal Pembelajaran Kurikulum aktif.';
+            return;
+        }
+
+        const container = document.getElementById('course-schedule-rows-container');
+        container.innerHTML = '';
+        json.data.schedules.forEach((slot) => {
+            addCourseScheduleRow();
+            const row = container.lastElementChild;
+            if (row) {
+                const daySel = row.querySelector('select[name="schedule_days[]"]');
+                const startInp = row.querySelector('input[name="schedule_starts[]"]');
+                const endInp = row.querySelector('input[name="schedule_ends[]"]');
+                if (daySel) daySel.value = slot.day;
+                if (startInp) startInp.value = slot.start_time;
+                if (endInp) endInp.value = slot.end_time;
+            }
+        });
+        if (hint) {
+            hint.textContent = `Ditarik dari Jadwal Aktif '${json.data.timetable_name}' (${json.data.total_jp} JP, Guru: ${json.data.teacher_name || '-'}).`;
+        }
+    } catch (e) {
+        if (hint) hint.textContent = 'Gagal memuat pratinjau jadwal dari Kurikulum.';
     }
 }
 </script>

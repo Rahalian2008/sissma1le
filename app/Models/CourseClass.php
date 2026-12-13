@@ -19,6 +19,7 @@ class CourseClass extends Model
         'teacher_id',
         'class_id',
         'academic_year_id',
+        'source_timetable_id',
         'day_of_week',
         'start_time',
         'end_time',
@@ -291,6 +292,11 @@ class CourseClass extends Model
     public function academicYear(): BelongsTo
     {
         return $this->belongsTo(AcademicYear::class);
+    }
+
+    public function sourceTimetable(): BelongsTo
+    {
+        return $this->belongsTo(CurriculumTimetable::class, 'source_timetable_id');
     }
 
     public function materials(): HasMany
