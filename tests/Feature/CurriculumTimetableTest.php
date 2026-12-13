@@ -48,7 +48,8 @@ test('menu kurikulum jadwal pembelajaran muncul dengan otorisasi peran yang tepa
     $this->actingAs($this->wakasek)->get(route('curriculum_schedules.index'))
         ->assertOk()
         ->assertSee('Jadwal Pembelajaran (Jadwal KBM)', false)
-        ->assertSee('sidebar-label font-semibold">Jadwal KBM</span>', false);
+        ->assertSee('sidebar-label font-semibold">Jadwal KBM</span>', false)
+        ->assertSeeInOrder(['Rapor Kurnas', 'Jadwal KBM', 'LMS Pembelajaran', 'Ujian Online (CBT)']);
 
     $this->actingAs($this->studentUser)->get(route('curriculum_schedules.index'))->assertForbidden();
 
