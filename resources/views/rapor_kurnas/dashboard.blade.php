@@ -514,8 +514,8 @@
                         </a>
                     </div>
                 </div>
-            @else
-                <!-- Kartu 3 untuk Guru Mapel: Projek P5 / Kokurikuler -->
+            @elseif(auth()->user()?->isWakasekKurikulum() || auth()->user()?->isAdmin())
+                <!-- Kartu 3: Projek P5 / Kokurikuler (Khusus Wakasek Kurikulum & Admin) -->
                 <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
                     <div class="space-y-3">
                         <div class="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center text-xl">
@@ -523,12 +523,31 @@
                         </div>
                         <h2 class="text-lg font-bold text-slate-800 dark:text-white">Penilaian Kokurikuler ({{ $setting->usesKokurikuler2025() ? 'PPA 2025' : 'P5' }})</h2>
                         <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                            Input capaian 8 Dimensi Profil Lulusan (PPA 2025) &amp; kegiatan kokurikuler sesuai tema dan tujuan akhir yang ditetapkan koordinator.
+                            Input capaian 8 Dimensi Profil Lulusan (PPA 2025) &amp; kegiatan kokurikuler khusus oleh Wakasek Kurikulum dan Admin.
                         </p>
                     </div>
                     <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
                         <a href="{{ route('rapor_kurnas.cocurricular') }}" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition">
                             <span>Buka Kokurikuler</span>
+                            <span>→</span>
+                        </a>
+                    </div>
+                </div>
+            @else
+                <!-- Kartu 3 untuk Guru Mapel / Pembina Ekskul -->
+                <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
+                    <div class="space-y-3">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xl">
+                            ✅
+                        </div>
+                        <h2 class="text-lg font-bold text-slate-800 dark:text-white">Nilai Tersimpan &amp; Ekskul</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                            Periksa kembali nilai dan deskripsi rapor yang telah Anda simpan atau kelola nilai ekstrakurikuler sesuai binaan Anda.
+                        </p>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
+                        <a href="{{ route('rapor_kurnas.saved_scores') }}" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
+                            <span>Cek Nilai Tersimpan</span>
                             <span>→</span>
                         </a>
                     </div>
@@ -568,7 +587,7 @@
                 <div class="w-6 h-6 rounded-full bg-indigo-600 text-white font-black flex items-center justify-center text-[11px]">3</div>
                 <p class="font-bold text-slate-800 dark:text-white">Ekskul & Kokurikuler</p>
                 <p class="text-slate-500 dark:text-slate-400 text-[11px]">
-                    Pembina input nilai <a href="{{ route('rapor_kurnas.extracurriculars') }}" class="text-indigo-600 hover:underline font-semibold">Ekskul</a>; Koordinator menilai capaian dimensi <a href="{{ route('rapor_kurnas.cocurricular') }}" class="text-indigo-600 hover:underline font-semibold">Kokurikuler</a>.
+                    Pembina ekstra terkait input nilai Ekskul; Wakasek Kurikulum &amp; Admin menilai Kokurikuler.
                 </p>
             </div>
 

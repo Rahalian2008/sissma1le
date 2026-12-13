@@ -1,10 +1,13 @@
 @php
     $u = auth()->user();
     $canManage = $u ? ($u->isSuperAdmin() || $u->isAdmin() || $u->isWakasekKurikulum() || $u->isKepalaSekolah() || $u->isOperator()) : false;
+    $canManageCocurricular = $u ? ($u->isSuperAdmin() || $u->isAdmin() || $u->isWakasekKurikulum()) : false;
     $isHomeroom = $u ? ($u->isHomeroom() || (bool) $u->teacher?->homeroomClass) : false;
     $isTeacher = $u ? ($u->isTeacher() || (bool) $u->teacher) : false;
     $isCounselor = $u ? $u->isCounselor() : false;
-    $isExtracurricular = $u ? ($u->isPembinaEkstra() || $u->hasRole('pembina_ekstrakurikuler') || $u->hasRole('ekstrakurikuler')) : false;
+    $coachesExtracurricular = $u && $u->teacher
+        ? ($u->teacher->ledExtracurriculars()->exists() || $u->teacher->extracurriculars()->exists())
+        : false;
 
     $navBase = 'px-2.5 xs:px-3 py-1.5 rounded-xl text-[11px] xs:text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 border focus-visible:outline-2 focus-visible:outline-indigo-500';
     $navInactive = 'border-transparent text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-slate-100/90 dark:hover:bg-slate-800/80 hover:border-slate-200/80 dark:hover:border-slate-700/70';
@@ -27,13 +30,19 @@
                 <span>🎯</span> <span>Tujuan (TP)</span>
             </a>
 
-            <a href="{{ route('rapor_kurnas.scores') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.scores*') ? $navActive : $navInactive }}">
+            <a href="{{ route('rapor_kurnas.scores') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.scores') ? $navActive : $navInactive }}">
                 <span>📝</span> <span>Nilai Guru</span>
             </a>
 
-            <a href="{{ route('rapor_kurnas.cocurricular') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.cocurricular*') ? $navActive : $navInactive }}">
-                <span>🌟</span> <span>Data Kokurikuler</span>
+            <a href="{{ route('rapor_kurnas.saved_scores') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.saved_scores') ? $navActive : $navInactive }}">
+                <span>✅</span> <span>Nilai Tersimpan</span>
             </a>
+
+            @if($canManageCocurricular)
+                <a href="{{ route('rapor_kurnas.cocurricular') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.cocurricular*') ? $navActive : $navInactive }}">
+                    <span>🌟</span> <span>Data Kokurikuler</span>
+                </a>
+            @endif
 
             <a href="{{ route('rapor_kurnas.extracurriculars') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.extracurriculars*') ? $navActive : $navInactive }}">
                 <span>🏆</span> <span>Ekstrakurikuler</span>
@@ -98,16 +107,22 @@
                     <span>🎯</span> <span>Tujuan Pembelajaran (TP)</span>
                 </a>
 
-                <a href="{{ route('rapor_kurnas.scores') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.scores*') ? $navActive : $navInactive }}">
+                <a href="{{ route('rapor_kurnas.scores') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.scores') ? $navActive : $navInactive }}">
                     <span>📝</span> <span>Input Nilai Rapor</span>
                 </a>
 
+                <a href="{{ route('rapor_kurnas.saved_scores') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.saved_scores') ? $navActive : $navInactive }}">
+                    <span>✅</span> <span>Nilai Tersimpan</span>
+                </a>
+            @endif
+
+            @if($canManageCocurricular)
                 <a href="{{ route('rapor_kurnas.cocurricular') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.cocurricular*') ? $navActive : $navInactive }}">
                     <span>🌟</span> <span>Kokurikuler</span>
                 </a>
             @endif
 
-            @if($isExtracurricular || $isHomeroom || $isTeacher)
+            @if($coachesExtracurricular)
                 <a href="{{ route('rapor_kurnas.extracurriculars') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.extracurriculars*') ? $navActive : $navInactive }}">
                     <span>🏆</span> <span>Ekstrakurikuler</span>
                 </a>
@@ -139,7 +154,7 @@
                 </a>
             @endif
 
-            @if(! $isTeacher && ! $isHomeroom && ! $isCounselor && ! $isExtracurricular)
+            @if(! $isTeacher && ! $isHomeroom && ! $isCounselor && ! $coachesExtracurricular)
                 <a href="{{ route('rapor_kurnas.my_report') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.my_report*') ? $navActive : $navInactive }}">
                     <span>📄</span> <span>File Rapor Saya</span>
                 </a>

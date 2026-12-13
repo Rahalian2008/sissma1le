@@ -3,17 +3,20 @@
 namespace App\Services;
 
 use App\Models\CourseClass;
+use App\Models\KurnasCocurricularProject;
+use App\Models\KurnasCocurricularScore;
 use App\Models\KurnasCourseScore;
 use App\Models\KurnasLearningGoal;
 use App\Models\KurnasSetting;
 use App\Models\Student;
+use App\Models\Subject;
+use App\Support\PurePhpZip;
 use DOMDocument;
 use DOMElement;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
-use ZipArchive;
 
 class KurnasScoreExcelService
 {
@@ -169,49 +172,28 @@ class KurnasScoreExcelService
             }
         }
 
-        // Tulis paket XLSX ke temp file menggunakan ZipArchive
-        $tmpPath = tempnam(sys_get_temp_dir(), 'kurnas_xlsx_');
-        if ($tmpPath === false) {
-            throw new RuntimeException('Gagal membuat berkas sementara untuk ekspor Excel.');
-        }
-
-        $zip = new ZipArchive;
-        if ($zip->open($tmpPath, ZipArchive::OVERWRITE | ZipArchive::CREATE) !== true) {
-            @unlink($tmpPath);
-            throw new RuntimeException('Gagal menginisialisasi arsip Excel (.xlsx).');
-        }
-
-        $zip->addFromString('[Content_Types].xml', $this->buildContentTypesXml());
-        $zip->addFromString('_rels/.rels', $this->buildRootRelsXml());
-        $zip->addFromString('xl/workbook.xml', $this->buildWorkbookXml());
-        $zip->addFromString('xl/_rels/workbook.xml.rels', $this->buildWorkbookRelsXml());
-        $zip->addFromString('xl/styles.xml', $this->buildStylesXml());
-        $zip->addFromString('xl/sharedStrings.xml', $this->buildSharedStringsXml($sharedStrings));
-        $zip->addFromString('xl/worksheets/sheet1.xml', $this->buildWorksheetXml(
-            $sheet1Rows,
-            [6, 11, 16, 34, 22, 60],
-            ['A1:F1', 'A2:B2', 'C2:D2', 'A3:B3', 'C3:D3', 'A4:F4'],
-            [1 => 28, 2 => 20, 3 => 20, 4 => 34, 6 => 24],
-            true
-        ));
-        $zip->addFromString('xl/worksheets/sheet2.xml', $this->buildWorksheetXml(
-            $sheet2Rows,
-            [14, 10, 12, 72],
-            ['A1:D1'],
-            [1 => 26, 2 => 22],
-            false
-        ));
-
-        $zip->close();
-
-        $binary = file_get_contents($tmpPath);
-        @unlink($tmpPath);
-
-        if ($binary === false || $binary === '') {
-            throw new RuntimeException('Gagal membaca hasil ekspor file Excel.');
-        }
-
-        return $binary;
+        return PurePhpZip::buildBinary([
+            '[Content_Types].xml' => $this->buildContentTypesXml(),
+            '_rels/.rels' => $this->buildRootRelsXml(),
+            'xl/workbook.xml' => $this->buildWorkbookXml(),
+            'xl/_rels/workbook.xml.rels' => $this->buildWorkbookRelsXml(),
+            'xl/styles.xml' => $this->buildStylesXml(),
+            'xl/sharedStrings.xml' => $this->buildSharedStringsXml($sharedStrings),
+            'xl/worksheets/sheet1.xml' => $this->buildWorksheetXml(
+                $sheet1Rows,
+                [6, 11, 16, 34, 22, 60],
+                ['A1:F1', 'A2:B2', 'C2:D2', 'A3:B3', 'C3:D3', 'A4:F4'],
+                [1 => 28, 2 => 20, 3 => 20, 4 => 34, 6 => 24],
+                true
+            ),
+            'xl/worksheets/sheet2.xml' => $this->buildWorksheetXml(
+                $sheet2Rows,
+                [14, 10, 12, 72],
+                ['A1:D1'],
+                [1 => 26, 2 => 22],
+                false
+            ),
+        ]);
     }
 
     /**
@@ -524,18 +506,14 @@ class KurnasScoreExcelService
      */
     protected function parseXlsxSheets(string $filePath): array
     {
-        $zip = new ZipArchive;
-        if ($zip->open($filePath) !== true) {
-            throw new RuntimeException('Gagal membuka file Excel (.xlsx). Pastikan file tidak rusak atau terproteksi password.');
-        }
-
-        $sharedStrings = $this->extractXlsxSharedStrings($zip);
-        $sheetPaths = $this->resolveXlsxWorksheetPaths($zip);
+        $entries = PurePhpZip::readEntriesFromFile($filePath);
+        $sharedStrings = $this->extractXlsxSharedStrings($entries);
+        $sheetPaths = $this->resolveXlsxWorksheetPaths($entries);
 
         $sheets = [];
         foreach ($sheetPaths as $sheetPath) {
-            $xmlRaw = $zip->getFromName($sheetPath);
-            if ($xmlRaw === false) {
+            $xmlRaw = $entries[$sheetPath] ?? null;
+            if (! is_string($xmlRaw) || $xmlRaw === '') {
                 continue;
             }
             $rows = $this->parseXlsxSheetXml($xmlRaw, $sharedStrings);
@@ -544,18 +522,17 @@ class KurnasScoreExcelService
             }
         }
 
-        $zip->close();
-
         return $sheets;
     }
 
     /**
+     * @param  array<string, string>  $entries
      * @return array<int, string>
      */
-    protected function extractXlsxSharedStrings(ZipArchive $zip): array
+    protected function extractXlsxSharedStrings(array $entries): array
     {
-        $sharedXml = $zip->getFromName('xl/sharedStrings.xml');
-        if ($sharedXml === false) {
+        $sharedXml = $entries['xl/sharedStrings.xml'] ?? null;
+        if (! is_string($sharedXml) || $sharedXml === '') {
             return [];
         }
 
@@ -591,13 +568,19 @@ class KurnasScoreExcelService
      *
      * @return array<int, string>
      */
-    protected function resolveXlsxWorksheetPaths(ZipArchive $zip): array
+    /**
+     * Urutkan path worksheet berdasarkan workbook.xml & workbook.xml.rels.
+     *
+     * @param  array<string, string>  $entries
+     * @return array<int, string>
+     */
+    protected function resolveXlsxWorksheetPaths(array $entries): array
     {
         $paths = [];
-        $workbookXml = $zip->getFromName('xl/workbook.xml');
-        $relsXml = $zip->getFromName('xl/_rels/workbook.xml.rels');
+        $workbookXml = $entries['xl/workbook.xml'] ?? null;
+        $relsXml = $entries['xl/_rels/workbook.xml.rels'] ?? null;
 
-        if ($workbookXml !== false && $relsXml !== false) {
+        if (is_string($workbookXml) && is_string($relsXml)) {
             $wbDom = new DOMDocument('1.0', 'UTF-8');
             $relsDom = new DOMDocument('1.0', 'UTF-8');
             $prev = libxml_use_internal_errors(true);
@@ -637,9 +620,8 @@ class KurnasScoreExcelService
         }
 
         if (empty($paths)) {
-            for ($i = 0; $i < $zip->numFiles; $i++) {
-                $name = $zip->getNameIndex($i);
-                if ($name !== false && preg_match('#^xl/worksheets/sheet\d+\.xml$#i', $name)) {
+            foreach (array_keys($entries) as $name) {
+                if (preg_match('#^xl/worksheets/sheet\d+\.xml$#i', $name)) {
                     $paths[] = $name;
                 }
             }
@@ -1816,13 +1798,13 @@ class KurnasScoreExcelService
             .'</Relationships>';
     }
 
-    protected function buildWorkbookXml(): string
+    protected function buildWorkbookXml(string $sheet1Name = 'Nilai Guru', string $sheet2Name = 'Referensi TP'): string
     {
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'."\n"
             .'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             .'<sheets>'
-            .'<sheet name="Nilai Guru" sheetId="1" r:id="rId1"/>'
-            .'<sheet name="Referensi TP" sheetId="2" r:id="rId2"/>'
+            .'<sheet name="'.$this->xmlEscape($sheet1Name).'" sheetId="1" r:id="rId1"/>'
+            .'<sheet name="'.$this->xmlEscape($sheet2Name).'" sheetId="2" r:id="rId2"/>'
             .'</sheets>'
             .'</workbook>';
     }
@@ -1990,5 +1972,401 @@ class KurnasScoreExcelService
         }
 
         return $xml.'</worksheet>';
+    }
+
+    /**
+     * Hasilkan template Excel (.xlsx) impor Tujuan Pembelajaran (TP) standar e-Rapor SMA.
+     */
+    public function generateLearningGoalTemplateXlsx(
+        Subject $subject,
+        string $fase,
+        string $grade,
+        string $semester,
+        Collection $existingGoals
+    ): string {
+        $sharedStrings = [];
+        $sharedIndex = [];
+        $addStr = function (string $val) use (&$sharedStrings, &$sharedIndex): int {
+            $clean = $this->sanitizeXmlText($val);
+            if (! isset($sharedIndex[$clean])) {
+                $sharedIndex[$clean] = count($sharedStrings);
+                $sharedStrings[] = $clean;
+            }
+
+            return $sharedIndex[$clean];
+        };
+
+        $sheet1Rows = [];
+        $sheet1Rows[1] = [
+            ['col' => 1, 'style' => 1, 'type' => 's', 'val' => $addStr("TEMPLATE IMPOR TUJUAN PEMBELAJARAN (TP) - {$subject->name}")],
+            ['col' => 2, 'style' => 1, 'type' => 'empty', 'val' => null],
+            ['col' => 3, 'style' => 1, 'type' => 'empty', 'val' => null],
+            ['col' => 4, 'style' => 1, 'type' => 'empty', 'val' => null],
+            ['col' => 5, 'style' => 1, 'type' => 'empty', 'val' => null],
+        ];
+        $sheet1Rows[2] = [
+            ['col' => 1, 'style' => 4, 'type' => 's', 'val' => $addStr('Isi Kode TP (misal: TP.1), Fase (E/F), Tingkat (X/XI/XII), Semester (1/2), dan Deskripsi Kompetensi (diawali huruf kecil sesuai e-Rapor).')],
+            ['col' => 2, 'style' => 4, 'type' => 'empty', 'val' => null],
+            ['col' => 3, 'style' => 4, 'type' => 'empty', 'val' => null],
+            ['col' => 4, 'style' => 4, 'type' => 'empty', 'val' => null],
+            ['col' => 5, 'style' => 4, 'type' => 'empty', 'val' => null],
+        ];
+        $sheet1Rows[3] = [
+            ['col' => 1, 'style' => 5, 'type' => 's', 'val' => $addStr('KODE TP')],
+            ['col' => 2, 'style' => 5, 'type' => 's', 'val' => $addStr('FASE')],
+            ['col' => 3, 'style' => 5, 'type' => 's', 'val' => $addStr('TINGKAT')],
+            ['col' => 4, 'style' => 5, 'type' => 's', 'val' => $addStr('SEMESTER')],
+            ['col' => 5, 'style' => 5, 'type' => 's', 'val' => $addStr('DESKRIPSI TUJUAN PEMBELAJARAN')],
+        ];
+
+        $rowNum = 4;
+        if ($existingGoals->isEmpty()) {
+            for ($i = 1; $i <= 3; $i++) {
+                $z = $rowNum % 2 === 1;
+                $sheet1Rows[$rowNum] = [
+                    ['col' => 1, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $addStr("TP.{$i}")],
+                    ['col' => 2, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $addStr($fase)],
+                    ['col' => 3, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $addStr($grade)],
+                    ['col' => 4, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $addStr($semester)],
+                    ['col' => 5, 'style' => $z ? 9 : 6, 'type' => 's', 'val' => $addStr('')],
+                ];
+                $rowNum++;
+            }
+        } else {
+            foreach ($existingGoals as $goal) {
+                $z = $rowNum % 2 === 1;
+                $sheet1Rows[$rowNum] = [
+                    ['col' => 1, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $addStr((string) $goal->code)],
+                    ['col' => 2, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $addStr((string) $goal->fase)],
+                    ['col' => 3, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $addStr((string) $goal->grade)],
+                    ['col' => 4, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $addStr((string) $goal->semester)],
+                    ['col' => 5, 'style' => $z ? 9 : 6, 'type' => 's', 'val' => $addStr((string) $goal->description)],
+                ];
+                $rowNum++;
+            }
+        }
+
+        $sheet2Rows = [
+            1 => [
+                ['col' => 1, 'style' => 2, 'type' => 's', 'val' => $addStr('Mata Pelajaran')],
+                ['col' => 2, 'style' => 3, 'type' => 's', 'val' => $addStr($subject->name)],
+            ],
+            2 => [
+                ['col' => 1, 'style' => 2, 'type' => 's', 'val' => $addStr('Contoh Pengisian')],
+                ['col' => 2, 'style' => 3, 'type' => 's', 'val' => $addStr('menganalisis teks laporan hasil observasi secara kritis dan objektif')],
+            ],
+        ];
+
+        return PurePhpZip::buildBinary([
+            '[Content_Types].xml' => $this->buildContentTypesXml(),
+            '_rels/.rels' => $this->buildRootRelsXml(),
+            'xl/workbook.xml' => $this->buildWorkbookXml('Template TP', 'Panduan'),
+            'xl/_rels/workbook.xml.rels' => $this->buildWorkbookRelsXml(),
+            'xl/styles.xml' => $this->buildStylesXml(),
+            'xl/sharedStrings.xml' => $this->buildSharedStringsXml($sharedStrings),
+            'xl/worksheets/sheet1.xml' => $this->buildWorksheetXml($sheet1Rows, [14, 10, 12, 12, 76], ['A1:E1', 'A2:E2'], [1 => 26, 2 => 28], false),
+            'xl/worksheets/sheet2.xml' => $this->buildWorksheetXml($sheet2Rows, [24, 70], [], [], false),
+        ]);
+    }
+
+    /**
+     * Impor Tujuan Pembelajaran dari Excel/CSV ke database.
+     *
+     * @return array{imported: int, updated: int, skipped: int}
+     */
+    public function importLearningGoalsFromFile(
+        UploadedFile $file,
+        int $subjectId,
+        ?int $teacherId,
+        string $defaultFase,
+        string $defaultGrade,
+        string $defaultSemester
+    ): array {
+        $sheets = $this->parseSpreadsheetSheets($file->getRealPath(), (string) $file->getClientOriginalName());
+        $imported = 0;
+        $updated = 0;
+        $skipped = 0;
+
+        foreach ($sheets as $rows) {
+            foreach ($rows as $row) {
+                $col0 = trim((string) ($row[0] ?? ''));
+                $norm0 = $this->normalizeHeader($col0);
+                if ($col0 === '' || str_contains($norm0, 'template') || str_contains($norm0, 'kode_tp') || str_contains($norm0, 'isi_kode')) {
+                    continue;
+                }
+
+                // Dukungan format 5 kolom (Kode, Fase, Tingkat, Sem, Deskripsi) atau 2 kolom (Kode, Deskripsi)
+                if (count($row) >= 5) {
+                    $code = strtoupper($col0);
+                    $fase = in_array(strtoupper(trim((string) ($row[1] ?? ''))), ['E', 'F'], true)
+                        ? strtoupper(trim((string) $row[1]))
+                        : $defaultFase;
+                    $grade = trim((string) ($row[2] ?? '')) ?: $defaultGrade;
+                    $semester = trim((string) ($row[3] ?? '')) ?: $defaultSemester;
+                    $description = trim((string) ($row[4] ?? ''));
+                } else {
+                    $code = strtoupper($col0);
+                    $fase = $defaultFase;
+                    $grade = $defaultGrade;
+                    $semester = $defaultSemester;
+                    $description = trim((string) ($row[1] ?? ''));
+                }
+
+                if ($description === '' || mb_strlen($description) < 3) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $desc = lcfirst(ltrim($description));
+                $existing = KurnasLearningGoal::where('subject_id', $subjectId)
+                    ->where('fase', $fase)
+                    ->where('grade', $grade)
+                    ->where('semester', $semester)
+                    ->where('code', $code)
+                    ->first();
+
+                if ($existing) {
+                    $existing->update([
+                        'description' => $desc,
+                        'teacher_id' => $existing->teacher_id ?? $teacherId,
+                        'is_active' => true,
+                    ]);
+                    $updated++;
+                } else {
+                    KurnasLearningGoal::create([
+                        'subject_id' => $subjectId,
+                        'teacher_id' => $teacherId,
+                        'fase' => $fase,
+                        'grade' => $grade,
+                        'semester' => $semester,
+                        'code' => $code,
+                        'description' => $desc,
+                        'is_active' => true,
+                    ]);
+                    $imported++;
+                }
+            }
+            if ($imported > 0 || $updated > 0) {
+                break;
+            }
+        }
+
+        return compact('imported', 'updated', 'skipped');
+    }
+
+    /**
+     * Hasilkan template Excel (.xlsx) nilai & catatan Kokurikuler resmi e-Rapor SMA v2025.1.
+     */
+    public function generateCocurricularTemplateXlsx(
+        KurnasCocurricularProject $project,
+        KurnasSetting $setting,
+        Collection $students,
+        Collection $existingScores
+    ): string {
+        $sharedStrings = [];
+        $sharedIndex = [];
+        $addStr = function (string $val) use (&$sharedStrings, &$sharedIndex): int {
+            $clean = $this->sanitizeXmlText($val);
+            if (! isset($sharedIndex[$clean])) {
+                $sharedIndex[$clean] = count($sharedStrings);
+                $sharedStrings[] = $clean;
+            }
+
+            return $sharedIndex[$clean];
+        };
+
+        $dims = array_values($project->target_dimensions ?? []);
+        $is2025 = $setting->usesKokurikuler2025();
+        $totalCols = 4 + count($dims) + 1;
+        $lastColLetter = $this->colIndexToLetters($totalCols);
+
+        $row1 = [['col' => 1, 'style' => 1, 'type' => 's', 'val' => $addStr("TEMPLATE NILAI KOKURIKULER - {$project->title}")]];
+        $row2 = [['col' => 1, 'style' => 4, 'type' => 's', 'val' => $addStr($is2025
+            ? 'Isi kolom dimensi dengan: 1 / Berkembang, 2 / Cakap, atau 3 / Mahir.'
+            : 'Isi kolom dimensi dengan: MB, SB, BSH, atau SAB.')]];
+        for ($c = 2; $c <= $totalCols; $c++) {
+            $row1[] = ['col' => $c, 'style' => 1, 'type' => 'empty', 'val' => null];
+            $row2[] = ['col' => $c, 'style' => 4, 'type' => 'empty', 'val' => null];
+        }
+
+        $row3 = [
+            ['col' => 1, 'style' => 5, 'type' => 's', 'val' => $addStr('NO')],
+            ['col' => 2, 'style' => 5, 'type' => 's', 'val' => $addStr('NISN')],
+            ['col' => 3, 'style' => 5, 'type' => 's', 'val' => $addStr('NIS')],
+            ['col' => 4, 'style' => 5, 'type' => 's', 'val' => $addStr('NAMA SISWA')],
+        ];
+        $colIdx = 5;
+        $widths = [6, 15, 13, 32];
+        foreach ($dims as $dim) {
+            $row3[] = ['col' => $colIdx, 'style' => 5, 'type' => 's', 'val' => $addStr($dim)];
+            $widths[] = 20;
+            $colIdx++;
+        }
+        $row3[] = ['col' => $colIdx, 'style' => 5, 'type' => 's', 'val' => $addStr('DESKRIPSI KOKURIKULER')];
+        $widths[] = 56;
+
+        $sheet1Rows = [1 => $row1, 2 => $row2, 3 => $row3];
+        $rNum = 4;
+        foreach ($students->values() as $idx => $student) {
+            $z = $rNum % 2 === 1;
+            $sc = $existingScores->get($student->id);
+            $cells = [
+                ['col' => 1, 'style' => $z ? 11 : 8, 'type' => 'n', 'val' => $idx + 1],
+                ['col' => 2, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $addStr((string) ($student->nisn ?? ''))],
+                ['col' => 3, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $addStr((string) ($student->nis ?? ''))],
+                ['col' => 4, 'style' => $z ? 9 : 6, 'type' => 's', 'val' => $addStr((string) $student->name)],
+            ];
+            $cNum = 5;
+            foreach ($dims as $dim) {
+                $rawPred = $sc?->dimension_scores[$dim] ?? ($is2025 ? 'Cakap' : 'BSH');
+                $cells[] = [
+                    'col' => $cNum,
+                    'style' => $z ? 10 : 7,
+                    'type' => 's',
+                    'val' => $addStr(KurnasCocurricularProject::normalizePredicate((string) $rawPred, $is2025)),
+                ];
+                $cNum++;
+            }
+            $cells[] = [
+                'col' => $cNum,
+                'style' => $z ? 9 : 6,
+                'type' => 's',
+                'val' => $addStr((string) ($sc?->generated_description ?: $sc?->process_notes ?: '')),
+            ];
+            $sheet1Rows[$rNum] = $cells;
+            $rNum++;
+        }
+
+        $sheet2Rows = [
+            1 => [
+                ['col' => 1, 'style' => 2, 'type' => 's', 'val' => $addStr('Kegiatan Kokurikuler')],
+                ['col' => 2, 'style' => 3, 'type' => 's', 'val' => $addStr((string) $project->title)],
+            ],
+            2 => [
+                ['col' => 1, 'style' => 2, 'type' => 's', 'val' => $addStr('Kode Predikat Resmi 2025')],
+                ['col' => 2, 'style' => 3, 'type' => 's', 'val' => $addStr('1 = Berkembang, 2 = Cakap, 3 = Mahir')],
+            ],
+        ];
+
+        return PurePhpZip::buildBinary([
+            '[Content_Types].xml' => $this->buildContentTypesXml(),
+            '_rels/.rels' => $this->buildRootRelsXml(),
+            'xl/workbook.xml' => $this->buildWorkbookXml('Nilai Kokurikuler', 'Referensi Dimensi'),
+            'xl/_rels/workbook.xml.rels' => $this->buildWorkbookRelsXml(),
+            'xl/styles.xml' => $this->buildStylesXml(),
+            'xl/sharedStrings.xml' => $this->buildSharedStringsXml($sharedStrings),
+            'xl/worksheets/sheet1.xml' => $this->buildWorksheetXml($sheet1Rows, $widths, ["A1:{$lastColLetter}1", "A2:{$lastColLetter}2"], [1 => 26, 2 => 24, 3 => 28], false),
+            'xl/worksheets/sheet2.xml' => $this->buildWorksheetXml($sheet2Rows, [28, 60], [], [], false),
+        ]);
+    }
+
+    /**
+     * Impor nilai Kokurikuler dari Excel/CSV.
+     *
+     * @return array{imported: int, skipped: int}
+     */
+    public function importCocurricularScoresFromFile(
+        UploadedFile $file,
+        KurnasCocurricularProject $project,
+        KurnasSetting $setting,
+        Collection $students
+    ): array {
+        $sheets = $this->parseSpreadsheetSheets($file->getRealPath(), (string) $file->getClientOriginalName());
+        $lookup = $this->buildStudentLookup($students);
+        $dims = array_values($project->target_dimensions ?? []);
+        $is2025 = $setting->usesKokurikuler2025();
+
+        $imported = 0;
+        $skipped = 0;
+
+        foreach ($sheets as $rows) {
+            $headerIdx = null;
+            $colMap = ['nisn' => null, 'nis' => null, 'nama' => null, 'desc' => null, 'dims' => []];
+
+            foreach ($rows as $rIdx => $row) {
+                $normRow = array_map(fn ($v) => $this->normalizeHeader((string) $v), $row);
+                $hasNisOrName = in_array('nama_siswa', $normRow, true) || in_array('nama', $normRow, true) || in_array('nisn', $normRow, true);
+                if (! $hasNisOrName) {
+                    continue;
+                }
+
+                $headerIdx = $rIdx;
+                foreach ($normRow as $cIdx => $norm) {
+                    if ($norm === 'nisn') {
+                        $colMap['nisn'] = $cIdx;
+                    } elseif ($norm === 'nis') {
+                        $colMap['nis'] = $cIdx;
+                    } elseif ($norm === 'nama_siswa' || $norm === 'nama') {
+                        $colMap['nama'] = $cIdx;
+                    } elseif (str_contains($norm, 'deskripsi') || str_contains($norm, 'catatan')) {
+                        $colMap['desc'] = $cIdx;
+                    } else {
+                        foreach ($dims as $dim) {
+                            if ($this->normalizeHeader($dim) === $norm || str_contains($this->normalizeHeader($dim), $norm)) {
+                                $colMap['dims'][$dim] = $cIdx;
+                            }
+                        }
+                    }
+                }
+                break;
+            }
+
+            if ($headerIdx === null) {
+                continue;
+            }
+
+            foreach ($rows as $rIdx => $row) {
+                if ($rIdx <= $headerIdx) {
+                    continue;
+                }
+                $student = $this->matchStudentFromRow($row, $colMap, $lookup);
+                if (! $student) {
+                    if (trim(implode('', $row)) !== '') {
+                        $skipped++;
+                    }
+
+                    continue;
+                }
+
+                $dimScores = [];
+                foreach ($dims as $dimIdx => $dim) {
+                    $cIdx = $colMap['dims'][$dim] ?? (4 + $dimIdx);
+                    $raw = trim((string) ($row[$cIdx] ?? ''));
+                    if ($raw !== '') {
+                        $dimScores[$dim] = KurnasCocurricularProject::normalizePredicate($raw, $is2025);
+                    }
+                }
+
+                $desc = $colMap['desc'] !== null ? trim((string) ($row[$colMap['desc']] ?? '')) : '';
+
+                $score = KurnasCocurricularScore::updateOrCreate(
+                    [
+                        'project_id' => $project->id,
+                        'student_id' => $student->id,
+                    ],
+                    [
+                        'dimension_scores' => $dimScores,
+                        'process_notes' => $desc !== '' ? $desc : null,
+                        'generated_description' => $desc !== '' ? $desc : null,
+                    ]
+                );
+
+                if ($desc === '' && ! empty($dimScores)) {
+                    $autoText = $score->buildAutoNarrative($project);
+                    if ($autoText !== '') {
+                        $score->update(['generated_description' => $autoText, 'process_notes' => $autoText]);
+                    }
+                }
+
+                $imported++;
+            }
+
+            if ($imported > 0) {
+                break;
+            }
+        }
+
+        return compact('imported', 'skipped');
     }
 }

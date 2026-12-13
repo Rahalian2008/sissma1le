@@ -19,29 +19,39 @@
             </p>
         </div>
 
-        <form method="GET" action="{{ route('rapor_kurnas.extracurriculars') }}" class="flex items-center gap-2">
-            <label class="text-xs font-bold text-slate-500 shrink-0">Pilih Ekstrakurikuler:</label>
-            <select name="extra_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2 font-semibold">
-                @foreach($extracurriculars as $extra)
-                    <option value="{{ $extra->id }}" {{ $selectedExtraId == $extra->id ? 'selected' : '' }}>
-                        {{ $extra->name }}
-                    </option>
-                @endforeach
-            </select>
-        </form>
+        @if($extracurriculars->isNotEmpty())
+            <form method="GET" action="{{ route('rapor_kurnas.extracurriculars') }}" class="flex items-center gap-2">
+                <label class="text-xs font-bold text-slate-500 shrink-0">Pilih Ekstrakurikuler:</label>
+                <select name="extra_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2 font-semibold">
+                    @foreach($extracurriculars as $extra)
+                        <option value="{{ $extra->id }}" {{ $selectedExtraId == $extra->id ? 'selected' : '' }}>
+                            {{ $extra->name }}
+                        </option>
+                    @endforeach
+                </select>
+            </form>
+        @endif
     </div>
 
     @if($selectedExtra)
+        @if(! ($canGrade ?? false))
+            <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs font-bold">
+                👁️ Mode Pantau (Read-Only): Penilaian ekstrakurikuler hanya dapat disimpan oleh guru pembina ekstrakurikuler terkait ({{ $selectedExtra->teacher?->name ?? 'Belum ditetapkan' }}).
+            </div>
+        @endif
         <form action="{{ route('rapor_kurnas.extracurriculars.store') }}" method="POST">
             @csrf
             <input type="hidden" name="extracurricular_id" value="{{ $selectedExtra->id }}">
 
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
-                <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h2 class="text-sm font-bold text-slate-800 dark:text-white">
                             Daftar Anggota: {{ $selectedExtra->name }} ({{ count($students) }} Siswa)
                         </h2>
+                        <p class="text-[11px] text-slate-500 mt-0.5">
+                            Pembina Utama: <strong>{{ $selectedExtra->teacher?->name ?? 'Belum diatur pada Master Data' }}</strong>
+                        </p>
                     </div>
                 </div>
 
@@ -97,7 +107,7 @@
                     </table>
                 </div>
 
-                @if(count($students) > 0)
+                @if(($canGrade ?? false) && count($students) > 0)
                     <div class="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end">
                         <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center gap-2">
                             <span>💾</span>
@@ -108,9 +118,10 @@
             </div>
         </form>
     @else
-        <div class="p-12 text-center bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl text-slate-400">
+        <div class="p-12 text-center bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl text-slate-500 text-xs">
             <span class="text-4xl block mb-3">🎨</span>
-            <p>Silakan pilih kegiatan ekstrakurikuler di atas.</p>
+            <p class="font-bold text-slate-700 dark:text-slate-300">Anda belum ditugaskan sebagai pembina kegiatan ekstrakurikuler pada Master Data.</p>
+            <p class="mt-1 text-slate-400">Penilaian ekstrakurikuler hanya dapat dilakukan oleh guru pembina masing-masing ekstrakurikuler.</p>
         </div>
     @endif
 </div>

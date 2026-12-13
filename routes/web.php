@@ -1116,14 +1116,17 @@ Route::middleware('auth')->group(function () {
         // Tujuan Pembelajaran (TP)
         Route::get('/learning-goals', [RaporKurnasController::class, 'learningGoals'])->name('learning_goals');
         Route::post('/learning-goals', [RaporKurnasController::class, 'storeLearningGoal'])->name('learning_goals.store');
+        Route::post('/learning-goals/batch', [RaporKurnasController::class, 'storeLearningGoalBatch'])->name('learning_goals.batch');
+        Route::get('/learning-goals/template', [RaporKurnasController::class, 'exportLearningGoalTemplate'])->name('learning_goals.template');
+        Route::post('/learning-goals/import', [RaporKurnasController::class, 'importLearningGoals'])->name('learning_goals.import');
         Route::put('/learning-goals/{goal}', [RaporKurnasController::class, 'updateLearningGoal'])->name('learning_goals.update');
         Route::delete('/learning-goals/{goal}', [RaporKurnasController::class, 'destroyLearningGoal'])->name('learning_goals.destroy');
-        Route::post('/learning-goals/generate-default', [RaporKurnasController::class, 'generateDefaultLearningGoals'])->name('learning_goals.generate_default');
-        Route::post('/learning-goals/sync-from-lms', [RaporKurnasController::class, 'syncLearningGoalsFromLms'])->name('learning_goals.sync_from_lms');
 
-        // Input Nilai Mata Pelajaran (Guru Mapel)
+        // Input Nilai Mata Pelajaran & Nilai Tersimpan (Guru Mapel)
         Route::get('/scores', [RaporKurnasController::class, 'scores'])->name('scores');
         Route::post('/scores', [RaporKurnasController::class, 'storeScores'])->name('scores.store');
+        Route::get('/saved-scores', [RaporKurnasController::class, 'savedScores'])->name('saved_scores');
+        Route::delete('/scores/{score}', [RaporKurnasController::class, 'destroyCourseScore'])->name('scores.destroy');
         Route::post('/sync-course-classes', [RaporKurnasController::class, 'syncCourseClasses'])->name('sync_course_classes');
         Route::get('/scores/{courseClass}/template', [RaporKurnasController::class, 'exportScoresTemplate'])->name('scores.template');
         Route::post('/scores/{courseClass}/import', [RaporKurnasController::class, 'importScores'])->name('scores.import');
@@ -1139,6 +1142,9 @@ Route::middleware('auth')->group(function () {
         Route::put('/cocurricular/project/{project}', [RaporKurnasController::class, 'updateCocurricularProject'])->name('cocurricular.update_project');
         Route::delete('/cocurricular/project/{project}', [RaporKurnasController::class, 'destroyCocurricularProject'])->name('cocurricular.destroy_project');
         Route::post('/cocurricular/{project}/scores', [RaporKurnasController::class, 'storeCocurricularScores'])->name('cocurricular.store_scores');
+        Route::get('/cocurricular/{project}/template', [RaporKurnasController::class, 'exportCocurricularTemplate'])->name('cocurricular.template');
+        Route::post('/cocurricular/{project}/import', [RaporKurnasController::class, 'importCocurricularScores'])->name('cocurricular.import');
+        Route::post('/cocurricular/{project}/generate-descriptions', [RaporKurnasController::class, 'generateCocurricularDescriptions'])->name('cocurricular.generate_descriptions');
 
         // Menu Wali Kelas
         Route::get('/homeroom', [RaporKurnasController::class, 'homeroom'])->name('homeroom');
@@ -1155,6 +1161,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/print/full/{student}', [RaporKurnasController::class, 'printFull'])->name('print_full');
         Route::get('/print/leger/{schoolClass}', [RaporKurnasController::class, 'printLeger'])->name('print_leger');
         Route::get('/print/leger/{schoolClass}/export', [RaporKurnasController::class, 'exportLegerCsv'])->name('print_leger.export');
+        Route::get('/print/leger/{schoolClass}/export-all', [RaporKurnasController::class, 'exportLegerAllSemestersCsv'])->name('print_leger.export_all');
         Route::get('/print/skl/{student}', [RaporKurnasController::class, 'printSkl'])->name('print_skl');
         Route::get('/print/diploma/{student}', [RaporKurnasController::class, 'printDiplomaTranscript'])->name('print_diploma');
         Route::get('/print/buku-induk/{student}', [RaporKurnasController::class, 'printBukuInduk'])->name('print_buku_induk');
@@ -1199,9 +1206,6 @@ Route::middleware('auth')->group(function () {
         // Data Referensi Terpadu e-Rapor SMA (Sekolah, Guru, Siswa, Kelas, Mapel, Pembelajaran, Ekskul, Kelompok, Logo/TTD, Titimangsa, Foto Siswa)
         Route::get('/references', [RaporKurnasController::class, 'references'])->name('references');
         Route::post('/references/sync-master', [RaporKurnasController::class, 'syncFromMasterData'])->name('references.sync_master');
-        Route::post('/references/sync-kbm', [RaporKurnasController::class, 'syncKbmSchedule'])->name('references.sync_kbm');
-        Route::post('/references/reset-and-sync-kbm', [RaporKurnasController::class, 'resetAndSyncKbm'])->name('references.reset_and_sync_kbm');
-        Route::post('/references/upload-kbm', [RaporKurnasController::class, 'uploadKbmSchedule'])->name('references.upload_kbm');
         Route::post('/references/sync-subjects', [RaporKurnasController::class, 'syncSubjectGroupsFromMaster'])->name('references.sync_subjects');
         Route::post('/references/school-headmaster', [RaporKurnasController::class, 'updateSchoolHeadmaster'])->name('references.update_headmaster');
         Route::post('/references/logo-ttd', [RaporKurnasController::class, 'uploadLogoTtd'])->name('references.upload_logo_ttd');
@@ -1213,10 +1217,12 @@ Route::middleware('auth')->group(function () {
         Route::put('/references/{type}/{id}', [RaporKurnasController::class, 'updateManualReference'])->name('references.update_manual');
         Route::delete('/references/{type}/{id}', [RaporKurnasController::class, 'destroyManualReference'])->name('references.destroy_manual');
 
-        // Pusat Backup & Restore e-Rapor SMA (Direct Sync PostgreSQL port 54945 & Backup Files .xsp/.sql)
+        // Pusat Sinkronisasi Web e-Rapor SMA & Backup/Restore (.xsp/.sql)
         Route::get('/backup-restore', [RaporKurnasController::class, 'backupRestoreView'])->name('backup_restore');
+        Route::post('/backup-restore/web-config', [RaporKurnasController::class, 'updateEraporWebConfig'])->name('backup_restore.web_config');
+        Route::post('/backup-restore/web-test', [RaporKurnasController::class, 'testEraporWebConnection'])->name('backup_restore.web_test');
+        Route::post('/backup-restore/web-sync', [RaporKurnasController::class, 'syncFromEraporWeb'])->name('backup_restore.web_sync');
         Route::post('/backup-restore/direct-sync-from-erapor', [RaporKurnasController::class, 'directSyncFromErapor'])->name('backup_restore.direct_sync_from_erapor');
-        Route::post('/backup-restore/direct-sync-to-erapor', [RaporKurnasController::class, 'directSyncToErapor'])->name('backup_restore.direct_sync_to_erapor');
         Route::get('/backup-restore/export-sql', [RaporKurnasController::class, 'exportSqlBackup'])->name('backup_restore.export_sql');
         Route::get('/backup-restore/export-xsp', [RaporKurnasController::class, 'exportXspBackup'])->name('backup_restore.export_xsp');
         Route::post('/backup-restore/restore-upload', [RaporKurnasController::class, 'restoreFromUpload'])->name('backup_restore.restore_upload');

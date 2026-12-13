@@ -2,16 +2,16 @@
 
 use App\Models\AcademicYear;
 use App\Models\CourseClass;
+use App\Models\Extracurricular;
 use App\Models\KurnasCocurricularProject;
 use App\Models\KurnasCocurricularScore;
 use App\Models\KurnasCourseScore;
+use App\Models\KurnasExtracurricularScore;
 use App\Models\KurnasHomeroomRecord;
 use App\Models\KurnasLearningGoal;
 use App\Models\KurnasSetting;
 use App\Models\KurnasSubjectGroup;
 use App\Models\KurnasTranscript;
-use App\Models\LearningObjective;
-use App\Models\LearningOutcome;
 use App\Models\ParentGuardian;
 use App\Models\SchoolClass;
 use App\Models\SchoolIdentity;
@@ -19,8 +19,11 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Support\PurePhpZip;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
@@ -688,7 +691,9 @@ test('reset and sync kbm membersihkan mapping lama dan membuat mapping resmi bar
         'is_active' => true,
     ]);
 
-    $response = $this->actingAs($this->user)->post(route('rapor_kurnas.references.reset_and_sync_kbm'));
+    $response = $this->actingAs($this->user)->post(route('rapor_kurnas.references.sync_master'), [
+        'target' => 'courses',
+    ]);
 
     $response->assertSessionHasNoErrors();
     $response->assertRedirect();
@@ -789,8 +794,8 @@ test('kokurikuler 2025 menyimpan 8 dimensi subdimensi fase otomatis dan dapat di
     $storeScoreResp->assertRedirect();
     $score = KurnasCocurricularScore::where('project_id', $project->id)->where('student_id', $student->id)->first();
     expect($score)->not->toBeNull();
-    expect($score->subdimension_scores[$dim1]['Hubungan dengan Tuhan Yang Maha Esa'])->toBe('SAB');
-    expect($score->summary_predicate)->toBe('Sangat Berkembang');
+    expect($score->subdimension_scores[$dim1]['Hubungan dengan Tuhan Yang Maha Esa'])->toBe('Mahir');
+    expect($score->summary_predicate)->toBe('Mahir');
 
     $printResp = $this->actingAs($this->user)->get(route('rapor_kurnas.print_cocurricular', $student->id));
     $printResp->assertStatus(200);
@@ -800,7 +805,7 @@ test('kokurikuler 2025 menyimpan 8 dimensi subdimensi fase otomatis dan dapat di
     $printResp->assertSee('Hubungan dengan Tuhan Yang Maha Esa', false);
 });
 
-test('sinkronisasi tp dari lms dan penyimpanan nilai menghasilkan format deskripsi resmi erapor 2025', function () {
+test('input tp batch dan penyimpanan nilai menghasilkan format deskripsi resmi erapor 2025', function () {
     $subject = Subject::firstOrCreate(
         ['code' => 'INF-SMA'],
         ['name' => 'Informatika', 'group' => 'Umum', 'kkm' => 75, 'is_active' => true]
@@ -839,46 +844,18 @@ test('sinkronisasi tp dari lms dan penyimpanan nilai menghasilkan format deskrip
         'is_active' => true,
     ]);
 
-    $outcome = LearningOutcome::create([
+    $batchResp = $this->actingAs($this->user)->post(route('rapor_kurnas.learning_goals.batch'), [
         'subject_id' => $subject->id,
-        'phase' => 'E',
-        'grade_level' => 'X',
-        'code' => 'CP-INF-01',
-        'element' => 'Algoritma Pemrograman',
-        'description' => 'Memahami konsep dasar algoritma',
-        'created_by' => $this->user->id,
-        'is_active' => true,
-    ]);
-
-    LearningObjective::create([
-        'learning_outcome_id' => $outcome->id,
-        'subject_id' => $subject->id,
-        'teacher_id' => $teacher->id,
-        'tp_code' => 'TP-INF-1',
-        'title' => 'Struktur Algoritma',
-        'description' => 'Peserta didik mampu menganalisis struktur algoritma percabangan',
-        'target_semester' => '1',
-        'is_active' => true,
-    ]);
-
-    LearningObjective::create([
-        'learning_outcome_id' => $outcome->id,
-        'subject_id' => $subject->id,
-        'teacher_id' => $teacher->id,
-        'tp_code' => 'TP-INF-2',
-        'title' => 'Perulangan',
-        'description' => 'Peserta didik dapat merancang program perulangan efisien',
-        'target_semester' => '1',
-        'is_active' => true,
-    ]);
-
-    $syncResp = $this->actingAs($this->user)->post(route('rapor_kurnas.learning_goals.sync_from_lms'), [
-        'subject_id' => $subject->id,
+        'fase' => 'E',
         'grade' => 'X',
         'semester' => '1',
+        'goals' => [
+            ['code' => 'TP-INF-1', 'description' => 'Menganalisis struktur algoritma percabangan'],
+            ['code' => 'TP-INF-2', 'description' => 'Merancang program perulangan efisien'],
+        ],
     ]);
 
-    $syncResp->assertRedirect();
+    $batchResp->assertRedirect();
     $tp1 = KurnasLearningGoal::where('subject_id', $subject->id)->where('code', 'TP-INF-1')->first();
     $tp2 = KurnasLearningGoal::where('subject_id', $subject->id)->where('code', 'TP-INF-2')->first();
 
@@ -1429,27 +1406,22 @@ test('guru dapat mengunduh template excel xlsx asli dan mengimpor kembali file e
     $xlsxBytes = $downloadResponse->streamedContent();
     expect(substr($xlsxBytes, 0, 2))->toBe('PK');
 
-    // Modifikasi isi XML sheet1 pada workbook template (simulasi guru mengisi nilai di Excel lalu menyimpan)
-    $tmpXlsx = tempnam(sys_get_temp_dir(), 'test_tpl_').'.xlsx';
-    file_put_contents($tmpXlsx, $xlsxBytes);
+    $entries = PurePhpZip::readEntriesFromBinary($xlsxBytes);
+    expect(isset($entries['xl/workbook.xml']))->toBeTrue();
+    expect(isset($entries['xl/styles.xml']))->toBeTrue();
+    expect(isset($entries['xl/sharedStrings.xml']))->toBeTrue();
+    expect(isset($entries['xl/worksheets/sheet2.xml']))->toBeTrue();
 
-    $zip = new ZipArchive;
-    expect($zip->open($tmpXlsx))->toBeTrue();
-    expect($zip->locateName('xl/workbook.xml'))->not->toBeFalse();
-    expect($zip->locateName('xl/styles.xml'))->not->toBeFalse();
-    expect($zip->locateName('xl/sharedStrings.xml'))->not->toBeFalse();
-    expect($zip->locateName('xl/worksheets/sheet2.xml'))->not->toBeFalse();
-
-    $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
-    $sharedXml = $zip->getFromName('xl/sharedStrings.xml');
+    $sheetXml = $entries['xl/worksheets/sheet1.xml'];
+    $sharedXml = $entries['xl/sharedStrings.xml'];
     expect($sharedXml)->toContain('0085450382')
         ->toContain('Nasyhra &amp; Co')
         ->toContain('NILAI_AKHIR_RAPOR')
         ->not->toContain('NILAI_PTS_STS');
 
-    $sheetXml = str_replace('<c r="E7" s="8"/>', '<c r="E7" s="8"><v>91.5</v></c>', $sheetXml);
-    $zip->addFromString('xl/worksheets/sheet1.xml', $sheetXml);
-    $zip->close();
+    $entries['xl/worksheets/sheet1.xml'] = str_replace('<c r="E7" s="8"/>', '<c r="E7" s="8"><v>91.5</v></c>', $sheetXml);
+    $tmpXlsx = tempnam(sys_get_temp_dir(), 'test_tpl_').'.xlsx';
+    PurePhpZip::writeToFile($tmpXlsx, $entries);
 
     $uploaded = new UploadedFile($tmpXlsx, 'Format_Nilai_Kimia_Lanjut.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
 
@@ -1534,13 +1506,12 @@ test('guru dapat mengimpor file excel jadi buatan guru dan format xls buku nilai
 
     // 2. Buat file .xlsx custom (kop judul 3 baris, header row 4, NISN tanpa 0 depan, formula cached <v>, desimal koma "87,5", nama siswa & ID kelas lain)
     $customXlsx = tempnam(sys_get_temp_dir(), 'custom_').'.xlsx';
-    $z = new ZipArchive;
-    $z->open($customXlsx, ZipArchive::OVERWRITE | ZipArchive::CREATE);
-    $z->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
-    $z->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
-    $z->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Daftar Nilai" sheetId="1" r:id="rId1"/></sheets></workbook>');
-    $z->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>');
-    $z->addFromString('xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8"?>
+    PurePhpZip::writeToFile($customXlsx, [
+        '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+        '_rels/.rels' => '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        'xl/workbook.xml' => '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Daftar Nilai" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        'xl/_rels/workbook.xml.rels' => '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+        'xl/worksheets/sheet1.xml' => '<?xml version="1.0" encoding="UTF-8"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <sheetData>
     <row r="1"><c r="A1" t="inlineStr"><is><t>DAFTAR NILAI GURU EKONOMI</t></is></c></row>
@@ -1573,8 +1544,8 @@ test('guru dapat mengimpor file excel jadi buatan guru dan format xls buku nilai
       <c r="D7"><v>99</v></c>
     </row>
   </sheetData>
-</worksheet>');
-    $z->close();
+</worksheet>',
+    ]);
 
     $customUpload = new UploadedFile($customXlsx, 'nilai_jadi_guru.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
     $respCustom = $this->actingAs($ownerUser)->post(route('rapor_kurnas.scores.import', $courseClass->id), [
@@ -1795,4 +1766,309 @@ test('menu dan rute nilai pts telah dihapus dari rapor kurnas sesuai e-rapor sma
 
     $this->actingAs($this->user)->get("/rapor-kurnas/print/pts/{$student->id}")->assertNotFound();
     $this->actingAs($this->user)->get("/rapor-kurnas/print/leger-pts/{$class->id}")->assertNotFound();
+});
+
+test('penilaian ekstrakurikuler hanya boleh diisi oleh guru pembina ekstra terkait', function () {
+    $class = SchoolClass::create([
+        'name' => 'XI-Ekstra',
+        'grade' => 'XI',
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+    $student = Student::create([
+        'name' => 'Andi Pramuka',
+        'nisn' => '0081110001',
+        'nis' => '242520001',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $coachUserA = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher']]);
+    $coachA = Teacher::create(['user_id' => $coachUserA->id, 'name' => 'Pembina Pramuka', 'is_active' => true]);
+
+    $coachUserB = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher']]);
+    $coachB = Teacher::create(['user_id' => $coachUserB->id, 'name' => 'Pembina Futsal', 'is_active' => true]);
+
+    $regularUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher']]);
+    Teacher::create(['user_id' => $regularUser->id, 'name' => 'Guru Biasa', 'is_active' => true]);
+
+    $extraA = Extracurricular::create(['code' => 'EKS-PRM-KHS', 'name' => 'Pramuka Khusus', 'teacher_id' => $coachA->id, 'is_active' => true]);
+    $extraB = Extracurricular::create(['code' => 'EKS-FTS-PTR', 'name' => 'Futsal Putra', 'is_active' => true]);
+    $extraB->teachers()->sync([$coachB->id]);
+    $extraA->students()->sync([$student->id]);
+    $extraB->students()->sync([$student->id]);
+
+    $viewA = $this->actingAs($coachUserA)->get(route('rapor_kurnas.extracurriculars'));
+    $viewA->assertOk()->assertSee('Pramuka Khusus')->assertDontSee('Futsal Putra');
+
+    $this->actingAs($coachUserB)->get(route('rapor_kurnas.extracurriculars', ['extra_id' => $extraA->id]))->assertForbidden();
+    $this->actingAs($coachUserB)->post(route('rapor_kurnas.extracurriculars.store'), [
+        'extracurricular_id' => $extraA->id,
+        'scores' => [['student_id' => $student->id, 'predicate' => 'Baik']],
+    ])->assertForbidden();
+
+    $this->actingAs($regularUser)->post(route('rapor_kurnas.extracurriculars.store'), [
+        'extracurricular_id' => $extraA->id,
+        'scores' => [['student_id' => $student->id, 'predicate' => 'Baik']],
+    ])->assertForbidden();
+    $this->actingAs($this->user)->post(route('rapor_kurnas.extracurriculars.store'), [
+        'extracurricular_id' => $extraA->id,
+        'scores' => [['student_id' => $student->id, 'predicate' => 'Baik']],
+    ])->assertForbidden();
+
+    $this->actingAs($coachUserA)->post(route('rapor_kurnas.extracurriculars.store'), [
+        'extracurricular_id' => $extraA->id,
+        'scores' => [['student_id' => $student->id, 'predicate' => 'Sangat Baik', 'description' => 'Aktif sekali.']],
+    ])->assertRedirect()->assertSessionHas('success');
+
+    $this->actingAs($coachUserB)->post(route('rapor_kurnas.extracurriculars.store'), [
+        'extracurricular_id' => $extraB->id,
+        'scores' => [['student_id' => $student->id, 'predicate' => 'Baik', 'description' => 'Rajin latihan.']],
+    ])->assertRedirect()->assertSessionHas('success');
+
+    expect(KurnasExtracurricularScore::where('extracurricular_id', $extraA->id)->where('student_id', $student->id)->value('predicate'))->toBe('Sangat Baik');
+    expect(KurnasExtracurricularScore::where('extracurricular_id', $extraB->id)->where('student_id', $student->id)->value('predicate'))->toBe('Baik');
+});
+
+test('pengisian nilai kokurikuler hanya diizinkan untuk wakasek kurikulum dan admin serta memakai predikat berkembang cakap mahir', function () {
+    $class = SchoolClass::create(['name' => 'X-Koku', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $student = Student::create([
+        'name' => 'Sari Kokurikuler',
+        'nisn' => '0082220001',
+        'nis' => '242520002',
+        'gender' => 'P',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $wakasekUser = User::factory()->create(['role' => 'wakasek_kurikulum', 'roles' => ['wakasek_kurikulum']]);
+    $kepsekUser = User::factory()->create(['role' => 'kepala_sekolah', 'roles' => ['kepala_sekolah']]);
+    $operatorUser = User::factory()->create(['role' => 'operator', 'roles' => ['operator']]);
+    $guruUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher']]);
+    $guruTeacher = Teacher::create(['user_id' => $guruUser->id, 'name' => 'Guru Walas', 'is_active' => true]);
+    $class->update(['homeroom_teacher_id' => $guruTeacher->id]);
+
+    $this->actingAs($guruUser)->get(route('rapor_kurnas.cocurricular'))->assertForbidden();
+    $this->actingAs($kepsekUser)->get(route('rapor_kurnas.cocurricular'))->assertForbidden();
+    $this->actingAs($operatorUser)->get(route('rapor_kurnas.cocurricular'))->assertForbidden();
+
+    $this->actingAs($wakasekUser)->post(route('rapor_kurnas.cocurricular.store_project'), [
+        'grade' => 'X',
+        'school_class_id' => $class->id,
+        'theme' => 'Gaya Hidup Berkelanjutan',
+        'title' => 'Pengelolaan Sampah Organik',
+        'description' => 'Mengolah kompos sekolah.',
+        'target_dimensions' => ['Penalaran Kritis'],
+        'dimension_subdimensions' => ['Penalaran Kritis' => ['Penyelesaian Masalah']],
+    ])->assertRedirect();
+
+    $project = KurnasCocurricularProject::where('title', 'Pengelolaan Sampah Organik')->firstOrFail();
+
+    $this->actingAs($guruUser)->post(route('rapor_kurnas.cocurricular.store_scores', $project->id), [
+        'scores' => [['student_id' => $student->id, 'dimensions' => ['Penalaran Kritis' => 'Mahir']]],
+    ])->assertForbidden();
+
+    $this->actingAs($wakasekUser)->post(route('rapor_kurnas.cocurricular.store_scores', $project->id), [
+        'scores' => [[
+            'student_id' => $student->id,
+            'dimensions' => ['Penalaran Kritis' => 'Mahir'],
+            'subdimensions' => ['Penalaran Kritis' => ['Penyelesaian Masalah' => 'Mahir']],
+        ]],
+    ])->assertRedirect();
+
+    $saved = KurnasCocurricularScore::where('project_id', $project->id)->where('student_id', $student->id)->firstOrFail();
+    expect($saved->generated_description)->toContain('penguatan profil lulusan')
+        ->toContain('Pengelolaan Sampah Organik')
+        ->toContain('mahir dalam subdimensi Penyelesaian Masalah');
+});
+
+test('rute lms tp dan jadwal kbm dihapus sementara snbp tracker, tanggapan ortu, nilai tersimpan, dan leger semua semester tetap aktif', function () {
+    expect(Route::has('rapor_kurnas.learning_goals.sync_from_lms'))->toBeFalse();
+    expect(Route::has('rapor_kurnas.learning_goals.generate_default'))->toBeFalse();
+    expect(Route::has('rapor_kurnas.references.sync_kbm'))->toBeFalse();
+    expect(Route::has('rapor_kurnas.references.reset_and_sync_kbm'))->toBeFalse();
+    expect(Route::has('rapor_kurnas.references.upload_kbm'))->toBeFalse();
+
+    expect($this->actingAs($this->user)->post('/rapor-kurnas/learning-goals/sync-from-lms')->status())->toBeIn([404, 405]);
+    expect($this->actingAs($this->user)->post('/rapor-kurnas/references/sync-kbm')->status())->toBeIn([404, 405]);
+
+    $class = SchoolClass::create(['name' => 'XII-Paritas', 'grade' => 'XII', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $subject = Subject::firstOrCreate(['code' => 'BIO-SMA'], ['name' => 'Biologi', 'group' => 'B', 'kkm' => 75, 'is_active' => true]);
+    $teacher = Teacher::firstOrCreate(['name' => 'Guru Biologi'], ['gender' => 'P', 'is_active' => true]);
+    $course = CourseClass::create([
+        'subject_id' => $subject->id,
+        'class_id' => $class->id,
+        'teacher_id' => $teacher->id,
+        'academic_year_id' => $this->academicYear->id,
+        'kktp' => 75,
+        'is_active' => true,
+    ]);
+    $student = Student::create([
+        'name' => 'Nadia SNBP',
+        'nisn' => '0083330001',
+        'nis' => '242520003',
+        'gender' => 'P',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($this->user)->get(route('rapor_kurnas.growth', ['class_id' => $class->id, 'student_id' => $student->id]))
+        ->assertOk()
+        ->assertSee('SNBP', false);
+
+    $this->actingAs($this->user)->post(route('rapor_kurnas.homeroom.store', $class->id), [
+        'records' => [[
+            'student_id' => $student->id,
+            'sick' => 1,
+            'permission' => 0,
+            'absent' => 0,
+            'note' => 'Terus berkarya.',
+            'parent_response' => 'Terima kasih atas bimbingan wali kelas.',
+        ]],
+    ])->assertRedirect();
+
+    $this->actingAs($this->user)->get(route('rapor_kurnas.print_academic', $student->id))
+        ->assertOk()
+        ->assertSee('Terima kasih atas bimbingan wali kelas.', false);
+
+    $score = KurnasCourseScore::create([
+        'course_class_id' => $course->id,
+        'student_id' => $student->id,
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => $this->setting->semester,
+        'score' => 92,
+        'full_description' => 'Sangat baik dalam biologi molekuler.',
+    ]);
+    $this->actingAs($this->user)->get(route('rapor_kurnas.saved_scores', ['course_class_id' => $course->id]))
+        ->assertOk()
+        ->assertSee('Nadia SNBP')
+        ->assertSee('92');
+
+    $this->actingAs($this->user)->delete(route('rapor_kurnas.scores.destroy', $score->id))->assertRedirect();
+    expect(KurnasCourseScore::find($score->id))->toBeNull();
+
+    $this->actingAs($this->user)->get(route('rapor_kurnas.print_leger.export_all', $class->id))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+});
+
+test('konfigurasi kredensial terenkripsi dan sinkronisasi web erapor menarik seluruh nilai mapel, kokurikuler, ekstra, dan walas ke master data', function () {
+    $class = SchoolClass::create(['name' => 'X-Sync-1', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $subject = Subject::firstOrCreate(['code' => 'MAT-SYNC'], ['name' => 'Matematika', 'group' => 'A', 'kkm' => 75, 'is_active' => true]);
+    $extra = Extracurricular::firstOrCreate(['name' => 'Pramuka'], ['code' => 'EKS-PRAMUKA-TST', 'is_active' => true]);
+    $student = Student::create([
+        'name' => 'Zahra Sinkron',
+        'nisn' => '0084440001',
+        'nis' => '242520004',
+        'gender' => 'P',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($this->user)->post(route('rapor_kurnas.backup_restore.web_config'), [
+        'erapor_web_url' => 'https://erapor.sman1lengkong.school',
+        'erapor_web_username' => 'admin_baru',
+        'erapor_web_password' => 'rahasia_super_2026',
+        'erapor_web_semester' => '20242',
+        'erapor_web_beban' => 'SP',
+    ])->assertRedirect()->assertSessionHas('success');
+
+    $freshSetting = $this->setting->fresh();
+    expect($freshSetting->erapor_web_username)->toBe('admin_baru');
+    expect($freshSetting->erapor_web_password)->not->toBe('rahasia_super_2026');
+    expect(Crypt::decryptString($freshSetting->erapor_web_password))->toBe('rahasia_super_2026');
+
+    $this->actingAs($this->user)->get(route('rapor_kurnas.backup_restore'))
+        ->assertOk()
+        ->assertSee('admin_baru')
+        ->assertDontSee('rahasia_super_2026');
+
+    $innerJson = json_encode([
+        ['tabel' => 'public.tabel_siswa', 'data' => [
+            ['peserta_didik_id' => 'pd-111', 'nisn' => '0084440001', 'nis' => '242520004', 'nm_siswa' => 'Zahra Sinkron'],
+        ]],
+        ['tabel' => 'public.tabel_kelas', 'data' => [
+            ['id_kelas' => 'kls-1', 'nm_kelas' => 'X-Sync-1'],
+        ]],
+        ['tabel' => 'public.tabel_mapel', 'data' => [
+            ['mata_pelajaran_id' => 'mpl-1', 'nm_mapel' => 'Matematika (Umum)'],
+        ]],
+        ['tabel' => 'public.tabel_nilaiakhir', 'data' => [
+            ['peserta_didik_id' => 'pd-111', 'mata_pelajaran_id' => 'mpl-1', 'nilai_peng' => 91],
+        ]],
+        ['tabel' => 'public.tabel_deskripsi', 'data' => [
+            ['peserta_didik_id' => 'pd-111', 'mata_pelajaran_id' => 'mpl-1', 'deskripsi_peng_m' => 'Mencapai kompetensi dengan sangat baik dalam aljabar linear'],
+        ]],
+        ['tabel' => 'public.tabel_kelas_ekskul', 'data' => [
+            ['id_kelas_ekskul' => 'ke-1', 'nm_ekskul' => 'Pramuka'],
+        ]],
+        ['tabel' => 'public.tabel_nilai_ekstra', 'data' => [
+            ['peserta_didik_id' => 'pd-111', 'id_kelas_ekskul' => 'ke-1', 'nilai_ekstra' => '4', 'deskripsi' => 'Sangat aktif memimpin regu'],
+        ]],
+        ['tabel' => 'projec.profil_tema', 'data' => [
+            ['id_tema' => 't-1', 'nama_tema' => 'Kearifan Lokal'],
+        ]],
+        ['tabel' => 'projec.profil_project', 'data' => [
+            ['id_project' => 'p-1', 'id_tema' => 't-1', 'id_kelas' => 'kls-1', 'nama_project' => 'Budaya Sunda Digital', 'deskripsi' => 'Pelestarian aksara daerah.'],
+        ]],
+        ['tabel' => 'projec.refprofil_dimensi', 'data' => [
+            ['id_dimensi' => 'd-1', 'dimensi' => 'Kreativitas'],
+        ]],
+        ['tabel' => 'projec.nilai_profil_projek', 'data' => [
+            ['id_project' => 'p-1', 'peserta_didik_id' => 'pd-111', 'id_dimensi' => 'd-1', 'nilai' => '4'],
+        ]],
+        ['tabel' => 'projec.nilai_catatanprojek', 'data' => [
+            ['id_project' => 'p-1', 'peserta_didik_id' => 'pd-111', 'catatan' => 'Sangat inovatif membuat media aksara.'],
+        ]],
+        ['tabel' => 'public.tabel_kehadiran', 'data' => [
+            ['peserta_didik_id' => 'pd-111', 'sakit' => 2, 'izin' => 1, 'alpa' => 0],
+        ]],
+        ['tabel' => 'public.tabel_cat_wali', 'data' => [
+            ['peserta_didik_id' => 'pd-111', 'catatan' => '"Pertahankan semangat belajarmu."'],
+        ]],
+        ['tabel' => 'public.tabel_kenaikan', 'data' => [
+            ['peserta_didik_id' => 'pd-111', 'status' => '1'],
+        ]],
+    ]);
+
+    $innerZip = PurePhpZip::buildBinary(['data_rapor_1.json' => $innerJson]);
+    $outerFbr = PurePhpZip::buildBinary(['file_raporsp.fbr' => $innerZip]);
+
+    Http::fake([
+        'https://erapor.sman1lengkong.school/login/login' => Http::response('<select id="semester"><option value="20242">2024/2025 Genap</option></select>', 200),
+        'https://erapor.sman1lengkong.school/login/process' => Http::response(json_encode(['type' => 'success', 'message' => 'OK']), 200, ['Set-Cookie' => 'ci_session=abc123; path=/']),
+        'https://erapor.sman1lengkong.school/home/pilih_sekolah' => Http::response('<a href="home/akses/token123">Masuk</a>', 200),
+        'https://erapor.sman1lengkong.school/home/akses/token123' => Http::response('<b>SMA Negeri 1 Lengkong</b>', 200),
+        'https://erapor.sman1lengkong.school/backup_file/backup_prefill' => Http::response('backup/RSMA_test.fbr', 200),
+        'https://erapor.sman1lengkong.school/backup/RSMA_test.fbr' => Http::response($outerFbr, 200),
+    ]);
+
+    $syncResp = $this->actingAs($this->user)->post(route('rapor_kurnas.backup_restore.direct_sync_from_erapor'));
+    $syncResp->assertRedirect()->assertSessionHas('success');
+
+    $courseScore = KurnasCourseScore::where('student_id', $student->id)->first();
+    expect($courseScore)->not->toBeNull();
+    expect((float) $courseScore->score)->toBe(91.0);
+    expect($courseScore->full_description)->toContain('aljabar linear');
+
+    $extraScore = KurnasExtracurricularScore::where('student_id', $student->id)->where('extracurricular_id', $extra->id)->first();
+    expect($extraScore?->predicate)->toBe('Sangat Baik');
+
+    $kokuScore = KurnasCocurricularScore::where('student_id', $student->id)->first();
+    expect($kokuScore?->dimension_scores['Kreativitas'] ?? null)->toBe('Mahir');
+    expect($kokuScore?->generated_description)->toContain('inovatif');
+
+    $homeroom = KurnasHomeroomRecord::where('student_id', $student->id)->first();
+    expect($homeroom?->sick)->toBe(2);
+    expect($homeroom?->permission)->toBe(1);
+    expect($homeroom?->absent)->toBe(0);
+    expect($homeroom?->note)->toBe('Pertahankan semangat belajarmu.');
+    expect($homeroom?->status_promotion)->toBe('NAIK');
+
+    expect(Student::where('nisn', '0084440001')->count())->toBe(1);
 });

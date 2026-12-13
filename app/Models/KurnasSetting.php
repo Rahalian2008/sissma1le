@@ -5,12 +5,18 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Crypt;
+use Throwable;
 
 class KurnasSetting extends Model
 {
     use HasFactory;
 
     protected $table = 'kurnas_settings';
+
+    protected $hidden = [
+        'erapor_web_password',
+    ];
 
     protected $fillable = [
         'academic_year_id',
@@ -59,6 +65,13 @@ class KurnasSetting extends Model
         'skl_show_curriculum_col',
         'skl_kop_percentage',
         'notes',
+        'erapor_web_url',
+        'erapor_web_username',
+        'erapor_web_password',
+        'erapor_web_semester',
+        'erapor_web_beban',
+        'erapor_web_last_synced_at',
+        'erapor_web_last_summary',
     ];
 
     protected function casts(): array
@@ -85,8 +98,10 @@ class KurnasSetting extends Model
             'skl_kop_percentage' => 'integer',
             'cocurricular_themes' => 'array',
             'subject_group_labels' => 'array',
+            'erapor_web_last_summary' => 'array',
             'report_date' => 'date',
             'mid_term_report_date' => 'date',
+            'erapor_web_last_synced_at' => 'datetime',
         ];
     }
 
@@ -268,5 +283,60 @@ class KurnasSetting extends Model
         }
 
         return null;
+    }
+
+    public function resolvedEraporWebUrl(): string
+    {
+        $url = trim((string) ($this->erapor_web_url ?? ''));
+
+        return rtrim($url !== '' ? $url : 'https://erapor.sman1lengkong.school', '/');
+    }
+
+    public function resolvedEraporWebUsername(): string
+    {
+        $user = trim((string) ($this->erapor_web_username ?? ''));
+
+        return $user !== '' ? $user : 'administrator';
+    }
+
+    public function getDecryptedEraporWebPassword(): string
+    {
+        $stored = (string) ($this->erapor_web_password ?? '');
+        if ($stored === '') {
+            return 'administrator';
+        }
+
+        try {
+            return Crypt::decryptString($stored);
+        } catch (Throwable) {
+            return '';
+        }
+    }
+
+    public function setEncryptedEraporWebPassword(?string $plainPassword): void
+    {
+        $clean = trim((string) $plainPassword);
+        if ($clean === '') {
+            return;
+        }
+
+        $this->erapor_web_password = Crypt::encryptString($clean);
+    }
+
+    public function resolvedEraporWebSemester(): string
+    {
+        $explicit = trim((string) ($this->erapor_web_semester ?? ''));
+        if ($explicit !== '' && strtolower($explicit) !== 'auto') {
+            return $explicit;
+        }
+
+        $yearName = (string) ($this->academicYear?->name ?? '');
+        if (preg_match('/(\d{4})/', $yearName, $match)) {
+            $semDigit = (string) $this->semester === '2' ? '2' : '1';
+
+            return $match[1].$semDigit;
+        }
+
+        return '20242';
     }
 }

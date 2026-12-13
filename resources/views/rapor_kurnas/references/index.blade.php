@@ -1142,25 +1142,14 @@
                     <p class="text-xs text-slate-500 mt-0.5">Penugasan guru mata pelajaran untuk tiap rombongan belajar (Tersinkron dengan Jadwal KBM)</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <form action="{{ route('rapor_kurnas.references.reset_and_sync_kbm') }}" method="POST" onsubmit="return confirm('PERINGATAN: Tindakan ini akan MENGHAPUS SEMUA data mapping pembelajaran lama dan MENGGANTIKANNYA secara bersih dengan 100% data jadwal KBM resmi SMAN 1 Lengkong 2026/2027 (28 guru & 22 rombel). Lanjutkan?')">
+                    <form action="{{ route('rapor_kurnas.references.sync_master') }}" method="POST" onsubmit="return confirm('Selaraskan daftar pembelajaran rombel-mapel dari Master Data SIS-SMA1LE?')">
                         @csrf
-                        <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer" title="Hapus semua data lama dan ganti bersih sesuai jadwal KBM resmi">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                            <span>Hapus & Ganti Bersih Jadwal KBM</span>
+                        <input type="hidden" name="target" value="courses">
+                        <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            <span>Selaraskan Pembelajaran Master Data</span>
                         </button>
                     </form>
-                    <form action="{{ route('rapor_kurnas.references.sync_kbm') }}" method="POST" onsubmit="return confirm('Sinkronkan seluruh pemetaan 28 guru pengampu & 22 rombel dari Jadwal KBM Resmi SMAN 1 Lengkong 2026/2027?')">
-                        @csrf
-                        <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer" title="Otomatis petakan 28 guru dan 22 rombel">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                            <span>Sync Jadwal KBM Resmi</span>
-                        </button>
-                    </form>
-                    <button type="button" onclick="document.getElementById('modalUploadKbm').classList.remove('hidden')" 
-                            class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                        <span>Upload Berkas KBM</span>
-                    </button>
                     <button type="button" onclick="document.getElementById('modalTambahPembelajaran').classList.remove('hidden')" 
                             class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -1317,33 +1306,7 @@
                     <div class="pt-3 flex justify-end gap-2">
                         <button type="button" onclick="document.getElementById('modalEditPembelajaran').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
                         <button type="submit" class="px-4 py-2 rounded-xl text-white bg-amber-600 hover:bg-amber-700 font-bold cursor-pointer">Perbarui Mapping</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- Modal Upload Berkas Jadwal KBM -->
-        <div id="modalUploadKbm" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto hidden">
-            <div class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92dvh] my-auto overflow-y-auto">
-                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                    <div>
-                        <h3 class="text-base font-black text-slate-900 dark:text-white">Unggah Berkas Jadwal KBM</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Ekstraksi otomatis guru pengampu dan mata pelajaran</p>
-                    </div>
-                    <button type="button" onclick="document.getElementById('modalUploadKbm').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
-                </div>
-                <form action="{{ route('rapor_kurnas.references.upload_kbm') }}" method="POST" enctype="multipart/form-data" class="space-y-4 text-xs">
-                    @csrf
-                    <div class="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 text-indigo-900 dark:text-indigo-300 text-[11px] leading-relaxed">
-                        💡 <strong>Format Didukung:</strong> CSV, Excel (.xlsx, .xls), atau file teks jadwal. Sistem otomatis mencocokkan kode guru (1-28), rombel (X-1 s/d XII-7), serta menstandarisasi nama mata pelajaran sesuai Kurikulum Nasional.
-                    </div>
-                    <div>
-                        <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Pilih File Berkas KBM *</label>
-                        <input type="file" name="file" required accept=".csv,.txt,.xlsx,.xls,.pdf" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                    </div>
-                    <div class="pt-3 flex justify-end gap-2">
-                        <button type="button" onclick="document.getElementById('modalUploadKbm').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">Batal</button>
-                        <button type="submit" class="px-4 py-2 rounded-xl text-white bg-amber-600 hover:bg-amber-700 font-bold cursor-pointer">Unggah & Proses</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 font-bold cursor-pointer">Simpan Mapping</button>
                     </div>
                 </form>
             </div>

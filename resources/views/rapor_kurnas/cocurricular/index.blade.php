@@ -20,7 +20,7 @@
                 <span>Penilaian Kokurikuler ({{ $setting->usesKokurikuler2025() ? '8 Dimensi Profil Lulusan — PPA 2025' : 'Projek P5' }})</span>
             </h1>
             <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Kelola Tema, Kegiatan &amp; Tujuan Akhir Kokurikuler, Kelompok Kokurikuler per Kelas, serta Capaian 8 Dimensi Profil Lulusan (MB, SB, BSH, SAB).
+                Kelola Tema, Kegiatan &amp; Tujuan Akhir Kokurikuler, Kelompok Kokurikuler per Kelas, serta Capaian 8 Dimensi Profil Lulusan ({{ $setting->usesKokurikuler2025() ? '1 = Berkembang, 2 = Cakap, 3 = Mahir' : 'MB, SB, BSH, SAB' }}). Khusukan pengisian oleh Wakasek Kurikulum &amp; Admin.
             </p>
         </div>
 
@@ -140,6 +140,32 @@
             </div>
         </div>
 
+        <!-- Toolbar Aksi Kokurikuler (Template Excel, Impor, Generate Deskripsi Otomatis) -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div class="text-xs text-slate-600 dark:text-slate-300">
+                <strong>Alat Bantu Penilaian Kokurikuler:</strong> Unduh template Excel, impor nilai, atau buat narasi rapor otomatis sesuai capaian dimensi.
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <a href="{{ route('rapor_kurnas.cocurricular.template', ['project' => $selectedProject->id, 'class_id' => $selectedClass->id]) }}"
+                   class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition inline-flex items-center gap-1.5">
+                    <span>⬇️</span>
+                    <span>Template Excel Kokurikuler</span>
+                </a>
+                <button type="button" onclick="document.getElementById('modalImportCocurricular').classList.remove('hidden')"
+                        class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
+                    <span>📤</span>
+                    <span>Import Excel</span>
+                </button>
+                <form action="{{ route('rapor_kurnas.cocurricular.generate_descriptions', $selectedProject->id) }}" method="POST" class="inline">
+                    @csrf
+                    <button type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
+                        <span>⚡</span>
+                        <span>Generate Deskripsi Otomatis</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+
         <!-- Form Penilaian Kokurikuler Siswa -->
         <form action="{{ route('rapor_kurnas.cocurricular.store_scores', $selectedProject->id) }}" method="POST">
             @csrf
@@ -165,10 +191,11 @@
                                 @foreach($selectedProject->target_dimensions ?? [] as $dim)
                                     <th class="p-3 min-w-[160px] text-center text-[10px]">{{ $dim }}</th>
                                 @endforeach
-                                <th class="p-3 min-w-[230px]">Catatan Capaian / Proses</th>
+                                <th class="p-3 min-w-[260px]">Deskripsi / Narasi Rapor Kokurikuler</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                            @php $is2025Mode = $setting->usesKokurikuler2025(); @endphp
                             @foreach($students as $index => $student)
                                 @php
                                     $scoreData = $existingScores->get($student->id);
@@ -187,24 +214,28 @@
                                     </td>
                                     @foreach($selectedProject->target_dimensions ?? [] as $dim)
                                         @php
-                                            $val = $dimScores[$dim] ?? 'BSH';
+                                            $rawDimVal = $dimScores[$dim] ?? ($is2025Mode ? 'Cakap' : 'BSH');
+                                            $val = \App\Models\KurnasCocurricularProject::normalizePredicate((string) $rawDimVal, $is2025Mode);
                                             $subList = $targetSubMap[$dim] ?? [];
                                         @endphp
                                         <td class="p-3 text-center space-y-1.5">
-                                            <select name="scores[{{ $index }}][dimensions][{{ $dim }}]" class="w-full text-center rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] py-1.5 font-bold {{ $val == 'SAB' ? 'text-emerald-600' : ($val == 'BSH' ? 'text-indigo-600' : ($val == 'SB' ? 'text-amber-600' : 'text-slate-600')) }}">
+                                            <select name="scores[{{ $index }}][dimensions][{{ $dim }}]" class="w-full text-center rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] py-1.5 font-bold {{ in_array($val, ['Mahir', 'SAB'], true) ? 'text-emerald-600' : (in_array($val, ['Cakap', 'BSH'], true) ? 'text-indigo-600' : 'text-amber-600') }}">
                                                 @foreach($predicateLabels as $code => $label)
-                                                    <option value="{{ $code }}" {{ $val == $code ? 'selected' : '' }}>{{ $code }}</option>
+                                                    <option value="{{ $code }}" {{ $val == $code ? 'selected' : '' }}>{{ $label }}</option>
                                                 @endforeach
                                             </select>
                                             @if(! empty($subList))
                                                 <div class="space-y-1 pt-1 border-t border-slate-100 dark:border-slate-800 text-left">
                                                     @foreach($subList as $subName)
-                                                        @php $subVal = $subScores[$dim][$subName] ?? $val; @endphp
+                                                        @php
+                                                            $rawSub = $subScores[$dim][$subName] ?? $val;
+                                                            $subVal = \App\Models\KurnasCocurricularProject::normalizePredicate((string) $rawSub, $is2025Mode);
+                                                        @endphp
                                                         <div class="flex items-center justify-between gap-1 text-[10px]">
                                                             <span class="text-slate-500 dark:text-slate-400 truncate max-w-[100px]" title="{{ $subName }}">{{ $subName }}</span>
                                                             <select name="scores[{{ $index }}][subdimensions][{{ $dim }}][{{ $subName }}]" class="rounded border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[10px] px-1 py-0.5 font-bold">
                                                                 @foreach($predicateLabels as $code => $label)
-                                                                    <option value="{{ $code }}" {{ $subVal == $code ? 'selected' : '' }}>{{ $code }}</option>
+                                                                    <option value="{{ $code }}" {{ $subVal == $code ? 'selected' : '' }}>{{ $label }}</option>
                                                                 @endforeach
                                                             </select>
                                                         </div>
@@ -214,10 +245,10 @@
                                         </td>
                                     @endforeach
                                     <td class="p-3">
-                                        <input type="text"
-                                               name="scores[{{ $index }}][process_notes]"
-                                               value="{{ $scoreData?->process_notes ?? 'Menunjukkan konsistensi karakter, kolaborasi, serta pencapaian tujuan kokurikuler dengan baik.' }}"
-                                               class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-1.5 focus:border-indigo-500">
+                                        <textarea name="scores[{{ $index }}][generated_description]"
+                                                  rows="2"
+                                                  placeholder="Biarkan kosong untuk terisi otomatis sesuai narasi e-Rapor 2025 saat disimpan..."
+                                                  class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-1.5 focus:border-indigo-500">{{ $scoreData?->generated_description ?: ($scoreData?->process_notes ?: '') }}</textarea>
                                     </td>
                                 </tr>
                             @endforeach
@@ -628,4 +659,29 @@ function addCocurricularThemeRow() {
     tbody.appendChild(tr);
 }
 </script>
+
+@if($selectedProject && $selectedClass)
+<div id="modalImportCocurricular" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[92dvh] my-auto flex flex-col overflow-hidden shadow-2xl text-slate-800 dark:text-white">
+        <div class="flex items-center justify-between p-4 sm:p-6 pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
+            <h3 class="text-base font-bold flex items-center gap-2">
+                <span>📤</span>
+                <span>Import Nilai Kokurikuler (.xlsx / .csv)</span>
+            </h3>
+            <button type="button" onclick="document.getElementById('modalImportCocurricular').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg p-1 cursor-pointer">✕</button>
+        </div>
+
+        <form action="{{ route('rapor_kurnas.cocurricular.import', $selectedProject->id) }}" method="POST" enctype="multipart/form-data" class="p-4 sm:p-6 space-y-4 text-xs">
+            @csrf
+            <input type="hidden" name="class_id" value="{{ $selectedClass->id }}">
+            <p class="text-[11px] text-slate-500">Gunakan tombol <strong>Template Excel Kokurikuler</strong> lalu isi predikat dimensi (<code>Berkembang</code>/<code>Cakap</code>/<code>Mahir</code> atau <code>1/2/3</code>).</p>
+            <input type="file" name="excel_file" required accept=".xlsx,.xls,.csv,.txt" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button type="button" onclick="document.getElementById('modalImportCocurricular').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-xs">Batal</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 font-bold text-xs text-white shadow-md">Proses Import Nilai</button>
+            </div>
+        </form>
+    </div>
+</div>
+@endif
 @endsection

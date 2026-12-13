@@ -72,7 +72,6 @@
                         'teacher' => 'Guru Mapel',
                         'homeroom' => 'Wali Kelas',
                         'student' => 'Siswa',
-                        'parent' => 'Orang Tua / Wali',
                     ];
                 @endphp
                 @foreach($tabs as $key => $label)

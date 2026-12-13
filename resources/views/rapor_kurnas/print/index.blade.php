@@ -40,7 +40,11 @@
                 </a>
                 <a href="{{ route('rapor_kurnas.print_leger.export', $selectedClass->id) }}" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
                     <span>📥</span>
-                    <span>Export Leger CSV</span>
+                    <span>Leger Semester</span>
+                </a>
+                <a href="{{ route('rapor_kurnas.print_leger.export_all', $selectedClass->id) }}" class="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-md transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                    <span>📚</span>
+                    <span>Leger Semua Semester</span>
                 </a>
             @endif
         </div>
@@ -114,11 +118,13 @@
                                             <span>Nilai Rapor</span>
                                         </a>
 
-                                        <!-- 4. Rapor Kokurikuler -->
-                                        <a href="{{ route('rapor_kurnas.print_cocurricular', $student->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] border border-emerald-200 dark:border-emerald-800 transition inline-flex items-center gap-1">
-                                            <span>💡</span>
-                                            <span>Kokurikuler</span>
-                                        </a>
+                                        @if(! $setting->usesKokurikuler2025())
+                                            <!-- 4. Rapor Kokurikuler P5 (Mode Legacy) -->
+                                            <a href="{{ route('rapor_kurnas.print_cocurricular', $student->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] border border-emerald-200 dark:border-emerald-800 transition inline-flex items-center gap-1">
+                                                <span>💡</span>
+                                                <span>Rapor P5</span>
+                                            </a>
+                                        @endif
 
                                         <!-- 5. Rapor Lengkap 1 Paket -->
                                         <a href="{{ route('rapor_kurnas.print_full', $student->id) }}" target="_blank" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[11px] shadow-sm transition inline-flex items-center gap-1">

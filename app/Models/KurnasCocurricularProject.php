@@ -91,6 +91,48 @@ class KurnasCocurricularProject extends Model
         'SAB' => 'Sangat Berkembang',
     ];
 
+    /**
+     * Label predikat resmi Kokurikuler e-Rapor SMA v2025.1 (1 = Berkembang, 2 = Cakap, 3 = Mahir).
+     *
+     * @var array<string, string>
+     */
+    public const COCURRICULAR_2025_PREDICATES = [
+        'Berkembang' => 'Berkembang',
+        'Cakap' => 'Cakap',
+        'Mahir' => 'Mahir',
+    ];
+
+    public static function normalizePredicate(?string $raw, bool $is2025 = true): string
+    {
+        $val = trim((string) $raw);
+        $lower = strtolower($val);
+
+        if ($is2025) {
+            return match ($lower) {
+                '3', 'mahir', 'sab', 'sangat berkembang' => 'Mahir',
+                '1', 'berkembang', 'mb', 'mulai berkembang', 'sb', 'sedang berkembang' => 'Berkembang',
+                '2', 'cakap', 'bsh', 'berkembang sesuai harapan', '' => 'Cakap',
+                default => in_array($val, ['Berkembang', 'Cakap', 'Mahir'], true) ? $val : 'Cakap',
+            };
+        }
+
+        return match ($lower) {
+            'mb', 'mulai berkembang', '1' => 'MB',
+            'sb', 'sedang berkembang' => 'SB',
+            'sab', 'sangat berkembang', '3', 'mahir' => 'SAB',
+            default => 'BSH',
+        };
+    }
+
+    public static function predicateLabel(?string $code, bool $is2025 = true): string
+    {
+        $norm = self::normalizePredicate($code, $is2025);
+
+        return $is2025
+            ? (self::COCURRICULAR_2025_PREDICATES[$norm] ?? $norm)
+            : (self::PREDICATE_LABELS[$norm] ?? $norm);
+    }
+
     protected $fillable = [
         'academic_year_id',
         'semester',

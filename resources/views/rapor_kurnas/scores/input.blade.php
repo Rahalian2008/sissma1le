@@ -104,6 +104,11 @@
                         <span>Generate Otomatis</span>
                     </button>
 
+                    <a href="{{ route('rapor_kurnas.saved_scores', ['course_class_id' => $selectedCourse->id]) }}" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] transition inline-flex items-center gap-1">
+                        <span>✅</span>
+                        <span>Nilai Tersimpan</span>
+                    </a>
+
                     <button type="button" id="btnToggleScoreViewport" onclick="toggleScoreViewportMode()" class="hidden lg:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[11px] transition cursor-pointer" title="Ubah antara mode muat 1 layar atau tampilkan seluruh tabel">
                         <span>⛶</span>
                         <span id="labelToggleScoreViewport">Bentangkan</span>
@@ -121,28 +126,8 @@
                     <span>Belum ada Tujuan Pembelajaran (TP) untuk <strong>{{ $selectedCourse->subject->name }}</strong> semester ini.</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <form action="{{ route('rapor_kurnas.learning_goals.sync_from_lms') }}" method="POST">
-                        @csrf
-                        <input type="hidden" name="subject_id" value="{{ $selectedCourse->subject_id }}">
-                        <input type="hidden" name="grade" value="{{ $selectedCourse->schoolClass->grade ?? 'X' }}">
-                        <input type="hidden" name="semester" value="{{ $setting->semester }}">
-                        <input type="hidden" name="redirect_course" value="{{ $selectedCourse->id }}">
-                        <button type="submit" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] whitespace-nowrap cursor-pointer">
-                            🔄 Tarik TP LMS
-                        </button>
-                    </form>
-                    <form action="{{ route('rapor_kurnas.learning_goals.generate_default') }}" method="POST">
-                        @csrf
-                        <input type="hidden" name="subject_id" value="{{ $selectedCourse->subject_id }}">
-                        <input type="hidden" name="grade" value="{{ $selectedCourse->schoolClass->grade ?? 'X' }}">
-                        <input type="hidden" name="semester" value="{{ $setting->semester }}">
-                        <input type="hidden" name="redirect_course" value="{{ $selectedCourse->id }}">
-                        <button type="submit" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] whitespace-nowrap cursor-pointer">
-                            ⚡ Generate TP Standar
-                        </button>
-                    </form>
-                    <a href="{{ route('rapor_kurnas.learning_goals', ['subject_id' => $selectedCourse->subject_id]) }}" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] whitespace-nowrap">
-                        + Tambah TP
+                    <a href="{{ route('rapor_kurnas.learning_goals', ['subject_id' => $selectedCourse->subject_id, 'grade' => $selectedCourse->schoolClass->grade ?? 'X', 'semester' => $setting->semester]) }}" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] whitespace-nowrap">
+                        + Tambah / Impor TP
                     </a>
                 </div>
             </div>

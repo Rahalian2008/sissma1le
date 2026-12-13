@@ -21,28 +21,21 @@
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
             @if($selectedSubjectId)
-                <form action="{{ route('rapor_kurnas.learning_goals.sync_from_lms') }}" method="POST" class="inline">
-                    @csrf
-                    <input type="hidden" name="subject_id" value="{{ $selectedSubjectId }}">
-                    <input type="hidden" name="grade" value="{{ $selectedGrade }}">
-                    <input type="hidden" name="semester" value="{{ $selectedSemester }}">
-                    <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
-                        <span>🔄</span>
-                        <span>Tarik TP dari LMS</span>
-                    </button>
-                </form>
-
-                <form action="{{ route('rapor_kurnas.learning_goals.generate_default') }}" method="POST" class="inline">
-                    @csrf
-                    <input type="hidden" name="subject_id" value="{{ $selectedSubjectId }}">
-                    <input type="hidden" name="grade" value="{{ $selectedGrade }}">
-                    <input type="hidden" name="semester" value="{{ $selectedSemester }}">
-                    <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold transition cursor-pointer">
-                        <span>⚡</span>
-                        <span>Template Standar</span>
-                    </button>
-                </form>
+                <a href="{{ route('rapor_kurnas.learning_goals.template', ['subject_id' => $selectedSubjectId, 'fase' => $selectedFase, 'grade' => $selectedGrade, 'semester' => $selectedSemester]) }}"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                    <span>⬇️</span>
+                    <span>Template Excel TP</span>
+                </a>
+                <button type="button" onclick="document.getElementById('modalImportTp').classList.remove('hidden')" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black shadow-sm transition cursor-pointer">
+                    <span>📤</span>
+                    <span>Impor TP (.xlsx)</span>
+                </button>
             @endif
+
+            <button type="button" onclick="document.getElementById('modalBatchTp').classList.remove('hidden')" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                <span>📋</span>
+                <span>Input Banyak TP</span>
+            </button>
 
             <button type="button" onclick="document.getElementById('modalAddTp').classList.remove('hidden')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition cursor-pointer">
                 <span>+ Tambah TP Baru</span>
@@ -279,5 +272,68 @@ function openEditModal(id, code, description) {
     document.getElementById('modalEditTp').classList.remove('hidden');
 }
 </script>
+
+<!-- Modal Input Banyak TP (Batch) -->
+<div id="modalBatchTp" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92dvh] my-auto flex flex-col overflow-hidden shadow-2xl text-slate-800 dark:text-white">
+        <div class="flex items-center justify-between p-4 sm:p-6 pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
+            <h3 class="text-base font-bold flex items-center gap-2">
+                <span>📋</span>
+                <span>Input Banyak Tujuan Pembelajaran Sekaligus</span>
+            </h3>
+            <button type="button" onclick="document.getElementById('modalBatchTp').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg p-1 cursor-pointer">✕</button>
+        </div>
+
+        <form action="{{ route('rapor_kurnas.learning_goals.batch') }}" method="POST" class="p-4 sm:p-6 overflow-y-auto space-y-3 text-xs">
+            @csrf
+            <input type="hidden" name="subject_id" value="{{ $selectedSubjectId }}">
+            <input type="hidden" name="fase" value="{{ $selectedFase }}">
+            <input type="hidden" name="grade" value="{{ $selectedGrade }}">
+            <input type="hidden" name="semester" value="{{ $selectedSemester }}">
+            <p class="text-[11px] text-slate-500">Isi hingga 8 TP sekaligus untuk mapel &amp; semester aktif. Baris yang kosong akan dilewati otomatis.</p>
+            @for($i = 0; $i < 8; $i++)
+                <div class="grid grid-cols-12 gap-2 items-center">
+                    <div class="col-span-3">
+                        <input type="text" name="goals[{{ $i }}][code]" value="TP.{{ count($learningGoals) + $i + 1 }}" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs font-mono">
+                    </div>
+                    <div class="col-span-9">
+                        <input type="text" name="goals[{{ $i }}][description]" placeholder="misal: menganalisis konsep dasar ..." class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs">
+                    </div>
+                </div>
+            @endfor
+            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button type="button" onclick="document.getElementById('modalBatchTp').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-xs">Batal</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 font-bold text-xs text-white shadow-md">Simpan Semua TP</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Impor TP dari Excel -->
+<div id="modalImportTp" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[92dvh] my-auto flex flex-col overflow-hidden shadow-2xl text-slate-800 dark:text-white">
+        <div class="flex items-center justify-between p-4 sm:p-6 pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
+            <h3 class="text-base font-bold flex items-center gap-2">
+                <span>📤</span>
+                <span>Impor Tujuan Pembelajaran (.xlsx / .csv)</span>
+            </h3>
+            <button type="button" onclick="document.getElementById('modalImportTp').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg p-1 cursor-pointer">✕</button>
+        </div>
+
+        <form action="{{ route('rapor_kurnas.learning_goals.import') }}" method="POST" enctype="multipart/form-data" class="p-4 sm:p-6 space-y-4 text-xs">
+            @csrf
+            <input type="hidden" name="subject_id" value="{{ $selectedSubjectId }}">
+            <input type="hidden" name="fase" value="{{ $selectedFase }}">
+            <input type="hidden" name="grade" value="{{ $selectedGrade }}">
+            <input type="hidden" name="semester" value="{{ $selectedSemester }}">
+            <p class="text-[11px] text-slate-500">Gunakan tombol <strong>Template Excel TP</strong> agar kolom Kode TP, Fase, Tingkat, Semester, dan Deskripsi langsung terbaca akurat.</p>
+            <input type="file" name="excel_file" required accept=".xlsx,.xls,.csv,.txt" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button type="button" onclick="document.getElementById('modalImportTp').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-xs">Batal</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 font-bold text-xs text-white shadow-md">Proses Impor TP</button>
+            </div>
+        </form>
+    </div>
+</div>
 @endsection
 

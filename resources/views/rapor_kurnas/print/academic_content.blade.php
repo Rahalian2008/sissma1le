@@ -178,28 +178,29 @@
                                 @endif
                             </td>
                             <td style="border: 1px solid #000; padding: 5px 8px; vertical-align: top; line-height: 1.4;">
-                                @foreach($proj->target_dimensions ?? [] as $dim)
-                                    @php
-                                        $predCode = $dimScores[$dim] ?? 'BSH';
-                                        $predLabel = $predicateLabels[$predCode] ?? $predCode;
-                                    @endphp
-                                    <div style="margin-bottom: 3px;">
-                                        <strong>• {{ $dim }}:</strong> {{ $predCode }} ({{ $predLabel }})
-                                        @if(!empty($subMap[$dim]))
-                                            <div style="padding-left: 10px; font-size: 8pt; color: #334155;">
-                                                @foreach($subMap[$dim] as $subName)
-                                                    @php
-                                                        $subCode = $subScores[$dim][$subName] ?? $predCode;
-                                                    @endphp
-                                                    <div>- {{ $subName }}: <strong>{{ $subCode }}</strong></div>
-                                                @endforeach
-                                            </div>
-                                        @endif
+                                @php
+                                    $narrativeText = $cScore?->generated_description ?: ($cScore?->process_notes ?: $cScore?->buildAutoNarrative($proj));
+                                @endphp
+                                @if(!empty($narrativeText))
+                                    <div style="text-align: justify; margin-bottom: 4px;">
+                                        {{ $narrativeText }}
                                     </div>
-                                @endforeach
-                                @if(!empty($cScore?->process_notes))
-                                    <div style="margin-top: 4px; border-top: 1px dashed #cbd5e1; padding-top: 3px; font-style: italic;">
-                                        Catatan Proses: {{ $cScore->process_notes }}
+                                @endif
+                                @if(!empty($proj->target_dimensions))
+                                    <div style="font-size: 8.5pt; color: #1e293b; border-top: 1px dashed #cbd5e1; padding-top: 3px;">
+                                        @foreach($proj->target_dimensions ?? [] as $dim)
+                                            @php
+                                                $predCode = \App\Models\KurnasCocurricularProject::normalizePredicate((string) ($dimScores[$dim] ?? 'Cakap'), true);
+                                            @endphp
+                                            <div style="margin-bottom: 2px;">
+                                                <strong>• {{ $dim }}:</strong> {{ $predCode }}
+                                                @if(!empty($subMap[$dim]))
+                                                    <span style="color: #475569;">
+                                                        (@foreach($subMap[$dim] as $sIdx => $subName){{ $sIdx > 0 ? '; ' : '' }}{{ $subName }}: {{ \App\Models\KurnasCocurricularProject::normalizePredicate((string) ($subScores[$dim][$subName] ?? $predCode), true) }}@endforeach)
+                                                    </span>
+                                                @endif
+                                            </div>
+                                        @endforeach
                                     </div>
                                 @endif
                             </td>
@@ -284,14 +285,15 @@
         <div style="margin-bottom: 10px;">
             <div style="font-weight: 700; font-size: 10pt; margin-bottom: 4px;">Tanggapan Orang Tua / Wali Murid</div>
             <div style="border: 1px solid #000; padding: 6px 10px; min-height: 44px; font-size: 9pt;">
-                {{ $homeroom?->parent_note ?? '' }}
+                {{ $homeroom?->parent_response ?? $homeroom?->parent_note ?? '' }}
             </div>
         </div>
 
-        @if($semesterNum % 2 === 0 && !empty($homeroom?->promotion_status))
+        @php $promoStatus = $homeroom?->status_promotion ?? $homeroom?->promotion_status ?? null; @endphp
+        @if($semesterNum % 2 === 0 && !empty($promoStatus))
             <div style="border: 1.5px solid #000; padding: 6px 10px; font-size: 9.5pt; margin-bottom: 10px;">
                 <strong>Keputusan:</strong> Berdasarkan pencapaian seluruh kompetensi pada tahun pelajaran ini, peserta didik dinyatakan
-                <strong>{{ strtoupper($homeroom->promotion_status) }}</strong>.
+                <strong>{{ strtoupper($promoStatus) }}</strong>.
             </div>
         @endif
     </div>
