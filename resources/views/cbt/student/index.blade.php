@@ -182,9 +182,10 @@
                                 <span class="px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] border border-indigo-200/60 dark:border-indigo-800/60">
                                     {{ $exam->subject?->name ?? 'Mata Pelajaran' }}
                                 </span>
-                                @if($session?->room_name)
+                                @php $displayRoom = $session?->room_name ?? ($masterRoomName ?? null); @endphp
+                                @if($displayRoom)
                                     <span class="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 font-bold text-[11px] border border-amber-200/70 dark:border-amber-800/60">
-                                        🏛️ {{ $session->room_name }}
+                                        🏛️ {{ $displayRoom }}
                                     </span>
                                 @endif
                                 @if($isSubmitted)

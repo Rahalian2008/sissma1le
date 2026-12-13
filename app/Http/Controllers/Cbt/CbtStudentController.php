@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Cbt;
 use App\Http\Controllers\Controller;
 use App\Models\CbtAnswer;
 use App\Models\CbtExam;
+use App\Models\CbtRoomStudent;
 use App\Models\CbtSession;
 use App\Models\CbtViolation;
 use App\Models\Student;
@@ -48,13 +49,17 @@ class CbtStudentController extends Controller
             ->latest('start_time')
             ->get();
 
-        // Ambil sesi ujian siswa yang sudah ada
+        // Ambil sesi ujian siswa yang sudah ada + ruang master siswa jika terdaftar
         $sessions = CbtSession::where('student_id', $student->id)
             ->whereIn('cbt_exam_id', $exams->pluck('id'))
             ->get()
             ->keyBy('cbt_exam_id');
 
-        return view('cbt.student.index', compact('student', 'exams', 'sessions'));
+        $masterRoomName = Schema::hasTable('cbt_room_students')
+            ? CbtRoomStudent::with('room')->where('student_id', $student->id)->first()?->room?->name
+            : null;
+
+        return view('cbt.student.index', compact('student', 'exams', 'sessions', 'masterRoomName'));
     }
 
     /**
@@ -109,23 +114,32 @@ class CbtStudentController extends Controller
             }
         }
 
+        $masterRoomName = Schema::hasTable('cbt_room_students')
+            ? CbtRoomStudent::with('room')->where('student_id', $student->id)->first()?->room?->name
+            : null;
+
         // 4. Buat atau Lanjutkan Sesi Ujian
+        $sessionAttributes = [
+            'session_token' => Str::random(40),
+            'status' => 'in_progress',
+            'started_at' => now(),
+            'remaining_seconds' => $exam->duration_minutes * 60,
+            'student_latitude' => $request->latitude,
+            'student_longitude' => $request->longitude,
+            'student_distance_meters' => $geoResult['distance_meters'] ?? null,
+            'student_ip' => $request->ip(),
+            'student_user_agent' => $request->userAgent(),
+        ];
+        if ($masterRoomName && Schema::hasColumn('cbt_sessions', 'room_name')) {
+            $sessionAttributes['room_name'] = $masterRoomName;
+        }
+
         $session = CbtSession::firstOrCreate(
             [
                 'cbt_exam_id' => $exam->id,
                 'student_id' => $student->id,
             ],
-            [
-                'session_token' => Str::random(40),
-                'status' => 'in_progress',
-                'started_at' => now(),
-                'remaining_seconds' => $exam->duration_minutes * 60,
-                'student_latitude' => $request->latitude,
-                'student_longitude' => $request->longitude,
-                'student_distance_meters' => $geoResult['distance_meters'] ?? null,
-                'student_ip' => $request->ip(),
-                'student_user_agent' => $request->userAgent(),
-            ]
+            $sessionAttributes
         );
 
         // Jika sudah selesai sebelumnya
@@ -141,7 +155,7 @@ class CbtStudentController extends Controller
 
         // Jika baru dimulai
         if ($session->status === 'not_started') {
-            $session->update([
+            $startUpdates = [
                 'status' => 'in_progress',
                 'started_at' => now(),
                 'remaining_seconds' => $exam->duration_minutes * 60,
@@ -149,7 +163,13 @@ class CbtStudentController extends Controller
                 'student_longitude' => $request->longitude,
                 'student_ip' => $request->ip(),
                 'student_user_agent' => $request->userAgent(),
-            ]);
+            ];
+            if ($masterRoomName && empty($session->room_name) && Schema::hasColumn('cbt_sessions', 'room_name')) {
+                $startUpdates['room_name'] = $masterRoomName;
+            }
+            $session->update($startUpdates);
+        } elseif ($masterRoomName && empty($session->room_name) && Schema::hasColumn('cbt_sessions', 'room_name')) {
+            $session->update(['room_name' => $masterRoomName]);
         }
 
         return redirect()->route('cbt.student.take', $exam->id);

@@ -26,7 +26,13 @@
             </div>
 
             <!-- Tombol Aksi Utama -->
-            <div class="flex items-center gap-3 shrink-0 flex-wrap">
+            <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
+                <a href="{{ route('cbt.rooms.index') }}" class="px-4 py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-100 font-bold text-xs sm:text-sm transition flex items-center gap-2 cursor-pointer">
+                    <span>🏛️ Menu Ruang Ujian</span>
+                </a>
+                <a href="{{ route('cbt.rooms.monitor') }}" class="px-4 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-100 font-bold text-xs sm:text-sm transition flex items-center gap-2 cursor-pointer">
+                    <span>📹 Monitoring Kamera per Ruang</span>
+                </a>
                 <a href="{{ route('cbt.exams.create') }}" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs sm:text-sm shadow-xs shadow-indigo-600/30 transition flex items-center gap-2 cursor-pointer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     <span>Buat Jadwal Ujian Baru</span>

@@ -21,6 +21,7 @@ use App\Http\Controllers\BkSociometryController;
 use App\Http\Controllers\BkStudentController;
 use App\Http\Controllers\BkTracerAlumniController;
 use App\Http\Controllers\Cbt\CbtController;
+use App\Http\Controllers\Cbt\CbtRoomController;
 use App\Http\Controllers\Cbt\CbtStudentController;
 use App\Http\Controllers\ComplaintController;
 use App\Http\Controllers\CurriculumDocumentController;
@@ -1011,6 +1012,18 @@ Route::middleware('auth')->group(function () {
         Route::post('/exams/{exam}/finish', [CbtStudentController::class, 'finish'])->name('student.finish');
         Route::get('/exams/{exam}/closed', [CbtStudentController::class, 'closed'])->name('student.closed');
         Route::get('/exams/{exam}/result', [CbtStudentController::class, 'result'])->name('student.result');
+
+        // Master Ruang Ujian & Monitoring Kamera Live Per Ruang
+        Route::get('/rooms', [CbtRoomController::class, 'index'])->name('rooms.index');
+        Route::post('/rooms', [CbtRoomController::class, 'store'])->name('rooms.store');
+        Route::put('/rooms/{room}', [CbtRoomController::class, 'update'])->name('rooms.update');
+        Route::delete('/rooms/{room}', [CbtRoomController::class, 'destroy'])->name('rooms.destroy');
+        Route::post('/rooms/auto-distribute', [CbtRoomController::class, 'autoDistribute'])->name('rooms.auto_distribute');
+        Route::post('/rooms/sync-exams', [CbtRoomController::class, 'syncToPublishedExams'])->name('rooms.sync_exams');
+        Route::post('/rooms/{room}/assign-students', [CbtRoomController::class, 'assignStudents'])->name('rooms.assign_students');
+        Route::delete('/rooms/{room}/students/{student}', [CbtRoomController::class, 'removeStudent'])->name('rooms.remove_student');
+        Route::get('/rooms/monitor', [CbtRoomController::class, 'monitor'])->name('rooms.monitor');
+        Route::get('/rooms/monitor-feed', [CbtRoomController::class, 'monitorFeed'])->name('rooms.monitor_feed');
 
         // Manajemen Ujian (Guru, Wali Kelas, Kurikulum, Admin)
         Route::get('/', [CbtController::class, 'index'])->name('index');

@@ -1,0 +1,626 @@
+<?php
+
+namespace App\Http\Controllers\Cbt;
+
+use App\Http\Controllers\Controller;
+use App\Models\CbtExam;
+use App\Models\CbtRoom;
+use App\Models\CbtRoomStudent;
+use App\Models\CbtSession;
+use App\Models\SchoolClass;
+use App\Models\Student;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
+
+class CbtRoomController extends Controller
+{
+    /**
+     * Pastikan hanya Admin, Super Admin (Administrator), Wakasek Kurikulum, atau GTK/Pengawas yang diizinkan.
+     */
+    protected function requireProctorAccess(): User
+    {
+        $u = Auth::user();
+        if (! $u) {
+            abort(401);
+        }
+
+        $allowed = $u->isSuperAdmin()
+            || $u->isAdmin()
+            || $u->isWakasekKurikulum()
+            || $u->isKepalaSekolah()
+            || $u->hasAnyRole(['guru', 'wali_kelas', 'guru_piket', 'tu', 'staff'])
+            || (bool) $u->teacher;
+
+        if (! $allowed) {
+            abort(403, 'Akses pengelolaan ruang ujian dan monitoring kamera CBT khusus untuk Administrator, Wakasek Kurikulum, dan Pengawas.');
+        }
+
+        return $u;
+    }
+
+    /**
+     * Menu Master Ruang Ujian & Pengaturan Siswa per Ruang (Mendukung Lintas Kelas X/XI/XII).
+     */
+    public function index(): View
+    {
+        $this->requireProctorAccess();
+
+        $rooms = CbtRoom::with(['students.schoolClass:id,name,grade'])
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        $allClasses = SchoolClass::orderBy('grade')->orderBy('name')->get(['id', 'name', 'grade']);
+        $allActiveStudents = Student::with('schoolClass:id,name,grade')
+            ->where('is_active', true)
+            ->orderBy('class_id')
+            ->orderBy('name')
+            ->get(['id', 'name', 'nis', 'class_id']);
+
+        $assignmentsByStudent = CbtRoomStudent::with('room:id,name,code')->get()->keyBy('student_id');
+        $assignedStudentIds = $assignmentsByStudent->keys()->all();
+        $unassignedStudents = $allActiveStudents->reject(fn (Student $s): bool => in_array($s->id, $assignedStudentIds, true))->values();
+
+        return view('cbt.rooms.index', compact(
+            'rooms',
+            'allClasses',
+            'allActiveStudents',
+            'assignmentsByStudent',
+            'unassignedStudents'
+        ));
+    }
+
+    /**
+     * Buat Master Ruang Ujian Baru.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $this->requireProctorAccess();
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:80',
+            'code' => 'nullable|string|max:30|unique:cbt_rooms,code',
+            'location' => 'nullable|string|max:120',
+            'capacity' => 'required|integer|min:1|max:200',
+            'proctor_name' => 'nullable|string|max:120',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        $nextOrder = (int) (CbtRoom::max('sort_order') ?? 0) + 1;
+        CbtRoom::create([
+            'name' => trim($validated['name']),
+            'code' => ! empty($validated['code']) ? strtoupper(trim($validated['code'])) : null,
+            'location' => $validated['location'] ?? null,
+            'capacity' => (int) $validated['capacity'],
+            'proctor_name' => $validated['proctor_name'] ?? null,
+            'notes' => $validated['notes'] ?? null,
+            'sort_order' => $nextOrder,
+            'is_active' => true,
+        ]);
+
+        return back()->with('success', "Ruang ujian '{$validated['name']}' berhasil ditambahkan.");
+    }
+
+    /**
+     * Perbarui Data Ruang Ujian.
+     */
+    public function update(Request $request, CbtRoom $room): RedirectResponse
+    {
+        $this->requireProctorAccess();
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:80',
+            'code' => "nullable|string|max:30|unique:cbt_rooms,code,{$room->id}",
+            'location' => 'nullable|string|max:120',
+            'capacity' => 'required|integer|min:1|max:200',
+            'proctor_name' => 'nullable|string|max:120',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        $oldName = $room->name;
+        $newName = trim($validated['name']);
+
+        $room->update([
+            'name' => $newName,
+            'code' => ! empty($validated['code']) ? strtoupper(trim($validated['code'])) : null,
+            'location' => $validated['location'] ?? null,
+            'capacity' => (int) $validated['capacity'],
+            'proctor_name' => $validated['proctor_name'] ?? null,
+            'notes' => $validated['notes'] ?? null,
+        ]);
+
+        if ($oldName !== $newName && Schema::hasTable('cbt_sessions') && Schema::hasColumn('cbt_sessions', 'room_name')) {
+            CbtSession::where('room_name', $oldName)->update(['room_name' => $newName]);
+        }
+
+        return back()->with('success', "Ruang ujian '{$newName}' berhasil diperbarui.");
+    }
+
+    /**
+     * Hapus Ruang Ujian.
+     */
+    public function destroy(CbtRoom $room): RedirectResponse
+    {
+        $this->requireProctorAccess();
+
+        $name = $room->name;
+        $room->roomStudents()->delete();
+        $room->delete();
+
+        return back()->with('success', "Ruang ujian '{$name}' berhasil dihapus.");
+    }
+
+    /**
+     * Tempatkan Siswa ke Ruang Ujian Secara Manual (Mendukung Gabungan Kelas 10, 11, 12).
+     */
+    public function assignStudents(Request $request, CbtRoom $room): RedirectResponse
+    {
+        $this->requireProctorAccess();
+
+        $validated = $request->validate([
+            'student_ids' => 'nullable|array',
+            'student_ids.*' => 'exists:students,id',
+            'sync_room' => 'nullable|boolean',
+        ]);
+
+        $studentIds = array_values(array_unique(array_map('intval', $validated['student_ids'] ?? [])));
+
+        if ($request->boolean('sync_room')) {
+            $room->roomStudents()
+                ->when(! empty($studentIds), fn ($q) => $q->whereNotIn('student_id', $studentIds))
+                ->delete();
+        }
+
+        $userId = Auth::id();
+        foreach ($studentIds as $idx => $studentId) {
+            CbtRoomStudent::updateOrCreate(
+                ['student_id' => $studentId],
+                [
+                    'cbt_room_id' => $room->id,
+                    'seat_number' => sprintf('%02d', $idx + 1),
+                    'assigned_by' => $userId,
+                ]
+            );
+        }
+
+        $this->syncStudentSessionsToRoom($studentIds, $room->name);
+
+        return back()->with('success', 'Berhasil menempatkan '.count($studentIds)." siswa ke {$room->name}.");
+    }
+
+    /**
+     * Keluarkan Satu Siswa dari Ruang.
+     */
+    public function removeStudent(CbtRoom $room, Student $student): RedirectResponse
+    {
+        $this->requireProctorAccess();
+
+        $room->roomStudents()->where('student_id', $student->id)->delete();
+
+        return back()->with('success', "{$student->name} dikeluarkan dari {$room->name}.");
+    }
+
+    /**
+     * Bagi Siswa ke Beberapa Ruang Secara Otomatis Lintas Kelas / Tingkat (Zig-Zag atau Berurutan).
+     */
+    public function autoDistribute(Request $request): RedirectResponse
+    {
+        $this->requireProctorAccess();
+
+        $validated = $request->validate([
+            'class_ids' => 'required|array|min:1',
+            'class_ids.*' => 'exists:school_classes,id',
+            'room_ids' => 'nullable|array',
+            'room_ids.*' => 'exists:cbt_rooms,id',
+            'create_room_count' => 'nullable|integer|min:1|max:50',
+            'capacity' => 'required|integer|min:1|max:200',
+            'mode' => 'required|in:zigzag,sequential',
+        ]);
+
+        $targetRooms = collect();
+        if (! empty($validated['room_ids'])) {
+            $targetRooms = CbtRoom::whereIn('id', $validated['room_ids'])
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get();
+        } else {
+            $targetRooms = CbtRoom::where('is_active', true)->orderBy('sort_order')->orderBy('name')->get();
+        }
+
+        $createCount = (int) ($validated['create_room_count'] ?? 0);
+        if ($targetRooms->isEmpty() || $createCount > $targetRooms->count()) {
+            $needed = max(1, $createCount, $targetRooms->count());
+            for ($i = $targetRooms->count() + 1; $i <= $needed; $i++) {
+                $roomName = sprintf('Ruang %02d', $i);
+                $newRoom = CbtRoom::firstOrCreate(
+                    ['name' => $roomName],
+                    [
+                        'code' => sprintf('R-%02d', $i),
+                        'capacity' => (int) $validated['capacity'],
+                        'sort_order' => $i,
+                        'is_active' => true,
+                    ]
+                );
+                $targetRooms->push($newRoom);
+            }
+        }
+
+        // Ambil siswa per kelas terpilih
+        $studentsByClass = [];
+        foreach ($validated['class_ids'] as $clsId) {
+            $list = Student::where('class_id', $clsId)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'class_id']);
+            if ($list->isNotEmpty()) {
+                $studentsByClass[(int) $clsId] = $list->values()->all();
+            }
+        }
+
+        $orderedStudents = [];
+        if ($validated['mode'] === 'zigzag' && count($studentsByClass) > 1) {
+            $keys = array_keys($studentsByClass);
+            $maxLen = max(array_map('count', $studentsByClass));
+            for ($i = 0; $i < $maxLen; $i++) {
+                foreach ($keys as $k) {
+                    if (isset($studentsByClass[$k][$i])) {
+                        $orderedStudents[] = $studentsByClass[$k][$i];
+                    }
+                }
+            }
+        } else {
+            foreach ($studentsByClass as $list) {
+                foreach ($list as $st) {
+                    $orderedStudents[] = $st;
+                }
+            }
+        }
+
+        $capacity = (int) $validated['capacity'];
+        $roomCount = $targetRooms->count();
+        $roomIndex = 0;
+        $seatNum = 1;
+        $userId = Auth::id();
+        $groupedSync = [];
+
+        foreach ($orderedStudents as $student) {
+            $room = $targetRooms->values()->get($roomIndex % $roomCount);
+            if (! $room) {
+                continue;
+            }
+
+            CbtRoomStudent::updateOrCreate(
+                ['student_id' => $student->id],
+                [
+                    'cbt_room_id' => $room->id,
+                    'seat_number' => sprintf('%02d', $seatNum),
+                    'assigned_by' => $userId,
+                ]
+            );
+
+            $groupedSync[$room->name][] = $student->id;
+
+            $seatNum++;
+            if ($seatNum > $capacity && ($roomIndex + 1) < $roomCount) {
+                $roomIndex++;
+                $seatNum = 1;
+            }
+        }
+
+        foreach ($groupedSync as $rName => $sIds) {
+            $this->syncStudentSessionsToRoom($sIds, $rName);
+        }
+
+        return back()->with('success', 'Berhasil membagi '.count($orderedStudents).' siswa lintas kelas ke dalam '.$roomCount.' ruang ujian.');
+    }
+
+    /**
+     * Sinkronkan Daftar Master Ruang ke Semua Paket Ujian Aktif.
+     */
+    public function syncToPublishedExams(): RedirectResponse
+    {
+        $this->requireProctorAccess();
+
+        $roomNames = CbtRoom::where('is_active', true)->orderBy('sort_order')->pluck('name')->values()->all();
+        if (empty($roomNames)) {
+            return back()->with('error', 'Belum ada ruang ujian master yang dibuat.');
+        }
+
+        $publishedExams = CbtExam::where('status', 'published')->get();
+        foreach ($publishedExams as $exam) {
+            $exam->update(['available_rooms' => $roomNames]);
+        }
+
+        $assignments = CbtRoomStudent::with('room:id,name')->get();
+        $grouped = [];
+        foreach ($assignments as $a) {
+            if ($a->room) {
+                $grouped[$a->room->name][] = $a->student_id;
+            }
+        }
+
+        foreach ($grouped as $rName => $sIds) {
+            $this->syncStudentSessionsToRoom($sIds, $rName);
+        }
+
+        return back()->with('success', 'Data Master Ruang ('.count($roomNames).' ruang & '.count($assignments).' siswa) berhasil disinkronkan ke seluruh ujian aktif.');
+    }
+
+    /**
+     * Live Monitoring Kamera Wajah Berbasis Ruangan (Ruang 1, Ruang 2, Ruang 3, dst. Bukan Per Mapel).
+     */
+    public function monitor(Request $request): View
+    {
+        $this->requireProctorAccess();
+
+        $rooms = CbtRoom::where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        $requestedRoomId = $request->query('room_id');
+        if ($requestedRoomId === 'all') {
+            $selectedRoomId = null;
+        } elseif ($requestedRoomId !== null && is_numeric($requestedRoomId)) {
+            $selectedRoomId = (int) $requestedRoomId;
+        } else {
+            $selectedRoomId = $rooms->first()?->id;
+        }
+
+        $initialPayload = $this->buildRoomMonitorPayload($selectedRoomId);
+
+        return view('cbt.rooms.monitor', compact('rooms', 'selectedRoomId', 'initialPayload'));
+    }
+
+    /**
+     * Endpoint JSON Polling Kamera & Status Online/Meninggalkan Per Ruang.
+     */
+    public function monitorFeed(Request $request): JsonResponse
+    {
+        $this->requireProctorAccess();
+
+        $rawRoomId = $request->query('room_id');
+        $roomId = ($rawRoomId !== null && $rawRoomId !== '' && $rawRoomId !== 'all' && is_numeric($rawRoomId))
+            ? (int) $rawRoomId
+            : null;
+
+        return response()->json($this->buildRoomMonitorPayload($roomId));
+    }
+
+    /**
+     * Bangun data status kamera dan kehadiran live setiap siswa pada ruangan terpilih (lintas semua mata pelajaran).
+     *
+     * @return array<string, mixed>
+     */
+    protected function buildRoomMonitorPayload(?int $selectedRoomId): array
+    {
+        $allRooms = CbtRoom::with('roomStudents:id,cbt_room_id,student_id')
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        $targetRooms = $selectedRoomId
+            ? $allRooms->where('id', $selectedRoomId)->values()
+            : $allRooms;
+
+        $rosters = CbtRoomStudent::with([
+            'room:id,name,code,location,proctor_name',
+            'student.schoolClass:id,name,grade',
+        ])
+            ->whereIn('cbt_room_id', $targetRooms->pluck('id')->all())
+            ->orderBy('cbt_room_id')
+            ->orderBy('seat_number')
+            ->get();
+
+        $allStudentIdsInRooms = CbtRoomStudent::whereIn('cbt_room_id', $allRooms->pluck('id')->all())
+            ->pluck('student_id')
+            ->all();
+
+        $publishedExamIds = CbtExam::where('status', 'published')->pluck('id')->all();
+
+        $sessionsByStudent = CbtSession::with(['exam.subject:id,name'])
+            ->whereIn('student_id', ! empty($allStudentIdsInRooms) ? $allStudentIdsInRooms : [-1])
+            ->where(function ($q) use ($publishedExamIds): void {
+                $q->whereIn('status', ['in_progress', 'blocked', 'submitted']);
+                if (! empty($publishedExamIds)) {
+                    $q->orWhereIn('cbt_exam_id', $publishedExamIds);
+                }
+            })
+            ->orderByDesc('last_camera_at')
+            ->orderByDesc('updated_at')
+            ->get()
+            ->groupBy('student_id');
+
+        $now = now();
+
+        $resolveStudentPresence = function (int $studentId) use ($sessionsByStudent, $now): array {
+            $studentSessions = $sessionsByStudent->get($studentId, collect());
+            /** @var CbtSession|null $activeSession */
+            $activeSession = $studentSessions->firstWhere('is_blocked', true)
+                ?? $studentSessions->firstWhere('status', 'in_progress')
+                ?? $studentSessions->firstWhere('status', 'submitted')
+                ?? $studentSessions->first();
+
+            if (! $activeSession || $activeSession->status === 'not_started') {
+                return [
+                    'presence_state' => 'offline',
+                    'presence_label' => 'Tidak Online',
+                    'active_session' => $activeSession,
+                    'has_snapshot' => false,
+                    'camera_status' => 'inactive',
+                    'is_stale' => false,
+                    'last_camera_seconds_ago' => null,
+                ];
+            }
+
+            if ($activeSession->status === 'submitted') {
+                $hasSnap = ! empty($activeSession->last_camera_snapshot_path)
+                    && Storage::disk('local')->exists($activeSession->last_camera_snapshot_path);
+
+                return [
+                    'presence_state' => 'submitted',
+                    'presence_label' => 'Selesai Ujian',
+                    'active_session' => $activeSession,
+                    'has_snapshot' => $hasSnap,
+                    'camera_status' => $activeSession->camera_status ?? 'inactive',
+                    'is_stale' => false,
+                    'last_camera_seconds_ago' => $activeSession->last_camera_at ? (int) $activeSession->last_camera_at->diffInSeconds($now) : null,
+                ];
+            }
+
+            $hasSnap = ! empty($activeSession->last_camera_snapshot_path)
+                && Storage::disk('local')->exists($activeSession->last_camera_snapshot_path);
+            $secondsAgo = $activeSession->last_camera_at ? (int) $activeSession->last_camera_at->diffInSeconds($now) : null;
+            $isStale = $secondsAgo === null || $secondsAgo > 25;
+            $camOff = in_array($activeSession->camera_status, ['off', 'denied'], true);
+
+            if ($activeSession->is_blocked) {
+                return [
+                    'presence_state' => 'away',
+                    'presence_label' => 'Meninggalkan / Terblokir',
+                    'active_session' => $activeSession,
+                    'has_snapshot' => $hasSnap,
+                    'camera_status' => $activeSession->camera_status ?? 'off',
+                    'is_stale' => $isStale,
+                    'last_camera_seconds_ago' => $secondsAgo,
+                ];
+            }
+
+            if ($camOff || $activeSession->camera_status !== 'active' || $isStale) {
+                return [
+                    'presence_state' => 'away',
+                    'presence_label' => $camOff ? 'Kamera Mati' : 'Meninggalkan / Jeda Sinyal',
+                    'active_session' => $activeSession,
+                    'has_snapshot' => $hasSnap,
+                    'camera_status' => $activeSession->camera_status ?? 'inactive',
+                    'is_stale' => $isStale,
+                    'last_camera_seconds_ago' => $secondsAgo,
+                ];
+            }
+
+            return [
+                'presence_state' => 'online',
+                'presence_label' => 'Online • Kamera Aktif',
+                'active_session' => $activeSession,
+                'has_snapshot' => $hasSnap,
+                'camera_status' => 'active',
+                'is_stale' => false,
+                'last_camera_seconds_ago' => $secondsAgo,
+            ];
+        };
+
+        // Hitung ringkasan per ruang untuk tab Ruang 1, Ruang 2, Ruang 3...
+        $roomSummaries = $allRooms->map(function (CbtRoom $room) use ($resolveStudentPresence): array {
+            $counts = ['total' => 0, 'online' => 0, 'away' => 0, 'submitted' => 0, 'offline' => 0];
+            foreach ($room->roomStudents as $rs) {
+                $counts['total']++;
+                $res = $resolveStudentPresence((int) $rs->student_id);
+                $counts[$res['presence_state']]++;
+            }
+
+            return [
+                'id' => $room->id,
+                'name' => $room->name,
+                'code' => $room->code,
+                'location' => $room->location,
+                'proctor_name' => $room->proctor_name,
+                'counts' => $counts,
+            ];
+        })->values()->all();
+
+        $studentsPayload = [];
+        $stats = ['total' => 0, 'online' => 0, 'away' => 0, 'submitted' => 0, 'offline' => 0];
+
+        foreach ($rosters as $rs) {
+            $student = $rs->student;
+            if (! $student) {
+                continue;
+            }
+            $res = $resolveStudentPresence((int) $student->id);
+            /** @var CbtSession|null $sess */
+            $sess = $res['active_session'];
+
+            $stats['total']++;
+            $stats[$res['presence_state']]++;
+
+            $studentsPayload[] = [
+                'room_id' => $rs->cbt_room_id,
+                'room_name' => $rs->room?->name ?? 'Ruang',
+                'seat_number' => $rs->seat_number,
+                'student_id' => $student->id,
+                'student_name' => $student->name,
+                'student_nis' => $student->nis,
+                'class_name' => $student->schoolClass?->name ?? '-',
+                'grade' => $student->schoolClass?->grade ?? '-',
+                'presence_state' => $res['presence_state'],
+                'presence_label' => $res['presence_label'],
+                'camera_status' => $res['camera_status'],
+                'has_snapshot' => $res['has_snapshot'],
+                'last_camera_at' => $sess?->last_camera_at?->format('H:i:s'),
+                'last_camera_seconds_ago' => $res['last_camera_seconds_ago'],
+                'exam_id' => $sess?->cbt_exam_id,
+                'session_id' => $sess?->id,
+                'exam_title' => $sess?->exam?->title,
+                'subject_name' => $sess?->exam?->subject?->name,
+                'status' => $sess?->status ?? 'not_started',
+                'is_blocked' => (bool) ($sess?->is_blocked ?? false),
+                'is_allowed' => (bool) ($sess?->is_allowed ?? true),
+                'violation_count' => (int) ($sess?->violation_count ?? 0),
+                'remaining_seconds' => (int) ($sess?->remaining_seconds ?? 0),
+                'camera_feed_url' => ($sess && $res['has_snapshot'])
+                    ? route('cbt.exams.camera_feed', [$sess->cbt_exam_id, $sess->id]).'?v='.($sess->last_camera_at?->timestamp ?? 0)
+                    : null,
+            ];
+        }
+
+        // Prioritaskan urutan tampilan: meninggalkan/terblokir dulu, lalu online, lalu offline, lalu selesai
+        $priority = ['away' => 0, 'online' => 1, 'offline' => 2, 'submitted' => 3];
+        usort($studentsPayload, function (array $a, array $b) use ($priority): int {
+            $pa = $priority[$a['presence_state']] ?? 9;
+            $pb = $priority[$b['presence_state']] ?? 9;
+            if ($pa !== $pb) {
+                return $pa <=> $pb;
+            }
+
+            return strcmp((string) $a['seat_number'], (string) $b['seat_number']);
+        });
+
+        return [
+            'success' => true,
+            'server_time' => $now->format('H:i:s'),
+            'selected_room_id' => $selectedRoomId,
+            'stats' => $stats,
+            'room_summaries' => $roomSummaries,
+            'students' => $studentsPayload,
+        ];
+    }
+
+    /**
+     * Sinkronkan kolom room_name pada CbtSession ujian aktif yang belum selesai.
+     *
+     * @param  array<int, int>  $studentIds
+     */
+    protected function syncStudentSessionsToRoom(array $studentIds, string $roomName): void
+    {
+        if (empty($studentIds) || ! Schema::hasTable('cbt_sessions') || ! Schema::hasColumn('cbt_sessions', 'room_name')) {
+            return;
+        }
+
+        $publishedExamIds = CbtExam::where('status', 'published')->pluck('id')->all();
+        if (empty($publishedExamIds)) {
+            return;
+        }
+
+        CbtSession::whereIn('cbt_exam_id', $publishedExamIds)
+            ->whereIn('student_id', $studentIds)
+            ->whereIn('status', ['not_started', 'in_progress', 'blocked'])
+            ->update(['room_name' => $roomName]);
+    }
+}
