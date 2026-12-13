@@ -169,6 +169,13 @@ test('admin dan wakasek kurikulum dapat membuat ruang ujian serta membagikan sis
     expect(CbtRoomStudent::where('cbt_room_id', $room1->id)->count())->toBe(3)
         ->and(CbtRoomStudent::where('student_id', $this->studentXI2->id)->first()?->cbt_room_id)->toBe($room1->id);
 
+    // Ensure rooms index view compiles & renders cleanly when populated with rooms and students
+    $this->actingAs($this->adminUser)
+        ->get(route('cbt.rooms.index'))
+        ->assertOk()
+        ->assertSee('Ruang 01', false)
+        ->assertSee('Ruang 02', false);
+
     // Remove single student from Ruang 01
     $this->actingAs($this->adminUser)
         ->delete(route('cbt.rooms.remove_student', [$room1->id, $this->studentXI2->id]))

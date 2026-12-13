@@ -201,6 +201,22 @@
                     })->map->count();
                     $classBreakdown = $roomStudents->groupBy(fn ($s) => $s->schoolClass?->name ?? 'Tanpa Kelas')->map->count();
                     $roomStudentIds = $roomStudents->pluck('id')->values()->all();
+                    $roomEditPayload = [
+                        'id' => $room->id,
+                        'name' => $room->name,
+                        'code' => $room->code,
+                        'location' => $room->location,
+                        'capacity' => $room->capacity,
+                        'proctor_name' => $room->proctor_name,
+                        'notes' => $room->notes,
+                        'is_active' => (bool) $room->is_active,
+                    ];
+                    $roomAssignPayload = [
+                        'id' => $room->id,
+                        'name' => $room->name,
+                        'capacity' => $room->capacity,
+                        'student_ids' => $roomStudentIds,
+                    ];
                 @endphp
 
                 <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col">
@@ -235,16 +251,8 @@
                                     <span>Monitor</span>
                                 </a>
                                 <button type="button"
-                                        onclick='openEditRoomModal(@json([
-                                            "id" => $room->id,
-                                            "name" => $room->name,
-                                            "code" => $room->code,
-                                            "location" => $room->location,
-                                            "capacity" => $room->capacity,
-                                            "proctor_name" => $room->proctor_name,
-                                            "notes" => $room->notes,
-                                            "is_active" => (bool) $room->is_active,
-                                        ]))'
+                                        data-room="{{ json_encode($roomEditPayload) }}"
+                                        onclick="openEditRoomModal(JSON.parse(this.dataset.room))"
                                         class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition"
                                         title="Edit Pengaturan Ruang">
                                     ✏️
@@ -338,12 +346,8 @@
                                 {{ $room->notes ? \Illuminate\Support\Str::limit($room->notes, 45) : 'Siap lintas mata pelajaran' }}
                             </span>
                             <button type="button"
-                                    onclick='openAssignStudentsModal(@json([
-                                        "id" => $room->id,
-                                        "name" => $room->name,
-                                        "capacity" => $room->capacity,
-                                        "student_ids" => $roomStudentIds,
-                                    ]))'
+                                    data-assign="{{ json_encode($roomAssignPayload) }}"
+                                    onclick="openAssignStudentsModal(JSON.parse(this.dataset.assign))"
                                     class="px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-extrabold transition flex items-center gap-1.5">
                                 <span>🧑‍🎓</span>
                                 <span>Pilih / Kelola Siswa Ruang</span>
