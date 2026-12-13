@@ -48,7 +48,7 @@ test('sidebar removes jurnal mengajar lms menu item across all roles while keepi
     foreach ([$desktopSidebar, $mobileDrawer] as $navHtml) {
         expect($navHtml)->not->toContain('Jurnal Mengajar LMS')
             ->and($navHtml)->not->toContain(route('lms.journals.index'))
-            ->and($navHtml)->toContain('LMS Pembelajaran');
+            ->and($navHtml)->toContain($role === 'siswa' ? 'Kelas &amp; Tugas (LMS)' : 'LMS Pembelajaran');
     }
 })->with([
     'super_admin',

@@ -1,0 +1,402 @@
+<?php
+
+use App\Models\AcademicYear;
+use App\Models\CbtExam;
+use App\Models\CbtExamQuestion;
+use App\Models\CbtRoom;
+use App\Models\CbtRoomStudent;
+use App\Models\CbtSession;
+use App\Models\SchoolClass;
+use App\Models\Student;
+use App\Models\Subject;
+use App\Models\Teacher;
+use App\Models\User;
+use Illuminate\Support\Str;
+
+beforeEach(function () {
+    $this->academicYear = AcademicYear::where('is_active', true)->first()
+        ?? AcademicYear::create([
+            'name' => '2026/2027',
+            'semester' => '1',
+            'is_active' => true,
+            'start_date' => '2026-07-13',
+            'end_date' => '2027-06-25',
+        ]);
+
+    $this->superAdmin = User::factory()->create([
+        'role' => 'super_admin',
+        'roles' => ['super_admin'],
+    ]);
+
+    $this->adminUser = User::factory()->create([
+        'role' => 'admin',
+        'roles' => ['admin'],
+    ]);
+
+    $this->wakasek = User::factory()->create([
+        'role' => 'wakasek_kurikulum',
+        'roles' => ['wakasek_kurikulum', 'guru'],
+    ]);
+
+    $this->teacherUser = User::factory()->create([
+        'role' => 'guru',
+        'roles' => ['guru'],
+    ]);
+
+    $this->teacher = Teacher::create([
+        'user_id' => $this->teacherUser->id,
+        'nip' => '199001012020011001',
+        'name' => 'Guru Pengampu Uji',
+        'gender' => 'L',
+        'is_active' => true,
+    ]);
+
+    $this->classX = SchoolClass::create([
+        'name' => 'X-UJI-1',
+        'grade' => 'X',
+        'academic_year_id' => $this->academicYear->id,
+    ]);
+
+    $this->classXI = SchoolClass::create([
+        'name' => 'XI-UJI-1',
+        'grade' => 'XI',
+        'academic_year_id' => $this->academicYear->id,
+    ]);
+
+    $this->createStudent = function (string $name, string $nis, SchoolClass $class) {
+        $user = User::factory()->create([
+            'role' => 'siswa',
+            'roles' => ['siswa'],
+        ]);
+
+        return Student::create([
+            'user_id' => $user->id,
+            'nis' => $nis,
+            'nisn' => '00'.$nis,
+            'name' => $name,
+            'gender' => 'L',
+            'class_id' => $class->id,
+            'academic_year_id' => $this->academicYear->id,
+            'is_active' => true,
+        ]);
+    };
+
+    $this->studentX1 = ($this->createStudent)('Siswa Kelas X Satu', '20261001', $this->classX);
+    $this->studentX2 = ($this->createStudent)('Siswa Kelas X Dua', '20261002', $this->classX);
+    $this->studentXI1 = ($this->createStudent)('Siswa Kelas XI Satu', '20261101', $this->classXI);
+    $this->studentXI2 = ($this->createStudent)('Siswa Kelas XI Dua', '20261102', $this->classXI);
+
+    $this->subjectMath = Subject::create([
+        'code' => 'MAT-UJI',
+        'name' => 'Matematika Uji',
+        'grade' => 'X',
+        'group' => 'Umum',
+        'kkm' => 75,
+        'is_active' => true,
+    ]);
+
+    $this->subjectPhysics = Subject::create([
+        'code' => 'FIS-UJI',
+        'name' => 'Fisika Uji',
+        'grade' => 'XI',
+        'group' => 'Pilihan',
+        'kkm' => 75,
+        'is_active' => true,
+    ]);
+});
+
+test('admin dan wakasek kurikulum dapat membuat ruang ujian serta membagikan siswa lintas kelas secara zig-zag dan manual', function () {
+    $this->actingAs($this->wakasek)
+        ->post(route('cbt.rooms.store'), [
+            'name' => 'Ruang 01',
+            'code' => 'R01',
+            'location' => 'Gedung A Lt 1',
+            'capacity' => 2,
+            'proctor_name' => 'Pengawas Satu',
+        ])
+        ->assertRedirect();
+
+    $this->actingAs($this->adminUser)
+        ->post(route('cbt.rooms.store'), [
+            'name' => 'Ruang 02',
+            'code' => 'R02',
+            'location' => 'Gedung A Lt 1',
+            'capacity' => 2,
+            'proctor_name' => 'Pengawas Dua',
+        ])
+        ->assertRedirect();
+
+    $room1 = CbtRoom::where('name', 'Ruang 01')->firstOrFail();
+    $room2 = CbtRoom::where('name', 'Ruang 02')->firstOrFail();
+
+    // Zig-zag cross-grade distribution across Class X + Class XI
+    $this->actingAs($this->wakasek)
+        ->post(route('cbt.rooms.auto_distribute'), [
+            'class_ids' => [$this->classX->id, $this->classXI->id],
+            'room_ids' => [$room1->id, $room2->id],
+            'create_room_count' => 0,
+            'capacity' => 2,
+            'mode' => 'zigzag',
+        ])
+        ->assertRedirect();
+
+    $room1Students = CbtRoomStudent::with('student')
+        ->where('cbt_room_id', $room1->id)
+        ->get()
+        ->pluck('student.class_id')
+        ->all();
+
+    $room2Students = CbtRoomStudent::with('student')
+        ->where('cbt_room_id', $room2->id)
+        ->get()
+        ->pluck('student.class_id')
+        ->all();
+
+    // Each room mixes Grade X and Grade XI students
+    expect($room1Students)->toHaveCount(2)
+        ->and($room1Students)->toContain($this->classX->id, $this->classXI->id)
+        ->and($room2Students)->toHaveCount(2)
+        ->and($room2Students)->toContain($this->classX->id, $this->classXI->id);
+
+    // Manual assign moves studentXI2 to Ruang 01 when synced
+    $this->actingAs($this->adminUser)
+        ->post(route('cbt.rooms.assign_students', $room1->id), [
+            'student_ids' => [$this->studentX1->id, $this->studentXI1->id, $this->studentXI2->id],
+            'sync_room' => 1,
+        ])
+        ->assertRedirect();
+
+    expect(CbtRoomStudent::where('cbt_room_id', $room1->id)->count())->toBe(3)
+        ->and(CbtRoomStudent::where('student_id', $this->studentXI2->id)->first()?->cbt_room_id)->toBe($room1->id);
+
+    // Remove single student from Ruang 01
+    $this->actingAs($this->adminUser)
+        ->delete(route('cbt.rooms.remove_student', [$room1->id, $this->studentXI2->id]))
+        ->assertRedirect();
+
+    expect(CbtRoomStudent::where('student_id', $this->studentXI2->id)->exists())->toBeFalse();
+});
+
+test('siswa yang memulai ujian otomatis mewarisi ruang master dan ditolak mengakses menu ruang admin', function () {
+    $room1 = CbtRoom::create([
+        'name' => 'Ruang 01',
+        'code' => 'R01',
+        'capacity' => 36,
+        'is_active' => true,
+        'created_by' => $this->adminUser->id,
+    ]);
+
+    CbtRoomStudent::create([
+        'cbt_room_id' => $room1->id,
+        'student_id' => $this->studentX1->id,
+        'seat_number' => 'R01-01',
+        'assigned_by' => $this->adminUser->id,
+    ]);
+
+    $exam = CbtExam::create([
+        'title' => 'SAS Matematika Uji',
+        'exam_code' => 'SAS-MAT-01',
+        'exam_type' => 'SAS',
+        'subject_id' => $this->subjectMath->id,
+        'teacher_id' => $this->teacher->id,
+        'duration_minutes' => 60,
+        'require_token' => false,
+        'enable_geofence' => false,
+        'enable_camera' => true,
+        'status' => 'published',
+        'start_time' => now()->subHour(),
+        'end_time' => now()->addHours(2),
+        'created_by' => $this->teacherUser->id,
+    ]);
+    $exam->classes()->attach($this->classX->id);
+
+    CbtExamQuestion::create([
+        'cbt_exam_id' => $exam->id,
+        'question_number' => 1,
+        'question_type' => 'multiple_choice',
+        'question_text' => 'Berapa 2 + 2?',
+        'options' => [
+            ['label' => 'A', 'text' => '3'],
+            ['label' => 'B', 'text' => '4'],
+        ],
+        'correct_answer' => 'B',
+        'score_weight' => 10,
+    ]);
+
+    $studentUser = User::findOrFail($this->studentX1->user_id);
+
+    // Student cannot open proctor/admin CBT Room endpoints
+    $this->actingAs($studentUser)->get(route('cbt.rooms.index'))->assertForbidden();
+    $this->actingAs($studentUser)->get(route('cbt.rooms.monitor'))->assertForbidden();
+    $this->actingAs($studentUser)->get(route('cbt.rooms.monitor_feed'))->assertForbidden();
+
+    // Student dashboard shows master room badge and starting exam inherits room_name
+    $this->actingAs($studentUser)
+        ->get(route('cbt.student.index'))
+        ->assertOk()
+        ->assertSee('Ruang 01', false);
+
+    $this->actingAs($studentUser)
+        ->post(route('cbt.student.start', $exam->id))
+        ->assertRedirect(route('cbt.student.take', $exam->id));
+
+    $session = CbtSession::where('cbt_exam_id', $exam->id)
+        ->where('student_id', $this->studentX1->id)
+        ->firstOrFail();
+
+    expect($session->room_name)->toBe('Ruang 01');
+});
+
+test('monitoring kamera berbasis ruang melacak siswa online meninggalkan dan tidak online lintas mata pelajaran dalam satu ruang', function () {
+    $room1 = CbtRoom::create([
+        'name' => 'Ruang 01',
+        'code' => 'R01',
+        'location' => 'Lab Komputer 1',
+        'capacity' => 36,
+        'is_active' => true,
+        'created_by' => $this->adminUser->id,
+    ]);
+
+    $room2 = CbtRoom::create([
+        'name' => 'Ruang 02',
+        'code' => 'R02',
+        'location' => 'Lab Komputer 2',
+        'capacity' => 36,
+        'is_active' => true,
+        'created_by' => $this->adminUser->id,
+    ]);
+
+    // Mix Grade X and Grade XI inside Ruang 01 + 1 student in Ruang 02
+    CbtRoomStudent::create(['cbt_room_id' => $room1->id, 'student_id' => $this->studentX1->id, 'seat_number' => 'R01-01']);
+    CbtRoomStudent::create(['cbt_room_id' => $room1->id, 'student_id' => $this->studentXI1->id, 'seat_number' => 'R01-02']);
+    CbtRoomStudent::create(['cbt_room_id' => $room1->id, 'student_id' => $this->studentX2->id, 'seat_number' => 'R01-03']);
+    CbtRoomStudent::create(['cbt_room_id' => $room2->id, 'student_id' => $this->studentXI2->id, 'seat_number' => 'R02-01']);
+
+    $examMath = CbtExam::create([
+        'title' => 'SAS Matematika Kelas X',
+        'exam_code' => 'SAS-MATH-X',
+        'exam_type' => 'SAS',
+        'subject_id' => $this->subjectMath->id,
+        'teacher_id' => $this->teacher->id,
+        'duration_minutes' => 60,
+        'enable_camera' => true,
+        'status' => 'published',
+        'start_time' => now()->subHour(),
+        'end_time' => now()->addHours(2),
+        'created_by' => $this->teacherUser->id,
+    ]);
+    $examMath->classes()->attach($this->classX->id);
+
+    $examPhysics = CbtExam::create([
+        'title' => 'SAS Fisika Kelas XI',
+        'exam_code' => 'SAS-PHYS-XI',
+        'exam_type' => 'SAS',
+        'subject_id' => $this->subjectPhysics->id,
+        'teacher_id' => $this->teacher->id,
+        'duration_minutes' => 60,
+        'enable_camera' => true,
+        'status' => 'published',
+        'start_time' => now()->subHour(),
+        'end_time' => now()->addHours(2),
+        'created_by' => $this->teacherUser->id,
+    ]);
+    $examPhysics->classes()->attach($this->classXI->id);
+
+    // 1. studentX1 in Ruang 01 taking Math -> ONLINE with active recent camera
+    CbtSession::create([
+        'cbt_exam_id' => $examMath->id,
+        'student_id' => $this->studentX1->id,
+        'session_token' => Str::random(40),
+        'room_name' => 'Ruang 01',
+        'status' => 'in_progress',
+        'camera_status' => 'active',
+        'last_camera_snapshot_path' => 'cbt/snapshots/x1.jpg',
+        'last_camera_at' => now(),
+        'started_at' => now()->subMinutes(5),
+        'remaining_seconds' => 3300,
+    ]);
+
+    // 2. studentXI1 in Ruang 01 taking Physics -> AWAY (camera denied / blocked)
+    CbtSession::create([
+        'cbt_exam_id' => $examPhysics->id,
+        'student_id' => $this->studentXI1->id,
+        'session_token' => Str::random(40),
+        'room_name' => 'Ruang 01',
+        'status' => 'in_progress',
+        'camera_status' => 'denied',
+        'is_blocked' => true,
+        'violation_count' => 2,
+        'started_at' => now()->subMinutes(10),
+        'remaining_seconds' => 3000,
+    ]);
+
+    // 3. studentX2 in Ruang 01 has no session -> OFFLINE
+
+    // 4. studentXI2 in Ruang 02 taking Physics -> ONLINE inside Ruang 02
+    CbtSession::create([
+        'cbt_exam_id' => $examPhysics->id,
+        'student_id' => $this->studentXI2->id,
+        'session_token' => Str::random(40),
+        'room_name' => 'Ruang 02',
+        'status' => 'in_progress',
+        'camera_status' => 'active',
+        'last_camera_snapshot_path' => 'cbt/snapshots/xi2.jpg',
+        'last_camera_at' => now(),
+        'started_at' => now()->subMinutes(3),
+        'remaining_seconds' => 3420,
+    ]);
+
+    // Sync published exams with rooms
+    $this->actingAs($this->superAdmin)
+        ->post(route('cbt.rooms.sync_exams'))
+        ->assertRedirect();
+
+    expect($examMath->fresh()->available_rooms)->toContain('Ruang 01', 'Ruang 02');
+
+    // Super Admin, Admin, Wakasek Kurikulum can access monitor page & JSON feed
+    foreach ([$this->superAdmin, $this->adminUser, $this->wakasek] as $actor) {
+        $this->actingAs($actor)
+            ->get(route('cbt.rooms.monitor', ['room_id' => $room1->id]))
+            ->assertOk()
+            ->assertSee('Monitoring Kamera Wajah Siswa per Ruang Ujian', false)
+            ->assertSee('Ruang Ujian CBT', false)
+            ->assertSee('Monitor Kamera Ruang', false);
+    }
+
+    // Filter feed by Ruang 01
+    $resRoom1 = $this->actingAs($this->wakasek)
+        ->getJson(route('cbt.rooms.monitor_feed', ['room_id' => $room1->id]))
+        ->assertOk()
+        ->json();
+
+    expect($resRoom1['stats'])->toMatchArray([
+        'total' => 3,
+        'online' => 1,
+        'away' => 1,
+        'submitted' => 0,
+        'offline' => 1,
+    ]);
+
+    $byStudentRoom1 = collect($resRoom1['students'])->keyBy('student_id');
+    expect($byStudentRoom1[$this->studentX1->id]['presence_state'])->toBe('online')
+        ->and($byStudentRoom1[$this->studentX1->id]['subject_name'])->toBe('Matematika Uji')
+        ->and($byStudentRoom1[$this->studentXI1->id]['presence_state'])->toBe('away')
+        ->and($byStudentRoom1[$this->studentXI1->id]['subject_name'])->toBe('Fisika Uji')
+        ->and($byStudentRoom1[$this->studentX2->id]['presence_state'])->toBe('offline')
+        ->and($byStudentRoom1->has($this->studentXI2->id))->toBeFalse();
+
+    // Filter feed by Ruang 02 shows only Ruang 02 student
+    $resRoom2 = $this->actingAs($this->adminUser)
+        ->getJson(route('cbt.rooms.monitor_feed', ['room_id' => $room2->id]))
+        ->assertOk()
+        ->json();
+
+    expect($resRoom2['stats'])->toMatchArray([
+        'total' => 1,
+        'online' => 1,
+        'away' => 0,
+        'submitted' => 0,
+        'offline' => 0,
+    ]);
+    expect($resRoom2['students'][0]['student_id'])->toBe($this->studentXI2->id);
+});

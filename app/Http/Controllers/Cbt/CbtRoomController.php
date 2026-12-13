@@ -218,7 +218,7 @@ class CbtRoomController extends Controller
             'class_ids.*' => 'exists:school_classes,id',
             'room_ids' => 'nullable|array',
             'room_ids.*' => 'exists:cbt_rooms,id',
-            'create_room_count' => 'nullable|integer|min:1|max:50',
+            'create_room_count' => 'nullable|integer|min:0|max:50',
             'capacity' => 'required|integer|min:1|max:200',
             'mode' => 'required|in:zigzag,sequential',
         ]);
