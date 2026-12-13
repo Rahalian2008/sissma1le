@@ -97,7 +97,6 @@ class CurriculumTimetableController extends Controller
                 'created_by' => $user?->id,
             ]);
             $this->service->seedPresetPeriods($defaultTimetable, 'sman1_47jp');
-            $this->service->syncAllocationsFromCourseClasses($defaultTimetable, true);
             $timetables = CurriculumTimetable::with('academicYear')->orderByDesc('id')->get();
         }
 
@@ -106,7 +105,18 @@ class CurriculumTimetableController extends Controller
             ? CurriculumTimetable::with('academicYear')->find($selectedId)
             : $timetables->first();
 
-        $activeTab = (string) $request->query('tab', $canManage ? 'matrix' : 'my_schedule');
+        $defaultTab = 'my_schedule';
+        if ($canManage) {
+            if (! $timetable || ! $timetable->allocations()->exists()) {
+                $defaultTab = 'allocations';
+            } elseif (! $timetable->periods()->exists()) {
+                $defaultTab = 'periods';
+            } else {
+                $defaultTab = 'matrix';
+            }
+        }
+
+        $activeTab = (string) $request->query('tab', $defaultTab);
         if (! $canManage && ! in_array($activeTab, ['matrix', 'my_schedule'], true)) {
             $activeTab = 'my_schedule';
         }
@@ -174,6 +184,21 @@ class CurriculumTimetableController extends Controller
                 'target_jp' => (int) $items->sum('weekly_jp'),
                 'scheduled_jp' => $entries->where('teacher_id', $tId)->count(),
                 'classes_count' => $items->pluck('school_class_id')->unique()->count(),
+                'subjects_summary' => $items->groupBy('subject_id')->map(function ($subItems): string {
+                    $subName = $subItems->first()?->subject?->name ?? '-';
+                    $classNames = $subItems->map(fn ($i): string => $i->schoolClass?->name ?? '-')->implode(', ');
+                    $jpTotal = (int) $subItems->sum('weekly_jp');
+
+                    return "{$subName} ({$classNames}: {$jpTotal} JP)";
+                })->values()->all(),
+            ];
+        }
+
+        $subjectDefaultJp = [];
+        foreach ($subjects as $sub) {
+            $subjectDefaultJp[$sub->id] = [
+                'x' => CurriculumTimetableService::recommendedWeeklyJp($sub, 'X'),
+                'xi' => CurriculumTimetableService::recommendedWeeklyJp($sub, 'XI'),
             ];
         }
 
@@ -217,6 +242,7 @@ class CurriculumTimetableController extends Controller
             'teacherEntriesGrid',
             'teacherLoads',
             'classLoads',
+            'subjectDefaultJp',
             'myTeacher',
             'myEntries'
         ));
@@ -231,7 +257,7 @@ class CurriculumTimetableController extends Controller
             'academic_year_id' => 'required|exists:academic_years,id',
             'semester' => 'required|in:1,2',
             'preset_key' => 'required|in:sman1_47jp,permendikdasmen_45jp,custom',
-            'auto_sync_master' => 'nullable|boolean',
+            'copy_from_timetable_id' => 'nullable|exists:curriculum_timetables,id',
             'notes' => 'nullable|string',
         ]);
 
@@ -250,15 +276,18 @@ class CurriculumTimetableController extends Controller
             $this->service->seedPresetPeriods($timetable, $validated['preset_key']);
         }
 
-        if ($request->boolean('auto_sync_master', true)) {
-            $this->service->syncAllocationsFromCourseClasses($timetable, true);
+        if (! empty($validated['copy_from_timetable_id'])) {
+            $source = CurriculumTimetable::find((int) $validated['copy_from_timetable_id']);
+            if ($source) {
+                $this->service->copyAllocationsFromTimetable($timetable, $source);
+            }
         }
 
         AuditLog::log('TIMETABLE_CREATED', 'CurriculumTimetable', $timetable->id);
 
         return redirect()
-            ->route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'periods'])
-            ->with('success', "Draf jadwal '{$timetable->name}' berhasil dibuat.");
+            ->route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'allocations'])
+            ->with('success', "Draf jadwal '{$timetable->name}' berhasil dibuat. Langkah 1: susun Beban Jam Pelajaran Guru (Nama Guru, Mapel, & Kelas).");
     }
 
     public function destroyTimetable(CurriculumTimetable $timetable): RedirectResponse
@@ -404,45 +433,60 @@ class CurriculumTimetableController extends Controller
         $this->requireManager();
 
         $validated = $request->validate([
-            'school_class_id' => 'required|exists:school_classes,id',
-            'subject_id' => 'required|exists:subjects,id',
             'teacher_id' => 'required|exists:teachers,id',
+            'subject_id' => 'required|exists:subjects,id',
+            'school_class_id' => 'required_without:school_class_ids|nullable|exists:school_classes,id',
+            'school_class_ids' => 'required_without:school_class_id|nullable|array|min:1',
+            'school_class_ids.*' => 'exists:school_classes,id',
             'room_id' => 'nullable|exists:rooms,id',
             'weekly_jp' => 'required|integer|min:1|max:20',
-            'max_jp_per_day' => 'required|integer|min:1|max:8',
+            'max_jp_per_day' => 'nullable|integer|min:1|max:8',
             'block_pattern_text' => 'nullable|string|max:50',
             'blocked_days' => 'nullable|array',
             'preferred_days' => 'nullable|array',
             'requires_contiguous' => 'nullable|boolean',
         ]);
 
+        $targetClassIds = collect($validated['school_class_ids'] ?? [])
+            ->when(! empty($validated['school_class_id']), fn ($col) => $col->push((int) $validated['school_class_id']))
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $weeklyJp = (int) $validated['weekly_jp'];
+        $maxPerDay = (int) ($validated['max_jp_per_day'] ?: ($weeklyJp === 4 ? 2 : ($weeklyJp === 5 ? 3 : min(3, $weeklyJp))));
         $pattern = $this->parsePattern($validated['block_pattern_text'] ?? null);
         $blockedSlots = [];
         foreach (($validated['blocked_days'] ?? []) as $day) {
             $blockedSlots[] = "{$day}:*";
         }
 
-        CurriculumTimetableAllocation::updateOrCreate(
-            [
-                'timetable_id' => $timetable->id,
-                'school_class_id' => (int) $validated['school_class_id'],
-                'subject_id' => (int) $validated['subject_id'],
-                'teacher_id' => (int) $validated['teacher_id'],
-            ],
-            [
-                'room_id' => $validated['room_id'] ?? null,
-                'weekly_jp' => (int) $validated['weekly_jp'],
-                'max_jp_per_day' => (int) $validated['max_jp_per_day'],
-                'block_pattern' => $pattern,
-                'blocked_slots' => $blockedSlots,
-                'preferred_days' => $validated['preferred_days'] ?? null,
-                'requires_contiguous' => $request->boolean('requires_contiguous', true),
-            ]
-        );
+        foreach ($targetClassIds as $classId) {
+            CurriculumTimetableAllocation::updateOrCreate(
+                [
+                    'timetable_id' => $timetable->id,
+                    'school_class_id' => $classId,
+                    'subject_id' => (int) $validated['subject_id'],
+                    'teacher_id' => (int) $validated['teacher_id'],
+                ],
+                [
+                    'room_id' => $validated['room_id'] ?? null,
+                    'weekly_jp' => $weeklyJp,
+                    'max_jp_per_day' => $maxPerDay,
+                    'block_pattern' => $pattern,
+                    'blocked_slots' => $blockedSlots,
+                    'preferred_days' => $validated['preferred_days'] ?? null,
+                    'requires_contiguous' => $request->boolean('requires_contiguous', true),
+                ]
+            );
+        }
+
+        $countClasses = count($targetClassIds);
 
         return redirect()
             ->route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'allocations'])
-            ->with('success', 'Alokasi beban mengajar berhasil disimpan.');
+            ->with('success', "Beban jam pelajaran guru untuk {$countClasses} kelas berhasil disimpan.");
     }
 
     public function updateAllocation(Request $request, CurriculumTimetable $timetable, CurriculumTimetableAllocation $allocation): RedirectResponse

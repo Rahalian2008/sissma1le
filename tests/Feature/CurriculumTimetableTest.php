@@ -312,3 +312,72 @@ test('publikasi jadwal otomatis memperbarui jadwal lms, formulir pembuatan kelas
         ->assertOk()
         ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
 });
+
+test('alur resmi menyusun beban jp guru multi kelas, master jam kbm, generate jadi, lalu diambil lms sebagai hilir', function () {
+    $c1 = SchoolClass::create(['name' => 'X-Master-1', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id]);
+    $c2 = SchoolClass::create(['name' => 'X-Master-2', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id]);
+    $subject = Subject::firstOrCreate(['code' => 'SEJ-MASTER'], ['name' => 'Sejarah', 'grade' => 'X', 'group' => 'A', 'kkm' => 75, 'is_active' => true]);
+    $teacher = Teacher::create(['name' => 'Guru Sejarah Master', 'gender' => 'L', 'is_active' => true]);
+
+    // Meskipun ada CourseClass lama di LMS, pembuatan jadwal baru TIDAK menarik pembagian dari LMS
+    CourseClass::create([
+        'subject_id' => $subject->id,
+        'class_id' => $c1->id,
+        'teacher_id' => $teacher->id,
+        'academic_year_id' => $this->academicYear->id,
+        'day_of_week' => 'Senin',
+        'start_time' => '07:15',
+        'end_time' => '08:00',
+        'is_active' => true,
+    ]);
+
+    $createResp = $this->actingAs($this->wakasek)->post(route('curriculum_schedules.store'), [
+        'name' => 'Jadwal Master Kurikulum 2026',
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '2',
+        'preset_key' => 'sman1_47jp',
+    ]);
+    $timetable = CurriculumTimetable::where('name', 'Jadwal Master Kurikulum 2026')->firstOrFail();
+    $createResp->assertRedirect(route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'allocations']));
+    expect($timetable->allocations()->count())->toBe(0);
+
+    // Halaman utama menampilkan urutan 4 langkah resmi tanpa opsi tarik otomatis dari Master LMS
+    $this->actingAs($this->wakasek)->get(route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'allocations']))
+        ->assertOk()
+        ->assertSee('1️⃣ Beban Jam Pelajaran Guru', false)
+        ->assertSee('2️⃣ Master Jam KBM', false)
+        ->assertSee('Generate &amp; Matriks Jadwal', false)
+        ->assertSee('4️⃣ Master untuk LMS &amp; Bel Sekolah', false)
+        ->assertDontSee('Tarik otomatis pembagian guru &amp; rombel dari Master LMS', false);
+
+    // Langkah 1: Input Beban JP Guru (Nama Guru -> Mapel -> Multi-Kelas sekaligus)
+    $this->actingAs($this->wakasek)->post(route('curriculum_schedules.allocations.store', $timetable->id), [
+        'teacher_id' => $teacher->id,
+        'subject_id' => $subject->id,
+        'school_class_ids' => [$c1->id, $c2->id],
+        'weekly_jp' => 2,
+        'max_jp_per_day' => 2,
+        'block_pattern_text' => '2',
+    ])->assertRedirect();
+    expect($timetable->allocations()->count())->toBe(2);
+
+    // Langkah 3: Generate jadwal jadi
+    $this->actingAs($this->wakasek)->post(route('curriculum_schedules.generate', $timetable->id), [
+        'preserve_locked' => '1',
+    ])->assertRedirect()->assertSessionHas('success');
+    expect($timetable->entries()->count())->toBe(4);
+
+    // Langkah 4: Publikasikan Jadwal sebagai Master, lalu LMS mengambil dari Master Jadwal Kurikulum
+    CourseClass::whereIn('class_id', [$c1->id, $c2->id])->delete();
+    $this->actingAs($this->wakasek)->post(route('curriculum_schedules.publish_sync', $timetable->id), [
+        'sync_lms' => '0',
+        'sync_bells' => '1',
+    ])->assertRedirect()->assertSessionHas('success');
+
+    // Dari halaman LMS, tarik kelas & jadwal langsung dari Master Jadwal Kurikulum aktif
+    $this->actingAs($this->wakasek)->post(route('lms.master.course_classes.pull_timetable'))
+        ->assertRedirect()->assertSessionHas('success');
+
+    expect(CourseClass::where('class_id', $c1->id)->where('subject_id', $subject->id)->where('source_timetable_id', $timetable->id)->exists())->toBeTrue();
+    expect(CourseClass::where('class_id', $c2->id)->where('subject_id', $subject->id)->where('source_timetable_id', $timetable->id)->exists())->toBeTrue();
+});

@@ -161,6 +161,41 @@ class CurriculumTimetableService
     }
 
     /**
+     * Salin alokasi beban jam mengajar guru dari versi jadwal kurikulum lain (tanpa menimba dari LMS).
+     */
+    public function copyAllocationsFromTimetable(CurriculumTimetable $target, CurriculumTimetable $source): int
+    {
+        $sourceAllocations = $source->allocations()->get();
+        $copied = 0;
+
+        DB::transaction(function () use ($target, $sourceAllocations, &$copied): void {
+            foreach ($sourceAllocations as $alloc) {
+                CurriculumTimetableAllocation::updateOrCreate(
+                    [
+                        'timetable_id' => $target->id,
+                        'school_class_id' => $alloc->school_class_id,
+                        'subject_id' => $alloc->subject_id,
+                        'teacher_id' => $alloc->teacher_id,
+                    ],
+                    [
+                        'room_id' => $alloc->room_id,
+                        'weekly_jp' => $alloc->weekly_jp,
+                        'max_jp_per_day' => $alloc->max_jp_per_day,
+                        'block_pattern' => $alloc->block_pattern,
+                        'blocked_slots' => $alloc->blocked_slots,
+                        'preferred_days' => $alloc->preferred_days,
+                        'requires_contiguous' => $alloc->requires_contiguous,
+                        'priority' => $alloc->priority,
+                    ]
+                );
+                $copied++;
+            }
+        });
+
+        return $copied;
+    }
+
+    /**
      * Mesin Penjadwalan Anti-Bentrok Otomatis (Constraint Satisfaction + MRV + Single-Swap Local Repair).
      * Menjamin 0 bentrok Guru, 0 bentrok Kelas, 0 bentrok Ruangan, & mematuhi blokir/istirahat.
      *

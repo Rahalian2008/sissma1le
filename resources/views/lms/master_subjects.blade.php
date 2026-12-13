@@ -255,15 +255,30 @@
                     </span>
                 </h2>
                 <p class="text-xs text-slate-500">
-                    {{ ($isTeacher && !$isAdminOrKurikulum) ? 'Daftar rombel/kelas, jadwal belajar, dan tautan langsung ke LMS untuk kelas yang Anda ampu' : 'Kombinasi mata pelajaran, rombel/kelas, guru pengampu, serta jadwal pembelajaran mingguan' }}
+                    {{ ($isTeacher && !$isAdminOrKurikulum) ? 'Daftar rombel/kelas, jadwal belajar, dan tautan langsung ke LMS untuk kelas yang Anda ampu' : 'Data pembagian guru, mapel, kelas, dan jadwal pembelajaran diambil dari Jadwal Pembelajaran Master (Menu Kurikulum)' }}
                 </p>
             </div>
-            @if(!empty($activeCurriculumTimetable))
-                <a href="{{ route('curriculum_schedules.index', ['timetable_id' => $activeCurriculumTimetable->id]) }}"
-                   class="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold hover:bg-emerald-100 transition shrink-0">
-                    🗓️ Terhubung ke Jadwal Kurikulum: {{ $activeCurriculumTimetable->name }}
-                </a>
-            @endif
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                @if(!empty($activeCurriculumTimetable))
+                    <a href="{{ route('curriculum_schedules.index', ['timetable_id' => $activeCurriculumTimetable->id]) }}"
+                       class="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold hover:bg-emerald-100 transition">
+                        🗓️ Master Jadwal Aktif: {{ $activeCurriculumTimetable->name }} ({{ $activeCurriculumEntryCount ?? 0 }} JP)
+                    </a>
+                    @if($isAdminOrKurikulum)
+                        <form action="{{ route('lms.master.course_classes.pull_timetable') }}" method="POST" onsubmit="return confirm('Ambil seluruh kelas, guru pengampu, & jadwal belajar dari Master Jadwal Kurikulum aktif ke LMS sekarang?')" class="inline">
+                            @csrf
+                            <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shadow-xs transition cursor-pointer">
+                                🔄 Ambil Semua Kelas &amp; Jadwal dari Master Kurikulum
+                            </button>
+                        </form>
+                    @endif
+                @else
+                    <a href="{{ route('curriculum_schedules.index') }}"
+                       class="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-[11px] font-bold hover:bg-amber-100 transition">
+                        ⚠️ Belum ada Master Jadwal Terbit — Susun di Kurikulum
+                    </a>
+                @endif
+            </div>
         </div>
 
         <div class="overflow-x-auto">
@@ -492,7 +507,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Mata Pelajaran *</label>
-                        <select id="modal_select_subject" name="subject_id" required class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white font-medium">
+                        <select id="modal_select_subject" name="subject_id" required onchange="onModalScheduleDependencyChange()" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white font-medium">
                             @foreach($allSubjects as $s)
                                 <option value="{{ $s->id }}">{{ $s->name }} ({{ $s->code }}) — {{ $s->group }}</option>
                             @endforeach
@@ -523,7 +538,7 @@
                     <div id="course-classes-checkbox-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-44 overflow-y-auto p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
                         @foreach($classes as $c)
                             <label class="course-class-option flex items-center gap-2 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-cyan-400 dark:hover:border-cyan-600 cursor-pointer transition text-xs" data-class-name="{{ strtolower($c->name) }}">
-                                <input type="checkbox" name="class_ids[]" value="{{ $c->id }}" onchange="updateCourseClassCount()" class="course-class-checkbox rounded border-slate-300 dark:border-slate-600 text-cyan-600 focus:ring-cyan-500 shrink-0">
+                                <input type="checkbox" name="class_ids[]" value="{{ $c->id }}" onchange="updateCourseClassCount(); onModalScheduleDependencyChange();" class="course-class-checkbox rounded border-slate-300 dark:border-slate-600 text-cyan-600 focus:ring-cyan-500 shrink-0">
                                 <span class="font-semibold text-slate-800 dark:text-slate-200 truncate" title="{{ $c->name }}">{{ $c->name }}</span>
                             </label>
                         @endforeach
@@ -564,15 +579,15 @@
                     <div class="p-3 mb-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <label class="inline-flex items-center gap-2 text-xs font-bold text-indigo-800 dark:text-indigo-200 cursor-pointer">
-                                <input type="checkbox" name="use_curriculum_schedule" value="1" checked class="rounded text-indigo-600">
-                                <span>Otomatis ikuti Jadwal Pembelajaran Kurikulum (jika tersedia)</span>
+                                <input type="checkbox" id="use_curriculum_schedule_cb" name="use_curriculum_schedule" value="1" checked class="rounded text-indigo-600">
+                                <span>Ambil Jadwal Resmi dari Master Jadwal Kurikulum (Direkomendasikan)</span>
                             </label>
                             <button type="button" onclick="pullCurriculumScheduleIntoModal()" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer">
-                                ⚡ Pratinjau Jadwal Resmi
+                                ⚡ Refresh Jadwal Master
                             </button>
                         </div>
                         <p id="curriculum-schedule-preview-hint" class="text-[10px] text-indigo-700/80 dark:text-indigo-300/80">
-                            Saat disimpan untuk beberapa kelas sekaligus, tiap kelas otomatis memakai jam mengajar resminya masing-masing dari aplikasi Jadwal Pembelajaran Kurikulum.
+                            LMS mengambil guru &amp; jam belajar resmi dari hasil Generate Jadwal Pembelajaran Kurikulum. Kolom hari/jam di bawah hanya dipakai sebagai cadangan jika jadwal Kurikulum belum diterbitkan.
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -772,6 +787,13 @@ function removeCourseScheduleRow(btn) {
         btn.closest('.course-schedule-row').remove();
     } else {
         alert('Minimal harus ada 1 jadwal hari pembelajaran.');
+    }
+}
+
+async function onModalScheduleDependencyChange() {
+    const cb = document.getElementById('use_curriculum_schedule_cb');
+    if (cb && cb.checked) {
+        await pullCurriculumScheduleIntoModal();
     }
 }
 

@@ -46,7 +46,7 @@
                 </div>
                 <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">Pembuatan Jadwal Pembelajaran Anti-Bentrok</h1>
                 <p class="text-xs sm:text-sm text-indigo-200 max-w-2xl leading-relaxed">
-                    Susun jadwal pelajaran otomatis bebas bentrok guru, kelas, &amp; ruangan, lalu publikasikan langsung ke pembuatan pembelajaran <strong>LMS</strong> dan jadwal <strong>Bel Sekolah Digital</strong>.
+                    Susun <strong>Master Jadwal Pembelajaran</strong> mulai dari <strong>1) Beban Jam Pelajaran Guru</strong> &rarr; <strong>2) Master Jam KBM</strong> &rarr; <strong>3) Generate Jadwal Jadi</strong> &rarr; lalu datanya diambil oleh <strong>LMS</strong> &amp; <strong>Bel Sekolah</strong>.
                 </p>
             </div>
 
@@ -110,24 +110,26 @@
             </div>
         </div>
 
-        <!-- Tab Navigation -->
+        <!-- Stepper + Tab Navigation (Urutan Resmi: 1. Beban JP Guru -> 2. Master Jam KBM -> 3. Generate Jadwal -> 4. Master LMS & Bel) -->
         <div class="flex flex-wrap items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2 shadow-xs">
-            <a href="{{ route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'matrix', 'matrix_mode' => $matrixMode, 'class_id' => $selectedClassId, 'teacher_id' => $selectedTeacherId]) }}"
-               class="px-3.5 py-2 rounded-xl text-xs font-bold transition {{ $activeTab === 'matrix' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
-                🗓️ Matriks Jadwal &amp; Tukar Slot
-            </a>
             @if($canManage)
-                <a href="{{ route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'periods']) }}"
-                   class="px-3.5 py-2 rounded-xl text-xs font-bold transition {{ $activeTab === 'periods' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
-                    ⏱️ Master Jam KBM &amp; Bel ({{ $periods->count() }})
-                </a>
                 <a href="{{ route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'allocations']) }}"
                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition {{ $activeTab === 'allocations' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
-                    📚 Beban JP, Guru &amp; Ruang ({{ $allocations->count() }})
+                    1️⃣ Beban Jam Pelajaran Guru ({{ $allocations->count() }})
                 </a>
+                <a href="{{ route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'periods']) }}"
+                   class="px-3.5 py-2 rounded-xl text-xs font-bold transition {{ $activeTab === 'periods' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+                    2️⃣ Master Jam KBM ({{ $periods->count() }})
+                </a>
+            @endif
+            <a href="{{ route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'matrix', 'matrix_mode' => $matrixMode, 'class_id' => $selectedClassId, 'teacher_id' => $selectedTeacherId]) }}"
+               class="px-3.5 py-2 rounded-xl text-xs font-bold transition {{ $activeTab === 'matrix' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+                {{ $canManage ? '3️⃣ Generate & Matriks Jadwal ('.$entries->count().' JP)' : '🗓️ Matriks Jadwal Pelajaran' }}
+            </a>
+            @if($canManage)
                 <a href="{{ route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'integration']) }}"
                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition {{ $activeTab === 'integration' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
-                    🔗 Integrasi LMS &amp; Bel Sekolah
+                    4️⃣ Master untuk LMS &amp; Bel Sekolah
                 </a>
             @endif
             <a href="{{ route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'my_schedule']) }}"
@@ -139,6 +141,23 @@
         <!-- ======================= TAB: MATRIX ======================= -->
         @if($activeTab === 'matrix')
             <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-xs space-y-4">
+                @if($canManage && $entries->isEmpty())
+                    <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                        <div>
+                            <div class="font-black text-amber-900 dark:text-amber-200">Langkah 3 — Belum Ada Jadwal Jadi yang Di-Generate</div>
+                            <div class="text-amber-800/80 dark:text-amber-300/80 mt-0.5">
+                                Pastikan <strong>1) Beban Jam Pelajaran Guru ({{ $allocations->count() }} alokasi)</strong> dan <strong>2) Master Jam KBM ({{ $totalWeeklyKbmSlots }} JP)</strong> sudah sesuai, lalu klik Generate Anti-Bentrok.
+                            </div>
+                        </div>
+                        <form action="{{ route('curriculum_schedules.generate', $timetable->id) }}" method="POST" class="shrink-0">
+                            @csrf
+                            <input type="hidden" name="preserve_locked" value="1">
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black cursor-pointer">
+                                ⚡ Generate Jadwal Jadi Sekarang
+                            </button>
+                        </form>
+                    </div>
+                @endif
                 <form method="GET" action="{{ route('curriculum_schedules.index') }}" class="flex flex-wrap items-center justify-between gap-3 text-xs pb-3 border-b border-slate-100 dark:border-slate-800">
                     <input type="hidden" name="timetable_id" value="{{ $timetable->id }}">
                     <input type="hidden" name="tab" value="matrix">
@@ -338,8 +357,9 @@
             <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-xs space-y-5">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-slate-100 dark:border-slate-800">
                     <div>
-                        <h2 class="text-base font-black text-slate-900 dark:text-white">Struktur Waktu Pelajaran &amp; Master Jam Bel Sekolah</h2>
-                        <p class="text-xs text-slate-500 mt-0.5">Ubah jam mulai/selesai, durasi, istirahat, atau pembiasaan. Data ini langsung menjadi acuan jadwal KBM dan Bel Sekolah.</p>
+                        <span class="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[10px] font-black uppercase tracking-wider">Langkah 2 dari 4</span>
+                        <h2 class="text-base font-black text-slate-900 dark:text-white mt-1">Master Jam KBM &amp; Pengaturan Waktu Sekolah</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Setelah Beban JP Guru selesai, atur jam mulai/selesai KBM, istirahat, pembiasaan, hingga jam pulang. Setelah ini siap di-generate menjadi Jadwal Jadi (serta menjadi sumber Bel Sekolah).</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <form action="{{ route('curriculum_schedules.periods.preset', $timetable->id) }}" method="POST" onsubmit="return confirm('Muat ulang struktur jam menggunakan Preset SMAN 1 Lengkong (47 JP + Pembiasaan + Bel)?')">
@@ -360,6 +380,13 @@
                                 class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
                             + Tambah Slot Waktu
                         </button>
+                        <form action="{{ route('curriculum_schedules.generate', $timetable->id) }}" method="POST" onsubmit="return confirm('Lanjutkan ke Langkah 3: Generate Jadwal Pembelajaran anti-bentrok sekarang?')">
+                            @csrf
+                            <input type="hidden" name="preserve_locked" value="1">
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black cursor-pointer">
+                                Langkah 3: Generate Jadwal Jadi &rarr;
+                            </button>
+                        </form>
                     </div>
                 </div>
 
@@ -410,85 +437,141 @@
             </div>
         @endif
 
-        <!-- ======================= TAB: ALLOCATIONS (BEBAN JP & GURU) ======================= -->
+        <!-- ======================= TAB: ALLOCATIONS (LANGKAH 1: BEBAN JAM PELAJARAN GURU) ======================= -->
         @if($activeTab === 'allocations' && $canManage)
             <div class="space-y-4">
-                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-xs space-y-4">
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xs space-y-5">
                     <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
                         <div>
-                            <h2 class="text-base font-black text-slate-900 dark:text-white">Alokasi Beban Mengajar, Ruang &amp; Aturan Blok JP</h2>
-                            <p class="text-xs text-slate-500">Tarik otomatis pembagian mapel-rombel dari Master LMS, atur jumlah JP/minggu, pola blok (mis. 2,2), ruangan khusus, dan hari berhalangan.</p>
+                            <span class="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[10px] font-black uppercase tracking-wider">Langkah 1 dari 4 (Master Kurikulum)</span>
+                            <h2 class="text-base font-black text-slate-900 dark:text-white mt-1">Beban Jam Pelajaran Guru (Guru &rarr; Mapel &rarr; Kelas)</h2>
+                            <p class="text-xs text-slate-500">Susun master pembagian tugas mengajar: pilih <strong>Nama Guru</strong>, <strong>Mapel yang diampu</strong>, dan <strong>Kelas berapa</strong> saja (bisa pilih beberapa kelas sekaligus). Data ini nanti dipakai untuk Generate Jadwal dan diambil oleh LMS.</p>
                         </div>
-                        <form action="{{ route('curriculum_schedules.allocations.sync_master', $timetable->id) }}" method="POST">
-                            @csrf
-                            <input type="hidden" name="use_standard_jp" value="1">
-                            <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer">
-                                🔄 Tarik Beban Guru dari Master LMS
-                            </button>
-                        </form>
+                        <a href="{{ route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'periods']) }}"
+                           class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs shrink-0">
+                            Langkah 2: Atur Master Jam KBM &rarr;
+                        </a>
                     </div>
 
-                    <!-- Form Tambah Alokasi Manual -->
-                    <form action="{{ route('curriculum_schedules.allocations.store', $timetable->id) }}" method="POST" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 grid grid-cols-1 md:grid-cols-6 gap-3 text-xs items-end">
+                    <!-- Form Input Master Beban JP Guru: Nama Guru -> Mapel -> Multi-Kelas -->
+                    <form action="{{ route('curriculum_schedules.allocations.store', $timetable->id) }}" method="POST"
+                          onsubmit="return validateAllocationClassSelection(event)"
+                          class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-4 text-xs">
                         @csrf
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                            <div>
+                                <label class="block font-bold mb-1 text-slate-700 dark:text-slate-200">1. Nama Guru Pengampu *</label>
+                                <select name="teacher_id" required class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-semibold">
+                                    @foreach($teachers as $tch)
+                                        <option value="{{ $tch->id }}">{{ $tch->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-1 text-slate-700 dark:text-slate-200">2. Mata Pelajaran yang Diampu *</label>
+                                <select id="allocSubjectSelect" name="subject_id" required onchange="applyRecommendedJpForSubject()" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-semibold">
+                                    @foreach($subjects as $sub)
+                                        <option value="{{ $sub->id }}">{{ $sub->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-1 text-slate-700 dark:text-slate-200">Ruangan Khusus (Opsional)</label>
+                                <select name="room_id" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs">
+                                    <option value="">Ruang Kelas Reguler</option>
+                                    @foreach($rooms as $rm)
+                                        <option value="{{ $rm->id }}">{{ $rm->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
                         <div>
-                            <label class="block font-bold mb-1">Kelas</label>
-                            <select name="school_class_id" required class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                                <label class="font-bold text-slate-700 dark:text-slate-200">3. Kelas Berapa (Bisa Centang Banyak Kelas Sekaligus) *</label>
+                                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                    <span id="alloc-selected-class-count" class="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold">0 kelas dipilih</span>
+                                    <button type="button" onclick="selectAllocClassesByGrade('all')" class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 font-bold cursor-pointer">Semua</button>
+                                    <button type="button" onclick="selectAllocClassesByGrade('X')" class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 font-bold cursor-pointer">Kelas X</button>
+                                    <button type="button" onclick="selectAllocClassesByGrade('XI')" class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 font-bold cursor-pointer">Kelas XI</button>
+                                    <button type="button" onclick="selectAllocClassesByGrade('XII')" class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 font-bold cursor-pointer">Kelas XII</button>
+                                    <button type="button" onclick="selectAllocClassesByGrade('none')" class="px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-600 font-bold cursor-pointer">Reset</button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 max-h-40 overflow-y-auto p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
                                 @foreach($classes as $cls)
-                                    <option value="{{ $cls->id }}">{{ $cls->name }}</option>
+                                    <label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-indigo-400 cursor-pointer">
+                                        <input type="checkbox" name="school_class_ids[]" value="{{ $cls->id }}"
+                                               data-grade="{{ strtoupper(trim((string) $cls->grade)) }}"
+                                               onchange="updateAllocClassCount(); applyRecommendedJpForSubject();"
+                                               class="alloc-class-checkbox rounded text-indigo-600 shrink-0">
+                                        <span class="font-bold text-slate-800 dark:text-slate-200 truncate">{{ $cls->name }}</span>
+                                    </label>
                                 @endforeach
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block font-bold mb-1">Mata Pelajaran</label>
-                            <select name="subject_id" required class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs">
-                                @foreach($subjects as $sub)
-                                    <option value="{{ $sub->id }}">{{ $sub->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block font-bold mb-1">Guru Pengampu</label>
-                            <select name="teacher_id" required class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs">
-                                @foreach($teachers as $tch)
-                                    <option value="{{ $tch->id }}">{{ $tch->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block font-bold mb-1">Ruangan (Opsional)</label>
-                            <select name="room_id" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs">
-                                <option value="">Ruang Kelas</option>
-                                @foreach($rooms as $rm)
-                                    <option value="{{ $rm->id }}">{{ $rm->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="grid grid-cols-2 gap-1.5">
-                            <div>
-                                <label class="block font-bold mb-1">JP/Mg</label>
-                                <input type="number" name="weekly_jp" value="2" min="1" max="12" required class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-center">
                             </div>
-                            <div>
-                                <label class="block font-bold mb-1">Maks/Hr</label>
-                                <input type="number" name="max_jp_per_day" value="2" min="1" max="6" required class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-center">
-                            </div>
+                            <p id="alloc-class-error" class="hidden text-[11px] text-rose-600 font-bold mt-1">Pilih minimal 1 kelas yang diajar guru ini.</p>
                         </div>
-                        <div>
-                            <button type="submit" class="w-full py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
-                                + Tambah Alokasi
-                            </button>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
+                            <div class="lg:col-span-2">
+                                <label class="block font-bold mb-1">JP / Minggu *</label>
+                                <input id="allocWeeklyJp" type="number" name="weekly_jp" value="2" min="1" max="12" required class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-center font-bold">
+                            </div>
+                            <div class="lg:col-span-2">
+                                <label class="block font-bold mb-1">Maks JP / Hari</label>
+                                <input id="allocMaxPerDay" type="number" name="max_jp_per_day" value="2" min="1" max="6" required class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-center">
+                            </div>
+                            <div class="lg:col-span-2">
+                                <label class="block font-bold mb-1">Pola Blok (Opsional)</label>
+                                <input id="allocBlockPattern" type="text" name="block_pattern_text" value="2" placeholder="Mis. 2,2" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-center font-mono">
+                            </div>
+                            <div class="lg:col-span-4">
+                                <label class="block font-bold mb-1">Hari Guru Berhalangan (Opsional)</label>
+                                <div class="flex flex-wrap gap-2 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                    @foreach(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] as $bDay)
+                                        <label class="inline-flex items-center gap-1 cursor-pointer">
+                                            <input type="checkbox" name="blocked_days[]" value="{{ $bDay }}" class="rounded text-rose-600">
+                                            <span>{{ $bDay }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </div>
+                            <div class="lg:col-span-2">
+                                <button type="submit" class="w-full py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
+                                    + Simpan Beban JP
+                                </button>
+                            </div>
                         </div>
                     </form>
 
-                    <!-- Tabel Alokasi -->
+                    <!-- Ringkasan Beban Jam Per Guru -->
+                    @if(!empty($teacherLoads))
+                        <div class="space-y-2">
+                            <h3 class="text-xs font-black uppercase tracking-wide text-slate-500">Rekap Total Beban Mengajar Per Guru</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                                @foreach($teacherLoads as $tl)
+                                    <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 text-xs space-y-1">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-black text-slate-900 dark:text-white truncate">{{ $tl['teacher']?->name ?? '-' }}</span>
+                                            <span class="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-black shrink-0">{{ $tl['target_jp'] }} JP</span>
+                                        </div>
+                                        <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                                            {{ implode(' • ', $tl['subjects_summary'] ?? []) }}
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    <!-- Tabel Rincian Alokasi Beban Guru - Mapel - Kelas -->
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr class="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-[11px] font-black uppercase text-slate-500">
                                     <th class="p-3">Kelas</th>
                                     <th class="p-3">Mata Pelajaran</th>
-                                    <th class="p-3">Guru Pengampu &amp; Ruang</th>
+                                    <th class="p-3">Nama Guru &amp; Ruang</th>
                                     <th class="p-3 w-20 text-center">JP/Mg</th>
                                     <th class="p-3 w-20 text-center">Maks/Hr</th>
                                     <th class="p-3 w-28 text-center">Pola Blok</th>
@@ -544,7 +627,7 @@
                                 @empty
                                     <tr>
                                         <td colspan="7" class="p-8 text-center text-slate-400">
-                                            Belum ada alokasi beban ajar. Klik tombol <strong>Tarik Beban Guru dari Master LMS</strong> atau tambah secara manual di atas.
+                                            Belum ada Beban Jam Pelajaran Guru. Gunakan formulir <strong>1. Nama Guru &rarr; 2. Mapel yang Diampu &rarr; 3. Kelas Berapa</strong> di atas untuk memulai penyusunan jadwal.
                                         </td>
                                     </tr>
                                 @endforelse
@@ -555,43 +638,49 @@
             </div>
         @endif
 
-        <!-- ======================= TAB: INTEGRATION (LMS & BEL) ======================= -->
+        <!-- ======================= TAB: INTEGRATION (LANGKAH 4: JADWAL MASTER UNTUK LMS & BEL) ======================= -->
         @if($activeTab === 'integration' && $canManage)
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div class="bg-white dark:bg-slate-900 border border-cyan-200 dark:border-cyan-800 rounded-3xl p-6 shadow-xs space-y-4">
-                    <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                        <span>💻</span>
-                        <span>Sinkronisasi ke Pembuatan Pembelajaran LMS</span>
-                    </h3>
-                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        Saat jadwal dipublikasikan ke LMS, seluruh kelas mata pelajaran (<code>CourseClass</code>) beserta jam mulai/selesai dan sesi presensi berulang akan otomatis mengikuti hasil jadwal anti-bentrok ini. Saat guru membuat kelas baru di LMS, jadwalnya juga langsung menarik jam resmi ini.
-                    </p>
-                    <form action="{{ route('curriculum_schedules.publish_sync', $timetable->id) }}" method="POST">
-                        @csrf
-                        <input type="hidden" name="sync_lms" value="1">
-                        <input type="hidden" name="sync_bells" value="0">
-                        <button type="submit" class="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs cursor-pointer">
-                            💻 Terapkan Jadwal Ini ke LMS Sekarang
-                        </button>
-                    </form>
+            <div class="space-y-4">
+                <div class="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-xs text-indigo-900 dark:text-indigo-200">
+                    <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-black uppercase tracking-wider mr-2">Langkah 4 dari 4</span>
+                    <strong>Jadwal Pelajaran Jadi ini menjadi Master Sumber Resmi:</strong> Setelah di-generate dan dipublikasikan, aplikasi <strong>LMS</strong> dan <strong>Bel Sekolah Digital</strong> akan otomatis mengambil data guru, mapel, kelas, serta jam pelajaran/bel langsung dari jadwal ini.
                 </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white dark:bg-slate-900 border border-cyan-200 dark:border-cyan-800 rounded-3xl p-6 shadow-xs space-y-4">
+                        <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                            <span>💻</span>
+                            <span>Kirim / Terapkan Jadwal Master ke LMS</span>
+                        </h3>
+                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                            Membuat &amp; memperbarui seluruh kelas mata pelajaran di LMS (<code>CourseClass</code>: guru pengampu, kelas, jam mulai/selesai hasil generate) serta sesi presensi rutin otomatis. Saat ini ada <strong>{{ $entries->count() }} JP</strong> siap diterapkan.
+                        </p>
+                        <form action="{{ route('curriculum_schedules.publish_sync', $timetable->id) }}" method="POST">
+                            @csrf
+                            <input type="hidden" name="sync_lms" value="1">
+                            <input type="hidden" name="sync_bells" value="0">
+                            <button type="submit" class="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs cursor-pointer">
+                                💻 Jadikan Sumber &amp; Terapkan ke LMS
+                            </button>
+                        </form>
+                    </div>
 
-                <div class="bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 rounded-3xl p-6 shadow-xs space-y-4">
-                    <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                        <span>🔔</span>
-                        <span>Sinkronisasi ke Aplikasi Bel Sekolah Digital</span>
-                    </h3>
-                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        Seluruh jam masuk, pergantian jam pelajaran, istirahat, pembiasaan pagi, shalat Jumat, hingga jam pulang pada <strong>Master Jam KBM</strong> akan menyelaraskan jadwal otomatis <strong>Bel Sekolah &amp; Kios Bel</strong> secara akurat.
-                    </p>
-                    <form action="{{ route('curriculum_schedules.publish_sync', $timetable->id) }}" method="POST">
-                        @csrf
-                        <input type="hidden" name="sync_lms" value="0">
-                        <input type="hidden" name="sync_bells" value="1">
-                        <button type="submit" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs cursor-pointer">
-                            🔔 Terapkan Master Jam ke Bel Sekolah
-                        </button>
-                    </form>
+                    <div class="bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 rounded-3xl p-6 shadow-xs space-y-4">
+                        <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                            <span>🔔</span>
+                            <span>Kirim Master Jam KBM ke Bel Sekolah Digital</span>
+                        </h3>
+                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                            Menyelaraskan seluruh jam masuk, pergantian JP, istirahat, pembiasaan, shalat Jumat, hingga pulang pada <strong>Master Jam KBM ({{ $periods->count() }} slot)</strong> menjadi jadwal resmi <strong>Bel Sekolah &amp; Kios Bel</strong>.
+                        </p>
+                        <form action="{{ route('curriculum_schedules.publish_sync', $timetable->id) }}" method="POST">
+                            @csrf
+                            <input type="hidden" name="sync_lms" value="0">
+                            <input type="hidden" name="sync_bells" value="1">
+                            <button type="submit" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs cursor-pointer">
+                                🔔 Jadikan Sumber &amp; Terapkan ke Bel Sekolah
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
         @endif
@@ -673,20 +762,30 @@
                         </div>
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Preset Struktur Jam &amp; Bel</label>
+                        <label class="block font-bold mb-1">Preset Awal Master Jam KBM &amp; Bel</label>
                         <select name="preset_key" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2">
                             <option value="sman1_47jp">Preset Resmi SMAN 1 Lengkong (47 JP + Pembiasaan + Bel)</option>
                             <option value="permendikdasmen_45jp">Preset Permendikdasmen No. 13/2025 (45 JP Standar)</option>
-                            <option value="custom">Kosong (Atur Jam Sendiri)</option>
+                            <option value="custom">Kosong (Susun Jam KBM Sendiri)</option>
                         </select>
                     </div>
-                    <label class="flex items-center gap-2 font-semibold">
-                        <input type="checkbox" name="auto_sync_master" value="1" checked class="rounded text-indigo-600">
-                        <span>Tarik otomatis pembagian guru &amp; rombel dari Master LMS</span>
-                    </label>
+                    @if($timetables->isNotEmpty())
+                        <div>
+                            <label class="block font-bold mb-1">Salin Beban JP Guru dari Versi Sebelumnya (Opsional)</label>
+                            <select name="copy_from_timetable_id" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2">
+                                <option value="">Mulai Bersih (Input Beban JP Guru di Langkah 1)</option>
+                                @foreach($timetables as $tt)
+                                    <option value="{{ $tt->id }}">Salin dari: {{ $tt->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
+                    <div class="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/70 dark:border-indigo-800 text-[11px] text-indigo-800 dark:text-indigo-200 leading-relaxed">
+                        <strong>Alur Resmi:</strong> Setelah dibuat, Anda diarahkan ke <strong>1. Beban JP Guru</strong> (Guru &bull; Mapel &bull; Kelas) &rarr; <strong>2. Master Jam KBM</strong> &rarr; <strong>3. Generate Jadwal</strong> &rarr; lalu diambil oleh <strong>LMS &amp; Bel Sekolah</strong>.
+                    </div>
                     <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                         <button type="button" onclick="document.getElementById('modalCreateTimetable').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">Batal</button>
-                        <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold">Buat Jadwal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold">Buat &amp; Isi Beban Guru &rarr;</button>
                     </div>
                 </form>
             </div>
@@ -823,6 +922,79 @@
 </div>
 
 <script>
+const subjectRecommendedJpMap = @json($subjectDefaultJp ?? []);
+
+function updateAllocClassCount() {
+    const count = document.querySelectorAll('.alloc-class-checkbox:checked').length;
+    const badge = document.getElementById('alloc-selected-class-count');
+    const err = document.getElementById('alloc-class-error');
+    if (badge) {
+        badge.textContent = count + ' kelas dipilih';
+    }
+    if (err && count > 0) {
+        err.classList.add('hidden');
+    }
+}
+
+function selectAllocClassesByGrade(grade) {
+    document.querySelectorAll('.alloc-class-checkbox').forEach((cb) => {
+        if (grade === 'none') {
+            cb.checked = false;
+        } else if (grade === 'all') {
+            cb.checked = true;
+        } else {
+            cb.checked = (cb.getAttribute('data-grade') || '') === grade;
+        }
+    });
+    updateAllocClassCount();
+    applyRecommendedJpForSubject();
+}
+
+function applyRecommendedJpForSubject() {
+    const subId = document.getElementById('allocSubjectSelect')?.value;
+    const firstChecked = document.querySelector('.alloc-class-checkbox:checked');
+    const grade = (firstChecked?.getAttribute('data-grade') || 'X').toUpperCase();
+    const rec = subjectRecommendedJpMap[subId];
+    if (!rec) {
+        return;
+    }
+
+    const jp = (grade === 'X' || grade === '10') ? rec.x : rec.xi;
+    const jpInput = document.getElementById('allocWeeklyJp');
+    const maxInput = document.getElementById('allocMaxPerDay');
+    const patInput = document.getElementById('allocBlockPattern');
+
+    if (jpInput) {
+        jpInput.value = jp;
+    }
+    if (maxInput) {
+        maxInput.value = jp === 4 ? 2 : (jp === 5 ? 3 : Math.min(3, jp));
+    }
+    if (patInput) {
+        if (jp === 4) {
+            patInput.value = '2,2';
+        } else if (jp === 5) {
+            patInput.value = '3,2';
+        } else {
+            patInput.value = String(jp);
+        }
+    }
+}
+
+function validateAllocationClassSelection(event) {
+    const count = document.querySelectorAll('.alloc-class-checkbox:checked').length;
+    if (count === 0) {
+        event.preventDefault();
+        const err = document.getElementById('alloc-class-error');
+        if (err) {
+            err.classList.remove('hidden');
+            err.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        return false;
+    }
+    return true;
+}
+
 function timetableApp() {
     return {
         moveSourceId: null,

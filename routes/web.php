@@ -908,6 +908,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/master/subjects/{subject}', [LmsController::class, 'updateSubject'])->name('master.subjects.update');
         Route::delete('/master/subjects/{subject}', [LmsController::class, 'destroySubject'])->name('master.subjects.destroy');
         Route::post('/master/course-classes', [LmsController::class, 'storeCourseClass'])->name('master.course_classes.store');
+        Route::post('/master/course-classes/pull-from-timetable', [LmsController::class, 'pullFromCurriculumTimetable'])->name('master.course_classes.pull_timetable');
         Route::put('/master/course-classes/{courseClass}', [LmsController::class, 'updateCourseClass'])->name('master.course_classes.update');
         Route::post('/master/course-classes/{courseClass}/toggle-status', [LmsController::class, 'toggleCourseClassStatus'])->name('master.course_classes.toggle_status');
         Route::delete('/master/course-classes/{courseClass}', [LmsController::class, 'destroyCourseClass'])->name('master.course_classes.destroy');

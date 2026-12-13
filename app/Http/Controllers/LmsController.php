@@ -2581,10 +2581,13 @@ class LmsController extends Controller
         }
 
         $activeCurriculumTimetable = CurriculumTimetable::activePublished();
+        $activeCurriculumEntryCount = $activeCurriculumTimetable
+            ? $activeCurriculumTimetable->entries()->count()
+            : 0;
 
         return view('lms.master_subjects', compact(
             'subjects', 'allSubjects', 'mySubjects', 'teachers', 'classes', 'academicYears', 'courseClasses',
-            'isTeacher', 'isAdminOrKurikulum', 'currentTeacher', 'activeCurriculumTimetable'
+            'isTeacher', 'isAdminOrKurikulum', 'currentTeacher', 'activeCurriculumTimetable', 'activeCurriculumEntryCount'
         ));
     }
 
@@ -2844,6 +2847,34 @@ class LmsController extends Controller
         $courseClass->delete();
 
         return back()->with('success', 'Penugasan kelas mapel berhasil dihapus.');
+    }
+
+    /**
+     * Ambil seluruh daftar guru, mapel, rombel, dan jadwal pelajaran dari Jadwal Pembelajaran Master Kurikulum.
+     */
+    public function pullFromCurriculumTimetable(CurriculumTimetableService $service): RedirectResponse
+    {
+        $user = Auth::user();
+        if (! ($user->isAdmin() || $user->isWakasekKurikulum() || $user->isSuperAdmin() || $user->isKepalaSekolah())) {
+            return back()->with('error', 'Hanya Administrator dan Wakasek Kurikulum yang dapat menyinkronkan seluruh kelas LMS dari Master Jadwal Kurikulum.');
+        }
+
+        $active = CurriculumTimetable::activePublished();
+        if (! $active) {
+            return back()->with('error', 'Belum ada Jadwal Pembelajaran berstatus AKTIF RESMI di menu Kurikulum. Silakan buat, generate, lalu publikasikan jadwal di Menu Kurikulum terlebih dahulu.');
+        }
+
+        if (! $active->entries()->exists()) {
+            return back()->with('error', "Jadwal Pembelajaran '{$active->name}' belum memiliki hasil generate jam pelajaran. Jalankan Generate Jadwal terlebih dahulu di menu Kurikulum.");
+        }
+
+        $synced = $service->syncToLms($active);
+
+        AuditLog::log('LMS_PULLED_FROM_CURRICULUM_TIMETABLE', 'CurriculumTimetable', $active->id, null, [
+            'synced_courses' => $synced,
+        ]);
+
+        return back()->with('success', "Berhasil mengambil {$synced} kelas pembelajaran beserta jadwal resmi & guru pengampu dari Master Jadwal Kurikulum '{$active->name}'.");
     }
 
     public function updateCourseClass(Request $request, CourseClass $courseClass): RedirectResponse

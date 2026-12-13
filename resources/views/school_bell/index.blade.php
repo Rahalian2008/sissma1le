@@ -185,11 +185,11 @@
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 <span>Tambah Jadwal Bel</span>
             </button>
-            <form action="{{ route('school_bell.sync_from_timetable') }}" method="POST" onsubmit="return confirm('Tarik seluruh jam pelajaran, istirahat, dan waktu pulang langsung dari Jadwal Pembelajaran Kurikulum aktif?')" class="inline">
+            <form action="{{ route('school_bell.sync_from_timetable') }}" method="POST" onsubmit="return confirm('Ambil & perbarui seluruh jam masuk, pergantian JP, istirahat, dan jam pulang bel sekolah langsung dari Jadwal Pembelajaran Master (Menu Kurikulum)?')" class="inline">
                 @csrf
-                <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer" title="Sinkronkan waktu bel dari Jadwal Pembelajaran Kurikulum">
+                <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer" title="Ambil data jam bel dari Jadwal Pembelajaran Master (Kurikulum)">
                     <span>🗓️</span>
-                    <span>Sinkron Jadwal Kurikulum</span>
+                    <span>Ambil Jam dari Jadwal Kurikulum</span>
                 </button>
             </form>
             <form action="{{ route('school_bell.reset_defaults') }}" method="POST" onsubmit="return confirm('Kembalikan seluruh jadwal ke setelan resmi SMAN 1 Lengkong TP 2026/2027 (53 jadwal lengkap)? Jadwal saat ini akan ditimpa.')" class="inline">
