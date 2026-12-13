@@ -513,6 +513,7 @@ test('siswa melihat dashboard terorganisir beserta jadwal kbm kelas sendiri tanp
     $subMine = Subject::firstOrCreate(['code' => 'MAT-OWN'], ['name' => 'Matematika Kelas Sendiri', 'grade' => 'X', 'group' => 'A', 'kkm' => 75, 'is_active' => true]);
     $subOther = Subject::firstOrCreate(['code' => 'FIS-OTH'], ['name' => 'Fisika Kelas Lain', 'grade' => 'X', 'group' => 'B', 'kkm' => 75, 'is_active' => true]);
     $teacher = Teacher::create(['name' => 'Guru Kelas Resmi', 'gender' => 'L', 'is_active' => true]);
+    $teacherOther = Teacher::create(['name' => 'Guru Kelas Lain', 'gender' => 'P', 'is_active' => true]);
 
     $draft = CurriculumTimetable::create([
         'name' => 'Draf Rahasia Kurikulum',
@@ -551,7 +552,7 @@ test('siswa melihat dashboard terorganisir beserta jadwal kbm kelas sendiri tanp
         'period_id' => $senin1->id,
         'school_class_id' => $otherClass->id,
         'subject_id' => $subOther->id,
-        'teacher_id' => $teacher->id,
+        'teacher_id' => $teacherOther->id,
         'day' => 'Senin',
         'period_number' => 1,
         'start_time' => $senin1->start_time,
@@ -564,7 +565,7 @@ test('siswa melihat dashboard terorganisir beserta jadwal kbm kelas sendiri tanp
         ->assertSee('Menu Siswa Terpadu')
         ->assertSee('Jadwal KBM Kelas Hari Ini')
         ->assertSee('Belajar &amp; Ujian', false)
-        ->assertSee('Ibadah &amp; Al-Qur&#039;an', false);
+        ->assertSee("Ibadah &amp; Al-Qur'an", false);
 
     // Menu Jadwal KBM hanya menampilkan jadwal kelas sendiri yang dipublikasikan, bukan draf atau kelas lain
     $this->actingAs($this->studentUser)->get(route('curriculum_schedules.index', [
@@ -595,7 +596,7 @@ test('siswa melihat dashboard terorganisir beserta jadwal kbm kelas sendiri tanp
     ParentGuardian::create([
         'user_id' => $parentUser->id,
         'student_id' => $student->id,
-        'relation_type' => 'Ayah',
+        'relation_type' => 'AYAH',
         'name' => 'Wali Siswa Test',
     ]);
 

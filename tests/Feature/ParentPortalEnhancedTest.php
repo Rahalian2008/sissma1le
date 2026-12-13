@@ -146,6 +146,7 @@ test('parent portal without login displays latest modules including master jadwa
         'voter_type' => 'student',
         'student_id' => $student->id,
         'cast_method' => 'online',
+        'receipt_code' => 'EV-TEST-0001',
         'voted_at' => now(),
     ]);
 
