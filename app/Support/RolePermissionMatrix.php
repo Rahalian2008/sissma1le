@@ -146,8 +146,22 @@ class RolePermissionMatrix
             ],
 
             'curriculum_schedules' => [
-                'super_admin', 'admin', 'kepala_sekolah',
-                'wakasek_kurikulum', 'kurikulum', 'guru', 'wali_kelas',
+                'super_admin', 'admin', 'kepala_sekolah', 'pengawas_pembina',
+                'wakasek_kurikulum', 'kurikulum',
+                'wakasek_kesiswaan', 'kesiswaan',
+                'wakasek_humas', 'humas',
+                'wakasek_sarpras', 'sarpras',
+                'kepala_administrasi', 'koordinator_bk', 'guru_bk', 'bk',
+                'kepala_perpustakaan', 'pengelola_perpustakaan', 'pustakawan',
+                'wali_kelas', 'pembina_ekstra', 'koordinator_keagamaan',
+                'guru_piket', 'tu_piket', 'petugas_piket', 'piket',
+                'bendahara', 'bendahara_bosp', 'bendahara_bopd', 'bendahara_gaji',
+                'ta_kesiswaan', 'ta_kepegawaian', 'ta_persuratan', 'ta_sarpras',
+                'operator', 'operator_dapodik', 'kepala_laboratorium',
+                'guru', 'staff', 'tu', 'tenaga_administrasi',
+                'satpam', 'security',
+                'siswa', 'sekretaris_kelas', 'sekretaris_ekstra',
+                'orang_tua', 'adm_web',
             ],
 
             'rapor_kurnas' => [
@@ -229,9 +243,9 @@ class RolePermissionMatrix
     {
         $active = $activeRole ?? session('active_role') ?? $user->active_role;
 
-        // 0. Mode Pengawas Pembina (Eksternal Read-Only): hanya boleh mengakses dashboard, monitoring pengawas, laporan supervisi, dan Al-Qur'an
+        // 0. Mode Pengawas Pembina (Eksternal Read-Only): hanya boleh mengakses dashboard, jadwal KBM, monitoring pengawas, laporan supervisi, dan Al-Qur'an
         if ($active === 'pengawas_pembina') {
-            return in_array($menuKey, ['dashboard', 'quran', 'pengawas_reports', 'pengawas_monitoring'], true);
+            return in_array($menuKey, ['dashboard', 'quran', 'curriculum_schedules', 'pengawas_reports', 'pengawas_monitoring'], true);
         }
 
         $map = self::getModuleRoleMap();

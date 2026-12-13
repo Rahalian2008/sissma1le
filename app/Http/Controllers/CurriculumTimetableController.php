@@ -8,17 +8,21 @@ use App\Models\CurriculumTimetable;
 use App\Models\CurriculumTimetableAllocation;
 use App\Models\CurriculumTimetableEntry;
 use App\Models\CurriculumTimetablePeriod;
+use App\Models\ParentGuardian;
 use App\Models\Room;
 use App\Models\SchoolClass;
 use App\Models\SchoolIdentity;
 use App\Models\SchoolSetting;
+use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\CurriculumTimetableService;
+use App\Support\RolePermissionMatrix;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -49,10 +53,112 @@ class CurriculumTimetableController extends Controller
         }
 
         return $this->canManage($u)
+            || RolePermissionMatrix::canAccess($u, 'curriculum_schedules', $u->active_role)
             || $u->isKepalaSekolah()
             || $u->isTeacher()
             || $u->isHomeroom()
+            || $u->isStudent()
+            || $u->isParent()
             || (bool) $u->teacher;
+    }
+
+    /**
+     * Tentukan kapasitas tampilan Jadwal KBM berdasarkan role aktif pengguna:
+     * - manager: Super Admin / Admin / Wakasek Kurikulum (kelola & terbitkan)
+     * - teacher: Guru / Wali Kelas / Guru Piket / Pembina Ekskul (jadwal mengajar & matriks)
+     * - staff_observer: Kepsek / Pengawas / TU / BK / Kesiswaan / Sarpras / Humas / Staff (monitoring sekolah)
+     * - student: Siswa (hanya jadwal KBM kelas sendiri versi terpublikasi)
+     * - parent: Orang Tua (hanya jadwal KBM kelas putra/putri versi terpublikasi)
+     */
+    protected function resolveRoleCapacity(?User $user = null): string
+    {
+        $u = $user ?? Auth::user();
+        if (! $u) {
+            return 'staff_observer';
+        }
+
+        $active = strtolower(trim((string) ($u->active_role ?? '')));
+
+        if ($active !== '' && $active !== 'all_roles') {
+            if (in_array($active, ['super_admin', 'admin', 'wakasek_kurikulum'], true) && $this->canManage($u)) {
+                return 'manager';
+            }
+            if ($active === 'siswa') {
+                return 'student';
+            }
+            if ($active === 'orang_tua') {
+                return 'parent';
+            }
+            if (in_array($active, ['guru', 'wali_kelas', 'guru_piket', 'pembina_ekstra'], true)) {
+                return 'teacher';
+            }
+
+            return 'staff_observer';
+        }
+
+        if ($this->canManage($u)) {
+            return 'manager';
+        }
+        if ($u->isStudent()) {
+            return 'student';
+        }
+        if ($u->isParent() && ! $u->hasAnyRole(['kepala_sekolah', 'pengawas_pembina', 'guru', 'wali_kelas', 'tu', 'staff', 'bk', 'kesiswaan', 'wakasek_kesiswaan', 'wakasek_sarpras', 'wakasek_humas'])) {
+            return 'parent';
+        }
+        if ($u->isTeacher() || $u->isHomeroom() || (bool) $u->teacher) {
+            return 'teacher';
+        }
+
+        return 'staff_observer';
+    }
+
+    /**
+     * Kumpulan student & class_id yang boleh dilihat ketika kapasitas role adalah student/parent.
+     *
+     * @return array{students: Collection<int, Student>, class_ids: array<int, int>}
+     */
+    protected function resolveScopedStudentContext(User $user, string $roleCapacity): array
+    {
+        $students = collect();
+
+        if ($roleCapacity === 'student') {
+            $student = $user->student()->with('schoolClass')->first()
+                ?? Student::with('schoolClass')->where('user_id', $user->id)->first();
+            if ($student) {
+                $students = collect([$student]);
+            }
+        } elseif ($roleCapacity === 'parent') {
+            $parentStudentIds = ParentGuardian::where('user_id', $user->id)->pluck('student_id')->filter()->all();
+            if (! empty($parentStudentIds)) {
+                $students = Student::with('schoolClass')
+                    ->whereIn('id', $parentStudentIds)
+                    ->orderBy('name')
+                    ->get();
+            }
+        }
+
+        $classIds = $students->pluck('class_id')
+            ->filter()
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        return [
+            'students' => $students,
+            'class_ids' => $classIds,
+        ];
+    }
+
+    protected function roleCapacityLabel(string $roleCapacity): string
+    {
+        return match ($roleCapacity) {
+            'manager' => 'Pengelola Kurikulum (Susun, Generate Anti-Bentrok, Publikasikan ke LMS & Bel)',
+            'teacher' => 'Pendidik & Wali Kelas (Jadwal Mengajar Pribadi & Jadwal Kelas)',
+            'student' => 'Siswa (Jadwal KBM Resmi Kelas Sendiri)',
+            'parent' => 'Orang Tua / Wali (Pemantau Jadwal KBM Kelas Putra/Putri)',
+            default => 'Pimpinan, Pengawas & Staf Sekolah (Monitoring Jadwal KBM Sekolah)',
+        };
     }
 
     protected function requireManager(): void
@@ -65,26 +171,32 @@ class CurriculumTimetableController extends Controller
     protected function requireViewer(): void
     {
         if (! $this->canView()) {
-            abort(403, 'Akses jadwal pembelajaran khusus untuk Tenaga Pendidik dan Tim Kurikulum.');
+            abort(403, 'Akses jadwal pembelajaran khusus untuk warga sekolah terdaftar.');
         }
     }
 
     /**
-     * Halaman Utama Aplikasi Pembuatan Jadwal Pembelajaran Anti-Bentrok (Menu Kurikulum).
+     * Halaman Utama Aplikasi Jadwal Pembelajaran (Jadwal KBM) disesuaikan per kapasitas role.
      */
     public function index(Request $request): View
     {
         $this->requireViewer();
         $user = Auth::user();
-        $canManage = $this->canManage($user);
+        $roleCapacity = $this->resolveRoleCapacity($user);
+        $canManage = $roleCapacity === 'manager';
+        $isScopedLearnerView = in_array($roleCapacity, ['student', 'parent'], true);
+        $roleCapacityLabel = $this->roleCapacityLabel($roleCapacity);
 
         $academicYears = AcademicYear::orderByDesc('is_active')->orderByDesc('id')->get();
         $activeYear = AcademicYear::where('is_active', true)->first() ?? $academicYears->first();
 
-        $timetables = CurriculumTimetable::with('academicYear')
+        $timetablesQuery = CurriculumTimetable::with('academicYear')
             ->orderByDesc('is_active')
-            ->orderByDesc('id')
-            ->get();
+            ->orderByDesc('id');
+        if ($isScopedLearnerView) {
+            $timetablesQuery->where('is_active', true);
+        }
+        $timetables = $timetablesQuery->get();
 
         if ($timetables->isEmpty() && $activeYear && $canManage) {
             $defaultTimetable = CurriculumTimetable::create([
@@ -101,24 +213,25 @@ class CurriculumTimetableController extends Controller
         }
 
         $selectedId = (int) $request->query('timetable_id', $timetables->first()?->id ?? 0);
-        $timetable = $selectedId > 0
-            ? CurriculumTimetable::with('academicYear')->find($selectedId)
-            : $timetables->first();
+        $timetable = $timetables->firstWhere('id', $selectedId) ?? $timetables->first();
 
-        $defaultTab = 'my_schedule';
-        if ($canManage) {
-            if (! $timetable || ! $timetable->allocations()->exists()) {
-                $defaultTab = 'allocations';
-            } elseif (! $timetable->periods()->exists()) {
-                $defaultTab = 'periods';
-            } else {
-                $defaultTab = 'matrix';
-            }
-        }
+        $myTeacher = ! $isScopedLearnerView ? $user?->teacher : null;
+
+        $defaultTab = match ($roleCapacity) {
+            'manager' => ! $timetable || ! $timetable->allocations()->exists()
+                ? 'allocations'
+                : (! $timetable->periods()->exists() ? 'periods' : 'matrix'),
+            'teacher' => 'my_schedule',
+            default => 'matrix',
+        };
 
         $activeTab = (string) $request->query('tab', $defaultTab);
-        if (! $canManage && ! in_array($activeTab, ['matrix', 'my_schedule'], true)) {
-            $activeTab = 'my_schedule';
+        if ($isScopedLearnerView) {
+            $activeTab = 'matrix';
+        } elseif (! $canManage && ! in_array($activeTab, ['matrix', 'my_schedule'], true)) {
+            $activeTab = $myTeacher ? 'my_schedule' : 'matrix';
+        } elseif ($activeTab === 'my_schedule' && ! $myTeacher && ! $canManage) {
+            $activeTab = 'matrix';
         }
 
         $periods = $timetable
@@ -138,33 +251,61 @@ class CurriculumTimetableController extends Controller
             $periodsByDay = $ordered;
         }
 
-        $kbmPeriodsPerDay = $periods->where('is_kbm_slot', true)->groupBy('day');
         $totalWeeklyKbmSlots = $periods->where('is_kbm_slot', true)->count();
 
-        $allocations = $timetable
+        $scopedContext = $isScopedLearnerView && $user
+            ? $this->resolveScopedStudentContext($user, $roleCapacity)
+            : ['students' => collect(), 'class_ids' => []];
+        $scopedStudents = $scopedContext['students'];
+        $scopedClassIds = $scopedContext['class_ids'];
+
+        $allocations = ($timetable && ! $isScopedLearnerView)
             ? $timetable->allocations()->with(['schoolClass', 'subject', 'teacher', 'room'])->orderBy('school_class_id')->orderBy('subject_id')->get()
             : collect();
 
-        $entries = $timetable
-            ? $timetable->entries()->with(['schoolClass', 'subject', 'teacher', 'room', 'period'])->get()
-            : collect();
+        $entriesQuery = $timetable
+            ? $timetable->entries()->with(['schoolClass', 'subject', 'teacher', 'room', 'period'])
+            : null;
+        if ($entriesQuery && $isScopedLearnerView) {
+            $entriesQuery->whereIn('school_class_id', ! empty($scopedClassIds) ? $scopedClassIds : [-1]);
+        }
+        $entries = $entriesQuery ? $entriesQuery->get() : collect();
 
-        $conflictAudit = $timetable
+        $conflictAudit = ($timetable && ! $isScopedLearnerView)
             ? $this->service->auditConflicts($timetable)
             : ['total_conflicts' => 0, 'teacher_conflicts' => [], 'class_conflicts' => [], 'room_conflicts' => []];
 
-        $classes = SchoolClass::orderBy('grade')->orderBy('name')->get();
+        $classes = $isScopedLearnerView
+            ? SchoolClass::whereIn('id', ! empty($scopedClassIds) ? $scopedClassIds : [-1])->orderBy('grade')->orderBy('name')->get()
+            : SchoolClass::orderBy('grade')->orderBy('name')->get();
         $subjects = Subject::where('is_active', true)->orderBy('name')->get();
         if ($subjects->isEmpty()) {
             $subjects = Subject::orderBy('name')->get();
         }
-        $teachers = Teacher::where('is_active', true)->orderBy('name')->get();
-        $rooms = Room::orderBy('name')->get();
+        $teachers = ! $isScopedLearnerView ? Teacher::where('is_active', true)->orderBy('name')->get() : collect();
+        $rooms = ! $isScopedLearnerView ? Room::orderBy('name')->get() : collect();
 
         // Data khusus tampilan matriks per kelas / per guru / master harian
-        $matrixMode = (string) $request->query('matrix_mode', 'class');
-        $selectedClassId = (int) $request->query('class_id', $classes->first()?->id ?? 0);
-        $selectedTeacherId = (int) $request->query('teacher_id', $user?->teacher?->id ?? $teachers->first()?->id ?? 0);
+        $matrixMode = $isScopedLearnerView ? 'class' : (string) $request->query('matrix_mode', 'class');
+        if (! in_array($matrixMode, ['class', 'teacher', 'master'], true)) {
+            $matrixMode = 'class';
+        }
+        $requestedClassId = (int) $request->query('class_id', 0);
+        if ($isScopedLearnerView) {
+            $selectedClassId = in_array($requestedClassId, $scopedClassIds, true)
+                ? $requestedClassId
+                : ($classes->first()?->id ?? 0);
+        } else {
+            $defaultTeacherHomeroomClassId = $myTeacher
+                ? (int) (SchoolClass::where('homeroom_teacher_id', $myTeacher->id)->value('id') ?? 0)
+                : 0;
+            $selectedClassId = $requestedClassId > 0
+                ? $requestedClassId
+                : ($defaultTeacherHomeroomClassId > 0 ? $defaultTeacherHomeroomClassId : ($classes->first()?->id ?? 0));
+        }
+        $selectedTeacherId = ! $isScopedLearnerView
+            ? (int) $request->query('teacher_id', $myTeacher?->id ?? $teachers->first()?->id ?? 0)
+            : 0;
 
         $classEntriesGrid = [];
         foreach ($entries->where('school_class_id', $selectedClassId) as $e) {
@@ -172,8 +313,10 @@ class CurriculumTimetableController extends Controller
         }
 
         $teacherEntriesGrid = [];
-        foreach ($entries->where('teacher_id', $selectedTeacherId) as $e) {
-            $teacherEntriesGrid[$e->day][(int) $e->period_number] = $e;
+        if (! $isScopedLearnerView && $selectedTeacherId > 0) {
+            foreach ($entries->where('teacher_id', $selectedTeacherId) as $e) {
+                $teacherEntriesGrid[$e->day][(int) $e->period_number] = $e;
+            }
         }
 
         // Statistik Beban Guru & Kesiapan Kelas
@@ -213,10 +356,12 @@ class CurriculumTimetableController extends Controller
             ];
         }
 
-        $myTeacher = $user?->teacher;
         $myEntries = $myTeacher
             ? $entries->where('teacher_id', $myTeacher->id)->sortBy('start_time')
             : collect();
+        $canExportCsv = ! $isScopedLearnerView;
+        $canViewTeacherMatrix = ! $isScopedLearnerView;
+        $showMyScheduleTab = $myTeacher !== null && ! $isScopedLearnerView;
 
         $kbmSlotsGrid = [];
         foreach (['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] as $dayName) {
@@ -245,6 +390,13 @@ class CurriculumTimetableController extends Controller
 
         return view('curriculum_schedules.index', compact(
             'canManage',
+            'roleCapacity',
+            'roleCapacityLabel',
+            'isScopedLearnerView',
+            'scopedStudents',
+            'canExportCsv',
+            'canViewTeacherMatrix',
+            'showMyScheduleTab',
             'academicYears',
             'activeYear',
             'timetables',
@@ -833,15 +985,47 @@ class CurriculumTimetableController extends Controller
     public function printSchedule(Request $request, CurriculumTimetable $timetable): View
     {
         $this->requireViewer();
+        $user = Auth::user();
+        $roleCapacity = $this->resolveRoleCapacity($user);
+        $isScopedLearnerView = in_array($roleCapacity, ['student', 'parent'], true);
 
-        $mode = (string) $request->query('mode', 'class'); // class | teacher | master
-        $classes = SchoolClass::orderBy('grade')->orderBy('name')->get();
-        $teachers = Teacher::where('is_active', true)->orderBy('name')->get();
-        $periods = $timetable->periods()->orderBy('sort_order')->get();
-        $entries = $timetable->entries()->with(['schoolClass', 'subject', 'teacher', 'room'])->get();
+        if ($isScopedLearnerView) {
+            if (! $timetable->is_active) {
+                abort(403, 'Jadwal KBM yang belum dipublikasikan tidak dapat dicetak.');
+            }
+            $scoped = $user ? $this->resolveScopedStudentContext($user, $roleCapacity) : ['class_ids' => []];
+            $scopedClassIds = $scoped['class_ids'];
+            if (empty($scopedClassIds)) {
+                abort(403, 'Kelas siswa belum terdaftar untuk mencetak Jadwal KBM.');
+            }
+            if ($request->filled('class_id') && ! in_array((int) $request->query('class_id'), $scopedClassIds, true)) {
+                abort(403, 'Anda hanya diizinkan mencetak Jadwal KBM untuk kelas Anda sendiri.');
+            }
+            if (in_array((string) $request->query('mode', 'class'), ['teacher', 'master'], true)) {
+                abort(403, 'Mode cetak ini hanya tersedia untuk GTK dan Tim Kurikulum.');
+            }
 
-        $selectedClass = SchoolClass::find($request->query('class_id', $classes->first()?->id));
-        $selectedTeacher = Teacher::find($request->query('teacher_id', Auth::user()?->teacher?->id ?? $teachers->first()?->id));
+            $mode = 'class';
+            $targetClassId = $request->filled('class_id') ? (int) $request->query('class_id') : $scopedClassIds[0];
+            $selectedClass = SchoolClass::find($targetClassId);
+            $classes = $selectedClass ? collect([$selectedClass]) : collect();
+            $teachers = collect();
+            $selectedTeacher = null;
+            $periods = $timetable->periods()->orderBy('sort_order')->get();
+            $entries = $timetable->entries()
+                ->where('school_class_id', $targetClassId)
+                ->with(['schoolClass', 'subject', 'teacher', 'room'])
+                ->get();
+        } else {
+            $mode = (string) $request->query('mode', 'class'); // class | teacher | master
+            $classes = SchoolClass::orderBy('grade')->orderBy('name')->get();
+            $teachers = Teacher::where('is_active', true)->orderBy('name')->get();
+            $periods = $timetable->periods()->orderBy('sort_order')->get();
+            $entries = $timetable->entries()->with(['schoolClass', 'subject', 'teacher', 'room'])->get();
+
+            $selectedClass = SchoolClass::find($request->query('class_id', $classes->first()?->id));
+            $selectedTeacher = Teacher::find($request->query('teacher_id', $user?->teacher?->id ?? $teachers->first()?->id));
+        }
 
         $identity = SchoolIdentity::current();
         $school = SchoolSetting::pluck('value', 'key');
@@ -868,6 +1052,9 @@ class CurriculumTimetableController extends Controller
     public function exportCsv(CurriculumTimetable $timetable): StreamedResponse
     {
         $this->requireViewer();
+        if (in_array($this->resolveRoleCapacity(Auth::user()), ['student', 'parent'], true)) {
+            abort(403, 'Ekspor master jadwal CSV hanya diperuntukkan bagi GTK dan Tim Kurikulum.');
+        }
 
         $entries = $timetable->entries()
             ->with(['schoolClass', 'subject', 'teacher', 'room'])

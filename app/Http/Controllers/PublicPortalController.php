@@ -11,7 +11,11 @@ use App\Models\BkPsychologicalTestResult;
 use App\Models\CbtSession;
 use App\Models\ClassLearningAgenda;
 use App\Models\CourseClass;
+use App\Models\CurriculumTimetable;
+use App\Models\CurriculumTimetableEntry;
 use App\Models\EarlyLeaveRequest;
+use App\Models\Election;
+use App\Models\ElectionParticipation;
 use App\Models\ExtracurricularAttendance;
 use App\Models\Habit;
 use App\Models\HabitDailyLog;
@@ -19,12 +23,16 @@ use App\Models\KurnasCocurricularScore;
 use App\Models\KurnasCourseScore;
 use App\Models\KurnasExtracurricularScore;
 use App\Models\KurnasHomeroomRecord;
+use App\Models\KurnasTranscript;
 use App\Models\LibraryLoan;
 use App\Models\LibraryVisitor;
 use App\Models\LmsAssignment;
 use App\Models\LmsAssignmentSubmission;
+use App\Models\LmsCourseTeacherReflection;
+use App\Models\LmsMaterialRead;
 use App\Models\LmsQuiz;
 use App\Models\LmsQuizAttempt;
+use App\Models\LmsSubjectAttendanceLog;
 use App\Models\QuranTadarusLog;
 use App\Models\QuranTahfidzRecord;
 use App\Models\RemediationEnrichmentPlan;
@@ -230,12 +238,25 @@ class PublicPortalController extends Controller
             'avg_score' => null,
             'quiz_count' => 0,
             'quiz_completed' => 0,
+            'subject_attendance_count' => 0,
+            'subject_present_count' => 0,
+            'material_reads_count' => 0,
+            'reflections_count' => 0,
         ];
+        $lmsAttendanceLogs = collect();
+        $lmsMaterialReadsCount = 0;
+        $lmsReflections = collect();
         $cbtSessions = collect();
         $remediationPlans = collect();
         $bkParentCalls = collect();
         $bkHomeVisits = collect();
         $extraKurnasScores = collect();
+        $kurnasTranscript = null;
+        $activeTimetable = null;
+        $masterTimetablePeriods = collect();
+        $masterTimetableEntries = collect();
+        $todayIndonesianDay = 'Senin';
+        $activeElections = collect();
         $libraryVisits = collect();
         $libraryVisitsCount = 0;
         $libraryActiveLoansCount = 0;
@@ -627,6 +648,11 @@ class PublicPortalController extends Controller
                 $kurnasP5Projects = KurnasCocurricularScore::where('student_id', $student->id)
                     ->with('project')
                     ->get();
+                if (Schema::hasTable('kurnas_transcripts')) {
+                    $kurnasTranscript = KurnasTranscript::where('student_id', $student->id)
+                        ->latest('id')
+                        ->first();
+                }
 
                 // Hasil Asesmen Psikotes, Konseling, Panggilan Orang Tua & Kunjungan Rumah BK
                 $bkPsychologicalResults = BkPsychologicalTestResult::where('student_id', $student->id)
@@ -754,6 +780,26 @@ class PublicPortalController extends Controller
                             ->values();
                     }
 
+                    if (Schema::hasTable('lms_subject_attendance_logs')) {
+                        $lmsAttendanceLogs = LmsSubjectAttendanceLog::where('student_id', $student->id)
+                            ->with(['attendance.courseClass.subject', 'attendance.courseClass.teacher'])
+                            ->orderByDesc('recorded_at')
+                            ->orderByDesc('id')
+                            ->take(15)
+                            ->get();
+                    }
+                    if (Schema::hasTable('lms_material_reads')) {
+                        $lmsMaterialReadsCount = LmsMaterialRead::where('student_id', $student->id)->count();
+                    }
+                    if (Schema::hasTable('lms_course_teacher_reflections')) {
+                        $lmsReflections = LmsCourseTeacherReflection::where('student_id', $student->id)
+                            ->with(['courseClass.subject', 'teacher'])
+                            ->orderByDesc('reflection_date')
+                            ->orderByDesc('id')
+                            ->take(10)
+                            ->get();
+                    }
+
                     $gradedScores = $lmsAssignments->pluck('submission.score')->filter(fn ($v) => $v !== null);
                     $lmsStats = [
                         'total_assignments' => $lmsAssignments->count(),
@@ -763,6 +809,12 @@ class PublicPortalController extends Controller
                         'avg_score' => $gradedScores->isNotEmpty() ? round((float) $gradedScores->avg(), 1) : null,
                         'quiz_count' => $lmsQuizzes->count(),
                         'quiz_completed' => $lmsQuizzes->where('is_completed', true)->count(),
+                        'subject_attendance_count' => $lmsAttendanceLogs->count(),
+                        'subject_present_count' => $lmsAttendanceLogs->filter(
+                            fn ($log) => in_array(strtoupper((string) $log->status), ['HADIR', 'PRESENT', 'TERLAMBAT'], true)
+                        )->count(),
+                        'material_reads_count' => $lmsMaterialReadsCount,
+                        'reflections_count' => $lmsReflections->count(),
                     ];
                 }
 
@@ -832,6 +884,51 @@ class PublicPortalController extends Controller
                         ->take(15)
                         ->get()
                     : collect();
+
+                // Master Jadwal KBM Terpublikasi (Kurikulum -> Single Source of Truth)
+                $dayMapIndo = [
+                    1 => 'Senin',
+                    2 => 'Selasa',
+                    3 => 'Rabu',
+                    4 => 'Kamis',
+                    5 => 'Jumat',
+                    6 => 'Sabtu',
+                    0 => 'Minggu',
+                ];
+                $todayIndonesianDay = $dayMapIndo[$now->dayOfWeek] ?? 'Senin';
+                if (Schema::hasTable('curriculum_timetables')) {
+                    $activeTimetable = CurriculumTimetable::activePublished();
+                    if ($activeTimetable) {
+                        $masterTimetablePeriods = $activeTimetable->periods()
+                            ->orderBy('sort_order')
+                            ->get();
+                        if ($student->class_id) {
+                            $masterTimetableEntries = CurriculumTimetableEntry::where('timetable_id', $activeTimetable->id)
+                                ->where('school_class_id', $student->class_id)
+                                ->with(['subject:id,name,code', 'teacher:id,name', 'period'])
+                                ->orderBy('period_number')
+                                ->get();
+                        }
+                    }
+                }
+
+                // Status Partisipasi E-Voting OSIS / MPK / Ekskul (Rahasia Pemilih Tetap Terjaga)
+                if (Schema::hasTable('elections')) {
+                    $participatedElectionIds = Schema::hasTable('election_participations')
+                        ? ElectionParticipation::where('student_id', $student->id)->pluck('election_id')->all()
+                        : [];
+                    $activeElections = Election::whereIn('status', [Election::STATUS_ACTIVE, Election::STATUS_CLOSED])
+                        ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
+                        ->orderByDesc('id')
+                        ->take(4)
+                        ->get()
+                        ->map(function ($election) use ($participatedElectionIds, $now) {
+                            $election->has_student_voted = in_array($election->id, $participatedElectionIds, true);
+                            $election->effective_state = $election->getEffectiveState($now);
+
+                            return $election;
+                        });
+                }
 
                 $homeroomTeacher = $student->schoolClass?->homeroomTeacher;
                 $bkCounselor = Teacher::whereHas('user', function ($q) {
@@ -1053,7 +1150,16 @@ class PublicPortalController extends Controller
             'libraryActiveLoansCount',
             'libraryOverdueCount',
             'scholarships',
-            'parentAlerts'
+            'parentAlerts',
+            'kurnasTranscript',
+            'lmsAttendanceLogs',
+            'lmsMaterialReadsCount',
+            'lmsReflections',
+            'activeTimetable',
+            'masterTimetablePeriods',
+            'masterTimetableEntries',
+            'todayIndonesianDay',
+            'activeElections'
         ));
     }
 }

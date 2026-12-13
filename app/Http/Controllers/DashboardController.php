@@ -21,6 +21,8 @@ use App\Models\CbtExam;
 use App\Models\ClassLearningAgenda;
 use App\Models\Complaint;
 use App\Models\CourseClass;
+use App\Models\CurriculumTimetable;
+use App\Models\CurriculumTimetableEntry;
 use App\Models\Disposition;
 use App\Models\EarlyLeaveRequest;
 use App\Models\Election;
@@ -377,6 +379,35 @@ class DashboardController extends Controller
         $lmsLibraryData = $this->getLmsLibraryDashboardData($user);
         $featureSummary = $this->getSisma1leFeatureSummary($user, $student?->class_id, $student);
 
+        $dayMap = [
+            1 => 'Senin',
+            2 => 'Selasa',
+            3 => 'Rabu',
+            4 => 'Kamis',
+            5 => 'Jumat',
+            6 => 'Sabtu',
+            0 => 'Minggu',
+        ];
+        $todayIndonesianDay = $dayMap[Carbon::now('Asia/Jakarta')->dayOfWeek] ?? 'Senin';
+        $activeCurriculumTimetable = Schema::hasTable('curriculum_timetables')
+            ? CurriculumTimetable::activePublished()
+            : null;
+        $todayCurriculumPeriods = $activeCurriculumTimetable
+            ? $activeCurriculumTimetable->periods()
+                ->where('day', $todayIndonesianDay)
+                ->orderBy('sort_order')
+                ->get()
+            : collect();
+        $todayCurriculumEntries = ($activeCurriculumTimetable && $student?->class_id)
+            ? CurriculumTimetableEntry::query()
+                ->where('timetable_id', $activeCurriculumTimetable->id)
+                ->where('school_class_id', $student->class_id)
+                ->where('day', $todayIndonesianDay)
+                ->with(['subject:id,name,code', 'teacher:id,name', 'period:id,period_number,label,start_time,end_time,slot_type'])
+                ->orderBy('period_number')
+                ->get()
+            : collect();
+
         return view('dashboards.student', compact(
             'student',
             'todayAttendance',
@@ -398,7 +429,11 @@ class DashboardController extends Controller
             'todayExtraAttendances',
             'schedule',
             'lmsLibraryData',
-            'featureSummary'
+            'featureSummary',
+            'activeCurriculumTimetable',
+            'todayIndonesianDay',
+            'todayCurriculumPeriods',
+            'todayCurriculumEntries'
         ));
     }
 

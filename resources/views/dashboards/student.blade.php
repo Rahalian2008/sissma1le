@@ -194,7 +194,111 @@
         </div>
     </div>
 
-    <!-- Pusat Menu & Layanan Siswa Terpadu (Unified Launcher Grid) -->
+    <!-- Jadwal KBM Kelas Hari Ini (Single Source of Truth dari Kurikulum) -->
+    @php
+        $nowTimeOnly = \Carbon\Carbon::now('Asia/Jakarta')->format('H:i');
+        $entriesByPeriodId = ($todayCurriculumEntries ?? collect())->keyBy('period_id');
+        $entriesByPeriodNumber = ($todayCurriculumEntries ?? collect())->keyBy('period_number');
+    @endphp
+    <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6 shadow-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3.5 mb-4 border-b border-slate-100 dark:border-slate-800">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500/15 to-sky-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-lg shrink-0 border border-indigo-200/60 dark:border-indigo-800/50">
+                    🗓️
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h3 class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white tracking-tight">
+                            Jadwal KBM Kelas Hari Ini
+                        </h3>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
+                            {{ $todayIndonesianDay ?? 'Senin' }} • {{ $student->schoolClass?->name ?? 'Kelas' }}
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                        @if($activeCurriculumTimetable ?? null)
+                            {{ $activeCurriculumTimetable->name }} ({{ $activeCurriculumTimetable->academicYear?->name ?? '' }})
+                        @else
+                            Ringkasan mata pelajaran &amp; jam belajar kelas Anda hari ini
+                        @endif
+                    </p>
+                </div>
+            </div>
+            <a href="{{ route('curriculum_schedules.index') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-xs transition self-start sm:self-center shrink-0">
+                <span>Lihat Jadwal Seminggu</span>
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </a>
+        </div>
+
+        @if(($todayCurriculumPeriods ?? collect())->isNotEmpty() && ($todayCurriculumEntries ?? collect())->isNotEmpty())
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                @foreach($todayCurriculumPeriods as $period)
+                    @php
+                        $entry = $entriesByPeriodId->get($period->id) ?? ($period->period_number ? $entriesByPeriodNumber->get($period->period_number) : null);
+                        $pStart = substr((string) $period->start_time, 0, 5);
+                        $pEnd = substr((string) $period->end_time, 0, 5);
+                        $isNow = $nowTimeOnly >= $pStart && $nowTimeOnly < $pEnd;
+                    @endphp
+                    @if($period->is_kbm_slot && $entry)
+                        <div class="p-3 rounded-xl border transition {{ $isNow ? 'bg-indigo-50/90 dark:bg-indigo-950/50 border-indigo-400 dark:border-indigo-500 ring-1 ring-indigo-400/40' : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/80' }}">
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold {{ $isNow ? 'bg-indigo-600 text-white' : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200' }}">
+                                    JP {{ $period->period_number ?? '-' }}{{ $isNow ? ' • SEKARANG' : '' }}
+                                </span>
+                                <span class="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400">{{ $pStart }} - {{ $pEnd }}</span>
+                            </div>
+                            <div class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
+                                {{ $entry->subject?->name ?? 'Mata Pelajaran' }}
+                            </div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                {{ $entry->teacher?->name ?? 'Guru Pengampu' }}
+                            </div>
+                        </div>
+                    @elseif(! $period->is_kbm_slot)
+                        <div class="p-3 rounded-xl border border-dashed {{ $isNow ? 'bg-amber-50/90 dark:bg-amber-950/30 border-amber-400' : 'bg-slate-50/50 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800' }} flex flex-col justify-center">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">{{ $period->label }}</span>
+                                <span class="text-[10px] font-mono text-slate-400">{{ $pStart }} - {{ $pEnd }}</span>
+                            </div>
+                        </div>
+                    @endif
+                @endforeach
+            </div>
+        @elseif(($todayCurriculumEntries ?? collect())->isNotEmpty())
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                @foreach($todayCurriculumEntries as $entry)
+                    @php
+                        $pStart = substr((string) ($entry->start_time ?? $entry->period?->start_time ?? ''), 0, 5);
+                        $pEnd = substr((string) ($entry->end_time ?? $entry->period?->end_time ?? ''), 0, 5);
+                        $isNow = $pStart && $pEnd && $nowTimeOnly >= $pStart && $nowTimeOnly < $pEnd;
+                    @endphp
+                    <div class="p-3 rounded-xl border {{ $isNow ? 'bg-indigo-50/90 dark:bg-indigo-950/50 border-indigo-400' : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/80' }}">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">JP {{ $entry->period_number }}</span>
+                            <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400">{{ $pStart }} - {{ $pEnd }}</span>
+                        </div>
+                        <div class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">{{ $entry->subject?->name ?? 'Mata Pelajaran' }}</div>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ $entry->teacher?->name ?? '-' }}</div>
+                    </div>
+                @endforeach
+            </div>
+        @else
+            <div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-200 dark:border-slate-700 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="text-xs text-slate-600 dark:text-slate-300">
+                    @if(in_array($todayIndonesianDay ?? '', ['Sabtu', 'Minggu'], true))
+                        Hari ini ({{ $todayIndonesianDay }}) adalah hari libur akhir pekan. Gunakan tombol di samping untuk meninjau jadwal Senin–Jumat.
+                    @else
+                        Belum ada slot KBM aktif untuk hari {{ $todayIndonesianDay ?? 'ini' }} pada kelas {{ $student->schoolClass?->name ?? '-' }}.
+                    @endif
+                </div>
+                <a href="{{ route('curriculum_schedules.index') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0">
+                    Buka Jadwal KBM →
+                </a>
+            </div>
+        @endif
+    </div>
+
+    <!-- Pusat Menu & Layanan Siswa Terpadu (Dikelompokkan agar Mudah Dipahami & Diakses) -->
     @php
         $todayDhuhaRecord = $worshipTahfidzSummary['dhuha']['today_record'] ?? null;
         $todayDzuhurRecord = $worshipTahfidzSummary['dzuhur']['today_record'] ?? null;
@@ -207,306 +311,383 @@
         $primaryExtra = $secExtraQuick ?? ($hasExtraMember ? $studentExtracurriculars->first() : null);
         $primaryExtraAttendance = ($primaryExtra && isset($todayExtraAttendances)) ? $todayExtraAttendances->get($primaryExtra->id) : null;
     @endphp
-    <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6 shadow-xs">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3.5 mb-4 border-b border-slate-100 dark:border-slate-800 gap-2">
+    <div x-data="{ activeCategory: 'semua' }" class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6 shadow-xs space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between pb-3.5 border-b border-slate-100 dark:border-slate-800 gap-3">
             <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black text-sm">
+                <div class="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black text-base shrink-0">
                     ⚡
                 </div>
                 <div>
                     <h3 class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white tracking-tight">
-                        Layanan & Navigasi Terpadu Siswa
+                        Menu Siswa Terpadu (Mudah &amp; Cepat)
                     </h3>
                     <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                        Akses cepat presensi harian, modul belajar daring, perpustakaan, catatan hafalan, dan rapor kurnas.
+                        Pilih kategori atau langsung ketuk menu sesuai kebutuhan belajar dan kegiatan Anda hari ini.
                     </p>
                 </div>
             </div>
-            <span class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 self-start sm:self-center">
-                {{ \Carbon\Carbon::now('Asia/Jakarta')->translatedFormat('l, d F Y') }}
-            </span>
+
+            <!-- Filter Kategori Sederhana -->
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+                <button type="button" @click="activeCategory = 'semua'"
+                    :class="activeCategory === 'semua' ? 'bg-slate-900 text-white dark:bg-indigo-600' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
+                    class="px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition cursor-pointer">
+                    Semua Menu
+                </button>
+                <button type="button" @click="activeCategory = 'belajar'"
+                    :class="activeCategory === 'belajar' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
+                    class="px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition cursor-pointer">
+                    📚 Belajar &amp; Ujian
+                </button>
+                <button type="button" @click="activeCategory = 'kehadiran'"
+                    :class="activeCategory === 'kehadiran' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
+                    class="px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition cursor-pointer">
+                    ✅ Kehadiran &amp; Izin
+                </button>
+                <button type="button" @click="activeCategory = 'ibadah'"
+                    :class="activeCategory === 'ibadah' ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
+                    class="px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition cursor-pointer">
+                    🕌 Ibadah &amp; Al-Qur'an
+                </button>
+                <button type="button" @click="activeCategory = 'layanan'"
+                    :class="activeCategory === 'layanan' ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
+                    class="px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition cursor-pointer">
+                    🤝 Konseling &amp; OSIS
+                </button>
+            </div>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-6 gap-2.5 sm:gap-3.5">
-            <!-- 1. Presensi Utama KBM -->
-            <a href="{{ route('attendance.selfie') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-emerald-400 hover:shadow-xs">
-                <div class="flex items-start justify-between gap-1 mb-2">
-                    <span class="text-xl">📸</span>
-                    @if($todayAttendance)
-                        <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                            ✓ {{ $todayAttendance->status }}
-                        </span>
-                    @else
-                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 animate-pulse">
-                            BELUM
-                        </span>
-                    @endif
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 truncate">Presensi KBM</h4>
-                    <p class="text-[10px] text-slate-400 truncate">Selfie Datang/Pulang</p>
-                </div>
-            </a>
-
-            <!-- 2. Pengajuan Izin Siswa -->
-            <a href="{{ route('attendance.leave') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-sky-400 hover:shadow-xs">
-                <div class="flex items-start justify-between gap-1 mb-2">
-                    <span class="text-xl">📝</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">
-                        FORM
-                    </span>
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 truncate">Pengajuan Izin</h4>
-                    <p class="text-[10px] text-slate-400 truncate">Izin / Sakit / Dispen</p>
-                </div>
-            </a>
-
-            <!-- 3. Shalat Dzuhur / Jum'at -->
-            <a href="{{ route('worship.index', 'dzuhur-jumat') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-indigo-400 hover:shadow-xs">
-                <div class="flex items-start justify-between gap-1 mb-2">
-                    <span class="text-xl">🕌</span>
-                    @if($todayDzuhurRecord)
-                        <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                            ✓ {{ $todayDzuhurRecord->status }}
-                        </span>
-                    @else
-                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
-                            DZUHUR
-                        </span>
-                    @endif
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate">Shalat Dzuhur</h4>
-                    <p class="text-[10px] text-slate-400 truncate">Presensi Berjamaah</p>
-                </div>
-            </a>
-
-            <!-- 4. Shalat Dhuha -->
-            <a href="{{ route('worship.index', 'dhuha') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-amber-400 hover:shadow-xs">
-                <div class="flex items-start justify-between gap-1 mb-2">
-                    <span class="text-xl">☀️</span>
-                    @if($todayDhuhaRecord)
-                        <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                            ✓ {{ $todayDhuhaRecord->status }}
-                        </span>
-                    @else
-                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                            DHUHA
-                        </span>
-                    @endif
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 truncate">Shalat Dhuha</h4>
-                    <p class="text-[10px] text-slate-400 truncate">Pagi Berjamaah</p>
-                </div>
-            </a>
-
-            <!-- 5. LMS Pembelajaran -->
-            <a href="{{ route('lms.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-cyan-50/40 dark:bg-cyan-950/20 border-cyan-200/80 dark:border-cyan-800 hover:border-cyan-400 hover:shadow-xs">
-                <div class="flex items-start justify-between gap-1 mb-2">
-                    <span class="text-xl">🎓</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300">
-                        E-LEARNING
-                    </span>
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400 truncate">LMS Belajar</h4>
-                    <p class="text-[10px] text-slate-400 truncate">Materi, Tugas &amp; Refleksi Guru</p>
-                </div>
-            </a>
-
-            <!-- 5b. Ujian Online (CBT) -->
-            <a href="{{ route('cbt.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-amber-50/40 dark:bg-amber-950/20 border-amber-200/80 dark:border-amber-800 hover:border-amber-400 hover:shadow-xs">
-                <div class="flex items-start justify-between gap-1 mb-2">
-                    <span class="text-xl">🖥️</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                        {{ ($featureSummary['lms']['cbt_active'] ?? 0) > 0 ? ($featureSummary['lms']['cbt_active'] . ' AKTIF') : 'CBT' }}
-                    </span>
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 truncate">Ujian Online (CBT)</h4>
-                    <p class="text-[10px] text-slate-400 truncate">Asesmen &amp; Ruang Ujian</p>
-                </div>
-            </a>
-
-            <!-- 6. Perpustakaan Digital -->
-            <a href="{{ route('library.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-amber-50/40 dark:bg-amber-950/20 border-amber-200/80 dark:border-amber-800 hover:border-amber-400 hover:shadow-xs">
-                <div class="flex items-start justify-between gap-1 mb-2">
-                    <span class="text-xl">📚</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                        PUSTAKA
-                    </span>
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 truncate">Perpustakaan</h4>
-                    <p class="text-[10px] text-slate-400 truncate">Flip 3D & Sirkulasi</p>
-                </div>
-            </a>
-
-            <!-- 7. Rapor Kurnas -->
-            <a href="{{ route('rapor_kurnas.my_report') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-emerald-400 hover:shadow-xs">
-                <div class="flex items-start justify-between gap-1 mb-2">
-                    <span class="text-xl">📊</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                        NILAI
-                    </span>
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 truncate">Rapor Kurnas</h4>
-                    <p class="text-[10px] text-slate-400 truncate">e-Rapor Nasional 2025</p>
-                </div>
-            </a>
-
-            <!-- 8b. Tadarus Al-Qur'an Terverifikasi -->
-            <a href="{{ route('quran.tadarus.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-slate-50 dark:from-emerald-950/40 dark:via-teal-950/20 dark:to-slate-800/60 border-emerald-300/80 dark:border-emerald-800/80 hover:border-emerald-400 hover:shadow-xs">
-                <div class="flex items-start justify-between gap-1 mb-2">
-                    <span class="text-xl">🕌</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                        {{ ($featureSummary['tadarus']['personal_month_ayahs'] ?? 0) > 0 ? ($featureSummary['tadarus']['personal_month_ayahs'] . ' AYAT') : 'TADARUS' }}
-                    </span>
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 truncate">Tadarus Al-Qur'an</h4>
-                    <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">Hari ini: {{ $featureSummary['tadarus']['personal_today_ayahs'] ?? 0 }} ayat • Ranking</p>
-                </div>
-            </a>
-
-            <!-- 9. Hafalan Al-Qur'an (Tahfidz) -->
-            <a href="{{ route('tahfidz.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-emerald-400 hover:shadow-xs">
-                <div class="flex items-start justify-between gap-1 mb-2">
-                    <span class="text-xl">📝</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                        JUZ 30
-                    </span>
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 truncate">Tahfidz Quran</h4>
-                    <p class="text-[10px] text-slate-400 truncate">Buku Mutaba'ah Setoran</p>
-                </div>
-            </a>
-
-            <!-- Bimbingan Konseling (BK) -->
-            <a href="{{ route('bk.curhat.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-gradient-to-br from-teal-500/10 via-emerald-500/5 to-slate-50 dark:from-teal-950/40 dark:via-emerald-950/20 dark:to-slate-800/60 border-teal-300/80 dark:border-teal-800/80 hover:border-teal-400 hover:shadow-xs">
-                <div class="flex items-start justify-between gap-1 mb-2">
-                    <span class="text-xl">🤝</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300">
-                        BK ONLINE
-                    </span>
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 truncate">Bimbingan Konseling</h4>
-                    <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">Ruang Curhat &amp; Konseling BK</p>
-                </div>
-            </a>
-
-            <!-- AKPD Diagnostik (Khusus Siswa Kelas X / Fase E) -->
-            @if($student?->isGradeX())
-            <a href="{{ route('bk.akpd.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-gradient-to-br from-indigo-500/10 via-teal-500/5 to-slate-50 dark:from-indigo-950/40 dark:via-teal-950/20 dark:to-slate-800/60 border-indigo-300/80 dark:border-indigo-800/80 hover:border-indigo-400 hover:shadow-xs">
-                <div class="flex items-start justify-between gap-1 mb-2">
-                    <span class="text-xl">📋</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
-                        FASE E (X)
-                    </span>
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate">AKPD Diagnostik</h4>
-                    <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">Asesmen Kebutuhan BK</p>
-                </div>
-            </a>
-            @endif
-
-            <!-- 10. Tata Tertib & Prestasi Siswa -->
-            <a href="{{ route('violations.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-amber-400 hover:shadow-xs">
-                <div class="flex items-start justify-between gap-1 mb-2">
-                    <span class="text-xl">⚖️</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                        DISIPLIN
-                    </span>
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 truncate">Tata Tertib</h4>
-                    <p class="text-[10px] text-slate-400 truncate">Poin Pelanggaran & Prestasi</p>
-                </div>
-            </a>
-
-            <!-- Pemilihan OSIS, MPK & Ketua Ekstrakurikuler -->
-            <a href="{{ route('elections.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-slate-50 dark:from-emerald-950/40 dark:via-teal-950/20 dark:to-slate-800/60 border-emerald-300/80 dark:border-emerald-800/80 hover:border-emerald-400 hover:shadow-xs">
-                <div class="flex items-start justify-between gap-1 mb-2">
-                    <span class="text-xl">🗳️</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                        E-VOTING
-                    </span>
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 truncate">Pemilihan OSIS &amp; MPK</h4>
-                    <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">OSIS, MPK &amp; Ketua Ekskul</p>
-                </div>
-            </a>
-
-            @if(Auth::user()->canAccessInActiveRole('website_content'))
-            <!-- Khusus Siswa Peran Ganda Pengelola Konten Web (adm_web) -->
-            <a href="{{ route('master.website_content') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-sky-50/50 dark:bg-sky-950/20 border-sky-200/80 dark:border-sky-800 hover:border-sky-400 hover:shadow-xs">
-                <div class="flex items-start justify-between gap-1 mb-2">
-                    <span class="text-xl">🌐</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">
-                        ADM WEB
-                    </span>
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 truncate">Kelola Konten Web</h4>
-                    <p class="text-[10px] text-slate-400 truncate">Publikasi Berita Sekolah</p>
-                </div>
-            </a>
-            @endif
-
-            <!-- 11. Presensi Ekstrakurikuler (Jika Anggota) -->
-            @if($hasExtraMember)
-                @php
-                    $isExtraSec = Auth::user()->isExtracurricularSecretary($primaryExtra?->id);
-                @endphp
-                <a href="{{ route('extracurricular.index', ['extra_id' => $primaryExtra->id, 'tab' => $isExtraSec ? 'manual' : 'selfie']) }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-cyan-50/40 dark:bg-cyan-950/20 border-cyan-200/80 dark:border-cyan-800 hover:border-cyan-400 hover:shadow-xs">
+        <!-- Kelompok 1: Belajar, Jadwal & Ujian -->
+        <div x-show="activeCategory === 'semua' || activeCategory === 'belajar'" x-transition.opacity class="space-y-2.5">
+            <div class="flex items-center justify-between">
+                <h4 class="text-xs font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                    📚 Belajar, Jadwal &amp; Ujian
+                </h4>
+                <span class="text-[10px] text-slate-400">Jadwal kelas, tugas materi, ujian CBT, nilai rapor &amp; buku digital</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+                <!-- Jadwal KBM Kelas -->
+                <a href="{{ route('curriculum_schedules.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-indigo-50/50 dark:bg-indigo-950/25 border-indigo-200/80 dark:border-indigo-800 hover:border-indigo-400 hover:shadow-xs">
                     <div class="flex items-start justify-between gap-1 mb-2">
-                        <span class="text-xl">🎯</span>
-                        <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300 truncate max-w-[80px]">
-                            {{ $isExtraSec ? 'SEKRETARIS' : 'EKSKUL' }}
+                        <span class="text-xl">🗓️</span>
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
+                            KELAS
                         </span>
                     </div>
                     <div>
-                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400 truncate">Presensi Ekstrakurikuler</h4>
-                        <div class="text-[9px] font-bold text-cyan-600 dark:text-cyan-400 uppercase tracking-wider">KEANGGOTAAN EKSTRAKURIKULER</div>
-                        <p class="text-[10px] text-slate-400 truncate">
-                            @if($isExtraSec)
-                                ABSENKAN ANGGOTA EKSKUL ({{ $primaryExtra->name }})
-                            @else
-                                {{ $primaryExtra->name }}
-                            @endif
-                        </p>
+                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate">Jadwal KBM Kelas</h4>
+                        <p class="text-[10px] text-slate-400 truncate">Jadwal Mapel Senin–Jumat</p>
                     </div>
                 </a>
-            @endif
 
-            <!-- 12. Presensi Keputrian (Khusus Siswi Perempuan) -->
-            @if($isFemaleStudent)
-                <a href="{{ route('worship.index', 'keputrian') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-rose-50/40 dark:bg-rose-950/20 border-rose-200/80 dark:border-rose-800 hover:border-rose-400 hover:shadow-xs">
+                <!-- LMS Pembelajaran -->
+                <a href="{{ route('lms.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-cyan-50/40 dark:bg-cyan-950/20 border-cyan-200/80 dark:border-cyan-800 hover:border-cyan-400 hover:shadow-xs">
                     <div class="flex items-start justify-between gap-1 mb-2">
-                        <span class="text-xl">🌸</span>
-                        @if($todayKeputrianRecord)
+                        <span class="text-xl">🎓</span>
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300">
+                            E-LEARNING
+                        </span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400 truncate">LMS Belajar</h4>
+                        <p class="text-[10px] text-slate-400 truncate">Materi, Tugas &amp; Refleksi Guru</p>
+                    </div>
+                </a>
+
+                <!-- Ujian Online (CBT) -->
+                <a href="{{ route('cbt.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-amber-50/40 dark:bg-amber-950/20 border-amber-200/80 dark:border-amber-800 hover:border-amber-400 hover:shadow-xs">
+                    <div class="flex items-start justify-between gap-1 mb-2">
+                        <span class="text-xl">🖥️</span>
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                            {{ ($featureSummary['lms']['cbt_active'] ?? 0) > 0 ? ($featureSummary['lms']['cbt_active'] . ' AKTIF') : 'CBT' }}
+                        </span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 truncate">Ujian Online (CBT)</h4>
+                        <p class="text-[10px] text-slate-400 truncate">Asesmen &amp; Ruang Ujian</p>
+                    </div>
+                </a>
+
+                <!-- Rapor Kurnas -->
+                <a href="{{ route('rapor_kurnas.my_report') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-800 hover:border-emerald-400 hover:shadow-xs">
+                    <div class="flex items-start justify-between gap-1 mb-2">
+                        <span class="text-xl">📊</span>
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                            NILAI
+                        </span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 truncate">Rapor Kurnas</h4>
+                        <p class="text-[10px] text-slate-400 truncate">e-Rapor Nasional &amp; Nilai Saya</p>
+                    </div>
+                </a>
+
+                <!-- Perpustakaan Digital -->
+                <a href="{{ route('library.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-amber-400 hover:shadow-xs">
+                    <div class="flex items-start justify-between gap-1 mb-2">
+                        <span class="text-xl">📚</span>
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                            PUSTAKA
+                        </span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 truncate">Perpustakaan</h4>
+                        <p class="text-[10px] text-slate-400 truncate">Buku Digital &amp; Peminjaman</p>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        <!-- Kelompok 2: Kehadiran, Izin & Ekskul -->
+        <div x-show="activeCategory === 'semua' || activeCategory === 'kehadiran'" x-transition.opacity class="space-y-2.5">
+            <div class="flex items-center justify-between">
+                <h4 class="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                    ✅ Kehadiran, Izin &amp; Kegiatan
+                </h4>
+                <span class="text-[10px] text-slate-400">Absen selfie harian, pengajuan surat izin &amp; ekskul</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+                <!-- Presensi Utama KBM -->
+                <a href="{{ route('attendance.selfie') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-emerald-400 hover:shadow-xs">
+                    <div class="flex items-start justify-between gap-1 mb-2">
+                        <span class="text-xl">📸</span>
+                        @if($todayAttendance)
                             <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                                ✓ {{ $todayKeputrianRecord->status }}
+                                ✓ {{ $todayAttendance->status }}
                             </span>
                         @else
-                            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
-                                KEPUTRIAN
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 animate-pulse">
+                                BELUM
                             </span>
                         @endif
                     </div>
                     <div>
-                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 truncate">Keputrian</h4>
-                        <p class="text-[10px] text-slate-400 truncate">Khusus Siswi Muslimah</p>
+                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 truncate">Presensi KBM</h4>
+                        <p class="text-[10px] text-slate-400 truncate">Selfie Datang &amp; Pulang</p>
                     </div>
                 </a>
-            @endif
+
+                <!-- Pengajuan Izin Siswa -->
+                <a href="{{ route('attendance.leave') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-sky-400 hover:shadow-xs">
+                    <div class="flex items-start justify-between gap-1 mb-2">
+                        <span class="text-xl">📝</span>
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+                            FORM
+                        </span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 truncate">Pengajuan Izin</h4>
+                        <p class="text-[10px] text-slate-400 truncate">Izin / Sakit / Dispensasi</p>
+                    </div>
+                </a>
+
+                <!-- Presensi Ekstrakurikuler (Jika Anggota) -->
+                @if($hasExtraMember)
+                    @php
+                        $isExtraSec = Auth::user()->isExtracurricularSecretary($primaryExtra?->id);
+                    @endphp
+                    <a href="{{ route('extracurricular.index', ['extra_id' => $primaryExtra->id, 'tab' => $isExtraSec ? 'manual' : 'selfie']) }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-cyan-50/40 dark:bg-cyan-950/20 border-cyan-200/80 dark:border-cyan-800 hover:border-cyan-400 hover:shadow-xs">
+                        <div class="flex items-start justify-between gap-1 mb-2">
+                            <span class="text-xl">🎯</span>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300 truncate max-w-[90px]">
+                                {{ $isExtraSec ? 'SEKRETARIS' : 'EKSKUL' }}
+                            </span>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400 truncate">Presensi Ekstrakurikuler</h4>
+                            <p class="text-[10px] text-slate-400 truncate">
+                                {{ $isExtraSec ? 'Absen Anggota (' . $primaryExtra->name . ')' : $primaryExtra->name }}
+                            </p>
+                        </div>
+                    </a>
+                @endif
+            </div>
+        </div>
+
+        <!-- Kelompok 3: Ibadah, Tadarus & Tahfidz -->
+        <div x-show="activeCategory === 'semua' || activeCategory === 'ibadah'" x-transition.opacity class="space-y-2.5">
+            <div class="flex items-center justify-between">
+                <h4 class="text-xs font-extrabold uppercase tracking-wider text-teal-600 dark:text-teal-400">
+                    🕌 Ibadah &amp; Al-Qur'an
+                </h4>
+                <span class="text-[10px] text-slate-400">Presensi shalat berjamaah, tadarus harian &amp; setoran hafalan</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+                <!-- Shalat Dzuhur / Jum'at -->
+                <a href="{{ route('worship.index', 'dzuhur-jumat') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-indigo-400 hover:shadow-xs">
+                    <div class="flex items-start justify-between gap-1 mb-2">
+                        <span class="text-xl">🕌</span>
+                        @if($todayDzuhurRecord)
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                ✓ {{ $todayDzuhurRecord->status }}
+                            </span>
+                        @else
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
+                                DZUHUR
+                            </span>
+                        @endif
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate">Shalat Dzuhur</h4>
+                        <p class="text-[10px] text-slate-400 truncate">Presensi Berjamaah</p>
+                    </div>
+                </a>
+
+                <!-- Shalat Dhuha -->
+                <a href="{{ route('worship.index', 'dhuha') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-amber-400 hover:shadow-xs">
+                    <div class="flex items-start justify-between gap-1 mb-2">
+                        <span class="text-xl">☀️</span>
+                        @if($todayDhuhaRecord)
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                ✓ {{ $todayDhuhaRecord->status }}
+                            </span>
+                        @else
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                                DHUHA
+                            </span>
+                        @endif
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 truncate">Shalat Dhuha</h4>
+                        <p class="text-[10px] text-slate-400 truncate">Pagi Berjamaah</p>
+                    </div>
+                </a>
+
+                <!-- Tadarus Al-Qur'an Terverifikasi -->
+                <a href="{{ route('quran.tadarus.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-slate-50 dark:from-emerald-950/40 dark:via-teal-950/20 dark:to-slate-800/60 border-emerald-300/80 dark:border-emerald-800/80 hover:border-emerald-400 hover:shadow-xs">
+                    <div class="flex items-start justify-between gap-1 mb-2">
+                        <span class="text-xl">📖</span>
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                            {{ ($featureSummary['tadarus']['personal_month_ayahs'] ?? 0) > 0 ? ($featureSummary['tadarus']['personal_month_ayahs'] . ' AYAT') : 'TADARUS' }}
+                        </span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 truncate">Tadarus Al-Qur'an</h4>
+                        <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">Hari ini: {{ $featureSummary['tadarus']['personal_today_ayahs'] ?? 0 }} ayat • Ranking</p>
+                    </div>
+                </a>
+
+                <!-- Hafalan Al-Qur'an (Tahfidz) -->
+                <a href="{{ route('tahfidz.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-emerald-400 hover:shadow-xs">
+                    <div class="flex items-start justify-between gap-1 mb-2">
+                        <span class="text-xl">📝</span>
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                            JUZ 30
+                        </span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 truncate">Tahfidz Quran</h4>
+                        <p class="text-[10px] text-slate-400 truncate">Buku Mutaba'ah Setoran</p>
+                    </div>
+                </a>
+
+                <!-- Presensi Keputrian (Khusus Siswi Perempuan) -->
+                @if($isFemaleStudent)
+                    <a href="{{ route('worship.index', 'keputrian') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-rose-50/40 dark:bg-rose-950/20 border-rose-200/80 dark:border-rose-800 hover:border-rose-400 hover:shadow-xs">
+                        <div class="flex items-start justify-between gap-1 mb-2">
+                            <span class="text-xl">🌸</span>
+                            @if($todayKeputrianRecord)
+                                <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                    ✓ {{ $todayKeputrianRecord->status }}
+                                </span>
+                            @else
+                                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
+                                    KEPUTRIAN
+                                </span>
+                            @endif
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 truncate">Keputrian</h4>
+                            <p class="text-[10px] text-slate-400 truncate">Khusus Siswi Muslimah</p>
+                        </div>
+                    </a>
+                @endif
+            </div>
+        </div>
+
+        <!-- Kelompok 4: Konseling, Disiplin & Organisasi -->
+        <div x-show="activeCategory === 'semua' || activeCategory === 'layanan'" x-transition.opacity class="space-y-2.5">
+            <div class="flex items-center justify-between">
+                <h4 class="text-xs font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                    🤝 Konseling, Disiplin &amp; Organisasi
+                </h4>
+                <span class="text-[10px] text-slate-400">Ruang curhat BK, catatan poin prestasi/tatib &amp; e-voting</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+                <!-- Bimbingan Konseling (BK) -->
+                <a href="{{ route('bk.curhat.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-gradient-to-br from-teal-500/10 via-emerald-500/5 to-slate-50 dark:from-teal-950/40 dark:via-emerald-950/20 dark:to-slate-800/60 border-teal-300/80 dark:border-teal-800/80 hover:border-teal-400 hover:shadow-xs">
+                    <div class="flex items-start justify-between gap-1 mb-2">
+                        <span class="text-xl">🤝</span>
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300">
+                            BK ONLINE
+                        </span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 truncate">Bimbingan Konseling</h4>
+                        <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">Ruang Curhat &amp; Konseling BK</p>
+                    </div>
+                </a>
+
+                <!-- AKPD Diagnostik (Khusus Siswa Kelas X / Fase E) -->
+                @if($student?->isGradeX())
+                    <a href="{{ route('bk.akpd.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-gradient-to-br from-indigo-500/10 via-teal-500/5 to-slate-50 dark:from-indigo-950/40 dark:via-teal-950/20 dark:to-slate-800/60 border-indigo-300/80 dark:border-indigo-800/80 hover:border-indigo-400 hover:shadow-xs">
+                        <div class="flex items-start justify-between gap-1 mb-2">
+                            <span class="text-xl">📋</span>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
+                                FASE E (X)
+                            </span>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate">AKPD Diagnostik</h4>
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">Asesmen Kebutuhan BK</p>
+                        </div>
+                    </a>
+                @endif
+
+                <!-- Tata Tertib & Prestasi Siswa -->
+                <a href="{{ route('violations.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-amber-400 hover:shadow-xs">
+                    <div class="flex items-start justify-between gap-1 mb-2">
+                        <span class="text-xl">⚖️</span>
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                            DISIPLIN
+                        </span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 truncate">Tata Tertib</h4>
+                        <p class="text-[10px] text-slate-400 truncate">Poin Pelanggaran &amp; Prestasi</p>
+                    </div>
+                </a>
+
+                <!-- Pemilihan OSIS, MPK & Ketua Ekstrakurikuler -->
+                <a href="{{ route('elections.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-slate-50 dark:from-emerald-950/40 dark:via-teal-950/20 dark:to-slate-800/60 border-emerald-300/80 dark:border-emerald-800/80 hover:border-emerald-400 hover:shadow-xs">
+                    <div class="flex items-start justify-between gap-1 mb-2">
+                        <span class="text-xl">🗳️</span>
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                            E-VOTING
+                        </span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 truncate">Pemilihan OSIS &amp; MPK</h4>
+                        <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">OSIS, MPK &amp; Ketua Ekskul</p>
+                    </div>
+                </a>
+
+                @if(Auth::user()->canAccessInActiveRole('website_content'))
+                    <!-- Khusus Siswa Peran Ganda Pengelola Konten Web (adm_web) -->
+                    <a href="{{ route('master.website_content') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-sky-50/50 dark:bg-sky-950/20 border-sky-200/80 dark:border-sky-800 hover:border-sky-400 hover:shadow-xs">
+                        <div class="flex items-start justify-between gap-1 mb-2">
+                            <span class="text-xl">🌐</span>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+                                ADM WEB
+                            </span>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 truncate">Kelola Konten Web</h4>
+                            <p class="text-[10px] text-slate-400 truncate">Publikasi Berita Sekolah</p>
+                        </div>
+                    </a>
+                @endif
+            </div>
         </div>
     </div>
 

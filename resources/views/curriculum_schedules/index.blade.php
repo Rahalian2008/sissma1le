@@ -35,19 +35,42 @@
                     <span class="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
                         Kurikulum Nasional • Permendikdasmen 13/2025
                     </span>
+                    <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-sky-500/20 text-sky-200 border border-sky-400/30">
+                        {{ $roleCapacityLabel }}
+                    </span>
                     @if($timetable)
                         <span class="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider {{ $timetable->is_active ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-amber-500/20 text-amber-300 border border-amber-400/30' }}">
                             {{ $timetable->is_active ? 'AKTIF RESMI (SUMBER LMS & BEL)' : 'DRAF PENYUSUNAN' }}
                         </span>
-                        <span class="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider {{ $conflictAudit['total_conflicts'] === 0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-rose-500/20 text-rose-300 border border-rose-400/30' }}">
-                            {{ $conflictAudit['total_conflicts'] === 0 ? '🛡️ 0 Bentrok Terverifikasi' : '🚨 '.$conflictAudit['total_conflicts'].' Bentrok' }}
-                        </span>
+                        @if(! $isScopedLearnerView)
+                            <span class="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider {{ $conflictAudit['total_conflicts'] === 0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-rose-500/20 text-rose-300 border border-rose-400/30' }}">
+                                {{ $conflictAudit['total_conflicts'] === 0 ? '🛡️ 0 Bentrok Terverifikasi' : '🚨 '.$conflictAudit['total_conflicts'].' Bentrok' }}
+                            </span>
+                        @endif
                     @endif
                 </div>
                 <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">Jadwal Pembelajaran (Jadwal KBM)</h1>
-                <p class="text-xs sm:text-sm text-indigo-200 max-w-2xl leading-relaxed">
-                    Susun <strong>Master Jadwal Pembelajaran</strong> mulai dari <strong>1) Beban Jam Pelajaran Guru</strong> &rarr; <strong>2) Master Jam KBM</strong> &rarr; <strong>3) Generate Jadwal Jadi</strong> &rarr; lalu datanya diambil oleh <strong>LMS</strong> &amp; <strong>Bel Sekolah</strong>.
-                </p>
+                @if($canManage)
+                    <p class="text-xs sm:text-sm text-indigo-200 max-w-2xl leading-relaxed">
+                        Susun <strong>Master Jadwal Pembelajaran</strong> mulai dari <strong>1) Beban Jam Pelajaran Guru</strong> &rarr; <strong>2) Master Jam KBM</strong> &rarr; <strong>3) Generate Jadwal Jadi</strong> &rarr; lalu datanya diambil oleh <strong>LMS</strong> &amp; <strong>Bel Sekolah</strong>.
+                    </p>
+                @elseif($roleCapacity === 'student')
+                    <p class="text-xs sm:text-sm text-indigo-200 max-w-2xl leading-relaxed">
+                        Jadwal KBM resmi kelas <strong>{{ $classes->first()?->name ?? '-' }}</strong> yang telah dipublikasikan oleh Kurikulum (jam masuk, mata pelajaran, dan guru pengampu).
+                    </p>
+                @elseif($roleCapacity === 'parent')
+                    <p class="text-xs sm:text-sm text-indigo-200 max-w-2xl leading-relaxed">
+                        Pemantauan Jadwal KBM resmi kelas putra/putri Anda
+                        @if($scopedStudents->isNotEmpty())
+                            (<strong>{{ $scopedStudents->pluck('name')->implode(', ') }}</strong>)
+                        @endif
+                        sebagai acuan jam belajar anak di sekolah.
+                    </p>
+                @else
+                    <p class="text-xs sm:text-sm text-indigo-200 max-w-2xl leading-relaxed">
+                        Referensi dan monitoring resmi <strong>Jadwal KBM</strong> yang menjadi sumber waktu terintegrasi untuk <strong>LMS Pembelajaran</strong> dan <strong>Bel Sekolah</strong>.
+                    </p>
+                @endif
             </div>
 
             @if($canManage)
@@ -96,17 +119,25 @@
                 <span class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold">
                     ⏱️ Kapasitas: {{ $totalWeeklyKbmSlots }} JP/Minggu
                 </span>
-                <span class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold">
-                    🧩 Terjadwal: {{ $entries->count() }} / {{ $allocations->sum('weekly_jp') }} JP
-                </span>
+                @if($isScopedLearnerView)
+                    <span class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold">
+                        🏫 Kelas: {{ $classes->firstWhere('id', $selectedClassId)?->name ?? '-' }} ({{ $entries->where('school_class_id', $selectedClassId)->count() }} JP)
+                    </span>
+                @else
+                    <span class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold">
+                        🧩 Terjadwal: {{ $entries->count() }} / {{ $allocations->sum('weekly_jp') }} JP
+                    </span>
+                @endif
                 <a href="{{ route('curriculum_schedules.print', ['timetable' => $timetable->id, 'mode' => $matrixMode, 'class_id' => $selectedClassId, 'teacher_id' => $selectedTeacherId]) }}" target="_blank"
                    class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold transition">
-                    🖨️ Cetak Resmi
+                    🖨️ {{ $isScopedLearnerView ? 'Cetak Jadwal Kelas' : 'Cetak Resmi' }}
                 </a>
-                <a href="{{ route('curriculum_schedules.export_csv', $timetable->id) }}"
-                   class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition">
-                    📥 Export CSV/Excel
-                </a>
+                @if($canExportCsv)
+                    <a href="{{ route('curriculum_schedules.export_csv', $timetable->id) }}"
+                       class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition">
+                        📥 Export CSV/Excel
+                    </a>
+                @endif
             </div>
         </div>
 
@@ -124,7 +155,13 @@
             @endif
             <a href="{{ route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'matrix', 'matrix_mode' => $matrixMode, 'class_id' => $selectedClassId, 'teacher_id' => $selectedTeacherId]) }}"
                class="px-3.5 py-2 rounded-xl text-xs font-bold transition {{ $activeTab === 'matrix' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
-                {{ $canManage ? '3️⃣ Generate & Matriks Jadwal ('.$entries->count().' JP)' : '🗓️ Matriks Jadwal Pelajaran' }}
+                @if($canManage)
+                    3️⃣ Generate &amp; Matriks Jadwal ({{ $entries->count() }} JP)
+                @elseif($isScopedLearnerView)
+                    🗓️ Jadwal KBM Kelas
+                @else
+                    🗓️ Matriks Jadwal Pelajaran
+                @endif
             </a>
             @if($canManage)
                 <a href="{{ route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'integration']) }}"
@@ -132,10 +169,12 @@
                     4️⃣ Master untuk LMS &amp; Bel Sekolah
                 </a>
             @endif
-            <a href="{{ route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'my_schedule']) }}"
-               class="px-3.5 py-2 rounded-xl text-xs font-bold transition {{ $activeTab === 'my_schedule' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
-                👨‍🏫 Jadwal Mengajar Saya
-            </a>
+            @if($showMyScheduleTab)
+                <a href="{{ route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'my_schedule']) }}"
+                   class="px-3.5 py-2 rounded-xl text-xs font-bold transition {{ $activeTab === 'my_schedule' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+                    👨‍🏫 Jadwal Mengajar Saya
+                </a>
+            @endif
         </div>
 
         <!-- ======================= TAB: MATRIX ======================= -->
@@ -163,29 +202,46 @@
                     <input type="hidden" name="tab" value="matrix">
 
                     <div class="flex flex-wrap items-center gap-2">
-                        <label class="font-bold text-slate-600 dark:text-slate-300">Tampilan:</label>
-                        <select name="matrix_mode" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-bold">
-                            <option value="class" {{ $matrixMode === 'class' ? 'selected' : '' }}>Per Rombel / Kelas</option>
-                            <option value="teacher" {{ $matrixMode === 'teacher' ? 'selected' : '' }}>Per Guru Pengampu</option>
-                            <option value="master" {{ $matrixMode === 'master' ? 'selected' : '' }}>Master Semua Kelas (Audit)</option>
-                        </select>
+                        @if($isScopedLearnerView)
+                            <span class="font-bold text-slate-600 dark:text-slate-300">Rombel / Kelas:</span>
+                            @if($classes->count() > 1)
+                                <select name="class_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-bold">
+                                    @foreach($classes as $cls)
+                                        <option value="{{ $cls->id }}" {{ $selectedClassId === $cls->id ? 'selected' : '' }}>
+                                            {{ $cls->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            @else
+                                <span class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-black">
+                                    {{ $classes->first()?->name ?? 'Belum Terdaftar di Kelas' }}
+                                </span>
+                            @endif
+                        @else
+                            <label class="font-bold text-slate-600 dark:text-slate-300">Tampilan:</label>
+                            <select name="matrix_mode" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-bold">
+                                <option value="class" {{ $matrixMode === 'class' ? 'selected' : '' }}>Per Rombel / Kelas</option>
+                                <option value="teacher" {{ $matrixMode === 'teacher' ? 'selected' : '' }}>Per Guru Pengampu</option>
+                                <option value="master" {{ $matrixMode === 'master' ? 'selected' : '' }}>Master Semua Kelas (Audit)</option>
+                            </select>
 
-                        @if($matrixMode === 'class')
-                            <select name="class_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-bold">
-                                @foreach($classes as $cls)
-                                    <option value="{{ $cls->id }}" {{ $selectedClassId === $cls->id ? 'selected' : '' }}>
-                                        {{ $cls->name }} ({{ $classLoads[$cls->id]['scheduled_jp'] ?? 0 }}/{{ $classLoads[$cls->id]['target_jp'] ?? 0 }} JP)
-                                    </option>
-                                @endforeach
-                            </select>
-                        @elseif($matrixMode === 'teacher')
-                            <select name="teacher_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-bold">
-                                @foreach($teachers as $tch)
-                                    <option value="{{ $tch->id }}" {{ $selectedTeacherId === $tch->id ? 'selected' : '' }}>
-                                        {{ $tch->name }} ({{ $teacherLoads[$tch->id]['scheduled_jp'] ?? 0 }}/{{ $teacherLoads[$tch->id]['target_jp'] ?? 0 }} JP)
-                                    </option>
-                                @endforeach
-                            </select>
+                            @if($matrixMode === 'class')
+                                <select name="class_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-bold">
+                                    @foreach($classes as $cls)
+                                        <option value="{{ $cls->id }}" {{ $selectedClassId === $cls->id ? 'selected' : '' }}>
+                                            {{ $cls->name }} ({{ $classLoads[$cls->id]['scheduled_jp'] ?? 0 }}/{{ $classLoads[$cls->id]['target_jp'] ?? 0 }} JP)
+                                        </option>
+                                    @endforeach
+                                </select>
+                            @elseif($matrixMode === 'teacher')
+                                <select name="teacher_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-bold">
+                                    @foreach($teachers as $tch)
+                                        <option value="{{ $tch->id }}" {{ $selectedTeacherId === $tch->id ? 'selected' : '' }}>
+                                            {{ $tch->name }} ({{ $teacherLoads[$tch->id]['scheduled_jp'] ?? 0 }}/{{ $teacherLoads[$tch->id]['target_jp'] ?? 0 }} JP)
+                                        </option>
+                                    @endforeach
+                                </select>
+                            @endif
                         @endif
                     </div>
 
@@ -732,7 +788,7 @@
         @endif
 
         <!-- ======================= TAB: JADWAL MENGAJAR SAYA ======================= -->
-        @if($activeTab === 'my_schedule')
+        @if($activeTab === 'my_schedule' && $showMyScheduleTab)
             <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-xs space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
                     <div>
@@ -774,6 +830,14 @@
                 @endif
             </div>
         @endif
+    @else
+        <div class="bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-3xl p-8 text-center space-y-2">
+            <div class="text-3xl">🗓️</div>
+            <h3 class="text-base font-black text-slate-900 dark:text-white">Belum Ada Jadwal KBM Terpublikasi</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                Jadwal Pembelajaran (Jadwal KBM) resmi sedang disiapkan oleh Wakasek Kurikulum. Silakan periksa kembali setelah jadwal diaktifkan.
+            </p>
+        </div>
     @endif
 
     <!-- MODAL BUAT DRAF JADWAL BARU -->
@@ -1145,7 +1209,7 @@ function addBlockedTimeRangeRow(containerId, day = 'Senin', start = '07:15', end
 
 function openBlockedSlotsModal(allocationId, subtitle, rules) {
     const form = document.getElementById('formBlockedSlots');
-    form.action = `/curriculum-schedules/{{ $timetable->id }}/allocations/${allocationId}/blocked-slots`;
+    form.action = `/curriculum-schedules/{{ $timetable?->id ?? 0 }}/allocations/${allocationId}/blocked-slots`;
     document.getElementById('modalBlockedSubtitle').textContent = subtitle;
 
     const list = Array.isArray(rules) ? rules : [];

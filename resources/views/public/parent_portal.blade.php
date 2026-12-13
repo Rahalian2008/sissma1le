@@ -124,8 +124,8 @@
                         <p class="text-slate-400 leading-relaxed">Jam masuk/pulang real-time dengan foto selfie &amp; lokasi, rekap kehadiran per periode, serta status izin keluar sekolah &amp; pulang cepat (termasuk verifikasi Pos Satpam).</p>
                     </div>
                     <div class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1.5">
-                        <div class="text-violet-400 font-black flex items-center gap-2"><span>💻</span> LMS, Tugas, Ujian CBT &amp; Rapor</div>
-                        <p class="text-slate-400 leading-relaxed">Pantau tugas LMS yang belum dikumpulkan, nilai kuis &amp; ujian CBT online, jadwal program remedial/pengayaan, jadwal pelajaran, agenda KBM guru, dan Rapor Kurnas.</p>
+                        <div class="text-violet-400 font-black flex items-center gap-2"><span>💻</span> LMS, Jadwal KBM, CBT &amp; Rapor</div>
+                        <p class="text-slate-400 leading-relaxed">Pantau Jadwal KBM resmi kelas, presensi mapel &amp; refleksi LMS, tugas, nilai kuis &amp; CBT, remedial, serta Rapor Kurnas (Mapel, Kokurikuler, Ekskul, Catatan Wali Kelas &amp; SNBP).</p>
                     </div>
                     <div class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1.5">
                         <div class="text-emerald-400 font-black flex items-center gap-2"><span>🕌</span> 7 KAIH, Ibadah, Tahfidz &amp; Tadarus</div>
@@ -531,8 +531,8 @@
 
                             <button type="button" onclick="switchPortalTab('schedule')" data-portal-tab-btn="schedule"
                                 class="px-3.5 py-2 rounded-xl text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-2 border cursor-pointer {{ $activeTab === 'schedule' ? 'bg-cyan-600 text-white font-extrabold shadow-md border-transparent' : 'bg-slate-800/80 text-slate-300 font-medium border-slate-700/60 hover:text-white' }}">
-                                <span>⏰ Jadwal &amp; Agenda KBM</span>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] bg-white/20 text-white font-bold">{{ $classSchedules->count() }}</span>
+                                <span>⏰ Jadwal KBM &amp; Agenda KBM</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] bg-white/20 text-white font-bold">{{ $masterTimetableEntries->count() ?: $classSchedules->count() }}</span>
                             </button>
 
                             <button type="button" onclick="switchPortalTab('extracurricular')" data-portal-tab-btn="extracurricular"
@@ -878,6 +878,31 @@
                         </div>
                     </div>
 
+                    <!-- Ringkasan Aktivitas LMS Terbaru (Presensi Mapel, Materi & Refleksi Guru) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="p-3.5 rounded-2xl bg-indigo-950/30 border border-indigo-800/50 flex items-center justify-between">
+                            <div>
+                                <div class="text-[10px] font-bold uppercase text-indigo-300">Presensi Pertemuan Mapel LMS</div>
+                                <div class="text-base font-black text-white mt-0.5">{{ $lmsStats['subject_present_count'] ?? 0 }}/{{ $lmsStats['subject_attendance_count'] ?? 0 }} Hadir</div>
+                            </div>
+                            <span class="text-xl">📋</span>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-cyan-950/30 border border-cyan-800/50 flex items-center justify-between">
+                            <div>
+                                <div class="text-[10px] font-bold uppercase text-cyan-300">Materi Pembelajaran Dibaca</div>
+                                <div class="text-base font-black text-white mt-0.5">{{ $lmsStats['material_reads_count'] ?? 0 }} Materi</div>
+                            </div>
+                            <span class="text-xl">📖</span>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-emerald-950/30 border border-emerald-800/50 flex items-center justify-between">
+                            <div>
+                                <div class="text-[10px] font-bold uppercase text-emerald-300">Refleksi KBM Dikirim</div>
+                                <div class="text-base font-black text-white mt-0.5">{{ $lmsStats['reflections_count'] ?? 0 }} Refleksi</div>
+                            </div>
+                            <span class="text-xl">💬</span>
+                        </div>
+                    </div>
+
                     <!-- Tugas LMS -->
                     <div class="space-y-2.5">
                         <h4 class="text-xs font-black uppercase tracking-wider text-slate-300">📝 Tugas Pembelajaran LMS</h4>
@@ -954,6 +979,49 @@
                             @endforelse
                         </div>
                     </div>
+
+                    @if($lmsAttendanceLogs->isNotEmpty() || $lmsReflections->isNotEmpty())
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            <div class="space-y-2.5">
+                                <h4 class="text-xs font-black uppercase tracking-wider text-slate-300">🗓️ Kehadiran Pertemuan Mapel (LMS)</h4>
+                                @forelse($lmsAttendanceLogs->take(6) as $log)
+                                    <div class="p-3 rounded-2xl bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-2 text-xs">
+                                        <div class="min-w-0">
+                                            <div class="font-bold text-white truncate">{{ $log->attendance?->courseClass?->subject?->name ?? 'Mata Pelajaran' }}</div>
+                                            <div class="text-[11px] text-slate-400 truncate">{{ $log->attendance?->title ?? 'Pertemuan KBM' }} &bull; {{ $log->recorded_at ? $log->recorded_at->translatedFormat('d M Y H:i') : '-' }}</div>
+                                        </div>
+                                        <span class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase {{ in_array(strtoupper((string)$log->status), ['HADIR', 'PRESENT'], true) ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300' }}">
+                                            {{ $log->status }}
+                                        </span>
+                                    </div>
+                                @empty
+                                    <div class="p-4 text-center text-xs text-slate-400 bg-slate-950/40 rounded-2xl border border-slate-800">Belum ada presensi mapel LMS tercatat.</div>
+                                @endforelse
+                            </div>
+
+                            <div class="space-y-2.5">
+                                <h4 class="text-xs font-black uppercase tracking-wider text-slate-300">💬 Refleksi Pembelajaran Siswa (LMS)</h4>
+                                @forelse($lmsReflections->take(4) as $ref)
+                                    <div class="p-3 rounded-2xl bg-slate-950/60 border border-slate-800 text-xs space-y-1">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-bold text-white">{{ $ref->courseClass?->subject?->name ?? 'Mapel' }} ({{ $ref->topic_or_meeting ?? 'KBM' }})</span>
+                                            <span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold">
+                                                {{ \App\Models\LmsCourseTeacherReflection::UNDERSTANDING_LABELS[$ref->understanding_level] ?? $ref->understanding_level }}
+                                            </span>
+                                        </div>
+                                        @if($ref->reflection_text)
+                                            <p class="text-[11px] text-slate-300 line-clamp-2">"{{ $ref->reflection_text }}"</p>
+                                        @endif
+                                        @if($ref->teacher_response)
+                                            <p class="text-[11px] text-emerald-300">Respon Guru: {{ $ref->teacher_response }}</p>
+                                        @endif
+                                    </div>
+                                @empty
+                                    <div class="p-4 text-center text-xs text-slate-400 bg-slate-950/40 rounded-2xl border border-slate-800">Belum ada refleksi pembelajaran dikirimkan.</div>
+                                @endforelse
+                            </div>
+                        </div>
+                    @endif
                 </div>
 
                 <!-- TAB 7: IBADAH & TAHFIDZ -->
@@ -1104,14 +1172,22 @@
                     <div class="p-4 rounded-2xl bg-violet-950/20 border border-violet-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                             <h4 class="text-sm font-extrabold text-white">Capaian Hasil Belajar &amp; Rapor Akademik Kurnas</h4>
-                            <p class="text-xs text-slate-400">Nilai sumatif mata pelajaran, capaian kompetensi optimal, catatan wali kelas, dan projek P5.</p>
+                            <p class="text-xs text-slate-400">Nilai sumatif mata pelajaran, penilaian kokurikuler (P5), ekstrakurikuler, catatan wali kelas, dan status kelayakan SNBP.</p>
                         </div>
-                        @if($kurnasAverage)
-                            <div class="px-3.5 py-1.5 rounded-xl bg-violet-600/30 border border-violet-500/40 text-center">
-                                <span class="text-[10px] text-violet-300 block uppercase font-bold">Rata-Rata</span>
-                                <span class="text-lg font-black text-white">{{ $kurnasAverage }}</span>
-                            </div>
-                        @endif
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if($kurnasTranscript)
+                                <div class="px-3.5 py-1.5 rounded-xl {{ $kurnasTranscript->is_eligible_snbp ? 'bg-emerald-600/30 border-emerald-500/40' : 'bg-slate-800/80 border-slate-700' }} border text-center">
+                                    <span class="text-[10px] text-slate-300 block uppercase font-bold">Tracker SNBP</span>
+                                    <span class="text-xs font-black text-white">{{ $kurnasTranscript->is_eligible_snbp ? 'ELIGIBLE SNBP' : ($kurnasTranscript->status_graduation ?? 'TERPANTAU') }}</span>
+                                </div>
+                            @endif
+                            @if($kurnasAverage)
+                                <div class="px-3.5 py-1.5 rounded-xl bg-violet-600/30 border border-violet-500/40 text-center">
+                                    <span class="text-[10px] text-violet-300 block uppercase font-bold">Rata-Rata</span>
+                                    <span class="text-lg font-black text-white">{{ $kurnasAverage }}</span>
+                                </div>
+                            @endif
+                        </div>
                     </div>
 
                     @if($kurnasScores->isNotEmpty())
@@ -1142,6 +1218,70 @@
                         </div>
                     @else
                         <div class="p-6 text-center text-slate-400 text-xs bg-slate-950/40 rounded-2xl border border-slate-800">Data nilai rapor kurnas sedang diproses dewan guru.</div>
+                    @endif
+
+                    @if($kurnasP5Projects->isNotEmpty() || $kurnasHomeroom || $extraKurnasScores->isNotEmpty())
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            @if($kurnasP5Projects->isNotEmpty())
+                                <div class="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-2.5">
+                                    <h5 class="text-xs font-black uppercase tracking-wider text-violet-300">🌱 Penilaian Kokurikuler</h5>
+                                    @foreach($kurnasP5Projects as $p5)
+                                        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800/80 text-xs space-y-1">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span class="font-bold text-white">{{ $p5->project?->title ?? $p5->project?->theme ?? 'Proyek Kokurikuler' }}</span>
+                                                <span class="px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 text-[10px] font-black">{{ $p5->summary_predicate ?? 'BSH' }}</span>
+                                            </div>
+                                            @if($p5->generated_description || $p5->process_notes)
+                                                <p class="text-[11px] text-slate-400">{{ $p5->generated_description ?: $p5->process_notes }}</p>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+
+                            @if($kurnasHomeroom || $extraKurnasScores->isNotEmpty())
+                                <div class="space-y-3">
+                                    @if($kurnasHomeroom)
+                                        <div class="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 text-xs space-y-2">
+                                            <div class="flex items-center justify-between">
+                                                <h5 class="text-xs font-black uppercase tracking-wider text-emerald-300">📝 Catatan Wali Kelas &amp; Kehadiran Rapor</h5>
+                                                @if($kurnasHomeroom->status_promotion)
+                                                    <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-black uppercase">{{ $kurnasHomeroom->status_promotion }}</span>
+                                                @endif
+                                            </div>
+                                            <div class="flex flex-wrap gap-2 text-[11px] text-slate-300">
+                                                <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800">Sakit: <strong>{{ $kurnasHomeroom->sick ?? 0 }}</strong></span>
+                                                <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800">Izin: <strong>{{ $kurnasHomeroom->permission ?? 0 }}</strong></span>
+                                                <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800">Alpha: <strong>{{ $kurnasHomeroom->absent ?? 0 }}</strong></span>
+                                            </div>
+                                            @if($kurnasHomeroom->note)
+                                                <p class="text-slate-300 leading-relaxed">{{ $kurnasHomeroom->note }}</p>
+                                            @endif
+                                            @if($kurnasHomeroom->parent_response)
+                                                <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-[11px] text-amber-200">
+                                                    Tanggapan Orang Tua: {{ $kurnasHomeroom->parent_response }}
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @endif
+
+                                    @if($extraKurnasScores->isNotEmpty())
+                                        <div class="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 text-xs space-y-2">
+                                            <h5 class="text-xs font-black uppercase tracking-wider text-cyan-300">🎯 Nilai Rapor Ekstrakurikuler</h5>
+                                            @foreach($extraKurnasScores as $es)
+                                                <div class="flex items-start justify-between gap-2 border-b border-slate-800/60 pb-1.5 last:border-0 last:pb-0">
+                                                    <div>
+                                                        <div class="font-bold text-white">{{ $es->extracurricular?->name ?? 'Ekstrakurikuler' }}</div>
+                                                        <div class="text-[11px] text-slate-400">{{ $es->description }}</div>
+                                                    </div>
+                                                    <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[10px] font-black shrink-0">{{ $es->predicate }}</span>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
                     @endif
                 </div>
 
@@ -1244,10 +1384,64 @@
                     @endif
                 </div>
 
-                <!-- TAB 12: JADWAL & AGENDA KBM -->
-                <div id="tab-pane-schedule" class="portal-tab-pane {{ $activeTab === 'schedule' ? '' : 'hidden' }} mt-6 space-y-4" data-portal-tab-content="schedule">
-                    <h4 class="text-sm font-extrabold text-white">Jadwal Pelajaran &amp; Agenda Belajar Harian Kelas {{ $student->schoolClass?->name ?? '' }}</h4>
-                    @if($classSchedules->isNotEmpty())
+                <!-- TAB 12: JADWAL KBM RESMI & AGENDA KBM -->
+                <div id="tab-pane-schedule" class="portal-tab-pane {{ $activeTab === 'schedule' ? '' : 'hidden' }} mt-6 space-y-5" data-portal-tab-content="schedule">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-sm font-extrabold text-white">Jadwal KBM &amp; Agenda Belajar Harian Kelas {{ $student->schoolClass?->name ?? '' }}</h4>
+                            @if($activeTimetable)
+                                <p class="text-[11px] text-cyan-300 mt-0.5">
+                                    Jadwal Master Terpublikasi: {{ $activeTimetable->name }} &bull; Hari Ini: <strong>{{ $todayIndonesianDay }}</strong>
+                                </p>
+                            @endif
+                        </div>
+                    </div>
+
+                    @if($activeTimetable && $masterTimetableEntries->isNotEmpty())
+                        @php
+                            $entriesByDay = $masterTimetableEntries->groupBy('day');
+                            $periodsByDay = $masterTimetablePeriods->groupBy('day');
+                            $daysToShow = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+                        @endphp
+                        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                            @foreach($daysToShow as $dayName)
+                                @php
+                                    $dayEntries = ($entriesByDay->get($dayName) ?? collect())->sortBy('period_number');
+                                    $isTodayBox = ($todayIndonesianDay === $dayName);
+                                @endphp
+                                <div class="p-4 rounded-2xl border {{ $isTodayBox ? 'bg-cyan-950/30 border-cyan-500/50' : 'bg-slate-950/60 border-slate-800' }} space-y-2.5">
+                                    <div class="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                                        <span class="text-xs font-black uppercase tracking-wider {{ $isTodayBox ? 'text-cyan-300' : 'text-white' }}">{{ $dayName }}</span>
+                                        @if($isTodayBox)
+                                            <span class="px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-200 text-[10px] font-bold">HARI INI</span>
+                                        @endif
+                                    </div>
+                                    <div class="space-y-1.5">
+                                        @forelse($dayEntries as $mEntry)
+                                            @php
+                                                $sTime = substr((string) ($mEntry->start_time ?? $mEntry->period?->start_time ?? ''), 0, 5);
+                                                $eTime = substr((string) ($mEntry->end_time ?? $mEntry->period?->end_time ?? ''), 0, 5);
+                                            @endphp
+                                            <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800/80 text-xs flex items-start justify-between gap-2">
+                                                <div class="min-w-0">
+                                                    <div class="font-bold text-white truncate">{{ $mEntry->subject?->name ?? 'Mata Pelajaran' }}</div>
+                                                    <div class="text-[10px] text-slate-400 truncate">{{ $mEntry->teacher?->name ?? 'Guru Pengampu' }}</div>
+                                                </div>
+                                                <div class="text-right shrink-0">
+                                                    <span class="block text-[10px] font-black text-indigo-300">JP {{ $mEntry->period_number }}</span>
+                                                    @if($sTime && $eTime)
+                                                        <span class="block text-[10px] font-mono text-slate-400">{{ $sTime }}-{{ $eTime }}</span>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        @empty
+                                            <div class="text-[11px] text-slate-500 italic py-2">Tidak ada jam pelajaran tercatat.</div>
+                                        @endforelse
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @elseif($classSchedules->isNotEmpty())
                         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
                             @foreach($classSchedules as $cs)
                                 <div class="p-3 rounded-2xl bg-slate-950/60 border border-slate-800 text-xs space-y-1">
@@ -1261,7 +1455,7 @@
                             @endforeach
                         </div>
                     @else
-                        <div class="p-6 text-center text-slate-400 text-xs bg-slate-950/40 rounded-2xl border border-slate-800">Jadwal pelajaran kelas belum dipublikasikan.</div>
+                        <div class="p-6 text-center text-slate-400 text-xs bg-slate-950/40 rounded-2xl border border-slate-800">Jadwal KBM kelas belum dipublikasikan.</div>
                     @endif
 
                     @if($classAgendas->isNotEmpty())
@@ -1306,6 +1500,33 @@
                     @endif
                 </div>
             </div>
+
+            <!-- Panel Partisipasi Demokrasi Sekolah (E-Voting OSIS / MPK / Ekskul) -->
+            @if(($activeElections ?? collect())->isNotEmpty())
+                <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <h3 class="text-sm font-black text-sky-300 uppercase tracking-wider flex items-center gap-2">
+                            <span>🗳️</span> Partisipasi Demokrasi Sekolah (E-Voting OSIS / MPK / Ekskul)
+                        </h3>
+                        <span class="text-[11px] text-slate-400">Hanya menampilkan status partisipasi; pilihan suara tetap rahasia</span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                        @foreach($activeElections as $el)
+                            <div class="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="font-bold text-white truncate">{{ $el->title }}</div>
+                                    <div class="text-[11px] text-slate-400">{{ $el->period_label ?? 'Periode Aktif' }} &bull; Status: {{ strtoupper((string) $el->effective_state) }}</div>
+                                </div>
+                                @if($el->has_student_voted)
+                                    <span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-[10px] font-black shrink-0">✓ SUDAH MEMILIH</span>
+                                @else
+                                    <span class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-[10px] font-bold shrink-0">BELUM MEMILIH</span>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
 
             <!-- Panel Panduan Pendampingan Orang Tua di Rumah -->
             @if(!empty($parentAdvice))

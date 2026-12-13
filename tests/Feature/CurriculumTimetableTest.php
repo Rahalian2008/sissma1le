@@ -7,9 +7,11 @@ use App\Models\CurriculumTimetableAllocation;
 use App\Models\CurriculumTimetableEntry;
 use App\Models\CurriculumTimetablePeriod;
 use App\Models\LmsSubjectAttendance;
+use App\Models\ParentGuardian;
 use App\Models\Room;
 use App\Models\SchoolBell;
 use App\Models\SchoolClass;
+use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
@@ -40,10 +42,18 @@ beforeEach(function () {
     ]);
 });
 
-test('menu kurikulum jadwal pembelajaran muncul dengan otorisasi peran yang tepat', function () {
+test('menu kurikulum jadwal pembelajaran muncul untuk semua peran sesuai kapasitas otorisasi masing-masing', function () {
     expect(RolePermissionMatrix::canAccess($this->wakasek, 'curriculum_schedules', 'wakasek_kurikulum'))->toBeTrue();
     expect(RolePermissionMatrix::canAccess($this->teacherUser, 'curriculum_schedules', 'guru'))->toBeTrue();
-    expect(RolePermissionMatrix::canAccess($this->studentUser, 'curriculum_schedules', 'siswa'))->toBeFalse();
+    expect(RolePermissionMatrix::canAccess($this->studentUser, 'curriculum_schedules', 'siswa'))->toBeTrue();
+
+    $parentUser = User::factory()->create(['role' => 'orang_tua', 'roles' => ['orang_tua']]);
+    $pengawasUser = User::factory()->create(['role' => 'pengawas_pembina', 'roles' => ['pengawas_pembina']]);
+    $tuUser = User::factory()->create(['role' => 'tu', 'roles' => ['tu']]);
+
+    expect(RolePermissionMatrix::canAccess($parentUser, 'curriculum_schedules', 'orang_tua'))->toBeTrue();
+    expect(RolePermissionMatrix::canAccess($pengawasUser, 'curriculum_schedules', 'pengawas_pembina'))->toBeTrue();
+    expect(RolePermissionMatrix::canAccess($tuUser, 'curriculum_schedules', 'tu'))->toBeTrue();
 
     $this->actingAs($this->wakasek)->get(route('curriculum_schedules.index'))
         ->assertOk()
@@ -51,14 +61,36 @@ test('menu kurikulum jadwal pembelajaran muncul dengan otorisasi peran yang tepa
         ->assertSee('sidebar-label font-semibold">Jadwal KBM</span>', false)
         ->assertSeeInOrder(['Rapor Kurnas', 'Jadwal KBM', 'LMS Pembelajaran', 'Ujian Online (CBT)']);
 
-    $this->actingAs($this->studentUser)->get(route('curriculum_schedules.index'))->assertForbidden();
+    // Siswa, Orang Tua, Pengawas, dan TU dapat membuka halaman sesuai kapasitasnya (baca saja)
+    $this->actingAs($this->studentUser)->get(route('curriculum_schedules.index'))
+        ->assertOk()
+        ->assertSee('Jadwal KBM Kelas')
+        ->assertDontSee('Buat Draf Jadwal Baru');
 
-    $this->actingAs($this->teacherUser)->post(route('curriculum_schedules.store'), [
-        'name' => 'Unauthorized',
-        'academic_year_id' => $this->academicYear->id,
-        'semester' => '1',
-        'preset_key' => 'sman1_47jp',
-    ])->assertForbidden();
+    $this->actingAs($parentUser)->get(route('curriculum_schedules.index'))
+        ->assertOk()
+        ->assertSee('Pemantau Jadwal KBM Kelas Putra/Putri')
+        ->assertDontSee('Buat Draf Jadwal Baru');
+
+    $this->actingAs($pengawasUser)->get(route('curriculum_schedules.index'))
+        ->assertOk()
+        ->assertSee('Monitoring Jadwal KBM')
+        ->assertDontSee('Generate Anti-Bentrok');
+
+    $this->actingAs($tuUser)->get(route('curriculum_schedules.index'))
+        ->assertOk()
+        ->assertSee('Jadwal KBM Sekolah')
+        ->assertDontSee('Buat Draf Jadwal Baru');
+
+    // Mutasi jadwal tetap 403 bagi non-kurikulum (Guru, Siswa, TU, Orang Tua)
+    foreach ([$this->teacherUser, $this->studentUser, $parentUser, $tuUser] as $nonManager) {
+        $this->actingAs($nonManager)->post(route('curriculum_schedules.store'), [
+            'name' => 'Unauthorized',
+            'academic_year_id' => $this->academicYear->id,
+            'semester' => '1',
+            'preset_key' => 'sman1_47jp',
+        ])->assertForbidden();
+    }
 });
 
 test('mesin generator menyusun jadwal multi kelas tanpa bentrok guru, kelas, ruangan, atau jam istirahat', function () {
@@ -461,4 +493,115 @@ test('guru dapat mengatur hari dan jam berhalangan spesifik serta dipatuhi penuh
 
     expect($allocs[0]->fresh()->blocked_slots)->toBe(['Rabu:1', 'Rabu:2']);
     expect($allocs[1]->fresh()->blocked_slots)->toBe(['Rabu:1', 'Rabu:2']);
+});
+
+test('siswa melihat dashboard terorganisir beserta jadwal kbm kelas sendiri tanpa kebocoran draf atau kelas lain', function () {
+    $myClass = SchoolClass::create(['name' => 'X-Siswa-1', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id]);
+    $otherClass = SchoolClass::create(['name' => 'X-Rahasia-2', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id]);
+
+    $student = Student::create([
+        'user_id' => $this->studentUser->id,
+        'nis' => '20250011',
+        'nisn' => '0099112233',
+        'name' => 'Siswa Jadwal Teruji',
+        'gender' => 'L',
+        'class_id' => $myClass->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $subMine = Subject::firstOrCreate(['code' => 'MAT-OWN'], ['name' => 'Matematika Kelas Sendiri', 'grade' => 'X', 'group' => 'A', 'kkm' => 75, 'is_active' => true]);
+    $subOther = Subject::firstOrCreate(['code' => 'FIS-OTH'], ['name' => 'Fisika Kelas Lain', 'grade' => 'X', 'group' => 'B', 'kkm' => 75, 'is_active' => true]);
+    $teacher = Teacher::create(['name' => 'Guru Kelas Resmi', 'gender' => 'L', 'is_active' => true]);
+
+    $draft = CurriculumTimetable::create([
+        'name' => 'Draf Rahasia Kurikulum',
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'preset_key' => 'sman1_47jp',
+        'status' => 'draft',
+        'is_active' => false,
+    ]);
+
+    $published = CurriculumTimetable::create([
+        'name' => 'Jadwal KBM Aktif Siswa',
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'preset_key' => 'sman1_47jp',
+        'status' => 'published',
+        'is_active' => true,
+        'published_at' => now(),
+    ]);
+    app(CurriculumTimetableService::class)->seedPresetPeriods($published, 'sman1_47jp');
+    $senin1 = CurriculumTimetablePeriod::where('timetable_id', $published->id)->where('day', 'Senin')->where('period_number', 1)->firstOrFail();
+
+    CurriculumTimetableEntry::create([
+        'timetable_id' => $published->id,
+        'period_id' => $senin1->id,
+        'school_class_id' => $myClass->id,
+        'subject_id' => $subMine->id,
+        'teacher_id' => $teacher->id,
+        'day' => 'Senin',
+        'period_number' => 1,
+        'start_time' => $senin1->start_time,
+        'end_time' => $senin1->end_time,
+    ]);
+    CurriculumTimetableEntry::create([
+        'timetable_id' => $published->id,
+        'period_id' => $senin1->id,
+        'school_class_id' => $otherClass->id,
+        'subject_id' => $subOther->id,
+        'teacher_id' => $teacher->id,
+        'day' => 'Senin',
+        'period_number' => 1,
+        'start_time' => $senin1->start_time,
+        'end_time' => $senin1->end_time,
+    ]);
+
+    // Dashboard siswa rapi dikelompokkan dan menyertakan menu Jadwal KBM Kelas
+    $this->actingAs($this->studentUser)->get('/dashboard')
+        ->assertOk()
+        ->assertSee('Menu Siswa Terpadu')
+        ->assertSee('Jadwal KBM Kelas Hari Ini')
+        ->assertSee('Belajar &amp; Ujian', false)
+        ->assertSee('Ibadah &amp; Al-Qur&#039;an', false);
+
+    // Menu Jadwal KBM hanya menampilkan jadwal kelas sendiri yang dipublikasikan, bukan draf atau kelas lain
+    $this->actingAs($this->studentUser)->get(route('curriculum_schedules.index', [
+        'timetable_id' => $draft->id,
+        'class_id' => $otherClass->id,
+        'matrix_mode' => 'master',
+    ]))
+        ->assertOk()
+        ->assertSee($myClass->name)
+        ->assertSee('Matematika Kelas Sendiri')
+        ->assertDontSee('Draf Rahasia Kurikulum')
+        ->assertDontSee($otherClass->name)
+        ->assertDontSee('Fisika Kelas Lain')
+        ->assertDontSee('Export CSV/Excel');
+
+    // Cetak kelas sendiri diizinkan, cetak kelas lain / mode guru / export CSV diblokir 403
+    $this->actingAs($this->studentUser)->get(route('curriculum_schedules.print', $published->id))
+        ->assertOk()
+        ->assertSee(strtoupper($myClass->name))
+        ->assertSee('Matematika Kelas Sendiri');
+    $this->actingAs($this->studentUser)->get(route('curriculum_schedules.print', ['timetable' => $published->id, 'class_id' => $otherClass->id]))
+        ->assertForbidden();
+    $this->actingAs($this->studentUser)->get(route('curriculum_schedules.export_csv', $published->id))
+        ->assertForbidden();
+
+    // Orang tua melihat khusus kelas anak tertaut
+    $parentUser = User::factory()->create(['role' => 'orang_tua', 'roles' => ['orang_tua']]);
+    ParentGuardian::create([
+        'user_id' => $parentUser->id,
+        'student_id' => $student->id,
+        'relation_type' => 'Ayah',
+        'name' => 'Wali Siswa Test',
+    ]);
+
+    $this->actingAs($parentUser)->get(route('curriculum_schedules.index', ['class_id' => $otherClass->id]))
+        ->assertOk()
+        ->assertSee($myClass->name)
+        ->assertSee('Matematika Kelas Sendiri')
+        ->assertDontSee('Fisika Kelas Lain');
 });
