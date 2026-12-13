@@ -1057,6 +1057,7 @@ Route::middleware('auth')->group(function () {
 
         // Penilaian & Rekap Nilai
         Route::get('/exams/{exam}/results', [CbtController::class, 'results'])->name('exams.results');
+        Route::get('/exams/{exam}/results/print', [CbtController::class, 'printResults'])->name('exams.print_results');
         Route::get('/exams/{exam}/results/export-excel', [CbtController::class, 'exportResultsExcel'])->name('exams.export_excel');
         Route::post('/exams/{exam}/sessions/{session}/grade-essay', [CbtController::class, 'gradeEssay'])->name('exams.grade_essay');
 

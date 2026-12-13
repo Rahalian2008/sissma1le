@@ -369,8 +369,9 @@ test('monitoring kamera berbasis ruang melacak siswa online meninggalkan dan tid
             ->get(route('cbt.rooms.monitor', ['room_id' => $room1->id]))
             ->assertOk()
             ->assertSee('Monitoring Kamera Wajah Siswa per Ruang Ujian', false)
-            ->assertSee('Ruang Ujian CBT', false)
-            ->assertSee('Monitor Kamera Ruang', false);
+            ->assertSee('Menu Ruang Ujian', false)
+            ->assertSee('Monitoring Kamera per Ruang', false)
+            ->assertDontSee('Monitor Kamera Ruang', false);
     }
 
     // Filter feed by Ruang 01
@@ -624,6 +625,13 @@ test('tanda tangan digital siswa saat masuk ujian otomatis tervalidasi ke daftar
         ->and($sessX1->attendance_signed_at)->not->toBeNull()
         ->and($sessX1->room_name)->toBe('Ruang VIP 01');
 
+    // Student camera workspace has dedicated non-overlapping dock container (no fixed overlay covering questions)
+    $this->actingAs($studentUserX1)
+        ->get(route('cbt.student.take', $examMath->id))
+        ->assertOk()
+        ->assertSee('Ruang Kamera Pengawasan Siswa', false)
+        ->assertDontSee('fixed bottom-16 right-3', false);
+
     // Student submits answer and finishes so score is TUNTAS (100)
     $this->actingAs($studentUserX1)
         ->postJson(route('cbt.student.save_answer', $examMath->id), [
@@ -684,6 +692,16 @@ test('tanda tangan digital siswa saat masuk ujian otomatis tervalidasi ke daftar
     $this->actingAs($studentUserX1)->get(route('cbt.rooms.berita_acara'))->assertForbidden();
     $this->actingAs($studentUserX1)->get(route('cbt.exams.export_excel', $examMath->id))->assertForbidden();
 
+    // Export Nilai PDF print report & Excel (.xlsx) verification
+    $this->actingAs($studentUserX1)->get(route('cbt.exams.print_results', $examMath->id))->assertForbidden();
+
+    $this->actingAs($this->wakasek)
+        ->get(route('cbt.exams.print_results', $examMath->id))
+        ->assertOk()
+        ->assertSee('DAFTAR NILAI HASIL KEGIATAN ASESMEN UJIAN ONLINE (CBT)', false)
+        ->assertSee($this->studentX1->name, false)
+        ->assertSee('TUNTAS', false);
+
     // Export Nilai Excel (.xlsx) verification via PurePhpZip inspection
     $excelResp = $this->actingAs($this->wakasek)
         ->get(route('cbt.exams.export_excel', $examMath->id))
@@ -691,6 +709,9 @@ test('tanda tangan digital siswa saat masuk ujian otomatis tervalidasi ke daftar
         ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
     $entries = PurePhpZip::readEntriesFromBinary($excelResp->getContent());
+    expect($entries['[Content_Types].xml'])
+        ->toContain('application/vnd.openxmlformats-package.relationships+xml')
+        ->not->toContain('officedocument.relationships+xml');
     expect($entries)->toHaveKeys([
         '[Content_Types].xml',
         '_rels/.rels',

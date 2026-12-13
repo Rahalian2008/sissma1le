@@ -366,7 +366,7 @@ class CbtScoreExcelService
 
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'."\n"
             .'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-            .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.relationships+xml"/>'
+            .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
             .'<Default Extension="xml" ContentType="application/xml"/>'
             .'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
             .'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
@@ -391,12 +391,15 @@ class CbtScoreExcelService
         $sheetsXml = '';
         foreach (array_values($sheetNames) as $idx => $name) {
             $num = $idx + 1;
-            $sheetsXml .= '<sheet name="'.$this->xmlEscape($name).'" sheetId="'.$num.'" r:id="rId'.$num.'"/>';
+            $safeName = mb_substr(str_replace([':', '\\', '/', '?', '*', '[', ']'], '-', $name), 0, 31);
+            $sheetsXml .= '<sheet name="'.$this->xmlEscape($safeName).'" sheetId="'.$num.'" r:id="rId'.$num.'"/>';
         }
 
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'."\n"
             .'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            .'<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="24000" windowHeight="12000"/></bookViews>'
             .'<sheets>'.$sheetsXml.'</sheets>'
+            .'<calcPr calcId="191029"/>'
             .'</workbook>';
     }
 

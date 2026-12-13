@@ -271,6 +271,10 @@
                                         <span class="text-sm">📜</span>
                                         <span class="font-medium">Cetak Berita Acara (Mapel)</span>
                                     </a>
+                                    <a href="{{ route('cbt.exams.print_results', $exam->id) }}" target="_blank" class="flex items-center gap-2.5 px-3 py-1.5 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
+                                        <span class="text-sm">🖨️</span>
+                                        <span class="font-bold">Cetak Nilai Hasil (PDF)</span>
+                                    </a>
                                     <a href="{{ route('cbt.exams.export_excel', $exam->id) }}" class="flex items-center gap-2.5 px-3 py-1.5 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition">
                                         <span class="text-sm">📥</span>
                                         <span class="font-bold">Export Nilai Excel (.xlsx)</span>

@@ -173,6 +173,9 @@
                 <a href="{{ route('cbt.exams.results', $exam->id) }}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer">
                     <span>📊 Rekap Nilai</span>
                 </a>
+                <a href="{{ route('cbt.exams.print_results', $exam->id) }}" target="_blank" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+                    <span>🖨️ Cetak Nilai PDF</span>
+                </a>
                 <a href="{{ route('cbt.exams.export_excel', $exam->id) }}" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer">
                     <span>📥 Export Excel</span>
                 </a>

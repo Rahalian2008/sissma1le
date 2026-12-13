@@ -1159,7 +1159,91 @@ class CbtController extends Controller
         return response($binary, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'Content-Length' => (string) strlen($binary),
             'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
+
+    /**
+     * Cetak Rekap Hasil Nilai Ujian Resmi (Format Siap Simpan / Cetak PDF).
+     */
+    public function printResults(
+        Request $request,
+        CbtExam $exam,
+        CbtGradingService $grading,
+        CbtDocumentService $docService
+    ): View {
+        $this->requireProctorAccess();
+        $exam->load(['questions', 'classes', 'subject', 'teacher.user']);
+
+        $classId = $request->filled('class_id') ? (int) $request->class_id : null;
+        $roomName = $request->filled('room') ? trim((string) $request->room) : null;
+        $selectedClass = $classId ? SchoolClass::find($classId) : null;
+        $availableRooms = $docService->getAvailableRooms($exam);
+
+        $sessionsQuery = $exam->sessions()
+            ->with(['student.schoolClass', 'answers.question'])
+            ->orderByDesc('final_grade');
+
+        if ($classId) {
+            $sessionsQuery->whereHas('student', function ($q) use ($classId): void {
+                $q->where('class_id', $classId);
+            });
+        }
+        if ($roomName !== null && $roomName !== '' && Schema::hasColumn('cbt_sessions', 'room_name')) {
+            $sessionsQuery->where('room_name', $roomName);
+        }
+
+        $sessions = $sessionsQuery->get();
+        foreach ($sessions as $s) {
+            if ($s->status === 'submitted' && ! $s->is_graded) {
+                $grading->recalculateSession($s);
+            }
+        }
+
+        $submittedSessions = $sessions->where('status', 'submitted');
+        $submittedCount = $submittedSessions->count();
+        $avgGrade = $submittedCount > 0 ? round((float) $submittedSessions->avg('final_grade'), 2) : 0.0;
+        $highest = $submittedCount > 0 ? round((float) $submittedSessions->max('final_grade'), 2) : 0.0;
+        $lowest = $submittedCount > 0 ? round((float) $submittedSessions->min('final_grade'), 2) : 0.0;
+        $passCount = $submittedSessions->filter(fn ($s) => $s->isPassed())->count();
+
+        $classBreakdown = $sessions
+            ->groupBy(fn ($s) => $s->student?->schoolClass?->name ?? 'Tanpa Kelas')
+            ->map(function ($group, $clsName) use ($exam): array {
+                $sub = $group->where('status', 'submitted');
+                $subCount = $sub->count();
+                $kkm = (float) ($exam->pass_percentage ?? 75.0);
+                $pass = $sub->filter(fn ($s) => (float) $s->final_grade >= $kkm)->count();
+
+                return [
+                    'class_name' => $clsName,
+                    'total' => $group->count(),
+                    'submitted' => $subCount,
+                    'avg' => $subCount > 0 ? round((float) $sub->avg('final_grade'), 1) : 0.0,
+                    'highest' => $subCount > 0 ? round((float) $sub->max('final_grade'), 1) : 0.0,
+                    'lowest' => $subCount > 0 ? round((float) $sub->min('final_grade'), 1) : 0.0,
+                    'pass' => $pass,
+                    'remedial' => max(0, $subCount - $pass),
+                ];
+            })
+            ->sortKeys()
+            ->values()
+            ->all();
+
+        return view('cbt.documents.rekap_nilai', [
+            'school' => $docService->getSchoolMetadata(),
+            'exam' => $exam,
+            'sessions' => $sessions,
+            'selectedClass' => $selectedClass,
+            'selectedRoom' => $roomName,
+            'availableRooms' => $availableRooms,
+            'avgGrade' => $avgGrade,
+            'highest' => $highest,
+            'lowest' => $lowest,
+            'passCount' => $passCount,
+            'submittedCount' => $submittedCount,
+            'classBreakdown' => $classBreakdown,
         ]);
     }
 

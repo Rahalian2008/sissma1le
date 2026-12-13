@@ -281,12 +281,13 @@
         </div>
     </div>
 
-    <!-- MAIN EXAM WORKSPACE (SPLIT-SCREEN JIKA ADA STIMULUS/GAMBAR ALA TKA) -->
-    <main class="max-w-[1600px] mx-auto w-full px-3 sm:px-6 py-4 flex-1 flex flex-col">
-        <template x-if="currentQuestion">
-            <div id="question-content-container"
-                 class="tka-split-pane flex-1"
-                 :class="{ 'has-stimulus': Boolean(currentQuestion.stimulus || currentQuestion.media_path) }">
+    <!-- MAIN EXAM WORKSPACE (SPLIT-SCREEN JIKA ADA STIMULUS/GAMBAR ALA TKA + SPACE KAMERA TERPISAH) -->
+    <main class="max-w-[1600px] mx-auto w-full px-3 sm:px-6 py-4 flex-1 flex flex-col lg:flex-row gap-4 items-stretch">
+        <div class="flex-1 min-w-0 flex flex-col">
+            <template x-if="currentQuestion">
+                <div id="question-content-container"
+                     class="tka-split-pane flex-1"
+                     :class="{ 'has-stimulus': Boolean(currentQuestion.stimulus || currentQuestion.media_path) }">
 
                 <!-- PANEL KIRI (KHUSUS STIMULUS / WACANA / MEDIA GRAFIS TKA) -->
                 <template x-if="currentQuestion.stimulus || currentQuestion.media_path">
@@ -424,7 +425,45 @@
                         </div>
                     </div>
                 </div>
-            </div>
+                </div>
+            </template>
+        </div>
+
+        <!-- SPACE KHUSUS KAMERA PENGAWAS (TIDAK PERNAH MENUTUPI SOAL / OPSI JAWABAN) -->
+        <template x-if="enableCamera">
+            <aside x-show="hasEnteredFullscreen && !cameraOfflineLock && !isBlocked && !examClosed" x-cloak
+                   aria-label="Ruang Kamera Pengawasan Siswa"
+                   class="order-first lg:order-last w-full lg:w-48 xl:w-52 shrink-0 flex flex-row lg:flex-col items-center lg:items-stretch gap-3 p-3 rounded-2xl bg-white border border-slate-200 shadow-xs lg:self-start">
+                <div class="relative w-28 h-20 lg:w-full lg:h-36 rounded-xl overflow-hidden bg-slate-900 border-2 shrink-0"
+                     :class="cameraReady ? 'border-emerald-500' : 'border-rose-500'">
+                    <video x-ref="livePiPVideo"
+                           autoplay muted playsinline
+                           class="w-full h-full object-cover"></video>
+                    <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-950/80 text-white text-[9px] font-black tracking-wider flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full" :class="cameraReady ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'"></span>
+                        REC
+                    </span>
+                </div>
+                <div class="flex-1 min-w-0 space-y-1 text-[11px]">
+                    <div class="font-extrabold text-slate-900 flex items-center gap-1">
+                        <span>📹</span>
+                        <span>Kamera Pengawas</span>
+                    </div>
+                    <p class="text-[10px] text-slate-500 leading-snug">
+                        Wajah terekam aktif. Area kamera terpisah agar soal tetap jelas terbaca.
+                    </p>
+                    <div class="pt-1 flex flex-wrap gap-1 text-[10px] font-bold">
+                        <span class="px-2 py-0.5 rounded bg-indigo-50 text-[#1d4f91] border border-indigo-200">
+                            {{ $session->room_name ?? 'Ruang 01' }}
+                        </span>
+                        <template x-if="enableSecurity">
+                            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700"
+                                  x-text="'Pelanggaran: ' + violationCount + '/' + maxViolations"></span>
+                        </template>
+                    </div>
+                </div>
+                <canvas x-ref="snapshotCanvas" width="240" height="180" class="hidden"></canvas>
+            </aside>
         </template>
     </main>
 
@@ -514,16 +553,7 @@
         </div>
     </div>
 
-    <!-- MINI PREVIEW KAMERA WAJAH & CANVAS SNAPSHOT -->
-    <template x-if="enableCamera">
-        <div>
-            <video x-ref="livePiPVideo"
-                   x-show="hasEnteredFullscreen && cameraReady && !cameraOfflineLock && !isBlocked && !examClosed"
-                   autoplay muted playsinline
-                   class="fixed bottom-16 right-3 z-20 w-24 h-18 sm:w-28 sm:h-20 rounded-xl object-cover border-2 border-emerald-400 shadow-lg pointer-events-none opacity-95 bg-slate-900"></video>
-            <canvas x-ref="snapshotCanvas" width="240" height="180" class="hidden"></canvas>
-        </div>
-    </template>
+    <!-- DRAWER POPUP DAFTAR SOAL (SPACE KAMERA SUDAH DITEMPATKAN DI PANEL KHUSUS DALAM WORKSPACE) -->
 
     <!-- OVERLAY WAJIB KAMERA AKTIF (JIKA KAMERA DIMATIKAN DI TENGAH UJIAN) -->
     <div x-show="hasEnteredFullscreen && enableCamera && cameraOfflineLock && !isBlocked && !examClosed" x-cloak
