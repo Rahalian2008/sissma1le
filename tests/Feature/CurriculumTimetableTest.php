@@ -381,3 +381,81 @@ test('alur resmi menyusun beban jp guru multi kelas, master jam kbm, generate ja
     expect(CourseClass::where('class_id', $c1->id)->where('subject_id', $subject->id)->where('source_timetable_id', $timetable->id)->exists())->toBeTrue();
     expect(CourseClass::where('class_id', $c2->id)->where('subject_id', $subject->id)->where('source_timetable_id', $timetable->id)->exists())->toBeTrue();
 });
+
+test('guru dapat mengatur hari dan jam berhalangan spesifik serta dipatuhi penuh saat generate dan edit manual', function () {
+    $c1 = SchoolClass::create(['name' => 'XI-Blk-1', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id]);
+    $c2 = SchoolClass::create(['name' => 'XI-Blk-2', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id]);
+    $sub = Subject::firstOrCreate(['code' => 'EKO-BLK'], ['name' => 'Ekonomi', 'grade' => 'XI', 'group' => 'B', 'kkm' => 75, 'is_active' => true]);
+    $teacher = Teacher::create(['name' => 'Guru Ekonomi Berhalangan', 'gender' => 'P', 'is_active' => true]);
+
+    $this->actingAs($this->wakasek)->post(route('curriculum_schedules.store'), [
+        'name' => 'Jadwal Uji Jam Berhalangan',
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'preset_key' => 'sman1_47jp',
+    ])->assertRedirect();
+
+    $timetable = CurriculumTimetable::where('name', 'Jadwal Uji Jam Berhalangan')->firstOrFail();
+
+    // Guru berhalangan Senin Jam Ke-1 & Ke-2, Selasa 07:20-09:20, serta Jumat penuh
+    $this->actingAs($this->wakasek)->post(route('curriculum_schedules.allocations.store', $timetable->id), [
+        'teacher_id' => $teacher->id,
+        'subject_id' => $sub->id,
+        'school_class_ids' => [$c1->id, $c2->id],
+        'weekly_jp' => 4,
+        'max_jp_per_day' => 2,
+        'block_pattern_text' => '2,2',
+        'blocked_days' => ['Jumat'],
+        'blocked_slots' => ['Senin:1', 'Senin:2'],
+        'blocked_time_days' => ['Selasa'],
+        'blocked_time_starts' => ['07:20'],
+        'blocked_time_ends' => ['09:20'],
+    ])->assertRedirect()->assertSessionHas('success');
+
+    $allocs = \App\Models\CurriculumTimetableAllocation::where('timetable_id', $timetable->id)
+        ->where('teacher_id', $teacher->id)
+        ->get();
+    expect($allocs)->toHaveCount(2);
+    expect($allocs[0]->blocked_slots)->toContain('Jumat:*')
+        ->toContain('Senin:1')
+        ->toContain('Senin:2')
+        ->toContain('Selasa@07:20-09:20');
+
+    // Generate jadwal dan pastikan slot berhalangan (Senin Jam 1-2, Selasa 07:20-09:20, Jumat) kosong dari guru ini
+    $this->actingAs($this->wakasek)->post(route('curriculum_schedules.generate', $timetable->id), [
+        'preserve_locked' => '1',
+    ])->assertRedirect()->assertSessionHas('success');
+
+    $entries = CurriculumTimetableEntry::where('timetable_id', $timetable->id)->where('teacher_id', $teacher->id)->get();
+    expect($entries)->toHaveCount(8);
+    expect($entries->where('day', 'Jumat'))->toHaveCount(0);
+    expect($entries->where('day', 'Senin')->whereIn('period_number', [1, 2]))->toHaveCount(0);
+    expect($entries->where('day', 'Selasa')->filter(fn ($e): bool => $e->start_time < '09:20' && $e->end_time > '07:20'))->toHaveCount(0);
+
+    // Edit baris alokasi inline (tanpa input blocked_days) harus mempertahankan blocked_slots yang sudah tersimpan
+    $this->actingAs($this->wakasek)->put(route('curriculum_schedules.allocations.update', [$timetable->id, $allocs[0]->id]), [
+        'teacher_id' => $teacher->id,
+        'weekly_jp' => 4,
+        'max_jp_per_day' => 2,
+        'block_pattern_text' => '2,2',
+    ])->assertRedirect();
+    expect($allocs[0]->fresh()->blocked_slots)->toContain('Senin:1');
+
+    // Penempatan manual ke Senin Jam 1 ditolak karena guru berhalangan
+    $senin1 = CurriculumTimetablePeriod::where('timetable_id', $timetable->id)->where('day', 'Senin')->where('period_number', 1)->firstOrFail();
+    $this->actingAs($this->wakasek)->post(route('curriculum_schedules.entries.store', $timetable->id), [
+        'period_id' => $senin1->id,
+        'school_class_id' => $c1->id,
+        'subject_id' => $sub->id,
+        'teacher_id' => $teacher->id,
+    ])->assertRedirect()->assertSessionHas('error');
+
+    // Update khusus hari & jam berhalangan untuk semua kelas guru tersebut sekaligus
+    $this->actingAs($this->wakasek)->put(route('curriculum_schedules.allocations.blocked_slots', [$timetable->id, $allocs[0]->id]), [
+        'blocked_slots' => ['Rabu:1', 'Rabu:2'],
+        'apply_to_teacher' => '1',
+    ])->assertRedirect()->assertSessionHas('success');
+
+    expect($allocs[0]->fresh()->blocked_slots)->toBe(['Rabu:1', 'Rabu:2']);
+    expect($allocs[1]->fresh()->blocked_slots)->toBe(['Rabu:1', 'Rabu:2']);
+});

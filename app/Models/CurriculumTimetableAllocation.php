@@ -108,4 +108,102 @@ class CurriculumTimetableAllocation extends Model
 
         return $blocks;
     }
+
+    /**
+     * Memeriksa apakah suatu hari, nomor JP, atau rentang waktu berhalangan untuk alokasi ini.
+     */
+    public function isSlotBlocked(string $day, int $periodNumber, string $startTime = '', string $endTime = ''): bool
+    {
+        $rules = $this->blocked_slots;
+        if (! is_array($rules) || empty($rules)) {
+            return false;
+        }
+
+        if (in_array("{$day}:*", $rules, true) || in_array("{$day}:{$periodNumber}", $rules, true)) {
+            return true;
+        }
+
+        $slotStart = self::timeToMinutes($startTime);
+        $slotEnd = self::timeToMinutes($endTime);
+        if ($slotStart === null || $slotEnd === null) {
+            return false;
+        }
+
+        foreach ($rules as $rule) {
+            if (! is_string($rule) || ! preg_match('/^([^@]+)@(\d{2}:\d{2})-(\d{2}:\d{2})$/', trim($rule), $matches)) {
+                continue;
+            }
+
+            if (strcasecmp(trim($matches[1]), $day) !== 0) {
+                continue;
+            }
+
+            $blkStart = self::timeToMinutes($matches[2]);
+            $blkEnd = self::timeToMinutes($matches[3]);
+            if ($blkStart !== null && $blkEnd !== null && $slotStart < $blkEnd && $slotEnd > $blkStart) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Ringkas daftar aturan hari/jam berhalangan menjadi label ramah pengguna.
+     *
+     * @return array<int, string>
+     */
+    public function blockedSummaryLabels(): array
+    {
+        $rules = $this->blocked_slots;
+        if (! is_array($rules) || empty($rules)) {
+            return [];
+        }
+
+        $fullDays = [];
+        $periodsByDay = [];
+        $ranges = [];
+
+        foreach ($rules as $rule) {
+            if (! is_string($rule)) {
+                continue;
+            }
+
+            if (preg_match('/^([^:]+):\*$/', $rule, $m)) {
+                $fullDays[$m[1]] = true;
+            } elseif (preg_match('/^([^:]+):(\d+)$/', $rule, $m)) {
+                $periodsByDay[$m[1]][] = (int) $m[2];
+            } elseif (preg_match('/^([^@]+)@(\d{2}:\d{2}-\d{2}:\d{2})$/', $rule, $m)) {
+                $ranges[] = "{$m[1]} {$m[2]}";
+            }
+        }
+
+        $labels = [];
+        foreach (array_keys($fullDays) as $day) {
+            $labels[] = "{$day} (Penuh)";
+        }
+
+        foreach ($periodsByDay as $day => $nums) {
+            if (isset($fullDays[$day])) {
+                continue;
+            }
+            sort($nums);
+            $labels[] = "{$day} Jam ".implode(',', array_unique($nums));
+        }
+
+        foreach ($ranges as $rangeLabel) {
+            $labels[] = $rangeLabel;
+        }
+
+        return $labels;
+    }
+
+    private static function timeToMinutes(string $hhmm): ?int
+    {
+        if (! preg_match('/^(\d{1,2}):(\d{2})/', trim($hhmm), $matches)) {
+            return null;
+        }
+
+        return ((int) $matches[1] * 60) + (int) $matches[2];
+    }
 }

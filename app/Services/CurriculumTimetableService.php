@@ -450,7 +450,7 @@ class CurriculumTimetableService
 
                             foreach ($chunk as $p) {
                                 $pNum = (int) $p['period_number'];
-                                if (isset($blockedSet["{$day}:{$pNum}"])) {
+                                if ($alloc->isSlotBlocked((string) $day, $pNum, (string) $p['start_time'], (string) $p['end_time'])) {
                                     $valid = false;
                                     break;
                                 }
@@ -522,6 +522,14 @@ class CurriculumTimetableService
                 $len = (int) $task['jp'];
 
                 foreach ($kbmSlotsByDay as $day => $dayData) {
+                    if ($alloc->isSlotBlocked((string) $day, 0)) {
+                        continue;
+                    }
+                    $maxDayJpRepair = max(1, (int) ($alloc->max_jp_per_day ?: $len));
+                    if ((($allocDaysUsed[$alloc->id][$day] ?? 0) + $len) > $maxDayJpRepair) {
+                        continue;
+                    }
+
                     foreach ($dayData['contiguous_segments'] as $segment) {
                         for ($i = 0; $i <= (count($segment) - $len); $i++) {
                             $chunk = array_slice($segment, $i, $len);
@@ -530,6 +538,13 @@ class CurriculumTimetableService
 
                             foreach ($chunk as $p) {
                                 $pNum = (int) $p['period_number'];
+                                if (
+                                    $alloc->isSlotBlocked((string) $day, $pNum, (string) $p['start_time'], (string) $p['end_time'])
+                                    || $this->hasTeacherTimeOverlap($teacherTimes[$tId][$day] ?? [], $p['start_min'], $p['end_min'])
+                                ) {
+                                    $blockedByLockedOrTime = true;
+                                    break;
+                                }
                                 foreach ([$classOccupied[$cId][$day][$pNum] ?? null, $teacherOccupied[$tId][$day][$pNum] ?? null, $rId ? ($roomOccupied[$rId][$day][$pNum] ?? null) : null] as $occ) {
                                     if ($occ === true) {
                                         $blockedByLockedOrTime = true;
@@ -701,7 +716,8 @@ class CurriculumTimetableService
         int $schoolClassId,
         int $teacherId,
         ?int $roomId = null,
-        ?int $ignoreEntryId = null
+        ?int $ignoreEntryId = null,
+        ?int $subjectId = null
     ): array {
         $errors = [];
 
@@ -753,6 +769,18 @@ class CurriculumTimetableService
             }
         }
 
+        $allocQuery = CurriculumTimetableAllocation::with('teacher')
+            ->where('timetable_id', $timetable->id)
+            ->where('school_class_id', $schoolClassId)
+            ->where('teacher_id', $teacherId);
+        if ($subjectId) {
+            $allocQuery->where('subject_id', $subjectId);
+        }
+        $allocRule = $allocQuery->first();
+        if ($allocRule && $allocRule->isSlotBlocked($period->day, (int) $period->period_number, (string) $period->start_time, (string) $period->end_time)) {
+            $errors[] = "Guru Berhalangan: {$allocRule->teacher?->name} memiliki pembatasan waktu berhalangan pada {$period->day} Jam Ke-{$period->period_number} ({$period->start_time}-{$period->end_time}).";
+        }
+
         return $errors;
     }
 
@@ -787,7 +815,8 @@ class CurriculumTimetableService
                 $entry->school_class_id,
                 $entry->teacher_id,
                 $entry->room_id,
-                $entry->id
+                $entry->id,
+                $entry->subject_id
             );
 
             if (! empty($conflicts)) {
@@ -820,10 +849,28 @@ class CurriculumTimetableService
             $entry->school_class_id,
             $entry->teacher_id,
             $entry->room_id,
-            $occupant->id
+            $occupant->id,
+            $entry->subject_id
         );
-        // Abaikan bentrok milik $entry sendiri saat mengecek posisi barunya
-        $conflictsA = array_filter($conflictsA, fn (string $m): bool => ! str_contains($m, 'Bentrok Kelas:'));
+        // Abaikan bentrok milik sel $entry / $occupant pada kelas yang sama saat bertukar tempat
+        $conflictsA = array_values(array_filter($conflictsA, fn (string $m): bool => ! str_contains($m, 'Bentrok Kelas:')));
+        if (! empty($conflictsA)) {
+            return ['ok' => false, 'swapped' => false, 'message' => implode(' ', $conflictsA)];
+        }
+
+        $conflictsB = $this->detectConflictsForPlacement(
+            $timetable,
+            $sourcePeriod,
+            $occupant->school_class_id,
+            $occupant->teacher_id,
+            $occupant->room_id,
+            $entry->id,
+            $occupant->subject_id
+        );
+        $conflictsB = array_values(array_filter($conflictsB, fn (string $m): bool => ! str_contains($m, 'Bentrok Kelas:')));
+        if (! empty($conflictsB)) {
+            return ['ok' => false, 'swapped' => false, 'message' => implode(' ', $conflictsB)];
+        }
         // Cek apakah guru A mengajar di targetPeriod di kelas lain
         $teacherAConflict = CurriculumTimetableEntry::where('timetable_id', $timetable->id)
             ->where('teacher_id', $entry->teacher_id)

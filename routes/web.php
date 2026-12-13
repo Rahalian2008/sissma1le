@@ -1128,6 +1128,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{timetable}/allocations/sync-master', [CurriculumTimetableController::class, 'syncAllocationsFromMaster'])->name('allocations.sync_master');
         Route::post('/{timetable}/allocations', [CurriculumTimetableController::class, 'storeAllocation'])->name('allocations.store');
         Route::put('/{timetable}/allocations/{allocation}', [CurriculumTimetableController::class, 'updateAllocation'])->name('allocations.update');
+        Route::put('/{timetable}/allocations/{allocation}/blocked-slots', [CurriculumTimetableController::class, 'updateAllocationBlockedSlots'])->name('allocations.blocked_slots');
         Route::delete('/{timetable}/allocations/{allocation}', [CurriculumTimetableController::class, 'destroyAllocation'])->name('allocations.destroy');
 
         // Auto-Generator Anti-Bentrok, Edit Manual & Tukar Aman

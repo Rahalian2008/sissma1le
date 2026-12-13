@@ -513,34 +513,64 @@
                         </div>
 
                         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
-                            <div class="lg:col-span-2">
+                            <div class="lg:col-span-3">
                                 <label class="block font-bold mb-1">JP / Minggu *</label>
                                 <input id="allocWeeklyJp" type="number" name="weekly_jp" value="2" min="1" max="12" required class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-center font-bold">
                             </div>
-                            <div class="lg:col-span-2">
+                            <div class="lg:col-span-3">
                                 <label class="block font-bold mb-1">Maks JP / Hari</label>
                                 <input id="allocMaxPerDay" type="number" name="max_jp_per_day" value="2" min="1" max="6" required class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-center">
                             </div>
-                            <div class="lg:col-span-2">
+                            <div class="lg:col-span-4">
                                 <label class="block font-bold mb-1">Pola Blok (Opsional)</label>
                                 <input id="allocBlockPattern" type="text" name="block_pattern_text" value="2" placeholder="Mis. 2,2" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-center font-mono">
-                            </div>
-                            <div class="lg:col-span-4">
-                                <label class="block font-bold mb-1">Hari Guru Berhalangan (Opsional)</label>
-                                <div class="flex flex-wrap gap-2 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                                    @foreach(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] as $bDay)
-                                        <label class="inline-flex items-center gap-1 cursor-pointer">
-                                            <input type="checkbox" name="blocked_days[]" value="{{ $bDay }}" class="rounded text-rose-600">
-                                            <span>{{ $bDay }}</span>
-                                        </label>
-                                    @endforeach
-                                </div>
                             </div>
                             <div class="lg:col-span-2">
                                 <button type="submit" class="w-full py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
                                     + Simpan Beban JP
                                 </button>
                             </div>
+                        </div>
+
+                        <!-- 4. Hari & Jam Guru Berhalangan (Hari Penuh, Nomor Jam Ke-, atau Rentang Jam HH:MM) -->
+                        <div class="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <div class="font-bold text-slate-700 dark:text-slate-200">4. Hari &amp; Jam Guru Berhalangan (Opsional)</div>
+                                    <div class="text-[11px] text-slate-500">Centang <strong>Penuh</strong> jika berhalangan seharian, pilih <strong>Jam Ke-</strong> spesifik, atau tentukan <strong>Rentang Jam (HH:MM)</strong>.</div>
+                                </div>
+                                <button type="button" onclick="addBlockedTimeRangeRow('alloc-blocked-time-rows')" class="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-bold cursor-pointer">
+                                    + Tambah Rentang Jam
+                                </button>
+                            </div>
+
+                            <div class="space-y-1.5">
+                                @foreach(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] as $bDay)
+                                    <div class="flex flex-col sm:flex-row sm:items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70">
+                                        <label class="inline-flex items-center gap-1.5 min-w-[120px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0">
+                                            <input type="checkbox" name="blocked_days[]" value="{{ $bDay }}"
+                                                   onchange="toggleBlockedDayRow(this, 'add-day-{{ $bDay }}')"
+                                                   class="rounded text-rose-600">
+                                            <span>{{ $bDay }} (Penuh)</span>
+                                        </label>
+                                        <div id="add-day-{{ $bDay }}" class="flex flex-wrap items-center gap-1">
+                                            @foreach(($kbmSlotsGrid[$bDay] ?? []) as $slot)
+                                                @php $pNum = $slot['period_number']; @endphp
+                                                <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] cursor-pointer hover:border-rose-400"
+                                                       title="Jam Ke-{{ $pNum }} {{ $slot['start_time'] ? '(' . $slot['start_time'] . '-' . $slot['end_time'] . ')' : '' }}">
+                                                    <input type="checkbox" name="blocked_slots[]" value="{{ $bDay }}:{{ $pNum }}" class="rounded text-rose-600 w-3 h-3">
+                                                    <span class="font-bold">J{{ $pNum }}</span>
+                                                    @if(!empty($slot['start_time']))
+                                                        <span class="text-[9px] text-slate-400 font-mono hidden xl:inline">{{ $slot['start_time'] }}</span>
+                                                    @endif
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+
+                            <div id="alloc-blocked-time-rows" class="space-y-2"></div>
                         </div>
                     </form>
 
@@ -575,11 +605,13 @@
                                     <th class="p-3 w-20 text-center">JP/Mg</th>
                                     <th class="p-3 w-20 text-center">Maks/Hr</th>
                                     <th class="p-3 w-28 text-center">Pola Blok</th>
+                                    <th class="p-3">Berhalangan (Hari &amp; Jam)</th>
                                     <th class="p-3 text-center w-28">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                                 @forelse($allocations as $alloc)
+                                    @php $blockedSummary = $alloc->blockedSummaryLabels(); @endphp
                                     <tr>
                                         <td class="p-2.5 font-bold text-slate-800 dark:text-white">{{ $alloc->schoolClass?->name }}</td>
                                         <td class="p-2.5 font-semibold text-indigo-700 dark:text-indigo-300">{{ $alloc->subject?->name }}</td>
@@ -616,6 +648,20 @@
                                                 </div>
                                             </form>
                                         </td>
+                                        <td class="p-2.5">
+                                            <div class="flex flex-wrap items-center gap-1">
+                                                @forelse($blockedSummary as $lbl)
+                                                    <span class="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[10px] font-bold">🚫 {{ $lbl }}</span>
+                                                @empty
+                                                    <span class="text-[10px] text-slate-400">Bebas</span>
+                                                @endforelse
+                                                <button type="button"
+                                                        onclick='openBlockedSlotsModal({{ $alloc->id }}, @json(($alloc->teacher?->name ?? "-") . " • " . ($alloc->subject?->name ?? "-") . " (" . ($alloc->schoolClass?->name ?? "-") . ")"), @json($alloc->blocked_slots ?? []))'
+                                                        class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-rose-600 hover:text-white text-slate-600 dark:text-slate-300 text-[10px] font-bold transition cursor-pointer">
+                                                    🕒 Atur Hari/Jam
+                                                </button>
+                                            </div>
+                                        </td>
                                         <td class="p-2.5 text-center">
                                             <form action="{{ route('curriculum_schedules.allocations.destroy', [$timetable->id, $alloc->id]) }}" method="POST" onsubmit="return confirm('Hapus alokasi mapel ini?')">
                                                 @csrf
@@ -626,7 +672,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="7" class="p-8 text-center text-slate-400">
+                                        <td colspan="8" class="p-8 text-center text-slate-400">
                                             Belum ada Beban Jam Pelajaran Guru. Gunakan formulir <strong>1. Nama Guru &rarr; 2. Mapel yang Diampu &rarr; 3. Kelas Berapa</strong> di atas untuk memulai penyusunan jadwal.
                                         </td>
                                     </tr>
@@ -892,6 +938,65 @@
                 </div>
             </div>
 
+            <!-- MODAL ATUR HARI & JAM BERHALANGAN GURU -->
+            <div id="modalBlockedSlots" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto hidden">
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl my-auto">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                        <div>
+                            <h3 class="text-base font-black text-slate-900 dark:text-white">Atur Hari &amp; Jam Guru Berhalangan</h3>
+                            <p id="modalBlockedSubtitle" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400"></p>
+                        </div>
+                        <button type="button" onclick="document.getElementById('modalBlockedSlots').classList.add('hidden')" class="text-slate-400 cursor-pointer">✕</button>
+                    </div>
+                    <form id="formBlockedSlots" method="POST" class="space-y-4 text-xs">
+                        @csrf
+                        @method('PUT')
+                        <div class="space-y-1.5">
+                            @foreach(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] as $bDay)
+                                <div class="flex flex-col sm:flex-row sm:items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70">
+                                    <label class="inline-flex items-center gap-1.5 min-w-[120px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0">
+                                        <input type="checkbox" name="blocked_days[]" value="{{ $bDay }}"
+                                               onchange="toggleBlockedDayRow(this, 'modal-day-{{ $bDay }}')"
+                                               class="modal-blocked-day rounded text-rose-600">
+                                        <span>{{ $bDay }} (Penuh)</span>
+                                    </label>
+                                    <div id="modal-day-{{ $bDay }}" class="flex flex-wrap items-center gap-1">
+                                        @foreach(($kbmSlotsGrid[$bDay] ?? []) as $slot)
+                                            @php $pNum = $slot['period_number']; @endphp
+                                            <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] cursor-pointer"
+                                                   title="Jam Ke-{{ $pNum }} {{ $slot['start_time'] ? '(' . $slot['start_time'] . '-' . $slot['end_time'] . ')' : '' }}">
+                                                <input type="checkbox" name="blocked_slots[]" value="{{ $bDay }}:{{ $pNum }}" class="modal-blocked-period rounded text-rose-600 w-3 h-3">
+                                                <span class="font-bold">J{{ $pNum }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+
+                        <div class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-slate-700 dark:text-slate-200">Rentang Jam Berhalangan Spesifik (HH:MM)</span>
+                                <button type="button" onclick="addBlockedTimeRangeRow('modal-blocked-time-rows')" class="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-bold text-[11px] cursor-pointer">
+                                    + Tambah Rentang Jam
+                                </button>
+                            </div>
+                            <div id="modal-blocked-time-rows" class="space-y-2"></div>
+                        </div>
+
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 cursor-pointer font-bold text-indigo-900 dark:text-indigo-200">
+                            <input type="checkbox" name="apply_to_teacher" value="1" checked class="rounded text-indigo-600">
+                            <span>Terapkan hari &amp; jam berhalangan ini sekaligus ke SEMUA kelas yang diampu guru ini</span>
+                        </label>
+
+                        <div class="flex justify-end gap-2 pt-2">
+                            <button type="button" onclick="document.getElementById('modalBlockedSlots').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">Batal</button>
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer">Simpan Jadwal Berhalangan</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
             <!-- MODAL PUBLIKASI & SINKRONISASI LMS + BEL -->
             <div id="modalPublishSync" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
                 <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
@@ -993,6 +1098,89 @@ function validateAllocationClassSelection(event) {
         return false;
     }
     return true;
+}
+
+function toggleBlockedDayRow(dayCheckbox, containerId) {
+    const box = document.getElementById(containerId);
+    if (!box) {
+        return;
+    }
+    const disabled = dayCheckbox.checked;
+    box.classList.toggle('opacity-40', disabled);
+    box.classList.toggle('pointer-events-none', disabled);
+    box.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+        cb.disabled = disabled;
+    });
+}
+
+function addBlockedTimeRangeRow(containerId, day = 'Senin', start = '07:15', end = '09:30') {
+    const container = document.getElementById(containerId);
+    if (!container) {
+        return;
+    }
+    const row = document.createElement('div');
+    row.className = 'blocked-time-range-row grid grid-cols-12 gap-2 items-center bg-slate-50 dark:bg-slate-800/60 p-2 rounded-xl border border-slate-200 dark:border-slate-700';
+    row.innerHTML = `
+        <div class="col-span-5">
+            <select name="blocked_time_days[]" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs font-semibold">
+                <option value="Senin" ${day === 'Senin' ? 'selected' : ''}>Senin</option>
+                <option value="Selasa" ${day === 'Selasa' ? 'selected' : ''}>Selasa</option>
+                <option value="Rabu" ${day === 'Rabu' ? 'selected' : ''}>Rabu</option>
+                <option value="Kamis" ${day === 'Kamis' ? 'selected' : ''}>Kamis</option>
+                <option value="Jumat" ${day === 'Jumat' ? 'selected' : ''}>Jumat</option>
+            </select>
+        </div>
+        <div class="col-span-3">
+            <input type="time" name="blocked_time_starts[]" value="${start}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs font-mono">
+        </div>
+        <div class="col-span-3">
+            <input type="time" name="blocked_time_ends[]" value="${end}" class="w-full rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs font-mono">
+        </div>
+        <div class="col-span-1 text-right">
+            <button type="button" onclick="this.closest('.blocked-time-range-row').remove()" class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-bold text-xs cursor-pointer" title="Hapus rentang jam">✕</button>
+        </div>
+    `;
+    container.appendChild(row);
+}
+
+function openBlockedSlotsModal(allocationId, subtitle, rules) {
+    const form = document.getElementById('formBlockedSlots');
+    form.action = `/curriculum-schedules/{{ $timetable->id }}/allocations/${allocationId}/blocked-slots`;
+    document.getElementById('modalBlockedSubtitle').textContent = subtitle;
+
+    const list = Array.isArray(rules) ? rules : [];
+    const daySet = new Set();
+    const periodSet = new Set();
+    const ranges = [];
+
+    list.forEach((rule) => {
+        if (typeof rule !== 'string') return;
+        const fullMatch = rule.match(/^([^:]+):\*$/);
+        const periodMatch = rule.match(/^([^:]+):(\d+)$/);
+        const timeMatch = rule.match(/^([^@]+)@(\d{2}:\d{2})-(\d{2}:\d{2})$/);
+        if (fullMatch) {
+            daySet.add(fullMatch[1]);
+        } else if (periodMatch) {
+            periodSet.add(rule);
+        } else if (timeMatch) {
+            ranges.push({ day: timeMatch[1], start: timeMatch[2], end: timeMatch[3] });
+        }
+    });
+
+    document.querySelectorAll('.modal-blocked-day').forEach((cb) => {
+        cb.checked = daySet.has(cb.value);
+        toggleBlockedDayRow(cb, 'modal-day-' + cb.value);
+    });
+
+    document.querySelectorAll('.modal-blocked-period').forEach((cb) => {
+        cb.checked = periodSet.has(cb.value);
+    });
+
+    const timeContainer = document.getElementById('modal-blocked-time-rows');
+    timeContainer.innerHTML = '';
+    ranges.forEach((r) => addBlockedTimeRangeRow('modal-blocked-time-rows', r.day, r.start, r.end));
+
+    document.getElementById('modalBlockedSlots').classList.remove('hidden');
 }
 
 function timetableApp() {

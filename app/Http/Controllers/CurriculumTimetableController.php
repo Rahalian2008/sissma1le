@@ -218,6 +218,31 @@ class CurriculumTimetableController extends Controller
             ? $entries->where('teacher_id', $myTeacher->id)->sortBy('start_time')
             : collect();
 
+        $kbmSlotsGrid = [];
+        foreach (['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] as $dayName) {
+            $dayKbm = $periodsByDay->get($dayName, collect())
+                ->where('is_kbm_slot', true)
+                ->sortBy('period_number')
+                ->values();
+
+            if ($dayKbm->isNotEmpty()) {
+                $kbmSlotsGrid[$dayName] = $dayKbm->map(fn ($p): array => [
+                    'period_number' => (int) $p->period_number,
+                    'start_time' => (string) $p->start_time,
+                    'end_time' => (string) $p->end_time,
+                ])->all();
+            } else {
+                $fallbackCount = $dayName === 'Jumat' ? 8 : 10;
+                $kbmSlotsGrid[$dayName] = collect(range(1, $fallbackCount))
+                    ->map(fn (int $n): array => [
+                        'period_number' => $n,
+                        'start_time' => '',
+                        'end_time' => '',
+                    ])
+                    ->all();
+            }
+        }
+
         return view('curriculum_schedules.index', compact(
             'canManage',
             'academicYears',
@@ -228,6 +253,7 @@ class CurriculumTimetableController extends Controller
             'periods',
             'periodsByDay',
             'totalWeeklyKbmSlots',
+            'kbmSlotsGrid',
             'allocations',
             'entries',
             'conflictAudit',
@@ -443,6 +469,11 @@ class CurriculumTimetableController extends Controller
             'max_jp_per_day' => 'nullable|integer|min:1|max:8',
             'block_pattern_text' => 'nullable|string|max:50',
             'blocked_days' => 'nullable|array',
+            'blocked_slots' => 'nullable|array',
+            'blocked_slots.*' => 'nullable|string|max:50',
+            'blocked_time_days' => 'nullable|array',
+            'blocked_time_starts' => 'nullable|array',
+            'blocked_time_ends' => 'nullable|array',
             'preferred_days' => 'nullable|array',
             'requires_contiguous' => 'nullable|boolean',
         ]);
@@ -457,10 +488,7 @@ class CurriculumTimetableController extends Controller
         $weeklyJp = (int) $validated['weekly_jp'];
         $maxPerDay = (int) ($validated['max_jp_per_day'] ?: ($weeklyJp === 4 ? 2 : ($weeklyJp === 5 ? 3 : min(3, $weeklyJp))));
         $pattern = $this->parsePattern($validated['block_pattern_text'] ?? null);
-        $blockedSlots = [];
-        foreach (($validated['blocked_days'] ?? []) as $day) {
-            $blockedSlots[] = "{$day}:*";
-        }
+        $blockedSlots = $this->extractBlockedSlots($request);
 
         foreach ($targetClassIds as $classId) {
             CurriculumTimetableAllocation::updateOrCreate(
@@ -503,27 +531,80 @@ class CurriculumTimetableController extends Controller
             'max_jp_per_day' => 'required|integer|min:1|max:8',
             'block_pattern_text' => 'nullable|string|max:50',
             'blocked_days' => 'nullable|array',
+            'blocked_slots' => 'nullable|array',
+            'blocked_time_days' => 'nullable|array',
+            'blocked_time_starts' => 'nullable|array',
+            'blocked_time_ends' => 'nullable|array',
             'requires_contiguous' => 'nullable|boolean',
         ]);
 
-        $blockedSlots = [];
-        foreach (($validated['blocked_days'] ?? []) as $day) {
-            $blockedSlots[] = "{$day}:*";
-        }
-
-        $allocation->update([
+        $payload = [
             'teacher_id' => (int) $validated['teacher_id'],
             'room_id' => $validated['room_id'] ?? null,
             'weekly_jp' => (int) $validated['weekly_jp'],
             'max_jp_per_day' => (int) $validated['max_jp_per_day'],
             'block_pattern' => $this->parsePattern($validated['block_pattern_text'] ?? null),
-            'blocked_slots' => $blockedSlots,
             'requires_contiguous' => $request->boolean('requires_contiguous', true),
-        ]);
+        ];
+
+        if ($request->boolean('update_blocked_rules', false)) {
+            $payload['blocked_slots'] = $this->extractBlockedSlots($request);
+        }
+
+        $allocation->update($payload);
 
         return redirect()
             ->route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'allocations'])
             ->with('success', 'Aturan beban mengajar berhasil diperbarui.');
+    }
+
+    /**
+     * Perbarui aturan hari dan jam berhalangan untuk 1 alokasi atau seluruh beban mengajar guru terkait.
+     */
+    public function updateAllocationBlockedSlots(
+        Request $request,
+        CurriculumTimetable $timetable,
+        CurriculumTimetableAllocation $allocation
+    ): RedirectResponse {
+        $this->requireManager();
+        if ((int) $allocation->timetable_id !== (int) $timetable->id) {
+            abort(404);
+        }
+
+        $request->validate([
+            'blocked_days' => 'nullable|array',
+            'blocked_slots' => 'nullable|array',
+            'blocked_slots.*' => 'nullable|string|max:50',
+            'blocked_time_days' => 'nullable|array',
+            'blocked_time_starts' => 'nullable|array',
+            'blocked_time_ends' => 'nullable|array',
+            'apply_to_teacher' => 'nullable|boolean',
+        ]);
+
+        $blockedSlots = $this->extractBlockedSlots($request);
+
+        if ($request->boolean('apply_to_teacher')) {
+            $teacherAllocations = CurriculumTimetableAllocation::where('timetable_id', $timetable->id)
+                ->where('teacher_id', $allocation->teacher_id)
+                ->get();
+
+            foreach ($teacherAllocations as $item) {
+                $item->update(['blocked_slots' => $blockedSlots]);
+            }
+
+            $affected = $teacherAllocations->count();
+            $teacherName = $allocation->teacher?->name ?? 'Guru';
+
+            return redirect()
+                ->route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'allocations'])
+                ->with('success', "Hari & jam berhalangan {$teacherName} berhasil diperbarui pada {$affected} alokasi kelas.");
+        }
+
+        $allocation->update(['blocked_slots' => $blockedSlots]);
+
+        return redirect()
+            ->route('curriculum_schedules.index', ['timetable_id' => $timetable->id, 'tab' => 'allocations'])
+            ->with('success', 'Hari & jam berhalangan berhasil diperbarui.');
     }
 
     public function destroyAllocation(CurriculumTimetable $timetable, CurriculumTimetableAllocation $allocation): RedirectResponse
@@ -595,7 +676,9 @@ class CurriculumTimetableController extends Controller
             $period,
             (int) $validated['school_class_id'],
             (int) $validated['teacher_id'],
-            ! empty($validated['room_id']) ? (int) $validated['room_id'] : null
+            ! empty($validated['room_id']) ? (int) $validated['room_id'] : null,
+            null,
+            (int) $validated['subject_id']
         );
 
         if (! empty($conflicts)) {
@@ -867,5 +950,60 @@ class CurriculumTimetableController extends Controller
         $ints = array_values(array_filter(array_map('intval', $parts), fn (int $n): bool => $n > 0));
 
         return ! empty($ints) ? $ints : null;
+    }
+
+    /**
+     * Ekstrak daftar aturan hari penuh ("Hari:*"), jam ke ("Hari:JP"), dan rentang jam ("Hari@HH:MM-HH:MM").
+     *
+     * @return array<int, string>
+     */
+    protected function extractBlockedSlots(Request $request): array
+    {
+        $slots = [];
+        $fullDays = [];
+
+        foreach ($request->input('blocked_days', []) as $day) {
+            $d = trim((string) $day);
+            if ($d !== '') {
+                $fullDays[$d] = true;
+                $slots[] = "{$d}:*";
+            }
+        }
+
+        foreach ($request->input('blocked_slots', []) as $slot) {
+            $clean = trim((string) $slot);
+            if ($clean === '' || ! str_contains($clean, ':')) {
+                continue;
+            }
+            [$dayPart, $jpPart] = array_pad(explode(':', $clean, 2), 2, '');
+            $dayPart = trim($dayPart);
+            $jpPart = trim($jpPart);
+            if ($dayPart === '' || isset($fullDays[$dayPart])) {
+                continue;
+            }
+            if ($jpPart === '*' || ctype_digit($jpPart)) {
+                $slots[] = "{$dayPart}:{$jpPart}";
+            }
+        }
+
+        $timeDays = $request->input('blocked_time_days', []);
+        $timeStarts = $request->input('blocked_time_starts', []);
+        $timeEnds = $request->input('blocked_time_ends', []);
+
+        if (is_array($timeDays)) {
+            foreach ($timeDays as $idx => $dayRaw) {
+                $day = trim((string) $dayRaw);
+                $start = trim((string) ($timeStarts[$idx] ?? ''));
+                $end = trim((string) ($timeEnds[$idx] ?? ''));
+                if ($day === '' || isset($fullDays[$day])) {
+                    continue;
+                }
+                if (preg_match('/^\d{2}:\d{2}$/', $start) && preg_match('/^\d{2}:\d{2}$/', $end) && $end > $start) {
+                    $slots[] = "{$day}@{$start}-{$end}";
+                }
+            }
+        }
+
+        return array_values(array_unique($slots));
     }
 }
