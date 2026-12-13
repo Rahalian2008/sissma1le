@@ -49,14 +49,26 @@
             </a>
         </div>
 
-        <form action="{{ route('cbt.rooms.sync_exams') }}" method="POST" class="inline">
-            @csrf
-            <button type="submit"
-                    class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-bold text-xs shadow-sm transition flex items-center gap-2">
-                <span>🔄</span>
-                <span>Sinkronkan Ruang ke Semua Ujian Aktif</span>
-            </button>
-        </form>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('cbt.rooms.daftar_hadir') }}" target="_blank"
+               class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5">
+                <span>📋</span>
+                <span>Daftar Hadir Per Ruang</span>
+            </a>
+            <a href="{{ route('cbt.rooms.berita_acara') }}" target="_blank"
+               class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-xs transition flex items-center gap-1.5">
+                <span>📜</span>
+                <span>Berita Acara Per Ruang</span>
+            </a>
+            <form action="{{ route('cbt.rooms.sync_exams') }}" method="POST" class="inline">
+                @csrf
+                <button type="submit"
+                        class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-bold text-xs shadow-sm transition flex items-center gap-2">
+                    <span>🔄</span>
+                    <span>Sinkronkan Ruang ke Semua Ujian Aktif</span>
+                </button>
+            </form>
+        </div>
     </div>
 
     <!-- HERO HEADER -->
@@ -243,7 +255,17 @@
                                 </div>
                             </div>
 
-                            <div class="flex items-center gap-1.5">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <a href="{{ route('cbt.rooms.daftar_hadir', ['room_id' => $room->id]) }}" target="_blank"
+                                   class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition"
+                                   title="Daftar Hadir Ruang {{ $room->name }}">
+                                    📋
+                                </a>
+                                <a href="{{ route('cbt.rooms.berita_acara', ['room_id' => $room->id]) }}" target="_blank"
+                                   class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900 text-amber-700 dark:text-amber-300 text-xs font-bold transition"
+                                   title="Berita Acara Ruang {{ $room->name }}">
+                                    📜
+                                </a>
                                 <a href="{{ route('cbt.rooms.monitor', ['room_id' => $room->id]) }}"
                                    class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold transition flex items-center gap-1.5"
                                    title="Monitor Kamera Ruang Ini">

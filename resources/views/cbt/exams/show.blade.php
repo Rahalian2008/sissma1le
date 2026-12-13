@@ -173,6 +173,9 @@
                 <a href="{{ route('cbt.exams.results', $exam->id) }}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer">
                     <span>📊 Rekap Nilai</span>
                 </a>
+                <a href="{{ route('cbt.exams.export_excel', $exam->id) }}" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+                    <span>📥 Export Excel</span>
+                </a>
                 <a href="{{ route('cbt.exams.edit', $exam->id) }}" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition">
                     ⚙️ Edit
                 </a>
@@ -199,10 +202,13 @@
                     🪪 Kartu Peserta
                 </a>
                 <a href="{{ route('cbt.documents.daftar_hadir', $exam->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold transition">
-                    📋 Daftar Hadir
+                    📋 Daftar Hadir Mapel
                 </a>
                 <a href="{{ route('cbt.documents.berita_acara', $exam->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold transition">
-                    📜 Berita Acara
+                    📜 Berita Acara Mapel
+                </a>
+                <a href="{{ route('cbt.rooms.daftar_hadir', ['exam_id' => $exam->id]) }}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-100 font-bold transition">
+                    🏛️ Hadir Per Ruang
                 </a>
             </div>
         </div>
@@ -1183,8 +1189,8 @@
                 <div class="space-y-1">
                     <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pilih Jenis Dokumen</label>
                     <select x-model="printDoc" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
-                        <option value="daftar_hadir">Daftar Hadir Ujian</option>
-                        <option value="berita_acara">Berita Acara Pelaksanaan (BAP)</option>
+                        <option value="daftar_hadir">Daftar Hadir Per Mata Pelajaran (Mapel / Kelas)</option>
+                        <option value="berita_acara">Berita Acara Per Mata Pelajaran (BAP Mapel)</option>
                         <option value="kartu_peserta">Kartu Peserta Ujian (Akun & PIN)</option>
                         <option value="kartu_soal">Kartu Soal Kurikulum</option>
                         <option value="kisi_kisi">Kisi-Kisi Ujian Lengkap</option>

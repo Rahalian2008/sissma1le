@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\CbtAiService;
 use App\Services\CbtDocumentService;
 use App\Services\CbtGradingService;
+use App\Services\CbtScoreExcelService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -187,6 +188,7 @@ class CbtController extends Controller
             'show_result_to_student' => $request->boolean('show_result_to_student'),
             'enable_security_block' => $request->boolean('enable_security_block', true),
             'enable_camera' => $request->boolean('enable_camera', true),
+            'enable_attendance_signature' => $request->has('enable_attendance_signature') ? $request->boolean('enable_attendance_signature') : true,
             'max_violations' => $validated['max_violations'] ?? 3,
             'enable_geofence' => $request->boolean('enable_geofence', true),
             'geofence_latitude' => $request->filled('geofence_latitude') ? (float) $request->geofence_latitude : null,
@@ -281,6 +283,7 @@ class CbtController extends Controller
             'show_result_to_student' => $request->boolean('show_result_to_student'),
             'enable_security_block' => $request->boolean('enable_security_block'),
             'enable_camera' => $request->boolean('enable_camera'),
+            'enable_attendance_signature' => $request->has('enable_attendance_signature') ? $request->boolean('enable_attendance_signature') : (bool) ($exam->enable_attendance_signature ?? true),
             'max_violations' => $validated['max_violations'] ?? 3,
             'enable_geofence' => $request->boolean('enable_geofence'),
             'geofence_latitude' => $request->filled('geofence_latitude') ? (float) $request->geofence_latitude : null,
@@ -1111,6 +1114,53 @@ class CbtController extends Controller
         $passCount = $sessions->filter(fn ($s) => $s->isPassed())->count();
 
         return view('cbt.exams.results', compact('exam', 'sessions', 'avgGrade', 'highest', 'lowest', 'passCount'));
+    }
+
+    /**
+     * Ekspor Rekap Hasil Nilai Ujian CBT ke Format Excel (.xlsx).
+     */
+    public function exportResultsExcel(
+        Request $request,
+        CbtExam $exam,
+        CbtGradingService $grading,
+        CbtScoreExcelService $excel
+    ): Response {
+        $this->requireProctorAccess();
+        $exam->load(['questions', 'classes', 'subject', 'teacher.user']);
+
+        $classId = $request->filled('class_id') ? (int) $request->class_id : null;
+        $roomName = $request->filled('room') ? trim((string) $request->room) : null;
+        $filterClass = $classId ? SchoolClass::find($classId) : null;
+
+        $sessionsQuery = $exam->sessions()
+            ->with(['student.schoolClass', 'answers.question'])
+            ->orderByDesc('final_grade');
+
+        if ($classId) {
+            $sessionsQuery->whereHas('student', function ($q) use ($classId): void {
+                $q->where('class_id', $classId);
+            });
+        }
+        if ($roomName !== null && $roomName !== '' && Schema::hasColumn('cbt_sessions', 'room_name')) {
+            $sessionsQuery->where('room_name', $roomName);
+        }
+
+        $sessions = $sessionsQuery->get();
+        foreach ($sessions as $s) {
+            if ($s->status === 'submitted' && ! $s->is_graded) {
+                $grading->recalculateSession($s);
+            }
+        }
+
+        $binary = $excel->generateExamResultsXlsx($exam, $sessions, $filterClass, $roomName);
+        $safeCode = Str::slug(($exam->subject?->name ?? 'Mapel').'-'.$exam->exam_code.($filterClass ? '-'.$filterClass->name : ''), '_');
+        $filename = 'Nilai_CBT_'.$safeCode.'.xlsx';
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
     }
 
     /**

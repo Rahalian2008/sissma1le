@@ -60,7 +60,17 @@
                     siapa yang <strong>Selesai</strong>, dan siapa yang <strong>Tidak Online</strong>.
                 </p>
             </div>
-            <div class="shrink-0">
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <a href="{{ route('cbt.rooms.daftar_hadir', ['room_id' => $selectedRoomId]) }}" target="_blank"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-100 text-xs font-extrabold transition">
+                    <span>📋</span>
+                    <span>Daftar Hadir Ruang</span>
+                </a>
+                <a href="{{ route('cbt.rooms.berita_acara', ['room_id' => $selectedRoomId]) }}" target="_blank"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-100 text-xs font-extrabold transition">
+                    <span>📜</span>
+                    <span>Berita Acara Ruang</span>
+                </a>
                 <a href="{{ route('cbt.rooms.index') }}"
                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-extrabold transition">
                     <span>⚙️</span>

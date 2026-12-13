@@ -114,6 +114,18 @@ class CbtStudentController extends Controller
             }
         }
 
+        $rawSignature = trim((string) $request->input('attendance_signature', ''));
+        $validSignatureData = null;
+        if ($rawSignature !== '' && preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+\/=]+)$/i', $rawSignature)) {
+            if (strlen($rawSignature) <= 260_000) {
+                $validSignatureData = $rawSignature;
+            }
+        }
+
+        if ($request->boolean('attendance_signature_required') && ($exam->enable_attendance_signature ?? true) && $validSignatureData === null) {
+            return back()->with('error', 'Silakan bubuhkan tanda tangan digital Anda sebagai daftar hadir sebelum masuk ujian.');
+        }
+
         $masterRoomName = Schema::hasTable('cbt_room_students')
             ? CbtRoomStudent::with('room')->where('student_id', $student->id)->first()?->room?->name
             : null;
@@ -130,6 +142,11 @@ class CbtStudentController extends Controller
             'student_ip' => $request->ip(),
             'student_user_agent' => $request->userAgent(),
         ];
+        if ($validSignatureData !== null) {
+            $sessionAttributes['attendance_signature_data'] = $validSignatureData;
+            $sessionAttributes['attendance_signed_at'] = now();
+            $sessionAttributes['attendance_validated'] = true;
+        }
         if ($masterRoomName && Schema::hasColumn('cbt_sessions', 'room_name')) {
             $sessionAttributes['room_name'] = $masterRoomName;
         }
@@ -164,12 +181,28 @@ class CbtStudentController extends Controller
                 'student_ip' => $request->ip(),
                 'student_user_agent' => $request->userAgent(),
             ];
+            if ($validSignatureData !== null) {
+                $startUpdates['attendance_signature_data'] = $validSignatureData;
+                $startUpdates['attendance_signed_at'] = now();
+                $startUpdates['attendance_validated'] = true;
+            }
             if ($masterRoomName && empty($session->room_name) && Schema::hasColumn('cbt_sessions', 'room_name')) {
                 $startUpdates['room_name'] = $masterRoomName;
             }
             $session->update($startUpdates);
-        } elseif ($masterRoomName && empty($session->room_name) && Schema::hasColumn('cbt_sessions', 'room_name')) {
-            $session->update(['room_name' => $masterRoomName]);
+        } else {
+            $extraUpdates = [];
+            if ($masterRoomName && empty($session->room_name) && Schema::hasColumn('cbt_sessions', 'room_name')) {
+                $extraUpdates['room_name'] = $masterRoomName;
+            }
+            if ($validSignatureData !== null && empty($session->attendance_signature_data)) {
+                $extraUpdates['attendance_signature_data'] = $validSignatureData;
+                $extraUpdates['attendance_signed_at'] = now();
+                $extraUpdates['attendance_validated'] = true;
+            }
+            if (! empty($extraUpdates)) {
+                $session->update($extraUpdates);
+            }
         }
 
         return redirect()->route('cbt.student.take', $exam->id);

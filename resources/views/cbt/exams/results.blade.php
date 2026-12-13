@@ -22,7 +22,12 @@
                 Mata Pelajaran: <strong>{{ $exam->subject?->name ?? 'Umum' }}</strong> • KKM: <span class="font-bold text-indigo-600">{{ $exam->kkm }}</span> • Total Soal: {{ $exam->questions->count() }} Butir
             </p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('cbt.exams.export_excel', $exam->id) }}"
+               class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-sm transition">
+                <span>📥</span>
+                <span>Export Nilai Excel (.xlsx)</span>
+            </a>
             <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-sm transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 Cetak Rekap
@@ -74,7 +79,7 @@
                     <select x-model="filterClass" class="text-xs rounded-xl bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 py-2 px-3 text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-indigo-500">
                         <option value="">Semua Rombel</option>
                         @foreach($exam->classes as $cls)
-                            <option value="{{ $cls->name }}">{{ $cls->name }}</option>
+                            <option value="{{ $cls->name }}" data-class-id="{{ $cls->id }}">{{ $cls->name }}</option>
                         @endforeach
                     </select>
                 </div>

@@ -11,6 +11,7 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Support\PurePhpZip;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -521,4 +522,193 @@ test('optimasi skala 1000 siswa mendukung upload kamera binary blob ambang sinya
         ->assertOk()
         ->assertSee('Auto-Sync 12 dtk: AKTIF', false)
         ->assertSee('ROOM_MONITOR_PAGE_SIZE = 36', false);
+});
+
+test('tanda tangan digital siswa saat masuk ujian otomatis tervalidasi ke daftar hadir ruang kelas mapel serta export nilai excel xlsx', function () {
+    $room1 = CbtRoom::create([
+        'name' => 'Ruang VIP 01',
+        'code' => 'RVP01',
+        'location' => 'Gedung Utama Lt 2',
+        'capacity' => 30,
+        'proctor_name' => 'Pengawas Ruang VIP',
+        'is_active' => true,
+        'created_by' => $this->adminUser->id,
+    ]);
+
+    // Mix Grade X and Grade XI inside Ruang VIP 01
+    CbtRoomStudent::create(['cbt_room_id' => $room1->id, 'student_id' => $this->studentX1->id, 'seat_number' => '01']);
+    CbtRoomStudent::create(['cbt_room_id' => $room1->id, 'student_id' => $this->studentXI1->id, 'seat_number' => '02']);
+
+    // Check exam creation UI exposes attendance signature option
+    $this->actingAs($this->wakasek)
+        ->get(route('cbt.exams.create'))
+        ->assertOk()
+        ->assertSee('Wajib Tanda Tangan Daftar Hadir Digital', false);
+
+    // Create published exam for Class X (Matematika Uji)
+    $this->actingAs($this->wakasek)
+        ->post(route('cbt.exams.store'), [
+            'title' => 'SAS Matematika Signature Uji',
+            'exam_code' => 'SAS-SIG-01',
+            'exam_type' => 'SAS',
+            'subject_id' => $this->subjectMath->id,
+            'teacher_id' => $this->teacher->id,
+            'duration_minutes' => 90,
+            'class_ids' => [$this->classX->id],
+            'enable_attendance_signature' => '1',
+        ])
+        ->assertRedirect();
+
+    $examMath = CbtExam::where('exam_code', 'SAS-SIG-01')->firstOrFail();
+    expect((bool) $examMath->enable_attendance_signature)->toBeTrue();
+
+    $question = CbtExamQuestion::create([
+        'cbt_exam_id' => $examMath->id,
+        'question_number' => 1,
+        'question_type' => 'multiple_choice',
+        'question_text' => 'Ibu kota Jawa Barat adalah?',
+        'options' => [
+            ['label' => 'A', 'text' => 'Bandung'],
+            ['label' => 'B', 'text' => 'Surabaya'],
+        ],
+        'correct_answer' => 'A',
+        'score_weight' => 10,
+    ]);
+
+    $examPhysics = CbtExam::create([
+        'title' => 'SAS Fisika Signature Uji',
+        'exam_code' => 'SAS-SIG-02',
+        'exam_type' => 'SAS',
+        'subject_id' => $this->subjectPhysics->id,
+        'teacher_id' => $this->teacher->id,
+        'duration_minutes' => 90,
+        'require_token' => false,
+        'enable_geofence' => false,
+        'enable_attendance_signature' => true,
+        'status' => 'published',
+        'start_time' => now()->subHour(),
+        'end_time' => now()->addHours(2),
+        'created_by' => $this->teacherUser->id,
+    ]);
+    $examPhysics->classes()->attach($this->classXI->id);
+
+    $studentUserX1 = User::findOrFail($this->studentX1->user_id);
+    $studentUserXI1 = User::findOrFail($this->studentXI1->user_id);
+
+    // Reject if signature pad marked required in UI form but omitted
+    $this->actingAs($studentUserX1)
+        ->post(route('cbt.student.start', $examMath->id), [
+            'attendance_signature_required' => '1',
+            'attendance_signature' => '',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('error');
+
+    // Submit valid PNG canvas signature when entering exam
+    $sampleSig = 'data:image/png;base64,'.base64_encode(str_repeat('PNGSIGDATA', 6));
+    $this->actingAs($studentUserX1)
+        ->post(route('cbt.student.start', $examMath->id), [
+            'attendance_signature_required' => '1',
+            'attendance_signature' => $sampleSig,
+        ])
+        ->assertRedirect(route('cbt.student.take', $examMath->id));
+
+    $sessX1 = CbtSession::where('cbt_exam_id', $examMath->id)
+        ->where('student_id', $this->studentX1->id)
+        ->firstOrFail();
+
+    expect((bool) $sessX1->attendance_validated)->toBeTrue()
+        ->and($sessX1->attendance_signature_data)->toBe($sampleSig)
+        ->and($sessX1->attendance_signed_at)->not->toBeNull()
+        ->and($sessX1->room_name)->toBe('Ruang VIP 01');
+
+    // Student submits answer and finishes so score is TUNTAS (100)
+    $this->actingAs($studentUserX1)
+        ->postJson(route('cbt.student.save_answer', $examMath->id), [
+            'question_id' => $question->id,
+            'answer' => 'A',
+            'remaining_seconds' => 5000,
+        ])
+        ->assertOk();
+
+    $this->actingAs($studentUserX1)
+        ->postJson(route('cbt.student.finish', $examMath->id))
+        ->assertOk();
+
+    // Student XI-1 in same room stays unsigned/not entered
+    // Verify Part 1: Daftar Hadir & Berita Acara PER RUANGAN (mix Grade X + XI)
+    $this->actingAs($this->wakasek)
+        ->get(route('cbt.rooms.daftar_hadir', ['room_id' => $room1->id]))
+        ->assertOk()
+        ->assertSee('Ruang VIP 01', false)
+        ->assertSee($this->studentX1->name, false)
+        ->assertSee($this->studentXI1->name, false)
+        ->assertSee('TERVALIDASI', false)
+        ->assertSee($sampleSig, false)
+        ->assertSee('X-UJI-1:', false)
+        ->assertSee('XI-UJI-1:', false);
+
+    $this->actingAs($this->wakasek)
+        ->get(route('cbt.rooms.berita_acara', ['room_id' => $room1->id]))
+        ->assertOk()
+        ->assertSee('BERITA ACARA PELAKSANAAN ASESMEN UJIAN ONLINE (CBT) — PER RUANGAN', false)
+        ->assertSee('X-UJI-1', false)
+        ->assertSee('XI-UJI-1', false)
+        ->assertSee($this->studentXI1->name, false);
+
+    // Blank manual format for room
+    $this->actingAs($this->wakasek)
+        ->get(route('cbt.rooms.daftar_hadir', ['room_id' => $room1->id, 'is_manual' => 1]))
+        ->assertOk()
+        ->assertSee('Format Blanko Manual Tulis Tangan', false);
+
+    // Verify Part 2: Daftar Hadir & Berita Acara PER MATA PELAJARAN & PER KELAS
+    $this->actingAs($this->wakasek)
+        ->get(route('cbt.documents.daftar_hadir', ['exam' => $examMath->id, 'class_id' => $this->classX->id]))
+        ->assertOk()
+        ->assertSee($this->studentX1->name, false)
+        ->assertSee('TERVALIDASI', false)
+        ->assertSee($sampleSig, false)
+        ->assertSee('X-UJI-1:', false);
+
+    $this->actingAs($this->wakasek)
+        ->get(route('cbt.documents.berita_acara', ['exam' => $examMath->id, 'class_id' => $this->classX->id]))
+        ->assertOk()
+        ->assertSee('Rekapitulasi Kehadiran Tervalidasi Per Kelas:', false)
+        ->assertSee('X-UJI-1', false);
+
+    // Student cannot access room documents or Excel score export
+    $this->actingAs($studentUserX1)->get(route('cbt.rooms.daftar_hadir'))->assertForbidden();
+    $this->actingAs($studentUserX1)->get(route('cbt.rooms.berita_acara'))->assertForbidden();
+    $this->actingAs($studentUserX1)->get(route('cbt.exams.export_excel', $examMath->id))->assertForbidden();
+
+    // Export Nilai Excel (.xlsx) verification via PurePhpZip inspection
+    $excelResp = $this->actingAs($this->wakasek)
+        ->get(route('cbt.exams.export_excel', $examMath->id))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+    $entries = PurePhpZip::readEntriesFromBinary($excelResp->getContent());
+    expect($entries)->toHaveKeys([
+        '[Content_Types].xml',
+        '_rels/.rels',
+        'xl/workbook.xml',
+        'xl/_rels/workbook.xml.rels',
+        'xl/styles.xml',
+        'xl/sharedStrings.xml',
+        'xl/worksheets/sheet1.xml',
+        'xl/worksheets/sheet2.xml',
+        'xl/worksheets/sheet3.xml',
+    ]);
+
+    expect($entries['xl/workbook.xml'])
+        ->toContain('Rekap Nilai Ujian')
+        ->toContain('Rekap Per Kelas')
+        ->toContain('Analisis Butir Soal');
+
+    expect($entries['xl/sharedStrings.xml'])
+        ->toContain($this->studentX1->name)
+        ->toContain('Ruang VIP 01')
+        ->toContain('TERVALIDASI (TTD)')
+        ->toContain('TUNTAS');
 });

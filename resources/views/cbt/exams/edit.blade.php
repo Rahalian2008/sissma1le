@@ -218,6 +218,21 @@
                     </label>
                 </div>
 
+                <div class="p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/20">
+                    <input type="hidden" name="enable_attendance_signature" value="0">
+                    <label class="flex items-start gap-3 cursor-pointer select-none">
+                        <input type="checkbox" name="enable_attendance_signature" value="1" {{ old('enable_attendance_signature', $exam->enable_attendance_signature ?? true) ? 'checked' : '' }} class="rounded text-emerald-600 focus:ring-0 mt-0.5">
+                        <div>
+                            <div class="text-xs font-black text-emerald-900 dark:text-emerald-300">
+                                ✍️ Wajib Tanda Tangan Daftar Hadir Digital &amp; BAP Per Mata Pelajaran
+                            </div>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                Saat siswa masuk ke ujian mata pelajaran ini, siswa menandatangani daftar hadir yang otomatis tervalidasi ke daftar hadir per ruang, per kelas, dan berita acara mapel.
+                            </p>
+                        </div>
+                    </label>
+                </div>
+
                 <div class="p-4 rounded-2xl bg-rose-500/5 border border-rose-500/20 space-y-4">
                     <label class="flex items-start gap-3 cursor-pointer select-none">
                         <input type="checkbox" name="enable_security_block" value="1" x-model="enableSecurity" class="rounded text-rose-600 focus:ring-0 mt-0.5">

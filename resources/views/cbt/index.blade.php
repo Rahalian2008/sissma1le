@@ -265,11 +265,15 @@
                                     </a>
                                     <a href="{{ route('cbt.documents.daftar_hadir', $exam->id) }}" target="_blank" class="flex items-center gap-2.5 px-3 py-1.5 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 hover:text-indigo-600 transition">
                                         <span class="text-sm">📋</span>
-                                        <span class="font-medium">Cetak Daftar Hadir</span>
+                                        <span class="font-medium">Cetak Daftar Hadir (Mapel)</span>
                                     </a>
                                     <a href="{{ route('cbt.documents.berita_acara', $exam->id) }}" target="_blank" class="flex items-center gap-2.5 px-3 py-1.5 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 hover:text-indigo-600 transition">
                                         <span class="text-sm">📜</span>
-                                        <span class="font-medium">Cetak Berita Acara (BAP)</span>
+                                        <span class="font-medium">Cetak Berita Acara (Mapel)</span>
+                                    </a>
+                                    <a href="{{ route('cbt.exams.export_excel', $exam->id) }}" class="flex items-center gap-2.5 px-3 py-1.5 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition">
+                                        <span class="text-sm">📥</span>
+                                        <span class="font-bold">Export Nilai Excel (.xlsx)</span>
                                     </a>
                                 </div>
 

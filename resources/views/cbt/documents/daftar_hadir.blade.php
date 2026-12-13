@@ -65,10 +65,10 @@
         </button>
     </div>
 
-    <!-- FILTER BAR: RUANG & FORMAT MANUAL (NO-PRINT) -->
+    <!-- FILTER BAR: RUANG, KELAS & FORMAT MANUAL (NO-PRINT) -->
     <div class="no-print mb-6 p-4 rounded-2xl bg-slate-100 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs font-sans">
         <div>
-            <strong>Opsi Tampilan & Ruang:</strong> Sesuaikan ruang atau gunakan format manual blanko.
+            <strong>Daftar Hadir Per Mata Pelajaran:</strong> Validasi otomatis per ruang &amp; per kelas saat siswa menandatangani daftar hadir masuk ujian.
         </div>
         <form method="GET" action="{{ route('cbt.documents.daftar_hadir', $exam->id) }}" class="flex items-center gap-2 flex-wrap">
             <select name="room" onchange="this.form.submit()" class="text-xs rounded-xl border-slate-300 py-1.5 px-3 bg-white font-bold">
@@ -79,16 +79,20 @@
             </select>
 
             <select name="class_id" onchange="this.form.submit()" class="text-xs rounded-xl border-slate-300 py-1.5 px-3 bg-white font-bold">
-                <option value="">-- Semua Kelas --</option>
+                <option value="">-- Semua Kelas (Per Mapel) --</option>
                 @foreach($exam->classes as $c)
-                    <option value="{{ $c->id }}" {{ request('class_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
+                    <option value="{{ $c->id }}" {{ request('class_id') == $c->id ? 'selected' : '' }}>Per Kelas: {{ $c->name }}</option>
                 @endforeach
             </select>
 
             <select name="is_manual" onchange="this.form.submit()" class="text-xs rounded-xl border-slate-300 py-1.5 px-3 bg-white font-bold {{ $is_manual ? 'text-amber-700 border-amber-400' : 'text-slate-800' }}">
-                <option value="0" {{ ! $is_manual ? 'selected' : '' }}>Format Otomatis (Terisi Siswa)</option>
+                <option value="0" {{ ! $is_manual ? 'selected' : '' }}>Format Otomatis (Tervalidasi)</option>
                 <option value="1" {{ $is_manual ? 'selected' : '' }}>Format Manual / Blanko Kosong</option>
             </select>
+
+            <a href="{{ route('cbt.rooms.daftar_hadir') }}" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold">
+                🏛️ Buka Versi Per Ruangan
+            </a>
         </form>
     </div>
 
@@ -127,7 +131,7 @@
     </div>
 
     <!-- IDENTITAS UJIAN & RUANG -->
-    <div class="grid grid-cols-2 gap-x-8 text-xs mb-4">
+    <div class="grid grid-cols-2 gap-x-8 text-xs mb-3">
         <table class="w-full">
             <tr>
                 <td class="w-32 py-0.5 font-bold">Mata Pelajaran</td>
@@ -162,11 +166,20 @@
                 @if($is_manual)
                     <td>.......... Hadir / .......... Siswa (.......... Tidak Hadir)</td>
                 @else
-                    <td><strong>{{ $stats['present'] }} Hadir</strong> / {{ $stats['total'] }} Siswa ({{ $stats['absent'] }} Tidak Hadir)</td>
+                    <td><strong>{{ $stats['present'] }} Hadir</strong> / {{ $stats['total'] }} Siswa ({{ $stats['absent'] }} Tidak Hadir • {{ $stats['signed'] ?? 0 }} TTD Digital)</td>
                 @endif
             </tr>
         </table>
     </div>
+
+    @if(! $is_manual && ! empty($class_breakdown))
+        <div class="mb-3 p-2 border border-black/40 bg-slate-50 text-[11px] flex flex-wrap gap-x-4 gap-y-1">
+            <span class="font-bold">Validasi Per Kelas:</span>
+            @foreach($class_breakdown as $cb)
+                <span><strong>{{ $cb['class_name'] }}:</strong> {{ $cb['present'] }}/{{ $cb['total'] }} Hadir</span>
+            @endforeach
+        </div>
+    @endif
 
     <!-- TABEL DAFTAR HADIR -->
     <table class="w-full border-collapse border border-black text-xs mb-6">
@@ -198,26 +211,37 @@
                         {{ $row['class_name'] ?? ($student?->schoolClass?->name ?? '-') }}
                     </td>
                     
-                    <!-- KOLOM TANDA TANGAN ZIG-ZAG -->
+                    <!-- KOLOM TANDA TANGAN ZIG-ZAG / TTD DIGITAL -->
                     @if($no % 2 !== 0)
                         <td class="border border-black p-1 text-left align-top w-16 text-[10px]">
                             <span class="font-bold">{{ $no }}.</span>
+                            @if(!empty($row['signature_data']))
+                                <img src="{{ $row['signature_data'] }}" alt="TTD {{ $no }}" class="h-7 max-w-[58px] mx-auto object-contain">
+                            @endif
                         </td>
                         <td class="border border-black p-1 w-16"></td>
                     @else
                         <td class="border border-black p-1 w-16"></td>
                         <td class="border border-black p-1 text-left align-top w-16 text-[10px]">
                             <span class="font-bold">{{ $no }}.</span>
+                            @if(!empty($row['signature_data']))
+                                <img src="{{ $row['signature_data'] }}" alt="TTD {{ $no }}" class="h-7 max-w-[58px] mx-auto object-contain">
+                            @endif
                         </td>
                     @endif
 
                     <td class="border border-black p-1 text-center text-[10px]">
                         @if($is_manual)
                             <span class="text-slate-400">..........</span>
+                        @elseif(!empty($row['is_signed']))
+                            <span class="font-bold text-emerald-800 block">TERVALIDASI</span>
+                            @if(!empty($row['signed_at']))
+                                <span class="text-[9px] text-slate-600 font-mono">{{ $row['signed_at'] }}</span>
+                            @endif
                         @elseif($row['has_attended'])
                             <span class="font-bold text-emerald-800">HADIR</span>
                         @else
-                            <span class="text-slate-400 italic">Belum Selesai</span>
+                            <span class="text-slate-400 italic">Belum Hadir</span>
                         @endif
                     </td>
                 </tr>

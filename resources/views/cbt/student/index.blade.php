@@ -31,12 +31,76 @@
         userLng: null,
         geoLoading: false,
         geoError: '',
+        signatureData: '',
+        signatureHasStroke: false,
+        signatureError: '',
+        isDrawingSig: false,
         openStartModal(exam) {
             this.selectedExam = exam;
             this.tokenInput = '';
             this.geoError = '';
+            this.clearSignaturePad();
             if (exam.enable_geofence) {
                 this.detectLocation();
+            }
+            this.$nextTick(() => this.initSignaturePad());
+        },
+        initSignaturePad() {
+            const canvas = this.$refs.sigCanvas;
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 2.4;
+            ctx.strokeStyle = '#0f172a';
+        },
+        getSigCoords(e, canvas) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / (rect.width || 1);
+            const scaleY = canvas.height / (rect.height || 1);
+            return {
+                x: (e.clientX - rect.left) * scaleX,
+                y: (e.clientY - rect.top) * scaleY,
+            };
+        },
+        startSigDraw(e) {
+            const canvas = this.$refs.sigCanvas;
+            if (!canvas) return;
+            this.isDrawingSig = true;
+            this.signatureError = '';
+            const ctx = canvas.getContext('2d');
+            const pt = this.getSigCoords(e, canvas);
+            ctx.beginPath();
+            ctx.moveTo(pt.x, pt.y);
+            ctx.lineTo(pt.x + 0.1, pt.y + 0.1);
+            ctx.stroke();
+            this.signatureHasStroke = true;
+        },
+        moveSigDraw(e) {
+            if (!this.isDrawingSig) return;
+            const canvas = this.$refs.sigCanvas;
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const pt = this.getSigCoords(e, canvas);
+            ctx.lineTo(pt.x, pt.y);
+            ctx.stroke();
+        },
+        endSigDraw() {
+            if (!this.isDrawingSig) return;
+            this.isDrawingSig = false;
+            const canvas = this.$refs.sigCanvas;
+            if (canvas && this.signatureHasStroke) {
+                this.signatureData = canvas.toDataURL('image/png');
+            }
+        },
+        clearSignaturePad() {
+            this.signatureData = '';
+            this.signatureHasStroke = false;
+            this.signatureError = '';
+            const canvas = this.$refs.sigCanvas;
+            if (canvas) {
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
             }
         },
         openExamPopup(winName, url = 'about:blank') {
@@ -54,6 +118,13 @@
         },
         launchExamForm(formEl) {
             if (!this.selectedExam) return;
+            const requiresSig = this.selectedExam.enable_attendance_signature === undefined ? true : Boolean(this.selectedExam.enable_attendance_signature);
+            if (requiresSig) {
+                if (!this.signatureHasStroke || !this.signatureData) {
+                    this.signatureError = 'Silakan bubuhkan tanda tangan digital daftar hadir pada kotak di atas sebelum masuk ujian.';
+                    return;
+                }
+            }
             const winName = 'tka_cbt_exam_' + this.selectedExam.id;
             const popup = this.openExamPopup(winName, 'about:blank');
             if (popup) {
@@ -326,6 +397,8 @@
                     @csrf
                     <input type="hidden" name="latitude" :value="userLat">
                     <input type="hidden" name="longitude" :value="userLng">
+                    <input type="hidden" name="attendance_signature" :value="signatureData">
+                    <input type="hidden" name="attendance_signature_required" :value="(selectedExam && (selectedExam.enable_attendance_signature === undefined || selectedExam.enable_attendance_signature)) ? '1' : '0'">
 
                     <div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden text-xs">
                         <div class="grid grid-cols-3 border-b border-slate-200 dark:border-slate-700">
@@ -384,6 +457,41 @@
                                 <span x-text="geoError"></span>
                                 <button type="button" @click="detectLocation()" class="underline ml-1 font-bold">Coba Lagi</button>
                             </div>
+                        </div>
+                    </template>
+
+                    <!-- TANDA TANGAN DAFTAR HADIR DIGITAL (VALIDASI RUANG, MAPEL & KELAS) -->
+                    <template x-if="selectedExam && (selectedExam.enable_attendance_signature === undefined || selectedExam.enable_attendance_signature)">
+                        <div class="p-3.5 rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/40 dark:bg-indigo-950/25 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <label class="text-xs font-black text-indigo-950 dark:text-indigo-200 flex items-center gap-1.5">
+                                    <span>✍️</span>
+                                    <span>Tanda Tangan Daftar Hadir Peserta <span class="text-rose-500">*</span></span>
+                                </label>
+                                <button type="button" @click="clearSignaturePad()"
+                                        class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer">
+                                    Ulangi TTD
+                                </button>
+                            </div>
+                            <div class="rounded-xl border-2 border-dashed bg-white overflow-hidden"
+                                 :class="signatureHasStroke ? 'border-emerald-400' : 'border-slate-300'">
+                                <canvas x-ref="sigCanvas"
+                                        width="420" height="120"
+                                        @pointerdown.prevent="startSigDraw($event)"
+                                        @pointermove.prevent="moveSigDraw($event)"
+                                        @pointerup="endSigDraw()"
+                                        @pointerleave="endSigDraw()"
+                                        style="touch-action: none;"
+                                        class="w-full h-28 cursor-crosshair block"></canvas>
+                            </div>
+                            <div class="flex items-center justify-between gap-2 text-[11px]">
+                                <span class="text-slate-500 dark:text-slate-400">
+                                    Otomatis tervalidasi ke Daftar Hadir Ruang, Kelas &amp; Mapel.
+                                </span>
+                                <span class="font-extrabold shrink-0" :class="signatureHasStroke ? 'text-emerald-600' : 'text-amber-600'"
+                                      x-text="signatureHasStroke ? '✓ TTD Siap' : 'Belum TTD'"></span>
+                            </div>
+                            <div x-show="signatureError" x-text="signatureError" class="text-[11px] font-bold text-rose-600"></div>
                         </div>
                     </template>
 

@@ -10,6 +10,8 @@ use App\Models\CbtSession;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\CbtDocumentService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -613,6 +615,222 @@ class CbtRoomController extends Controller
             'stats' => $stats,
             'room_summaries' => $roomSummaries,
             'students' => $studentsPayload,
+        ];
+    }
+
+    /**
+     * Cetak Daftar Hadir Peserta Per Ruangan (Mendukung Berbagai Kelas & Mapel dalam Satu Ruang).
+     */
+    public function printRoomDaftarHadir(Request $request, CbtDocumentService $docService): View
+    {
+        $this->requireProctorAccess();
+        $data = $this->buildRoomDocumentData($request, $docService);
+
+        return view('cbt.documents.room_daftar_hadir', $data);
+    }
+
+    /**
+     * Cetak Berita Acara Pelaksanaan Ujian (BAP) Per Ruangan.
+     */
+    public function printRoomBeritaAcara(Request $request, CbtDocumentService $docService): View
+    {
+        $this->requireProctorAccess();
+        $data = $this->buildRoomDocumentData($request, $docService);
+
+        return view('cbt.documents.room_berita_acara', $data);
+    }
+
+    /**
+     * Bangun data Daftar Hadir & Berita Acara berbasis Ruangan (lintas kelas dan mata pelajaran).
+     *
+     * @return array<string, mixed>
+     */
+    protected function buildRoomDocumentData(Request $request, CbtDocumentService $docService): array
+    {
+        $rooms = CbtRoom::where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        $requestedRoomId = $request->filled('room_id') ? (int) $request->query('room_id') : null;
+        $selectedRoom = $requestedRoomId
+            ? ($rooms->firstWhere('id', $requestedRoomId) ?? CbtRoom::find($requestedRoomId))
+            : $rooms->first();
+
+        $selectedExamId = $request->filled('exam_id') ? (int) $request->query('exam_id') : null;
+        $isManual = $request->boolean('is_manual');
+        $dateInput = trim((string) $request->query('date', ''));
+        $targetDate = $dateInput !== '' ? Carbon::parse($dateInput) : now();
+
+        $exams = CbtExam::with('subject:id,name')
+            ->where('status', 'published')
+            ->orderBy('title')
+            ->get(['id', 'title', 'subject_id', 'duration_minutes', 'exam_type', 'start_time']);
+
+        if ($isManual || ! $selectedRoom) {
+            $capacity = max(1, (int) ($selectedRoom?->capacity ?? 30));
+            $blankRows = [];
+            for ($i = 1; $i <= $capacity; $i++) {
+                $blankRows[] = [
+                    'no' => $i,
+                    'seat_number' => ($selectedRoom?->code ? $selectedRoom->code.'-' : 'R-').sprintf('%02d', $i),
+                    'participant_number' => '.........................',
+                    'student' => null,
+                    'nis' => '...................',
+                    'name' => '..................................................................',
+                    'class_name' => '............',
+                    'subject_name' => '........................',
+                    'has_attended' => false,
+                    'signature_data' => null,
+                    'signed_at' => null,
+                ];
+            }
+
+            return [
+                'school' => $docService->getSchoolMetadata(),
+                'rooms' => $rooms,
+                'selectedRoom' => $selectedRoom,
+                'exams' => $exams,
+                'selectedExamId' => $selectedExamId,
+                'selectedExam' => $selectedExamId ? $exams->firstWhere('id', $selectedExamId) : null,
+                'targetDate' => $targetDate,
+                'is_manual' => $isManual,
+                'rows' => $blankRows,
+                'absent_students' => [],
+                'class_breakdown' => [],
+                'subjects_in_room' => [],
+                'stats' => [
+                    'total' => $selectedRoom ? $capacity : 0,
+                    'present' => 0,
+                    'absent' => 0,
+                    'signed' => 0,
+                ],
+            ];
+        }
+
+        $rosters = CbtRoomStudent::with([
+            'student:id,name,nis,nisn,class_id',
+            'student.schoolClass:id,name,grade',
+        ])
+            ->where('cbt_room_id', $selectedRoom->id)
+            ->orderBy('seat_number')
+            ->get();
+
+        $studentIds = $rosters->pluck('student_id')->filter()->values()->all();
+        $examPoolIds = $selectedExamId ? [$selectedExamId] : $exams->pluck('id')->all();
+
+        $sessionsByStudent = CbtSession::with(['exam.subject:id,name'])
+            ->whereIn('student_id', ! empty($studentIds) ? $studentIds : [-1])
+            ->when($selectedExamId, fn ($q) => $q->where('cbt_exam_id', $selectedExamId))
+            ->when(! $selectedExamId && ! empty($examPoolIds), function ($q) use ($examPoolIds): void {
+                $q->where(function ($sub) use ($examPoolIds): void {
+                    $sub->whereIn('cbt_exam_id', $examPoolIds)
+                        ->orWhere('attendance_validated', true);
+                });
+            })
+            ->orderByDesc('attendance_validated')
+            ->orderByDesc('attendance_signed_at')
+            ->orderByDesc('updated_at')
+            ->get()
+            ->groupBy('student_id');
+
+        $rows = [];
+        $absentStudents = [];
+        $classStatsMap = [];
+        $subjectsInRoom = [];
+        $presentCount = 0;
+        $signedCount = 0;
+
+        foreach ($rosters as $idx => $roster) {
+            $student = $roster->student;
+            if (! $student) {
+                continue;
+            }
+
+            $studentSessions = $sessionsByStudent->get($student->id, collect());
+            /** @var CbtSession|null $sess */
+            $sess = $studentSessions->firstWhere('attendance_validated', true)
+                ?? $studentSessions->firstWhere('status', 'submitted')
+                ?? $studentSessions->firstWhere('status', 'in_progress')
+                ?? $studentSessions->firstWhere('is_blocked', true)
+                ?? $studentSessions->first();
+
+            $hasSigned = $sess && ((bool) ($sess->attendance_validated ?? false) || ! empty($sess->attendance_signature_data));
+            $hasAttended = $sess && ($hasSigned || in_array($sess->status, ['in_progress', 'submitted', 'blocked', 'timed_out'], true));
+
+            if ($hasAttended) {
+                $presentCount++;
+            } else {
+                $absentStudents[] = [
+                    'student' => $student,
+                    'class_name' => $student->schoolClass?->name ?? '-',
+                    'seat_number' => $roster->seat_number ?: '-',
+                    'subject_name' => $sess?->exam?->subject?->name ?? '-',
+                ];
+            }
+
+            if ($hasSigned) {
+                $signedCount++;
+            }
+
+            $className = $student->schoolClass?->name ?? 'Tanpa Kelas';
+            if (! isset($classStatsMap[$className])) {
+                $classStatsMap[$className] = [
+                    'class_name' => $className,
+                    'total' => 0,
+                    'present' => 0,
+                    'absent' => 0,
+                ];
+            }
+            $classStatsMap[$className]['total']++;
+            if ($hasAttended) {
+                $classStatsMap[$className]['present']++;
+            } else {
+                $classStatsMap[$className]['absent']++;
+            }
+
+            $subjName = $sess?->exam?->subject?->name ?? ($selectedExamId ? ($exams->firstWhere('id', $selectedExamId)?->subject?->name ?? '-') : '-');
+            if ($subjName !== '-') {
+                $subjectsInRoom[$subjName] = $subjName;
+            }
+
+            $rows[] = [
+                'no' => $idx + 1,
+                'seat_number' => $roster->seat_number ?: sprintf('%02d', $idx + 1),
+                'participant_number' => 'UJN-'.($student->nis ?: $student->id).'-'.($selectedRoom->code ?: 'R'.$selectedRoom->id),
+                'student' => $student,
+                'class_name' => $className,
+                'subject_name' => $subjName,
+                'exam_title' => $sess?->exam?->title ?? '-',
+                'has_attended' => $hasAttended,
+                'is_signed' => $hasSigned,
+                'signature_data' => $sess?->attendance_signature_data,
+                'signed_at' => $sess?->attendance_signed_at?->format('H:i:s'),
+                'session' => $sess,
+            ];
+        }
+
+        ksort($classStatsMap);
+
+        return [
+            'school' => $docService->getSchoolMetadata(),
+            'rooms' => $rooms,
+            'selectedRoom' => $selectedRoom,
+            'exams' => $exams,
+            'selectedExamId' => $selectedExamId,
+            'selectedExam' => $selectedExamId ? $exams->firstWhere('id', $selectedExamId) : null,
+            'targetDate' => $targetDate,
+            'is_manual' => false,
+            'rows' => $rows,
+            'absent_students' => $absentStudents,
+            'class_breakdown' => array_values($classStatsMap),
+            'subjects_in_room' => array_values($subjectsInRoom),
+            'stats' => [
+                'total' => count($rows),
+                'present' => $presentCount,
+                'absent' => count($absentStudents),
+                'signed' => $signedCount,
+            ],
         ];
     }
 

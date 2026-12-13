@@ -19,6 +19,9 @@ class CbtSession extends Model
         'cbt_username',
         'cbt_password',
         'room_name',
+        'attendance_signature_data',
+        'attendance_signed_at',
+        'attendance_validated',
         'is_allowed',
         'camera_status',
         'last_camera_snapshot_path',
@@ -50,6 +53,8 @@ class CbtSession extends Model
     {
         return [
             'is_allowed' => 'boolean',
+            'attendance_signed_at' => 'datetime',
+            'attendance_validated' => 'boolean',
             'last_camera_at' => 'datetime',
             'started_at' => 'datetime',
             'finished_at' => 'datetime',

@@ -68,7 +68,7 @@
     <!-- FILTER PER RUANG & FORMAT MANUAL (NO-PRINT) -->
     <div class="no-print mb-6 p-4 rounded-2xl bg-slate-100 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs font-sans">
         <div>
-            <strong>Pilihan Cetak Berita Acara:</strong> Sesuaikan ruang atau gunakan format blanko manual.
+            <strong>Berita Acara Per Mata Pelajaran:</strong> Filter ruang, per kelas, atau format manual.
         </div>
         <form method="GET" action="{{ route('cbt.documents.berita_acara', $exam->id) }}" class="flex items-center gap-2 flex-wrap">
             <select name="room" onchange="this.form.submit()" class="text-xs rounded-xl border-slate-300 py-1.5 px-3 bg-white font-bold">
@@ -81,7 +81,7 @@
             <select name="class_id" onchange="this.form.submit()" class="text-xs rounded-xl border-slate-300 py-1.5 px-3 bg-white font-bold">
                 <option value="">-- Semua Kelas Terdaftar --</option>
                 @foreach($exam->classes as $c)
-                    <option value="{{ $c->id }}" {{ request('class_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
+                    <option value="{{ $c->id }}" {{ request('class_id') == $c->id ? 'selected' : '' }}>Per Kelas: {{ $c->name }}</option>
                 @endforeach
             </select>
 
@@ -89,6 +89,10 @@
                 <option value="0" {{ ! $is_manual ? 'selected' : '' }}>Format Otomatis (Terisi)</option>
                 <option value="1" {{ $is_manual ? 'selected' : '' }}>Format Manual / Blanko Kosong</option>
             </select>
+
+            <a href="{{ route('cbt.rooms.berita_acara') }}" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold">
+                🏛️ Versi Per Ruangan
+            </a>
         </form>
     </div>
 
@@ -177,6 +181,34 @@
             <td><strong>{{ $total_absent }}</strong> orang</td>
         </tr>
     </table>
+
+    @if(! $is_manual && ! empty($class_breakdown))
+        <div class="mb-4">
+            <div class="font-bold text-xs mb-1">Rekapitulasi Kehadiran Tervalidasi Per Kelas:</div>
+            <table class="w-full border-collapse border border-black text-xs">
+                <thead>
+                    <tr class="bg-slate-100 text-center font-bold">
+                        <th class="border border-black p-1 w-10">No</th>
+                        <th class="border border-black p-1">Kelas / Rombel</th>
+                        <th class="border border-black p-1 w-24">Terdaftar</th>
+                        <th class="border border-black p-1 w-24">Hadir</th>
+                        <th class="border border-black p-1 w-28">Tidak Hadir</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($class_breakdown as $cIdx => $cb)
+                        <tr>
+                            <td class="border border-black p-1 text-center">{{ $cIdx + 1 }}</td>
+                            <td class="border border-black p-1 font-bold">{{ $cb['class_name'] }}</td>
+                            <td class="border border-black p-1 text-center">{{ $cb['total'] }}</td>
+                            <td class="border border-black p-1 text-center font-bold text-emerald-800">{{ $cb['present'] }}</td>
+                            <td class="border border-black p-1 text-center">{{ $cb['absent'] }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
 
     <!-- DAFTAR SISWA TIDAK HADIR -->
     @if(! $is_manual && !empty($absent_students))

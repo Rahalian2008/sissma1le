@@ -1024,6 +1024,8 @@ Route::middleware('auth')->group(function () {
         Route::delete('/rooms/{room}/students/{student}', [CbtRoomController::class, 'removeStudent'])->name('rooms.remove_student');
         Route::get('/rooms/monitor', [CbtRoomController::class, 'monitor'])->name('rooms.monitor');
         Route::get('/rooms/monitor-feed', [CbtRoomController::class, 'monitorFeed'])->name('rooms.monitor_feed');
+        Route::get('/rooms/documents/daftar-hadir', [CbtRoomController::class, 'printRoomDaftarHadir'])->name('rooms.daftar_hadir');
+        Route::get('/rooms/documents/berita-acara', [CbtRoomController::class, 'printRoomBeritaAcara'])->name('rooms.berita_acara');
 
         // Manajemen Ujian (Guru, Wali Kelas, Kurikulum, Admin)
         Route::get('/', [CbtController::class, 'index'])->name('index');
@@ -1055,6 +1057,7 @@ Route::middleware('auth')->group(function () {
 
         // Penilaian & Rekap Nilai
         Route::get('/exams/{exam}/results', [CbtController::class, 'results'])->name('exams.results');
+        Route::get('/exams/{exam}/results/export-excel', [CbtController::class, 'exportResultsExcel'])->name('exams.export_excel');
         Route::post('/exams/{exam}/sessions/{session}/grade-essay', [CbtController::class, 'gradeEssay'])->name('exams.grade_essay');
 
         // Dokumen Kurikulum & Administrasi Ujian Resmi

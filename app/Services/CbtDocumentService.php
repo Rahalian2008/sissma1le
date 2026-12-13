@@ -308,10 +308,12 @@ class CbtDocumentService
                 'availableRooms' => $availableRooms,
                 'is_manual' => true,
                 'rows' => $rows,
+                'class_breakdown' => [],
                 'stats' => [
                     'total' => 30,
                     'present' => 0,
                     'absent' => 0,
+                    'signed' => 0,
                 ],
             ];
         }
@@ -350,23 +352,47 @@ class CbtDocumentService
         }
 
         $rows = [];
+        $classStatsMap = [];
         foreach ($sessions as $index => $sess) {
             $student = $sess->student;
             if (! $student) {
                 continue;
             }
 
-            $hasAttended = in_array($sess->status, ['in_progress', 'submitted', 'blocked', 'timed_out']);
+            $isSigned = (bool) ($sess->attendance_validated ?? false) || ! empty($sess->attendance_signature_data);
+            $hasAttended = $isSigned || in_array($sess->status, ['in_progress', 'submitted', 'blocked', 'timed_out']);
+            $className = $student->schoolClass?->name ?? '-';
+
+            if (! isset($classStatsMap[$className])) {
+                $classStatsMap[$className] = [
+                    'class_name' => $className,
+                    'total' => 0,
+                    'present' => 0,
+                    'absent' => 0,
+                ];
+            }
+            $classStatsMap[$className]['total']++;
+            if ($hasAttended) {
+                $classStatsMap[$className]['present']++;
+            } else {
+                $classStatsMap[$className]['absent']++;
+            }
 
             $rows[] = [
                 'no' => $index + 1,
                 'student' => $student,
-                'class_name' => $student->schoolClass?->name ?? '-',
+                'class_name' => $className,
+                'room_name' => $sess->room_name ?? '-',
                 'participant_number' => 'UJN-'.$student->nis.'-'.sprintf('%03d', $exam->id),
                 'has_attended' => $hasAttended,
+                'is_signed' => $isSigned,
+                'signature_data' => $sess->attendance_signature_data,
+                'signed_at' => $sess->attendance_signed_at?->format('H:i:s'),
                 'session' => $sess,
             ];
         }
+
+        ksort($classStatsMap);
 
         return [
             'school' => $this->getSchoolMetadata(),
@@ -376,10 +402,12 @@ class CbtDocumentService
             'availableRooms' => $availableRooms,
             'is_manual' => false,
             'rows' => $rows,
+            'class_breakdown' => array_values($classStatsMap),
             'stats' => [
                 'total' => count($rows),
                 'present' => count(array_filter($rows, fn ($r) => $r['has_attended'])),
                 'absent' => count(array_filter($rows, fn ($r) => ! $r['has_attended'])),
+                'signed' => count(array_filter($rows, fn ($r) => $r['is_signed'])),
             ],
         ];
     }
@@ -407,6 +435,7 @@ class CbtDocumentService
                 'total_present' => '......',
                 'total_absent' => '......',
                 'absent_students' => [],
+                'class_breakdown' => [],
             ];
         }
 
@@ -435,6 +464,7 @@ class CbtDocumentService
 
         $presentList = [];
         $absentList = [];
+        $classStatsMap = [];
 
         foreach ($sessions as $sess) {
             $student = $sess->student;
@@ -442,14 +472,31 @@ class CbtDocumentService
                 continue;
             }
 
-            $isSubmittedOrOngoing = in_array($sess->status, ['in_progress', 'submitted', 'blocked', 'timed_out']);
+            $isSubmittedOrOngoing = (bool) ($sess->attendance_validated ?? false)
+                || ! empty($sess->attendance_signature_data)
+                || in_array($sess->status, ['in_progress', 'submitted', 'blocked', 'timed_out']);
+
+            $className = $student->schoolClass?->name ?? '-';
+            if (! isset($classStatsMap[$className])) {
+                $classStatsMap[$className] = [
+                    'class_name' => $className,
+                    'total' => 0,
+                    'present' => 0,
+                    'absent' => 0,
+                ];
+            }
+            $classStatsMap[$className]['total']++;
 
             if ($isSubmittedOrOngoing) {
                 $presentList[] = $student;
+                $classStatsMap[$className]['present']++;
             } else {
                 $absentList[] = $student;
+                $classStatsMap[$className]['absent']++;
             }
         }
+
+        ksort($classStatsMap);
 
         return [
             'school' => $this->getSchoolMetadata(),
@@ -462,6 +509,7 @@ class CbtDocumentService
             'total_present' => count($presentList),
             'total_absent' => count($absentList),
             'absent_students' => $absentList,
+            'class_breakdown' => array_values($classStatsMap),
         ];
     }
 }
