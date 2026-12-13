@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Pembuatan Jadwal Pembelajaran - Kurikulum')
+@section('title', 'Jadwal Pembelajaran (Jadwal KBM) - Kurikulum')
 
 @section('content')
 <div class="space-y-6 pb-12" x-data="timetableApp()">
@@ -44,7 +44,7 @@
                         </span>
                     @endif
                 </div>
-                <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">Pembuatan Jadwal Pembelajaran Anti-Bentrok</h1>
+                <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">Jadwal Pembelajaran (Jadwal KBM)</h1>
                 <p class="text-xs sm:text-sm text-indigo-200 max-w-2xl leading-relaxed">
                     Susun <strong>Master Jadwal Pembelajaran</strong> mulai dari <strong>1) Beban Jam Pelajaran Guru</strong> &rarr; <strong>2) Master Jam KBM</strong> &rarr; <strong>3) Generate Jadwal Jadi</strong> &rarr; lalu datanya diambil oleh <strong>LMS</strong> &amp; <strong>Bel Sekolah</strong>.
                 </p>

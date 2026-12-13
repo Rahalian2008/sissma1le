@@ -522,13 +522,13 @@
                         </a>
                         @endif
 
-                        <!-- Jadwal Pembelajaran Anti-Bentrok -->
+                        <!-- Jadwal Pembelajaran (Jadwal KBM) -->
                         @if($canNav('curriculum_schedules'))
-                        <a href="{{ route('curriculum_schedules.index') }}" data-tooltip="Jadwal Pembelajaran" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('curriculum_schedules.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
+                        <a href="{{ route('curriculum_schedules.index') }}" data-tooltip="Jadwal Pembelajaran (Jadwal KBM)" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('curriculum_schedules.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
                             <svg class="w-4 h-4 shrink-0 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                             </svg>
-                            <span class="sidebar-label font-semibold">Jadwal Pembelajaran</span>
+                            <span class="sidebar-label font-semibold">Jadwal Pembelajaran (Jadwal KBM)</span>
                         </a>
                         @endif
                     </div>
@@ -1484,12 +1484,12 @@
                         @endif
 
                         @if($canNav('curriculum_schedules'))
-                        <!-- Jadwal Pembelajaran -->
+                        <!-- Jadwal Pembelajaran (Jadwal KBM) -->
                         <a href="{{ route('curriculum_schedules.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('curriculum_schedules.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
                             <svg class="w-4 h-4 shrink-0 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                             </svg>
-                            <span class="font-semibold">Jadwal Pembelajaran</span>
+                            <span class="font-semibold">Jadwal Pembelajaran (Jadwal KBM)</span>
                         </a>
                         @endif
                     </div>

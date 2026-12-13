@@ -3,6 +3,7 @@
 use App\Models\AcademicYear;
 use App\Models\CourseClass;
 use App\Models\CurriculumTimetable;
+use App\Models\CurriculumTimetableAllocation;
 use App\Models\CurriculumTimetableEntry;
 use App\Models\CurriculumTimetablePeriod;
 use App\Models\LmsSubjectAttendance;
@@ -46,7 +47,7 @@ test('menu kurikulum jadwal pembelajaran muncul dengan otorisasi peran yang tepa
 
     $this->actingAs($this->wakasek)->get(route('curriculum_schedules.index'))
         ->assertOk()
-        ->assertSee('Pembuatan Jadwal Pembelajaran Anti-Bentrok', false);
+        ->assertSee('Jadwal Pembelajaran (Jadwal KBM)', false);
 
     $this->actingAs($this->studentUser)->get(route('curriculum_schedules.index'))->assertForbidden();
 
@@ -305,7 +306,7 @@ test('publikasi jadwal otomatis memperbarui jadwal lms, formulir pembuatan kelas
     // 4. Cetak resmi & export CSV jadwal
     $this->actingAs($this->wakasek)->get(route('curriculum_schedules.print', ['timetable' => $timetable->id, 'mode' => 'class', 'class_id' => $class->id]))
         ->assertOk()
-        ->assertSee('JADWAL PEMBELAJARAN KURIKULUM NASIONAL', false)
+        ->assertSee('JADWAL PEMBELAJARAN (JADWAL KBM)', false)
         ->assertSee('Biologi', false);
 
     $this->actingAs($this->wakasek)->get(route('curriculum_schedules.export_csv', $timetable->id))
@@ -412,7 +413,7 @@ test('guru dapat mengatur hari dan jam berhalangan spesifik serta dipatuhi penuh
         'blocked_time_ends' => ['09:20'],
     ])->assertRedirect()->assertSessionHas('success');
 
-    $allocs = \App\Models\CurriculumTimetableAllocation::where('timetable_id', $timetable->id)
+    $allocs = CurriculumTimetableAllocation::where('timetable_id', $timetable->id)
         ->where('teacher_id', $teacher->id)
         ->get();
     expect($allocs)->toHaveCount(2);

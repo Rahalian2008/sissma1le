@@ -9,7 +9,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cetak Jadwal Pembelajaran - {{ $schoolName }}</title>
+    <title>Cetak Jadwal Pembelajaran (Jadwal KBM) - {{ $schoolName }}</title>
     <style>
         @page { size: A4 landscape; margin: 12mm; }
         body { font-family: 'Times New Roman', Times, serif; font-size: 9pt; color: #000; background: #fff; margin: 0; padding: 14px; }
@@ -29,7 +29,7 @@
 
     <div style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 10px;">
         <div style="font-size: 13pt; font-weight: 800; text-transform: uppercase;">{{ $schoolName }}</div>
-        <div style="font-size: 11pt; font-weight: 700; margin-top: 2px;">JADWAL PEMBELAJARAN KURIKULUM NASIONAL — {{ strtoupper($timetable->name) }}</div>
+        <div style="font-size: 11pt; font-weight: 700; margin-top: 2px;">JADWAL PEMBELAJARAN (JADWAL KBM) — {{ strtoupper($timetable->name) }}</div>
         <div style="font-size: 9.5pt;">Tahun Pelajaran {{ $yearLabel }} • Semester {{ $timetable->semester }}</div>
         @if($mode === 'teacher' && $selectedTeacher)
             <div style="font-size: 10pt; font-weight: 700; margin-top: 3px;">GURU PENGAMPU: {{ strtoupper($selectedTeacher->name) }} (NIP: {{ $selectedTeacher->nip ?: '-' }})</div>
