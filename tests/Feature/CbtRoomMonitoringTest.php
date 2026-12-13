@@ -555,6 +555,8 @@ test('tanda tangan digital siswa saat masuk ujian otomatis tervalidasi ke daftar
             'teacher_id' => $this->teacher->id,
             'duration_minutes' => 90,
             'class_ids' => [$this->classX->id],
+            'require_token' => '0',
+            'enable_geofence' => '0',
             'enable_attendance_signature' => '1',
         ])
         ->assertRedirect();
