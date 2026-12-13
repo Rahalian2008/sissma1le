@@ -142,3 +142,49 @@ test('user can disable 2FA with current password', function () {
     expect($user->hasTwoFactorEnabled())->toBeFalse();
     expect($user->two_factor_secret)->toBeNull();
 });
+
+test('user with 2FA enabled bypasses challenge when TWO_FACTOR_ENABLED is false locally', function () {
+    config(['auth.two_factor_enabled' => false]);
+
+    $secret = TwoFactorAuthService::generateSecretKey(16);
+    $user = User::factory()->create([
+        'username' => 'super_local_bypass',
+        'email' => 'super_local_bypass@example.com',
+        'role' => 'super_admin',
+        'password' => Hash::make('secretpass'),
+        'two_factor_secret' => $secret,
+        'two_factor_recovery_codes' => ['code-1111', 'code-2222'],
+        'two_factor_confirmed_at' => now(),
+    ]);
+
+    $response = $this->post(route('login.post'), [
+        'email' => 'super_local_bypass',
+        'password' => 'secretpass',
+    ]);
+
+    $response->assertRedirect(route('dashboard'));
+    expect(session('auth_2fa_user_id'))->toBeNull();
+    expect(auth()->check())->toBeTrue();
+    expect(auth()->id())->toBe($user->id);
+});
+
+test('two factor challenge and setup endpoints respect disabled config flag', function () {
+    config(['auth.two_factor_enabled' => false]);
+
+    $user = User::factory()->create([
+        'role' => 'super_admin',
+        'password' => Hash::make('password123'),
+    ]);
+
+    $challengeResponse = $this->withSession(['auth_2fa_user_id' => $user->id])
+        ->get(route('login.two_factor'));
+    $challengeResponse->assertRedirect(route('login'));
+    expect(session('auth_2fa_user_id'))->toBeNull();
+
+    $setupResponse = $this->actingAs($user)->getJson(route('two_factor.setup'));
+    $setupResponse->assertStatus(403)
+        ->assertJson([
+            'enabled' => false,
+            'feature_disabled' => true,
+        ]);
+});

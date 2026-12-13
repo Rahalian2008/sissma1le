@@ -128,8 +128,8 @@ class AuthController extends Controller
             }
 
             if ($isValidPassword) {
-                // Verifikasi Otentikasi 2 Langkah (Google Authenticator) jika telah diaktifkan
-                if ($user->hasTwoFactorEnabled()) {
+                // Verifikasi Otentikasi 2 Langkah (Google Authenticator) jika diaktifkan di konfigurasi & akun
+                if (config('auth.two_factor_enabled', true) && $user->hasTwoFactorEnabled()) {
                     $request->session()->put([
                         'auth_2fa_user_id' => $user->id,
                         'auth_2fa_remember' => $request->boolean('remember'),

@@ -192,10 +192,13 @@
     </div>
 
     <!-- Two-Factor Authentication (Google Authenticator / 2FA) Card -->
+    @php
+        $twoFactorFeatureEnabled = (bool) config('auth.two_factor_enabled', true);
+    @endphp
     <div id="two-factor-section" class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-sm">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-100 dark:border-slate-800 gap-4">
             <div class="flex items-start gap-4">
-                <div class="w-12 h-12 rounded-2xl {{ $user->hasTwoFactorEnabled() ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' : 'bg-indigo-500/10 text-indigo-500 border border-indigo-500/20' }} flex items-center justify-center shrink-0">
+                <div class="w-12 h-12 rounded-2xl {{ ! $twoFactorFeatureEnabled ? 'bg-slate-500/10 text-slate-500 border border-slate-400/20' : ($user->hasTwoFactorEnabled() ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' : 'bg-indigo-500/10 text-indigo-500 border border-indigo-500/20') }} flex items-center justify-center shrink-0">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
                     </svg>
@@ -203,7 +206,11 @@
                 <div>
                     <div class="flex items-center gap-2.5">
                         <h2 class="text-lg font-bold text-slate-900 dark:text-white">Otentikasi Dua Langkah (2FA)</h2>
-                        @if($user->hasTwoFactorEnabled())
+                        @if(! $twoFactorFeatureEnabled)
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
+                                DINONAKTIFKAN (LOKAL)
+                            </span>
+                        @elseif($user->hasTwoFactorEnabled())
                             <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30">
                                 AKTIF & TERLINDUNGI
                             </span>
@@ -220,6 +227,16 @@
                 </div>
             </div>
         </div>
+
+        @if(! $twoFactorFeatureEnabled)
+            <div class="mt-6 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs flex items-start gap-3">
+                <span class="text-lg">🔓</span>
+                <div>
+                    <strong class="font-bold text-slate-900 dark:text-white">Google Authenticator Dinonaktifkan di Lingkungan Lokal:</strong>
+                    Pengaturan <code>TWO_FACTOR_ENABLED=false</code> aktif di file <code>.env</code> lokal sehingga login lokal langsung masuk tanpa verifikasi kode OTP. Konfigurasi ini tidak memengaruhi server online/produksi yang tetap aktif secara bawaan.
+                </div>
+            </div>
+        @else
 
         @if($user->role === 'super_admin' && ! $user->hasTwoFactorEnabled())
             <div class="mt-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-3">
@@ -359,6 +376,7 @@
                     </div>
                 </div>
             </div>
+        @endif
         @endif
     </div>
 

@@ -1029,7 +1029,7 @@
                         </div>
                     @endif
 
-                    @if(Auth::check() && Auth::user()->role === 'super_admin' && ! Auth::user()->hasTwoFactorEnabled() && ! request()->routeIs('profile*'))
+                    @if(config('auth.two_factor_enabled', true) && Auth::check() && Auth::user()->role === 'super_admin' && ! Auth::user()->hasTwoFactorEnabled() && ! request()->routeIs('profile*'))
                         <div class="mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-rose-500/10 to-indigo-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
                             <div class="flex items-center gap-2.5">
                                 <span class="text-xl shrink-0">🛡️</span>

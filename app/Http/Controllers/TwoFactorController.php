@@ -21,6 +21,14 @@ class TwoFactorController extends Controller
      */
     public function setup(Request $request): JsonResponse
     {
+        if (! $this->isTwoFactorFeatureEnabled()) {
+            return response()->json([
+                'enabled' => false,
+                'feature_disabled' => true,
+                'message' => 'Otentikasi 2 Langkah (Google Authenticator) dinonaktifkan oleh konfigurasi lingkungan.',
+            ], 403);
+        }
+
         /** @var User $user */
         $user = Auth::user();
 
@@ -57,6 +65,10 @@ class TwoFactorController extends Controller
      */
     public function enable(Request $request): RedirectResponse
     {
+        if (! $this->isTwoFactorFeatureEnabled()) {
+            return back()->with('error', 'Otentikasi 2 Langkah (Google Authenticator) dinonaktifkan pada lingkungan ini.');
+        }
+
         $validated = $request->validate([
             'code' => ['required', 'string', 'size:6'],
         ]);
@@ -127,6 +139,10 @@ class TwoFactorController extends Controller
      */
     public function regenerateRecoveryCodes(Request $request): RedirectResponse
     {
+        if (! $this->isTwoFactorFeatureEnabled()) {
+            return back()->with('error', 'Otentikasi 2 Langkah (Google Authenticator) dinonaktifkan pada lingkungan ini.');
+        }
+
         $request->validate([
             'password' => ['required', 'string'],
         ]);
@@ -159,6 +175,12 @@ class TwoFactorController extends Controller
      */
     public function showChallenge(Request $request): View|RedirectResponse
     {
+        if (! $this->isTwoFactorFeatureEnabled()) {
+            $request->session()->forget(['auth_2fa_user_id', 'auth_2fa_remember']);
+
+            return redirect()->route('login');
+        }
+
         if (Auth::check()) {
             return redirect()->route('dashboard');
         }
@@ -193,6 +215,12 @@ class TwoFactorController extends Controller
      */
     public function verifyChallenge(Request $request): RedirectResponse
     {
+        if (! $this->isTwoFactorFeatureEnabled()) {
+            $request->session()->forget(['auth_2fa_user_id', 'auth_2fa_remember']);
+
+            return redirect()->route('login');
+        }
+
         $userId = $request->session()->get('auth_2fa_user_id');
         if (! $userId) {
             return redirect()->route('login');
@@ -259,5 +287,13 @@ class TwoFactorController extends Controller
         $request->session()->forget(['auth_2fa_user_id', 'auth_2fa_remember']);
 
         return redirect()->route('login');
+    }
+
+    /**
+     * Memeriksa apakah fitur Otentikasi 2 Langkah aktif pada konfigurasi lingkungan saat ini.
+     */
+    private function isTwoFactorFeatureEnabled(): bool
+    {
+        return (bool) config('auth.two_factor_enabled', true);
     }
 }

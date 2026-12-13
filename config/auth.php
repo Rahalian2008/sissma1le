@@ -114,4 +114,17 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Two-Factor Authentication (Google Authenticator)
+    |--------------------------------------------------------------------------
+    |
+    | Mengaktifkan atau menonaktifkan pemeriksaan Google Authenticator (2FA)
+    | berdasarkan variabel lingkungan. Default-nya aktif (true) agar server
+    | online tetap terlindungi, dan dapat diisi false khusus pada .env lokal.
+    |
+    */
+
+    'two_factor_enabled' => filter_var(env('TWO_FACTOR_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+
 ];
