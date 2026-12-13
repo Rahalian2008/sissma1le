@@ -1,17 +1,17 @@
 <!DOCTYPE html>
-<html lang="id" class="h-full bg-slate-100 dark:bg-slate-900">
+<html lang="id" class="h-full bg-slate-100">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>CBT SMAN 1 Lengkong - {{ $exam->title }}</title>
+    <title>TKA-CBT | {{ $exam->title }} - SMAN 1 Lengkong</title>
     <link rel="icon" type="image/png" href="{{ $schoolFaviconUrl ?? asset('images/logo.png') }}">
     <link rel="shortcut icon" href="{{ $schoolFaviconUrl ?? asset('images/logo.png') }}">
-    
-    <!-- Fonts & Tailwind -->
+
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800,900&display=swap" rel="stylesheet" />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <script defer src="{{ asset('js/alpine.min.js') }}"></script>
 
     <!-- KaTeX with mhchem Extension for Math, Chemistry, Physics & Biology Formulas -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
@@ -20,16 +20,89 @@
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 
     <style>
-        /* Disable text selection and context menu during exam */
         body {
             user-select: none;
             -webkit-user-select: none;
             -ms-user-select: none;
+            background-color: #eef2f6;
+            color: #0f172a;
         }
         [x-cloak] { display: none !important; }
+        .tka-header {
+            background: linear-gradient(135deg, #1d4f91 0%, #153b6e 100%);
+            color: #ffffff;
+        }
+        .tka-badge-no {
+            background-color: #1d4f91;
+            color: #ffffff;
+        }
+        .tka-split-pane {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1rem;
+        }
+        @media (min-width: 1024px) {
+            .tka-split-pane.has-stimulus {
+                grid-template-columns: 1.05fr 0.95fr;
+                align-items: stretch;
+            }
+            .tka-scroll-panel {
+                max-height: calc(100vh - 210px);
+                overflow-y: auto;
+            }
+        }
+        .tka-qbox {
+            position: relative;
+            height: 2.65rem;
+            border-radius: 0.45rem;
+            font-weight: 800;
+            font-size: 0.8rem;
+            border: 1.5px solid #cbd5e1;
+            background-color: #ffffff;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .tka-qbox.is-answered {
+            background-color: #0f172a;
+            color: #ffffff;
+            border-color: #0f172a;
+        }
+        .tka-qbox.is-doubtful {
+            background-color: #facc15;
+            color: #0f172a;
+            border-color: #eab308;
+        }
+        .tka-qbox.is-active {
+            box-shadow: 0 0 0 3px #2563eb;
+            border-color: #1d4f91;
+        }
+        .tka-qbox-tag {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            min-width: 17px;
+            height: 17px;
+            padding: 0 4px;
+            border-radius: 9999px;
+            background-color: #ffffff;
+            color: #0f172a;
+            border: 1.5px solid #0f172a;
+            font-size: 9px;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .tka-font-sm { font-size: 0.85rem; line-height: 1.6; }
+        .tka-font-md { font-size: 0.97rem; line-height: 1.7; }
+        .tka-font-lg { font-size: 1.12rem; line-height: 1.75; }
     </style>
 </head>
-<body class="h-full text-slate-800 dark:text-slate-100 antialiased font-sans flex flex-col justify-between overflow-x-hidden"
+<body class="h-full antialiased font-sans flex flex-col justify-between overflow-x-hidden"
       x-data="cbtPlayer({
           examId: {{ $exam->id }},
           durationSeconds: {{ max(0, $session->remaining_seconds ?? ($exam->duration_minutes * 60)) }},
@@ -42,358 +115,499 @@
           saveUrl: '{{ route('cbt.student.save_answer', $exam->id) }}',
           violationUrl: '{{ route('cbt.student.report_violation', $exam->id) }}',
           finishUrl: '{{ route('cbt.student.finish', $exam->id) }}',
+          closedUrl: '{{ route('cbt.student.closed', $exam->id) }}',
           csrfToken: '{{ csrf_token() }}'
       })"
       x-init="initPlayer()">
 
-    <!-- HEADER CBT PLAYER -->
-    <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shadow-sm sticky top-0 z-30 px-4 sm:px-6 py-3">
-        <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
-            <!-- INFO PESERTA & UJIAN -->
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white font-black flex items-center justify-center flex-shrink-0 text-sm shadow-md shadow-indigo-600/20">
-                    CBT
+    <!-- OVERLAY 0: KONFIRMASI TES ALA TKA PUSMENDIK (AKTIVASI LAYAR PENUH TERKUNCI) -->
+    <div x-show="!hasEnteredFullscreen && !isBlocked && !examClosed" x-cloak
+         class="fixed inset-0 z-[65] bg-slate-900/95 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-xl w-full overflow-hidden shadow-2xl border border-slate-200 text-slate-800">
+            <div class="tka-header px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <img src="{{ $schoolFaviconUrl ?? asset('images/logo.png') }}" alt="Logo Sekolah" class="w-10 h-10 rounded-xl bg-white p-1 object-contain shrink-0">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-widest text-blue-200">PUSAT ASESMEN SMAN 1 LENGKONG • MODE TKA-CBT</div>
+                        <h2 class="text-base sm:text-lg font-black text-white">Konfirmasi Tes Peserta</h2>
+                    </div>
                 </div>
-                <div>
-                    <h1 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-tight truncate max-w-[200px] sm:max-w-md">
+                <span class="px-2.5 py-1 rounded-lg bg-white/15 text-[11px] font-bold text-white">LAYAR PENUH</span>
+            </div>
+
+            <div class="p-6 space-y-5">
+                <div class="border border-slate-200 rounded-xl overflow-hidden text-xs sm:text-sm">
+                    <div class="grid grid-cols-3 border-b border-slate-200">
+                        <div class="px-4 py-2.5 bg-slate-50 font-bold text-slate-600">Nama Peserta</div>
+                        <div class="col-span-2 px-4 py-2.5 font-extrabold text-slate-900">{{ $student->name }} ({{ $student->nis }})</div>
+                    </div>
+                    <div class="grid grid-cols-3 border-b border-slate-200">
+                        <div class="px-4 py-2.5 bg-slate-50 font-bold text-slate-600">Kelas / Rombel</div>
+                        <div class="col-span-2 px-4 py-2.5 font-bold text-slate-800">{{ $student->schoolClass?->name ?? '-' }}</div>
+                    </div>
+                    <div class="grid grid-cols-3 border-b border-slate-200">
+                        <div class="px-4 py-2.5 bg-slate-50 font-bold text-slate-600">Mata Uji / Tes</div>
+                        <div class="col-span-2 px-4 py-2.5 font-bold text-[#1d4f91]">{{ $exam->subject?->name ?? 'Asesmen' }} — {{ $exam->title }}</div>
+                    </div>
+                    <div class="grid grid-cols-3 border-b border-slate-200">
+                        <div class="px-4 py-2.5 bg-slate-50 font-bold text-slate-600">Status Tes</div>
+                        <div class="col-span-2 px-4 py-2.5 font-bold text-emerald-700">{{ $questions->count() }} Butir Soal &bull; {{ $exam->duration_minutes }} Menit</div>
+                    </div>
+                    <div class="grid grid-cols-3">
+                        <div class="px-4 py-2.5 bg-slate-50 font-bold text-slate-600">Sisa Waktu</div>
+                        <div class="col-span-2 px-4 py-2.5 font-mono font-black text-slate-900" x-text="formatTimer(remainingSeconds)"></div>
+                    </div>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+                    <div class="font-extrabold">Perhatian Sebelum Memulai:</div>
+                    <p class="leading-relaxed text-[11px]">
+                        Saat tombol <strong>Mulai</strong> ditekan, tampilan ujian langsung dikunci dalam <strong>Layar Penuh</strong> dan tidak dapat di-minimize. Ketika seluruh soal selesai dan Anda memilih <strong>Finish / Submit</strong>, layar ujian otomatis tertutup.
+                    </p>
+                </div>
+
+                <button type="button" @click="enterFullscreenExam()"
+                        class="w-full py-3.5 px-6 rounded-xl text-white font-black text-sm tracking-wide shadow-lg transition cursor-pointer flex items-center justify-center gap-2"
+                        style="background-color: #1d4f91;">
+                    <span>▶</span>
+                    <span>MULAI TES (MASUK LAYAR PENUH)</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- HEADER TKA-CBT RESMI -->
+    <header class="tka-header shadow-md sticky top-0 z-30 px-3 sm:px-6 py-2.5 border-b border-blue-900/50">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- IDENTITAS APLIKASI & MATA UJI -->
+            <div class="flex items-center gap-3 min-w-0">
+                <img src="{{ $schoolFaviconUrl ?? asset('images/logo.png') }}" alt="Logo" class="w-9 h-9 rounded-lg bg-white p-0.5 object-contain shrink-0">
+                <div class="min-w-0">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-blue-200 truncate">
+                        TKA-CBT SMAN 1 LENGKONG &bull; {{ $exam->subject?->name ?? 'MATA UJI' }}
+                    </div>
+                    <h1 class="font-extrabold text-sm sm:text-base text-white leading-tight truncate max-w-[220px] sm:max-w-lg">
                         {{ $exam->title }}
                     </h1>
-                    <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        <span class="font-medium text-slate-700 dark:text-slate-300">{{ $student->name }}</span>
-                        <span>•</span>
-                        <span>{{ $student->schoolClass?->name ?? 'Kelas' }}</span>
-                    </div>
                 </div>
             </div>
 
-            <!-- COUNTDOWN TIMER & STATUS -->
-            <div class="flex items-center gap-3 sm:gap-4">
-                <!-- Status Simpan Auto-Save -->
-                <div class="hidden sm:flex items-center gap-1.5 text-xs font-medium" :class="saving ? 'text-amber-500' : 'text-emerald-500'">
-                    <span class="w-2 h-2 rounded-full" :class="saving ? 'bg-amber-500 animate-ping' : 'bg-emerald-500'"></span>
-                    <span x-text="saving ? 'Menyimpan...' : 'Tersimpan'"></span>
+            <!-- KONTROL TKA: FONT SIZE, PESERTA, TIMER, DAFTAR SOAL -->
+            <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+                <!-- Pengatur Ukuran Font ala Pusmendik -->
+                <div class="hidden md:flex items-center gap-1 bg-white/10 rounded-lg px-2 py-1 border border-white/15 text-xs">
+                    <span class="text-[10px] text-blue-100 font-semibold mr-1">Ukuran Soal:</span>
+                    <button type="button" @click="fontSize = 'sm'" :class="fontSize === 'sm' ? 'bg-white text-[#1d4f91]' : 'text-white hover:bg-white/15'" class="px-1.5 py-0.5 rounded font-bold cursor-pointer">A-</button>
+                    <button type="button" @click="fontSize = 'md'" :class="fontSize === 'md' ? 'bg-white text-[#1d4f91]' : 'text-white hover:bg-white/15'" class="px-1.5 py-0.5 rounded font-bold cursor-pointer">A</button>
+                    <button type="button" @click="fontSize = 'lg'" :class="fontSize === 'lg' ? 'bg-white text-[#1d4f91]' : 'text-white hover:bg-white/15'" class="px-1.5 py-0.5 rounded font-bold cursor-pointer">A+</button>
                 </div>
 
-                <!-- Timer -->
-                <div class="px-3.5 py-1.5 rounded-xl border font-mono font-black text-sm sm:text-base flex items-center gap-1.5 shadow-sm transition"
-                     :class="remainingSeconds < 300 ? 'bg-rose-50 text-rose-600 border-rose-300 dark:bg-rose-950/40 dark:border-rose-800 animate-pulse' : 'bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-white border-slate-200 dark:border-slate-700'">
-                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <!-- Identitas Peserta & Auto-Save -->
+                <div class="hidden sm:flex flex-col text-right leading-tight px-2">
+                    <span class="text-xs font-extrabold text-white truncate max-w-[160px]">{{ $student->name }}</span>
+                    <span class="text-[10px] flex items-center justify-end gap-1" :class="saving ? 'text-amber-300' : 'text-emerald-300'">
+                        <span class="w-1.5 h-1.5 rounded-full" :class="saving ? 'bg-amber-300 animate-ping' : 'bg-emerald-300'"></span>
+                        <span x-text="saving ? 'Menyimpan...' : '{{ $student->schoolClass?->name ?? '-' }} • Tersimpan'"></span>
+                    </span>
+                </div>
+
+                <!-- Sisa Waktu (Timer TKA) -->
+                <div class="px-3 py-1.5 rounded-lg border font-mono font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-xs transition"
+                     :class="remainingSeconds < 300 ? 'bg-rose-600 text-white border-rose-300 animate-pulse' : 'bg-white text-slate-900 border-blue-200'">
+                    <span class="text-[10px] font-sans font-bold uppercase hidden sm:inline opacity-75">Sisa Waktu</span>
                     <span x-text="formatTimer(remainingSeconds)"></span>
                 </div>
 
-                <!-- Tombol Fullscreen & Daftar Soal Mobile -->
-                <button type="button" @click="togglePalette = !togglePalette" class="lg:hidden p-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"/></svg>
-                    <span class="hidden sm:inline">Daftar Soal</span>
+                <!-- Tombol Buka/Tutup Daftar Soal Khas TKA -->
+                <button type="button" @click="togglePalette = !togglePalette"
+                        class="px-3 py-1.5 rounded-lg bg-white text-[#1d4f91] hover:bg-blue-50 text-xs font-black flex items-center gap-1.5 shadow-xs cursor-pointer">
+                    <span>☷ Daftar Soal</span>
+                    <span class="px-1.5 py-0.2 rounded bg-blue-100 text-[#1d4f91] text-[10px]" x-text="countAnswered() + '/' + questions.length"></span>
                 </button>
             </div>
         </div>
     </header>
 
-    <!-- MAIN EXAM CONTAINER -->
-    <main class="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 flex-1 flex flex-col lg:flex-row gap-6">
-        <!-- LEMBAR SOAL UTAMA -->
-        <div class="flex-1 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm p-6 sm:p-8 flex flex-col justify-between">
-            <template x-if="currentQuestion">
-                <div id="question-content-container" class="space-y-6">
-                    <!-- HEADER NOMOR & JENIS SOAL -->
-                    <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-4">
-                        <div class="flex items-center gap-3">
-                            <span class="px-3 py-1 rounded-xl bg-indigo-600 text-white font-black text-sm">
-                                Soal No. <span x-text="currentIndex + 1"></span>
-                            </span>
-                            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400" x-text="getQuestionTypeName(currentQuestion.question_type)"></span>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <label class="flex items-center gap-2 cursor-pointer text-xs font-bold select-none px-3 py-1.5 rounded-xl border transition"
-                                   :class="isCurrentDoubtful ? 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:border-amber-700' : 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-700/60 dark:text-slate-300 dark:border-slate-600'">
-                                <input type="checkbox" x-model="isCurrentDoubtful" @change="saveCurrentAnswer()" class="rounded text-amber-500 focus:ring-amber-400">
-                                <span>Ragu-Ragu</span>
-                            </label>
-                        </div>
-                    </div>
+    <!-- SUB-BAR STATUS SOAL -->
+    <div class="bg-white border-b border-slate-200 px-3 sm:px-6 py-2 shadow-2xs">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2.5">
+                <span class="tka-badge-no px-3 py-1 rounded-lg font-black text-xs sm:text-sm tracking-wide">
+                    SOAL NO. <span x-text="currentIndex + 1"></span>
+                </span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold" x-text="currentQuestion ? getQuestionTypeName(currentQuestion.question_type) : ''"></span>
+                <template x-if="currentQuestion && currentQuestion.cognitive_level">
+                    <span class="hidden sm:inline-block px-2 py-0.5 rounded bg-blue-50 text-[#1d4f91] border border-blue-200 font-bold text-[11px]" x-text="currentQuestion.cognitive_level"></span>
+                </template>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500">
+                <span class="hidden sm:inline text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md font-bold">
+                    🔒 Mode Layar Penuh Aktif
+                </span>
+                <span>Soal <strong class="text-slate-900" x-text="currentIndex + 1"></strong> dari <strong class="text-slate-900" x-text="questions.length"></strong></span>
+            </div>
+        </div>
+    </div>
 
-                    <!-- STIMULUS SOAL / KONTEKS -->
-                    <template x-if="currentQuestion.stimulus">
-                        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/80 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-sans" x-text="currentQuestion.stimulus"></div>
-                    </template>
+    <!-- MAIN EXAM WORKSPACE (SPLIT-SCREEN JIKA ADA STIMULUS/GAMBAR ALA TKA) -->
+    <main class="max-w-[1600px] mx-auto w-full px-3 sm:px-6 py-4 flex-1 flex flex-col">
+        <template x-if="currentQuestion">
+            <div id="question-content-container"
+                 class="tka-split-pane flex-1"
+                 :class="{ 'has-stimulus': Boolean(currentQuestion.stimulus || currentQuestion.media_path) }">
 
-                    <!-- TEKS SOAL & MEDIA GAMBAR -->
-                    <div class="space-y-4">
+                <!-- PANEL KIRI (KHUSUS STIMULUS / WACANA / MEDIA GRAFIS TKA) -->
+                <template x-if="currentQuestion.stimulus || currentQuestion.media_path">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-4 tka-scroll-panel">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                            <span class="text-xs font-black uppercase tracking-wider text-[#1d4f91]">Wacana / Stimulus Soal</span>
+                            <span class="text-[11px] text-slate-400">Baca cermat teks atau data di bawah ini</span>
+                        </div>
                         <template x-if="currentQuestion.media_path">
-                            <div class="rounded-2xl overflow-hidden max-w-lg border border-slate-200 dark:border-slate-700">
-                                <img :src="'/storage/' + currentQuestion.media_path" alt="Ilustrasi Soal" class="w-full h-auto object-contain max-h-96">
+                            <div class="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                                <img :src="'/storage/' + currentQuestion.media_path" alt="Ilustrasi Soal" class="w-full h-auto object-contain max-h-96 mx-auto">
                             </div>
                         </template>
-
-                        <div class="text-sm sm:text-base leading-relaxed text-slate-800 dark:text-slate-100 font-medium whitespace-pre-wrap" x-text="currentQuestion.question_text"></div>
+                        <template x-if="currentQuestion.stimulus">
+                            <div class="text-slate-800 whitespace-pre-line font-sans"
+                                 :class="'tka-font-' + fontSize"
+                                 x-text="currentQuestion.stimulus"></div>
+                        </template>
                     </div>
+                </template>
 
-                    <!-- AREA OPSI JAWABAN BERDASARKAN TIPE SOAL -->
-                    <div class="pt-2">
-                        <!-- 1. PILIHAN GANDA (SINGLE CHOICE) -->
-                        <template x-if="currentQuestion.question_type === 'multiple_choice'">
-                            <div class="space-y-2.5">
-                                <template x-for="(opt, idx) in (currentQuestion.normalized_options || currentQuestion.options || [])" :key="idx">
-                                    <label class="flex items-start gap-3.5 p-3.5 rounded-2xl border cursor-pointer transition"
-                                           :class="currentAnswer === opt.key ? 'bg-indigo-50/70 border-indigo-500 text-indigo-950 dark:bg-indigo-950/40 dark:border-indigo-500 dark:text-white shadow-sm' : 'bg-slate-50/60 border-slate-200 hover:bg-slate-100/70 dark:bg-slate-900/40 dark:border-slate-700 dark:hover:bg-slate-700/50 text-slate-800 dark:text-slate-200'">
-                                        <input type="radio" :name="'mc_' + currentQuestion.id" :value="opt.key" x-model="currentAnswer" @change="saveCurrentAnswer()" class="mt-0.5 text-indigo-600 focus:ring-indigo-500">
-                                        <div class="flex items-start gap-2.5 text-xs sm:text-sm">
-                                            <span class="font-black text-indigo-600 dark:text-indigo-400 w-5 flex-shrink-0" x-text="opt.key + '.'"></span>
-                                            <span class="font-medium" x-text="opt.text"></span>
-                                        </div>
-                                    </label>
-                                </template>
-                            </div>
-                        </template>
+                <!-- PANEL KANAN / UTAMA (PERTANYAAN & LEMBAR JAWABAN) -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-7 flex flex-col justify-between tka-scroll-panel"
+                     :class="{ 'max-w-4xl mx-auto w-full': !(currentQuestion.stimulus || currentQuestion.media_path) }">
+                    <div class="space-y-5">
+                        <div class="text-slate-900 font-semibold whitespace-pre-wrap"
+                             :class="'tka-font-' + fontSize"
+                             x-text="currentQuestion.question_text"></div>
 
-                        <!-- 2. PILIHAN GANDA KOMPLEKS (MULTI CHOICE CHECKBOX) -->
-                        <template x-if="currentQuestion.question_type === 'complex_multiple_choice'">
-                            <div class="space-y-2.5">
-                                <div class="text-xs text-slate-500 italic mb-1">*Pilih satu atau lebih jawaban yang benar.</div>
-                                <template x-for="(opt, idx) in (currentQuestion.normalized_options || currentQuestion.options || [])" :key="idx">
-                                    <label class="flex items-start gap-3.5 p-3.5 rounded-2xl border cursor-pointer transition"
-                                           :class="(Array.isArray(currentAnswer) && currentAnswer.includes(opt.key)) ? 'bg-indigo-50/70 border-indigo-500 text-indigo-950 dark:bg-indigo-950/40 dark:border-indigo-500 dark:text-white shadow-sm' : 'bg-slate-50/60 border-slate-200 hover:bg-slate-100/70 dark:bg-slate-900/40 dark:border-slate-700 dark:hover:bg-slate-700/50 text-slate-800 dark:text-slate-200'">
-                                        <input type="checkbox" :value="opt.key" :checked="Array.isArray(currentAnswer) && currentAnswer.includes(opt.key)" @change="toggleComplexOption(opt.key)" class="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500">
-                                        <div class="flex items-start gap-2.5 text-xs sm:text-sm">
-                                            <span class="font-black text-indigo-600 dark:text-indigo-400 w-5 flex-shrink-0" x-text="opt.key + '.'"></span>
-                                            <span class="font-medium" x-text="opt.text"></span>
-                                        </div>
-                                    </label>
-                                </template>
-                            </div>
-                        </template>
-
-                        <!-- 3. BENAR / SALAH (TRUE / FALSE PER STATEMENT) -->
-                        <template x-if="currentQuestion.question_type === 'true_false'">
-                            <div class="space-y-3">
-                                <div class="text-xs text-slate-500 italic mb-1">*Tentukan Benar atau Salah untuk setiap pernyataan di bawah ini.</div>
-                                <div class="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-2xl">
-                                    <table class="w-full text-xs text-left">
-                                        <thead class="bg-slate-50 dark:bg-slate-900/60 font-bold border-b border-slate-200 dark:border-slate-700">
-                                            <tr>
-                                                <th class="py-3 px-4">Pernyataan</th>
-                                                <th class="py-3 px-4 text-center w-24">Benar</th>
-                                                <th class="py-3 px-4 text-center w-24">Salah</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60">
-                                            <template x-for="(stmt, idx) in (currentQuestion.normalized_options || currentQuestion.options || [])" :key="idx">
-                                                <tr>
-                                                    <td class="py-3 px-4 font-medium text-slate-700 dark:text-slate-200" x-text="stmt.statement"></td>
-                                                    <td class="py-3 px-4 text-center">
-                                                        <input type="radio" :name="'tf_' + currentQuestion.id + '_' + idx" value="true" :checked="currentAnswer && currentAnswer[idx] === 'true'" @change="setTrueFalse(idx, 'true')" class="text-indigo-600 focus:ring-indigo-500">
-                                                    </td>
-                                                    <td class="py-3 px-4 text-center">
-                                                        <input type="radio" :name="'tf_' + currentQuestion.id + '_' + idx" value="false" :checked="currentAnswer && currentAnswer[idx] === 'false'" @change="setTrueFalse(idx, 'false')" class="text-indigo-600 focus:ring-indigo-500">
-                                                    </td>
-                                                </tr>
-                                            </template>
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </template>
-
-                        <!-- 4. MENJODOHKAN (MATCHING) -->
-                        <template x-if="currentQuestion.question_type === 'matching'">
-                            <div class="space-y-3">
-                                <div class="text-xs text-slate-500 italic mb-1">*Pilih pasangan yang tepat untuk setiap premis di kolom kiri.</div>
+                        <!-- AREA OPSI JAWABAN BERDASARKAN TIPE SOAL -->
+                        <div class="pt-2 space-y-3">
+                            <!-- 1. PILIHAN GANDA (SINGLE CHOICE) -->
+                            <template x-if="currentQuestion.question_type === 'multiple_choice'">
                                 <div class="space-y-2.5">
-                                    <template x-for="(pair, idx) in (currentQuestion.normalized_options || currentQuestion.options || [])" :key="idx">
-                                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700">
-                                            <span class="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 sm:w-1/2" x-text="pair.premise"></span>
-                                            <select :value="currentAnswer ? currentAnswer[idx] : ''" @change="setMatching(idx, $event.target.value)" class="text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 py-1.5 px-3 text-slate-800 dark:text-white sm:w-1/2 focus:ring-2 focus:ring-indigo-500">
-                                                <option value="">-- Pilih Jawaban --</option>
-                                                <template x-for="(target, tIdx) in (currentQuestion.normalized_options || currentQuestion.options || [])" :key="tIdx">
-                                                    <option :value="target.response" x-text="target.response"></option>
-                                                </template>
-                                            </select>
-                                        </div>
+                                    <template x-for="(opt, idx) in (currentQuestion.normalized_options || currentQuestion.options || [])" :key="idx">
+                                        <label class="flex items-center gap-3.5 p-3.5 rounded-xl border-2 cursor-pointer transition"
+                                               :class="currentAnswer === opt.key ? 'bg-blue-50 border-[#1d4f91] text-slate-950 shadow-2xs' : 'bg-white border-slate-200 hover:border-blue-300 hover:bg-slate-50 text-slate-800'">
+                                            <input type="radio" :name="'mc_' + currentQuestion.id" :value="opt.key" x-model="currentAnswer" @change="saveCurrentAnswer()" class="sr-only">
+                                            <span class="w-8 h-8 rounded-full font-black text-xs flex items-center justify-center shrink-0 border-2 transition"
+                                                  :class="currentAnswer === opt.key ? 'bg-[#1d4f91] border-[#1d4f91] text-white' : 'bg-slate-50 border-slate-300 text-slate-700'"
+                                                  x-text="opt.key"></span>
+                                            <span class="font-medium flex-1" :class="'tka-font-' + fontSize" x-text="opt.text"></span>
+                                        </label>
                                     </template>
                                 </div>
-                            </div>
-                        </template>
+                            </template>
 
-                        <!-- 5. ISIAN SINGKAT (SHORT ANSWER) -->
-                        <template x-if="currentQuestion.question_type === 'short_answer'">
-                            <div class="space-y-2">
-                                <label class="block text-xs font-bold text-slate-600 dark:text-slate-400">Ketikkan jawaban singkat Anda di bawah ini:</label>
-                                <input type="text" x-model="currentAnswer" @input.debounce.500ms="saveCurrentAnswer()" placeholder="Tulis jawaban..." class="w-full text-sm rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 py-2.5 px-4 font-semibold text-slate-800 dark:text-white focus:ring-2 focus:ring-indigo-500">
-                            </div>
-                        </template>
+                            <!-- 2. PILIHAN GANDA KOMPLEKS (PGK - MULTIPLE ANSWERS) -->
+                            <template x-if="currentQuestion.question_type === 'complex_multiple_choice'">
+                                <div class="space-y-2.5">
+                                    <div class="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-xs font-bold text-[#1d4f91]">
+                                        Pilihan Ganda Kompleks: Pilih lebih dari satu jawaban yang benar (tanda centang).
+                                    </div>
+                                    <template x-for="(opt, idx) in (currentQuestion.normalized_options || currentQuestion.options || [])" :key="idx">
+                                        <label class="flex items-center gap-3.5 p-3.5 rounded-xl border-2 cursor-pointer transition"
+                                               :class="(Array.isArray(currentAnswer) && currentAnswer.includes(opt.key)) ? 'bg-blue-50 border-[#1d4f91] text-slate-950' : 'bg-white border-slate-200 hover:border-blue-300 hover:bg-slate-50 text-slate-800'">
+                                            <input type="checkbox" :value="opt.key" :checked="Array.isArray(currentAnswer) && currentAnswer.includes(opt.key)" @change="toggleComplexOption(opt.key)" class="w-5 h-5 rounded text-[#1d4f91] border-slate-300 focus:ring-[#1d4f91]">
+                                            <span class="font-black text-[#1d4f91] w-6 shrink-0 text-sm" x-text="opt.key + '.'"></span>
+                                            <span class="font-medium flex-1" :class="'tka-font-' + fontSize" x-text="opt.text"></span>
+                                        </label>
+                                    </template>
+                                </div>
+                            </template>
 
-                        <!-- 6. URAIAN / ESAI (ESSAY) -->
-                        <template x-if="currentQuestion.question_type === 'essay'">
-                            <div class="space-y-2">
-                                <label class="block text-xs font-bold text-slate-600 dark:text-slate-400">Tuliskan penjelasan atau uraian lengkap jawaban Anda:</label>
-                                <textarea rows="6" x-model="currentAnswer" @input.debounce.600ms="saveCurrentAnswer()" placeholder="Tuliskan uraian jawaban secara jelas dan terperinci..." class="w-full text-sm rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 p-4 text-slate-800 dark:text-white focus:ring-2 focus:ring-indigo-500 leading-relaxed"></textarea>
-                            </div>
-                        </template>
+                            <!-- 3. PGK KATEGORI / BENAR-SALAH (TABEL MATRIKS TKA) -->
+                            <template x-if="currentQuestion.question_type === 'true_false'">
+                                <div class="space-y-3">
+                                    <div class="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-xs font-bold text-[#1d4f91]">
+                                        Pilih kolom Benar atau Salah untuk setiap pernyataan di bawah ini.
+                                    </div>
+                                    <div class="overflow-x-auto border border-slate-300 rounded-xl">
+                                        <table class="w-full text-left border-collapse">
+                                            <thead class="bg-[#1d4f91] text-white text-xs font-bold">
+                                                <tr>
+                                                    <th class="py-3 px-4 border-r border-blue-800">Pernyataan</th>
+                                                    <th class="py-3 px-4 text-center w-24 border-r border-blue-800">Benar</th>
+                                                    <th class="py-3 px-4 text-center w-24">Salah</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-200 text-xs sm:text-sm">
+                                                <template x-for="(stmt, idx) in (currentQuestion.normalized_options || currentQuestion.options || [])" :key="idx">
+                                                    <tr class="hover:bg-slate-50">
+                                                        <td class="py-3 px-4 font-medium text-slate-800 border-r border-slate-200" :class="'tka-font-' + fontSize" x-text="stmt.statement"></td>
+                                                        <td class="py-3 px-4 text-center border-r border-slate-200">
+                                                            <input type="radio" :name="'tf_' + currentQuestion.id + '_' + idx" value="true" :checked="currentAnswer && currentAnswer[idx] === 'true'" @change="setTrueFalse(idx, 'true')" class="w-4 h-4 text-[#1d4f91] cursor-pointer">
+                                                        </td>
+                                                        <td class="py-3 px-4 text-center">
+                                                            <input type="radio" :name="'tf_' + currentQuestion.id + '_' + idx" value="false" :checked="currentAnswer && currentAnswer[idx] === 'false'" @change="setTrueFalse(idx, 'false')" class="w-4 h-4 text-[#1d4f91] cursor-pointer">
+                                                        </td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <!-- 4. MENJODOHKAN (MATCHING) -->
+                            <template x-if="currentQuestion.question_type === 'matching'">
+                                <div class="space-y-3">
+                                    <div class="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-xs font-bold text-[#1d4f91]">
+                                        Pasangkan setiap pernyataan di sisi kiri dengan jawaban tepat di sisi kanan.
+                                    </div>
+                                    <div class="space-y-2.5">
+                                        <template x-for="(pair, idx) in (currentQuestion.normalized_options || currentQuestion.options || [])" :key="idx">
+                                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                                                <span class="font-semibold text-slate-800 sm:w-1/2" :class="'tka-font-' + fontSize" x-text="pair.premise"></span>
+                                                <select :value="currentAnswer ? currentAnswer[idx] : ''" @change="setMatching(idx, $event.target.value)" class="text-xs sm:text-sm rounded-lg bg-white border border-slate-300 py-2 px-3 text-slate-900 sm:w-1/2 font-semibold">
+                                                    <option value="">-- Pilih Pasangan Jawaban --</option>
+                                                    <template x-for="(target, tIdx) in (currentQuestion.normalized_options || currentQuestion.options || [])" :key="tIdx">
+                                                        <option :value="target.response" x-text="target.response"></option>
+                                                    </template>
+                                                </select>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <!-- 5. ISIAN SINGKAT (SHORT ANSWER) -->
+                            <template x-if="currentQuestion.question_type === 'short_answer'">
+                                <div class="space-y-2">
+                                    <label class="block text-xs font-bold text-slate-700">Ketikkan jawaban singkat Anda:</label>
+                                    <input type="text" x-model="currentAnswer" @input.debounce.500ms="saveCurrentAnswer()" placeholder="Tulis jawaban di sini..." class="w-full text-sm rounded-xl bg-white border-2 border-slate-300 py-3 px-4 font-bold text-slate-900 focus:border-[#1d4f91] focus:outline-none">
+                                </div>
+                            </template>
+
+                            <!-- 6. URAIAN / ESAI (ESSAY) -->
+                            <template x-if="currentQuestion.question_type === 'essay'">
+                                <div class="space-y-2">
+                                    <label class="block text-xs font-bold text-slate-700">Tuliskan uraian jawaban lengkap Anda:</label>
+                                    <textarea rows="6" x-model="currentAnswer" @input.debounce.600ms="saveCurrentAnswer()" placeholder="Tuliskan langkah penyelesaian atau uraian jawaban..." class="w-full text-sm rounded-xl bg-white border-2 border-slate-300 p-4 text-slate-900 focus:border-[#1d4f91] focus:outline-none leading-relaxed"></textarea>
+                                </div>
+                            </template>
+                        </div>
                     </div>
-                </div>
-            </template>
-
-            <!-- FOOTER NAVIGATION TOMBOL -->
-            <div class="pt-6 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between gap-3 mt-6">
-                <button type="button" @click="prevQuestion()" :disabled="currentIndex === 0" class="px-4 sm:px-5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center gap-1.5">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-                    <span>Sebelumnya</span>
-                </button>
-
-                <div class="flex items-center gap-2">
-                    <template x-if="currentIndex < questions.length - 1">
-                        <button type="button" @click="nextQuestion()" class="px-5 sm:px-6 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow-md shadow-indigo-600/20">
-                            <span>Selanjutnya</span>
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                        </button>
-                    </template>
-
-                    <template x-if="currentIndex === questions.length - 1">
-                        <button type="button" @click="showFinishModal = true" class="px-5 sm:px-6 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow-md shadow-emerald-600/20">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                            <span>Selesaikan Ujian</span>
-                        </button>
-                    </template>
                 </div>
             </div>
-        </div>
-
-        <!-- PALET NOMOR SOAL (SIDEBAR) -->
-        <div class="lg:w-80 flex-shrink-0" :class="togglePalette ? 'fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 lg:static lg:bg-transparent lg:p-0' : 'hidden lg:block'">
-            <div class="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm p-6 w-full max-w-sm lg:max-w-none space-y-5">
-                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
-                    <h3 class="font-bold text-slate-800 dark:text-white text-sm">Navigasi Nomor Soal</h3>
-                    <button type="button" @click="togglePalette = false" class="lg:hidden text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
-                </div>
-
-                <!-- INDIKATOR WARNA PALET -->
-                <div class="grid grid-cols-3 gap-2 text-[10px] font-bold text-slate-600 dark:text-slate-400">
-                    <div class="flex items-center gap-1.5">
-                        <span class="w-3.5 h-3.5 rounded-lg bg-indigo-600"></span>
-                        <span>Dijawab</span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="w-3.5 h-3.5 rounded-lg bg-amber-500"></span>
-                        <span>Ragu-Ragu</span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="w-3.5 h-3.5 rounded-lg bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600"></span>
-                        <span>Kosong</span>
-                    </div>
-                </div>
-
-                <!-- GRID NOMOR SOAL -->
-                <div class="grid grid-cols-5 gap-2.5 max-h-80 overflow-y-auto pr-1">
-                    <template x-for="(q, idx) in questions" :key="q.id">
-                        <button type="button" @click="goToQuestion(idx); togglePalette = false;"
-                                class="h-10 rounded-xl font-bold text-xs flex items-center justify-center border transition relative"
-                                :class="getPaletteClass(q, idx)">
-                            <span x-text="idx + 1"></span>
-                        </button>
-                    </template>
-                </div>
-
-                <div class="pt-3 border-t border-slate-100 dark:border-slate-700">
-                    <button type="button" @click="showFinishModal = true" class="w-full py-2.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                        <span>Kirim Lembar Ujian</span>
-                    </button>
-                </div>
-            </div>
-        </div>
+        </template>
     </main>
 
+    <!-- FOOTER NAVIGASI TOMBOL STANDAR TKA (SEBELUMNYA | RAGU-RAGU | BERIKUTNYA / FINISH) -->
+    <footer class="bg-white border-t border-slate-300 sticky bottom-0 z-20 px-3 sm:px-6 py-3 shadow-lg">
+        <div class="max-w-[1600px] mx-auto flex items-center justify-between gap-2 sm:gap-4">
+            <button type="button" @click="prevQuestion()" :disabled="currentIndex === 0"
+                    class="px-4 sm:px-6 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-black transition cursor-pointer flex items-center gap-1.5">
+                <span>‹</span>
+                <span>Soal Sebelumnya</span>
+            </button>
+
+            <label class="flex items-center gap-2 cursor-pointer text-xs sm:text-sm font-black select-none px-4 sm:px-6 py-2.5 rounded-xl border-2 transition"
+                   :class="isCurrentDoubtful ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-xs' : 'bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200'">
+                <input type="checkbox" x-model="isCurrentDoubtful" @change="saveCurrentAnswer()" class="w-4 h-4 rounded text-slate-900 focus:ring-amber-500">
+                <span>Ragu-Ragu</span>
+            </label>
+
+            <div class="flex items-center gap-2">
+                <template x-if="currentIndex < questions.length - 1">
+                    <button type="button" @click="nextQuestion()"
+                            class="px-5 sm:px-7 py-2.5 rounded-xl text-white text-xs sm:text-sm font-black transition cursor-pointer flex items-center gap-1.5 shadow-sm"
+                            style="background-color: #1d4f91;">
+                        <span>Soal Berikutnya</span>
+                        <span>›</span>
+                    </button>
+                </template>
+
+                <template x-if="currentIndex === questions.length - 1">
+                    <button type="button" @click="openFinishModal()"
+                            class="px-5 sm:px-7 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-black transition cursor-pointer flex items-center gap-1.5 shadow-md">
+                        <span>✓</span>
+                        <span>Selesai / Finish</span>
+                    </button>
+                </template>
+            </div>
+        </div>
+    </footer>
+
+    <!-- DRAWER POPUP DAFTAR SOAL KHAS TKA -->
+    <div x-show="togglePalette" x-cloak class="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex justify-end">
+        <div class="bg-white w-full max-w-md h-full shadow-2xl flex flex-col border-l border-slate-200" @click.away="togglePalette = false">
+            <div class="tka-header px-5 py-4 flex items-center justify-between">
+                <div>
+                    <h3 class="font-black text-white text-sm sm:text-base">Daftar Nomor Soal TKA-CBT</h3>
+                    <p class="text-[11px] text-blue-200">Ketuk nomor untuk melompat langsung ke soal</p>
+                </div>
+                <button type="button" @click="togglePalette = false" class="text-white/80 hover:text-white text-2xl font-bold leading-none cursor-pointer">&times;</button>
+            </div>
+
+            <div class="p-4 border-b border-slate-200 bg-slate-50 grid grid-cols-3 gap-2 text-[11px] font-bold text-slate-700">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-4 h-4 rounded bg-slate-900 inline-block"></span>
+                    <span>Dijawab (<span x-text="countAnswered()"></span>)</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-4 h-4 rounded bg-yellow-400 border border-yellow-500 inline-block"></span>
+                    <span>Ragu (<span x-text="countDoubtful()"></span>)</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-4 h-4 rounded bg-white border border-slate-400 inline-block"></span>
+                    <span>Kosong (<span x-text="questions.length - countAnswered()"></span>)</span>
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-5">
+                <div class="grid grid-cols-5 gap-3">
+                    <template x-for="(q, idx) in questions" :key="q.id">
+                        <button type="button" @click="goToQuestion(idx); togglePalette = false;"
+                                class="tka-qbox"
+                                :class="getPaletteBoxClass(q, idx)">
+                            <span x-text="idx + 1"></span>
+                            <template x-if="getShortAnswerMarker(q)">
+                                <span class="tka-qbox-tag" x-text="getShortAnswerMarker(q)"></span>
+                            </template>
+                        </button>
+                    </template>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-200 bg-slate-50">
+                <button type="button" @click="togglePalette = false; openFinishModal()"
+                        class="w-full py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs sm:text-sm cursor-pointer shadow-sm">
+                    ✓ Finish / Kumpulkan Jawaban Ujian
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- OVERLAY KUNCI LAYAR PENUH (ANTI-MINIMIZE / KELUAR FULLSCREEN) -->
+    <div x-show="hasEnteredFullscreen && showFullscreenLock && !isBlocked && !examClosed" x-cloak
+         class="fixed inset-0 z-[70] bg-slate-950/98 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl border-2 border-amber-400 text-center space-y-4">
+            <div class="w-16 h-16 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-3xl">🔒</div>
+            <div>
+                <h3 class="text-lg font-black text-slate-900">Mode Layar Penuh Wajib Aktif!</h3>
+                <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                    Ujian tidak dapat di-minimize atau dikerjakan di luar mode layar penuh. Silakan kembali ke layar penuh untuk melanjutkan ujian.
+                </p>
+                <template x-if="violationMessage">
+                    <p class="text-xs font-bold text-rose-600 mt-2" x-text="violationMessage"></p>
+                </template>
+            </div>
+            <button type="button" @click="reEnterFullscreenLock()"
+                    class="w-full py-3 px-4 rounded-xl text-white font-black text-xs sm:text-sm cursor-pointer shadow-md"
+                    style="background-color: #1d4f91;">
+                Kembali ke Layar Penuh &amp; Lanjut Ujian
+            </button>
+        </div>
+    </div>
+
     <!-- MODAL PERINGATAN PELANGGARAN KEAMANAN (ANTI-CHEAT) -->
-    <div x-show="showViolationAlert" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-300 dark:border-rose-800 text-center space-y-4">
-            <div class="w-16 h-16 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+    <div x-show="showViolationAlert && !isBlocked && !examClosed" x-cloak class="fixed inset-0 z-[68] overflow-y-auto bg-slate-900/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-rose-300 text-center space-y-4">
+            <div class="w-16 h-16 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
                 <svg class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
             </div>
             <div>
-                <h3 class="text-lg font-black text-slate-900 dark:text-white">Peringatan Keamanan CBT!</h3>
-                <p class="text-xs text-rose-600 dark:text-rose-400 font-bold mt-1" x-text="violationMessage"></p>
+                <h3 class="text-lg font-black text-slate-900">Peringatan Keamanan CBT!</h3>
+                <p class="text-xs text-rose-600 font-bold mt-1" x-text="violationMessage"></p>
                 <p class="text-xs text-slate-500 mt-2">
-                    Pelanggaran Ke-<span class="font-bold text-slate-800 dark:text-white" x-text="violationCount"></span> dari batas toleransi <span class="font-bold text-slate-800 dark:text-white" x-text="maxViolations"></span>x. Jika melampaui batas, ujian akan otomatis terkunci!
+                    Pelanggaran Ke-<span class="font-bold text-slate-900" x-text="violationCount"></span> dari batas toleransi <span class="font-bold text-slate-900" x-text="maxViolations"></span>x.
                 </p>
             </div>
-            <button type="button" @click="dismissViolationAlert()" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-bold text-xs transition">
-                Saya Mengerti & Lanjutkan Ujian
+            <button type="button" @click="dismissViolationAlert()" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 text-white font-bold text-xs transition cursor-pointer">
+                Saya Mengerti &amp; Kembali ke Layar Penuh
             </button>
         </div>
     </div>
 
     <!-- OVERLAY TERBLOKIR OTOMATIS (LOCKED STATE) -->
-    <div x-show="isBlocked" x-cloak class="fixed inset-0 z-50 bg-rose-950/95 backdrop-blur-lg flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-8 shadow-2xl border border-rose-500 text-center space-y-5">
-            <div class="w-20 h-20 rounded-3xl bg-rose-100 dark:bg-rose-950 text-rose-600 flex items-center justify-center mx-auto animate-bounce">
+    <div x-show="isBlocked" x-cloak class="fixed inset-0 z-[75] bg-rose-950/95 backdrop-blur-lg flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-8 shadow-2xl border border-rose-500 text-center space-y-5">
+            <div class="w-20 h-20 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto animate-bounce">
                 <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
             </div>
             <div>
                 <span class="px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-black uppercase tracking-wider">Akses Terkunci Otomatis</span>
-                <h3 class="text-2xl font-black text-slate-900 dark:text-white mt-2">Ujian Anda Telah Terblokir</h3>
-                <p class="text-xs text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
-                    Sistem mendeteksi bahwa Anda telah berpindah tab, meminimalkan aplikasi, atau keluar dari layar ujian sebanyak <span class="font-bold text-rose-600" x-text="violationCount"></span> kali.
+                <h3 class="text-2xl font-black text-slate-900 mt-2">Ujian Anda Telah Terblokir</h3>
+                <p class="text-xs text-slate-600 mt-2 leading-relaxed">
+                    Sistem mendeteksi pelanggaran keamanan sebanyak <span class="font-bold text-rose-600" x-text="violationCount"></span> kali. Silakan lapor kepada Pengawas Ruang Ujian untuk pembukaan blokir.
                 </p>
-                <div class="bg-rose-50 dark:bg-rose-950/40 p-3.5 rounded-2xl border border-rose-200 dark:border-rose-900 text-xs text-rose-800 dark:text-rose-200 font-semibold mt-3">
-                    Silakan lapor kepada Pengawas Ruang Ujian untuk verifikasi dan pembukaan blokir secara langsung dari menu monitoring.
-                </div>
             </div>
             <div class="pt-2">
-                <button type="button" onclick="window.location.reload()" class="px-5 py-2.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-bold text-xs transition">
+                <button type="button" onclick="window.location.reload()" class="px-5 py-2.5 rounded-xl bg-slate-900 text-white font-bold text-xs cursor-pointer">
                     Cek Status Pembukaan Blokir
                 </button>
             </div>
         </div>
     </div>
 
-    <!-- MODAL KONFIRMASI SELESAI UJIAN -->
-    <div x-show="showFinishModal" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 text-left space-y-4" @click.away="showFinishModal = false">
-            <div class="flex items-center gap-3">
-                <div class="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                </div>
-                <div>
-                    <h3 class="text-base font-black text-slate-900 dark:text-white">Konfirmasi Selesaikan Ujian</h3>
-                    <p class="text-xs text-slate-500">Apakah Anda yakin ingin mengakhiri sesi ujian ini?</p>
-                </div>
+    <!-- MODAL KONFIRMASI SELESAI / SUBMIT TES TKA -->
+    <div x-show="showFinishModal && !examClosed" x-cloak class="fixed inset-0 z-[69] overflow-y-auto bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 text-left" @click.away="showFinishModal = false">
+            <div class="tka-header px-5 py-3.5">
+                <h3 class="text-base font-black text-white">Konfirmasi Tes Selesai</h3>
+                <p class="text-[11px] text-blue-200">Periksa ringkasan pengerjaan sebelum menutup aplikasi</p>
             </div>
 
-            <div class="bg-slate-50 dark:bg-slate-900/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs space-y-2">
-                <div class="flex justify-between">
-                    <span class="text-slate-500">Total Butir Soal:</span>
-                    <strong class="font-bold text-slate-800 dark:text-white" x-text="questions.length"></strong>
+            <div class="p-5 space-y-4">
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs space-y-2">
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Total Butir Soal:</span>
+                        <strong class="font-bold text-slate-900" x-text="questions.length"></strong>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-emerald-700 font-semibold">Sudah Dijawab:</span>
+                        <strong class="font-bold text-emerald-700" x-text="countAnswered()"></strong>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-amber-600 font-semibold">Ditandai Ragu-Ragu:</span>
+                        <strong class="font-bold text-amber-600" x-text="countDoubtful()"></strong>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-rose-600 font-semibold">Belum Dijawab:</span>
+                        <strong class="font-bold text-rose-600" x-text="questions.length - countAnswered()"></strong>
+                    </div>
                 </div>
-                <div class="flex justify-between">
-                    <span class="text-emerald-600 font-semibold">Sudah Dijawab:</span>
-                    <strong class="font-bold text-emerald-600" x-text="countAnswered()"></strong>
-                </div>
-                <div class="flex justify-between">
-                    <span class="text-amber-600 font-semibold">Ditandai Ragu-Ragu:</span>
-                    <strong class="font-bold text-amber-600" x-text="countDoubtful()"></strong>
-                </div>
-                <div class="flex justify-between">
-                    <span class="text-rose-500 font-semibold">Belum Dijawab:</span>
-                    <strong class="font-bold text-rose-500" x-text="questions.length - countAnswered()"></strong>
-                </div>
-            </div>
 
-            <form method="POST" :action="finishUrl" class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
-                @csrf
-                <button type="button" @click="showFinishModal = false" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700">
-                    Periksa Kembali
-                </button>
-                <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20 transition">
-                    Ya, Selesaikan & Kirim
-                </button>
-            </form>
+                <label class="flex items-start gap-2.5 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-slate-800 cursor-pointer">
+                    <input type="checkbox" x-model="confirmFinishChecked" class="mt-0.5 w-4 h-4 rounded text-[#1d4f91]">
+                    <span class="font-bold leading-snug">Saya yakin ingin mengakhiri ujian, mengirimkan seluruh jawaban ke server, dan menutup aplikasi ujian.</span>
+                </label>
+
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" @click="showFinishModal = false" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">
+                        Kembali ke Soal
+                    </button>
+                    <button type="button"
+                            @click="submitAndCloseExam()"
+                            :disabled="!confirmFinishChecked || submittingFinish"
+                            class="px-5 py-2.5 rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-700 disabled:opacity-45 disabled:cursor-not-allowed text-white shadow-md transition cursor-pointer">
+                        <span x-text="submittingFinish ? 'Mengirim...' : '✓ Finish / Submit & Tutup'"></span>
+                    </button>
+                </div>
+
+                <!-- Fallback Form untuk non-JS -->
+                <form id="cbt-finish-fallback-form" method="POST" :action="finishUrl" class="hidden">
+                    @csrf
+                </form>
+            </div>
         </div>
     </div>
 
-    <!-- SCRIPT LOGIKA CBT INTERAKTIF & ANTI-CHEAT -->
+    <!-- LAYAR TRANSISI PENUTUPAN OTOMATIS -->
+    <div x-show="examClosed" x-cloak class="fixed inset-0 z-[80] bg-slate-950 text-white flex items-center justify-center p-6">
+        <div class="text-center space-y-3 max-w-sm">
+            <div class="w-16 h-16 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto text-3xl">✓</div>
+            <h2 class="text-lg font-black">Ujian Selesai &amp; Tersimpan</h2>
+            <p class="text-xs text-slate-300">Menutup aplikasi ujian dari layar...</p>
+        </div>
+    </div>
+
     <script>
-        function cbtPlayer(config) {
+        window.cbtPlayer = function cbtPlayer(config) {
             return {
                 examId: config.examId,
                 remainingSeconds: config.durationSeconds,
@@ -406,12 +620,21 @@
                 saveUrl: config.saveUrl,
                 violationUrl: config.violationUrl,
                 finishUrl: config.finishUrl,
+                closedUrl: config.closedUrl,
                 csrfToken: config.csrfToken,
 
                 currentIndex: 0,
+                fontSize: 'md',
                 saving: false,
                 togglePalette: false,
+                hasEnteredFullscreen: false,
+                hasUsedFullscreenApi: false,
+                showFullscreenLock: false,
                 showFinishModal: false,
+                confirmFinishChecked: false,
+                submittingFinish: false,
+                isFinishing: false,
+                examClosed: false,
                 showViolationAlert: false,
                 violationMessage: '',
                 timerInterval: null,
@@ -449,13 +672,57 @@
                 },
 
                 initPlayer() {
-                    this.startTimer();
                     this.setupAntiCheat();
-                    this.requestFullscreen();
                     this.$watch('currentIndex', () => {
                         this.renderMath();
                     });
                     setTimeout(() => this.renderMath(), 200);
+                },
+
+                async enterFullscreenExam() {
+                    await this.requestStrictFullscreen();
+                    await this.lockExamKeys();
+                    this.hasEnteredFullscreen = true;
+                    this.showFullscreenLock = false;
+                    if (!this.timerInterval) {
+                        this.startTimer();
+                    }
+                    this.renderMath();
+                },
+
+                async reEnterFullscreenLock() {
+                    await this.requestStrictFullscreen();
+                    await this.lockExamKeys();
+                    this.showFullscreenLock = false;
+                },
+
+                async requestStrictFullscreen() {
+                    const docEl = document.documentElement;
+                    try {
+                        if (docEl.requestFullscreen && !document.fullscreenElement) {
+                            await docEl.requestFullscreen({ navigationUI: 'hide' });
+                            this.hasUsedFullscreenApi = true;
+                        } else if (docEl.webkitRequestFullscreen && !document.webkitFullscreenElement) {
+                            docEl.webkitRequestFullscreen();
+                            this.hasUsedFullscreenApi = true;
+                        }
+                    } catch (e) {}
+                },
+
+                async lockExamKeys() {
+                    try {
+                        if (navigator.keyboard && typeof navigator.keyboard.lock === 'function') {
+                            await navigator.keyboard.lock(['Escape', 'Tab', 'F11', 'MetaLeft', 'MetaRight']);
+                        }
+                    } catch (e) {}
+                },
+
+                unlockExamKeys() {
+                    try {
+                        if (navigator.keyboard && typeof navigator.keyboard.unlock === 'function') {
+                            navigator.keyboard.unlock();
+                        }
+                    } catch (e) {}
                 },
 
                 renderMath() {
@@ -477,16 +744,15 @@
 
                 startTimer() {
                     this.timerInterval = setInterval(() => {
+                        if (this.isFinishing || this.examClosed) return;
                         if (this.remainingSeconds > 0) {
                             this.remainingSeconds--;
-                            // Sync setiap 60 detik
                             if (this.remainingSeconds % 60 === 0) {
                                 this.saveCurrentAnswer(true);
                             }
                         } else {
                             clearInterval(this.timerInterval);
-                            alert('Waktu ujian telah habis! Sistem akan mengirimkan jawaban Anda secara otomatis.');
-                            document.querySelector('form[action="' + this.finishUrl + '"]').submit();
+                            this.submitAndCloseExam(true);
                         }
                     }, 1000);
                 },
@@ -516,11 +782,16 @@
                     }
                 },
 
+                openFinishModal() {
+                    this.confirmFinishChecked = false;
+                    this.showFinishModal = true;
+                },
+
                 getQuestionTypeName(type) {
                     const names = {
                         'multiple_choice': 'Pilihan Ganda',
                         'complex_multiple_choice': 'Pilihan Ganda Kompleks',
-                        'true_false': 'Benar / Salah',
+                        'true_false': 'Kategori / Benar - Salah',
                         'matching': 'Menjodohkan',
                         'short_answer': 'Isian Singkat',
                         'essay': 'Uraian / Esai'
@@ -555,7 +826,7 @@
                 },
 
                 saveCurrentAnswer(silent = false) {
-                    if (!this.currentQuestion) return;
+                    if (!this.currentQuestion || this.isFinishing) return;
                     if (!silent) this.saving = true;
 
                     fetch(this.saveUrl, {
@@ -584,11 +855,66 @@
                     });
                 },
 
+                async submitAndCloseExam(forceAuto = false) {
+                    if (!forceAuto && !this.confirmFinishChecked) return;
+                    this.submittingFinish = true;
+                    this.isFinishing = true;
+                    window.onbeforeunload = null;
+
+                    if (this.timerInterval) {
+                        clearInterval(this.timerInterval);
+                    }
+
+                    try {
+                        const res = await fetch(this.finishUrl, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': this.csrfToken,
+                                'Accept': 'application/json'
+                            },
+                            body: JSON.stringify({ auto_submit: forceAuto })
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.success) {
+                            this.showFinishModal = false;
+                            this.showFullscreenLock = false;
+                            this.showViolationAlert = false;
+                            this.examClosed = true;
+                            this.questions = [];
+                            this.answersMap = {};
+
+                            this.unlockExamKeys();
+                            try {
+                                if (document.fullscreenElement && document.exitFullscreen) {
+                                    await document.exitFullscreen();
+                                }
+                            } catch (e) {}
+
+                            try {
+                                if (window.opener && !window.opener.closed) {
+                                    window.opener.location.reload();
+                                }
+                            } catch (e) {}
+
+                            try { window.close(); } catch (e) {}
+
+                            setTimeout(() => {
+                                try { window.close(); } catch (e) {}
+                                window.location.replace(data.close_url || this.closedUrl);
+                            }, 180);
+                            return;
+                        }
+                    } catch (e) {}
+
+                    document.getElementById('cbt-finish-fallback-form').submit();
+                },
+
                 countAnswered() {
                     let count = 0;
                     for (const q of this.questions) {
                         const ansObj = this.answersMap[q.id];
-                        if (ansObj && ansObj.answer !== null && ansObj.answer !== '' && (!Array.isArray(ansObj.answer) || ansObj.answer.length > 0)) {
+                        if (this.hasAnswerValue(ansObj)) {
                             count++;
                         }
                     }
@@ -606,60 +932,102 @@
                     return count;
                 },
 
-                getPaletteClass(q, idx) {
+                hasAnswerValue(ansObj) {
+                    if (!ansObj) return false;
+                    const v = ansObj.answer;
+                    if (v === null || v === undefined || v === '') return false;
+                    if (Array.isArray(v)) return v.length > 0;
+                    if (typeof v === 'object') return Object.keys(v).length > 0;
+                    return true;
+                },
+
+                getPaletteBoxClass(q, idx) {
                     const isCurrent = this.currentIndex === idx;
                     const ansObj = this.answersMap[q.id];
-                    const hasAnswer = ansObj && ansObj.answer !== null && ansObj.answer !== '' && (!Array.isArray(ansObj.answer) || ansObj.answer.length > 0);
+                    const hasAnswer = this.hasAnswerValue(ansObj);
                     const isDoubtful = ansObj && ansObj.is_doubtful;
 
-                    let base = '';
+                    const classes = [];
                     if (isDoubtful) {
-                        base = 'bg-amber-500 text-white border-amber-600';
+                        classes.push('is-doubtful');
                     } else if (hasAnswer) {
-                        base = 'bg-indigo-600 text-white border-indigo-700';
-                    } else {
-                        base = 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+                        classes.push('is-answered');
                     }
-
                     if (isCurrent) {
-                        base += ' ring-2 ring-offset-2 ring-indigo-500 dark:ring-offset-slate-900 font-black';
+                        classes.push('is-active');
                     }
+                    return classes.join(' ');
+                },
 
-                    return base;
+                getShortAnswerMarker(q) {
+                    const ansObj = this.answersMap[q.id];
+                    if (!this.hasAnswerValue(ansObj)) return '';
+                    if (typeof ansObj.answer === 'string' && ansObj.answer.length <= 2) {
+                        return ansObj.answer.toUpperCase();
+                    }
+                    return '✓';
                 },
 
                 setupAntiCheat() {
-                    if (!this.enableSecurity) return;
+                    window.onbeforeunload = (e) => {
+                        if (!this.isFinishing && !this.examClosed && this.hasEnteredFullscreen) {
+                            e.preventDefault();
+                            e.returnValue = '';
+                            return '';
+                        }
+                    };
 
-                    // 1. Deteksi Window Blur / Tab Switch
+                    const onFullscreenExit = () => {
+                        if (this.isFinishing || this.examClosed || !this.hasEnteredFullscreen) return;
+                        if (this.hasUsedFullscreenApi && !document.fullscreenElement && !document.webkitFullscreenElement) {
+                            this.showFullscreenLock = true;
+                            this.handleViolation('fullscreen_exit', 'Keluar dari mode layar penuh atau meminimalkan layar ujian');
+                        }
+                    };
+                    document.addEventListener('fullscreenchange', onFullscreenExit);
+                    document.addEventListener('webkitfullscreenchange', onFullscreenExit);
+
                     window.addEventListener('blur', () => {
-                        this.handleViolation('tab_switch', 'Meninggalkan jendela atau berpindah tab');
+                        if (this.isFinishing || this.examClosed || !this.hasEnteredFullscreen) return;
+                        this.showFullscreenLock = true;
+                        this.handleViolation('tab_switch', 'Meninggalkan jendela ujian atau meminimalkan aplikasi');
                     });
 
-                    // 2. Deteksi Document Visibility Change
                     document.addEventListener('visibilitychange', () => {
-                        if (document.hidden) {
-                            this.handleViolation('tab_switch', 'Membuka tab lain atau meminimalkan browser');
+                        if (document.hidden && !this.isFinishing && !this.examClosed && this.hasEnteredFullscreen) {
+                            this.showFullscreenLock = true;
+                            this.handleViolation('tab_switch', 'Membuka tab lain atau meminimalkan browser saat ujian');
                         }
                     });
 
-                    // 3. Cegah Shortcut keyboard (F11, F12, Ctrl+W, Ctrl+R, Alt+Tab, etc.)
+                    window.addEventListener('resize', () => {
+                        if (this.isFinishing || this.examClosed || !this.hasEnteredFullscreen) return;
+                        if (this.hasUsedFullscreenApi && window.screen?.availHeight && window.outerHeight < window.screen.availHeight * 0.72) {
+                            this.showFullscreenLock = true;
+                        }
+                    });
+
                     window.addEventListener('keydown', (e) => {
-                        if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && e.key === 'I') || (e.ctrlKey && e.key === 'u')) {
+                        if (this.isFinishing || this.examClosed) return;
+                        if (e.key === 'Escape' || e.key === 'F11') {
                             e.preventDefault();
-                            this.handleViolation('devtools', 'Mencoba membuka inspect element / developer tools');
                         }
-                        if (e.key === 'F5' || (e.ctrlKey && e.key === 'r')) {
+                        if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(e.key.toUpperCase())) || (e.ctrlKey && ['u', 's', 'p', 'w', 't', 'n'].includes(e.key.toLowerCase()))) {
+                            e.preventDefault();
+                            if (this.hasEnteredFullscreen) {
+                                this.handleViolation('devtools', 'Mencoba shortcut terlarang atau inspect element saat ujian');
+                            }
+                        }
+                        if (e.key === 'F5' || (e.ctrlKey && e.key.toLowerCase() === 'r')) {
                             e.preventDefault();
                         }
                     });
 
-                    // 4. Disable Right Click Context Menu
                     window.addEventListener('contextmenu', (e) => e.preventDefault());
                 },
 
                 handleViolation(type, description) {
-                    if (this.isBlocked) return;
+                    if (!this.enableSecurity || this.isBlocked || this.isFinishing || this.examClosed) return;
 
                     fetch(this.violationUrl, {
                         method: 'POST',
@@ -681,6 +1049,7 @@
                             if (data.is_blocked) {
                                 this.isBlocked = true;
                                 this.showViolationAlert = false;
+                                this.showFullscreenLock = false;
                             } else {
                                 this.showViolationAlert = true;
                             }
@@ -691,17 +1060,10 @@
 
                 dismissViolationAlert() {
                     this.showViolationAlert = false;
-                    this.requestFullscreen();
-                },
-
-                requestFullscreen() {
-                    const docEl = document.documentElement;
-                    if (docEl.requestFullscreen && !document.fullscreenElement) {
-                        docEl.requestFullscreen().catch(() => {});
-                    }
+                    this.reEnterFullscreenLock();
                 }
             };
-        }
+        };
     </script>
 </body>
 </html>

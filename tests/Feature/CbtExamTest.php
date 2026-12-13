@@ -467,4 +467,80 @@ class CbtExamTest extends TestCase
         $respBapManual->assertStatus(200);
         $respBapManual->assertSee('Format Blanko Manual Tulis Tangan');
     }
+
+    public function test_tka_student_player_fullscreen_lock_and_auto_close_on_finish(): void
+    {
+        $exam = CbtExam::create([
+            'title' => 'Simulasi TKA Bahasa Indonesia',
+            'exam_code' => 'TKA-IND-01',
+            'subject_id' => $this->subject->id,
+            'teacher_id' => $this->teacher->id,
+            'duration_minutes' => 90,
+            'status' => 'published',
+            'require_token' => false,
+            'enable_geofence' => false,
+            'enable_security_block' => true,
+            'max_violations' => 3,
+        ]);
+        $exam->classes()->attach($this->schoolClass->id);
+
+        CbtExamQuestion::create([
+            'cbt_exam_id' => $exam->id,
+            'question_number' => 1,
+            'question_type' => 'multiple_choice',
+            'stimulus' => 'Teks bacaan stimulus panjang ala TKA Pusmendik.',
+            'question_text' => 'Gagasan utama paragraf di atas adalah?',
+            'options' => [
+                ['key' => 'A', 'text' => 'Pilihan A'],
+                ['key' => 'B', 'text' => 'Pilihan B'],
+            ],
+            'correct_answer' => 'A',
+            'cognitive_level' => 'L3',
+            'score_weight' => 10,
+        ]);
+
+        // 1. Portal siswa memuat modal konfirmasi & peluncur jendela TKA layar penuh
+        $portalResp = $this->actingAs($this->studentUser)->get(route('cbt.student.index'));
+        $portalResp->assertOk()
+            ->assertSee('Konfirmasi Data Peserta')
+            ->assertSee('Mulai Ujian (Layar Penuh)', false)
+            ->assertSee('launchExamForm');
+
+        // 2. Mulai ujian & buka lembar TKA player
+        $this->actingAs($this->studentUser)->post(route('cbt.student.start', $exam->id))
+            ->assertRedirect(route('cbt.student.take', $exam->id));
+
+        $takeResp = $this->actingAs($this->studentUser)->get(route('cbt.student.take', $exam->id));
+        $takeResp->assertOk()
+            ->assertSee('js/alpine.min.js', false)
+            ->assertSee('Konfirmasi Tes Peserta')
+            ->assertSee('MULAI TES (MASUK LAYAR PENUH)', false)
+            ->assertSee('Daftar Soal')
+            ->assertSee('Ragu-Ragu')
+            ->assertSee('Mode Layar Penuh Wajib Aktif!', false)
+            ->assertSee('Finish / Submit & Tutup', false)
+            ->assertSee('window.close()', false);
+
+        // 3. Submit via JSON (AJAX dari tombol Finish/Submit) -> sukses + close_url
+        $finishJsonResp = $this->actingAs($this->studentUser)->postJson(route('cbt.student.finish', $exam->id), [
+            'auto_submit' => false,
+        ]);
+        $finishJsonResp->assertOk()
+            ->assertJson([
+                'success' => true,
+                'close_url' => route('cbt.student.closed', $exam->id),
+            ]);
+
+        $this->assertDatabaseHas('cbt_sessions', [
+            'cbt_exam_id' => $exam->id,
+            'student_id' => $this->student->id,
+            'status' => 'submitted',
+        ]);
+
+        // 4. Halaman penutup otomatis tersedia & mencoba window.close()
+        $closedResp = $this->actingAs($this->studentUser)->get(route('cbt.student.closed', $exam->id));
+        $closedResp->assertOk()
+            ->assertSee('Ujian Selesai &amp; Ditutup', false)
+            ->assertSee('window.close()', false);
+    }
 }

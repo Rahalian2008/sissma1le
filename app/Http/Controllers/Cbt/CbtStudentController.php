@@ -308,14 +308,18 @@ class CbtStudentController extends Controller
     }
 
     /**
-     * Selesaikan Ujian Siswa (Kirim Jawaban Akhir).
+     * Selesaikan Ujian Siswa (Kirim Jawaban Akhir & Tutup Layar Ujian).
      */
-    public function finish(Request $request, CbtExam $exam, CbtGradingService $grading): RedirectResponse
+    public function finish(Request $request, CbtExam $exam, CbtGradingService $grading): RedirectResponse|JsonResponse
     {
         $user = Auth::user();
         $student = Student::where('user_id', $user->id)->first();
 
         if (! $student) {
+            if ($request->expectsJson() || $request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+            }
+
             return redirect()->route('cbt.student.index');
         }
 
@@ -324,6 +328,10 @@ class CbtStudentController extends Controller
             ->first();
 
         if (! $session) {
+            if ($request->expectsJson() || $request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => 'Sesi ujian tidak ditemukan'], 404);
+            }
+
             return redirect()->route('cbt.student.index');
         }
 
@@ -337,8 +345,43 @@ class CbtStudentController extends Controller
         // Rekap nilai akhir
         $grading->recalculateSession($session);
 
-        return redirect()->route('cbt.student.result', $exam->id)
+        $closeUrl = route('cbt.student.closed', $exam->id);
+
+        if ($request->expectsJson() || $request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Ujian Anda telah berhasil diselesaikan dan terkirim ke server.',
+                'close_url' => $closeUrl,
+                'result_url' => route('cbt.student.result', $exam->id),
+                'portal_url' => route('cbt.student.index'),
+            ]);
+        }
+
+        return redirect($closeUrl)
             ->with('success', 'Ujian Anda telah berhasil diselesaikan dan terkirim ke server.');
+    }
+
+    /**
+     * Layar Penutup Otomatis Setelah Siswa Menyelesaikan / Submit Ujian.
+     */
+    public function closed(CbtExam $exam): View|RedirectResponse
+    {
+        $user = Auth::user();
+        $student = Student::where('user_id', $user->id)->first();
+
+        if (! $student) {
+            return redirect()->route('cbt.student.index');
+        }
+
+        $session = CbtSession::where('cbt_exam_id', $exam->id)
+            ->where('student_id', $student->id)
+            ->first();
+
+        if (! $session || $session->status !== 'submitted') {
+            return redirect()->route('cbt.student.index');
+        }
+
+        return view('cbt.student.closed', compact('exam', 'session', 'student'));
     }
 
     /**

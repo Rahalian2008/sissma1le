@@ -39,6 +39,40 @@
                 this.detectLocation();
             }
         },
+        openExamPopup(winName, url = 'about:blank') {
+            const w = window.screen?.availWidth || window.innerWidth || 1280;
+            const h = window.screen?.availHeight || window.innerHeight || 800;
+            const features = 'popup=yes,menubar=no,toolbar=no,location=no,status=no,scrollbars=yes,resizable=yes,width=' + w + ',height=' + h + ',left=0,top=0';
+            try {
+                const win = window.open(url, winName, features);
+                if (win && !win.closed) {
+                    win.focus();
+                    return win;
+                }
+            } catch (e) {}
+            return null;
+        },
+        launchExamForm(formEl) {
+            if (!this.selectedExam) return;
+            const winName = 'tka_cbt_exam_' + this.selectedExam.id;
+            const popup = this.openExamPopup(winName, 'about:blank');
+            if (popup) {
+                formEl.target = winName;
+                setTimeout(() => {
+                    this.selectedExam = null;
+                }, 150);
+            } else {
+                formEl.target = '_self';
+            }
+            formEl.submit();
+        },
+        resumeExamWindow(url, examId) {
+            const winName = 'tka_cbt_exam_' + examId;
+            const popup = this.openExamPopup(winName, url);
+            if (!popup) {
+                window.location.href = url;
+            }
+        },
         detectLocation() {
             if (!navigator.geolocation) {
                 this.geoError = 'Browser Anda tidak mendukung deteksi lokasi GPS.';
@@ -229,9 +263,11 @@
                                     Ujian Terblokir (Lihat Status)
                                 </a>
                             @elseif($isInProgress)
-                                <a href="{{ route('cbt.student.take', $exam->id) }}" class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm">
+                                <a href="{{ route('cbt.student.take', $exam->id) }}"
+                                   @click.prevent="resumeExamWindow('{{ route('cbt.student.take', $exam->id) }}', {{ $exam->id }})"
+                                   class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                                    Lanjutkan Pengerjaan
+                                    Lanjutkan Pengerjaan (Layar Penuh)
                                 </a>
                             @elseif($isNotStartedYet)
                                 <button disabled class="w-full py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 font-bold text-xs cursor-not-allowed">
@@ -261,37 +297,49 @@
             </div>
         </div>
 
-        <!-- MODAL KONFIRMASI MULAI UJIAN (TOKEN & GPS) -->
-        <div x-show="selectedExam !== null" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 text-left space-y-5" @click.away="selectedExam = null">
-                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
-                    <div class="flex items-center gap-2">
-                        <div class="p-2 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-                        </div>
-                        <div>
-                            <h3 class="text-base font-black text-slate-900 dark:text-white" x-text="selectedExam ? selectedExam.title : ''"></h3>
-                            <p class="text-xs text-slate-500">Konfirmasi Persiapan Ujian CBT</p>
-                        </div>
+        <!-- MODAL KONFIRMASI PESERTA & MULAI TES (GAYA TKA SMA PUSMENDIK) -->
+        <div x-show="selectedExam !== null" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-700 text-left" @click.away="selectedExam = null">
+                <div class="bg-[#1d4f91] text-white px-6 py-4 flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-widest text-blue-200">Konfirmasi Data Peserta &amp; Tes TKA-CBT</div>
+                        <h3 class="text-base font-black text-white mt-0.5" x-text="selectedExam ? selectedExam.title : ''"></h3>
                     </div>
-                    <button type="button" @click="selectedExam = null" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+                    <button type="button" @click="selectedExam = null" class="text-blue-200 hover:text-white text-xl font-bold cursor-pointer">&times;</button>
                 </div>
 
-                <form method="POST" :action="selectedExam ? '{{ url('cbt/exams') }}/' + selectedExam.id + '/start' : '#'" class="space-y-4">
+                <form method="POST"
+                      :action="selectedExam ? '{{ url('cbt/exams') }}/' + selectedExam.id + '/start' : '#'"
+                      @submit.prevent="launchExamForm($el)"
+                      class="p-6 space-y-4">
                     @csrf
                     <input type="hidden" name="latitude" :value="userLat">
                     <input type="hidden" name="longitude" :value="userLng">
 
-                    <div class="bg-slate-50 dark:bg-slate-900/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 space-y-2">
-                        <div class="font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
-                            <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            Peraturan & Tata Tertib Ujian:
+                    <div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden text-xs">
+                        <div class="grid grid-cols-3 border-b border-slate-200 dark:border-slate-700">
+                            <div class="px-3 py-2 bg-slate-50 dark:bg-slate-900/60 font-bold text-slate-600 dark:text-slate-300">Peserta</div>
+                            <div class="col-span-2 px-3 py-2 font-bold text-slate-900 dark:text-white">{{ $student->name }} ({{ $student->nis }})</div>
                         </div>
-                        <ul class="list-disc list-inside space-y-1 text-slate-500 dark:text-slate-400">
-                            <li>Ujian akan berjalan dalam mode layar penuh (Full Screen).</li>
-                            <li class="text-rose-600 dark:text-rose-400 font-semibold">Dilarang berpindah tab, meminimalkan browser, atau membuka aplikasi lain.</li>
-                            <li>Pelanggaran berturut-turut akan menyebabkan <strong class="text-rose-600">ujian Anda terkunci otomatis</strong> dan harus dibuka oleh pengawas.</li>
-                            <li>Jawaban tersimpan secara otomatis setiap kali Anda memilih atau mengisi opsi.</li>
+                        <div class="grid grid-cols-3 border-b border-slate-200 dark:border-slate-700">
+                            <div class="px-3 py-2 bg-slate-50 dark:bg-slate-900/60 font-bold text-slate-600 dark:text-slate-300">Mata Uji</div>
+                            <div class="col-span-2 px-3 py-2 font-bold text-slate-900 dark:text-white" x-text="selectedExam && selectedExam.subject ? selectedExam.subject.name : 'Ujian Terjadwal'"></div>
+                        </div>
+                        <div class="grid grid-cols-3">
+                            <div class="px-3 py-2 bg-slate-50 dark:bg-slate-900/60 font-bold text-slate-600 dark:text-slate-300">Alokasi Waktu</div>
+                            <div class="col-span-2 px-3 py-2 font-bold text-indigo-700 dark:text-indigo-300"><span x-text="selectedExam ? selectedExam.duration_minutes : 0"></span> Menit (Mode Layar Penuh Terkunci)</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-blue-50/70 dark:bg-slate-900/60 p-3.5 rounded-xl border border-blue-200/80 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
+                        <div class="font-bold text-[#1d4f91] dark:text-blue-300 flex items-center gap-1.5">
+                            <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            Tata Tertib Mode TKA-CBT:
+                        </div>
+                        <ul class="list-disc list-inside space-y-1 text-[11px] text-slate-600 dark:text-slate-400">
+                            <li>Saat klik <strong>Mulai</strong>, ujian langsung masuk <strong>Layar Penuh Terkunci</strong> dan tidak dapat di-minimize.</li>
+                            <li class="text-rose-600 dark:text-rose-400 font-semibold">Keluar layar penuh, pindah tab, atau minimize jendela akan menutup lembar soal dan mencatat pelanggaran.</li>
+                            <li>Ketika selesai dan klik <strong>Finish / Submit</strong>, tampilan ujian akan tertutup otomatis.</li>
                         </ul>
                     </div>
 
@@ -302,7 +350,7 @@
                                 Masukkan Token Ujian <span class="text-rose-500">*</span>
                             </label>
                             <input type="text" name="token" x-model="tokenInput" :required="selectedExam && selectedExam.require_token" placeholder="Contoh: CBT26A" class="w-full text-center uppercase tracking-widest font-mono font-bold text-base rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 py-2.5 px-4 text-indigo-600 dark:text-indigo-400 focus:ring-2 focus:ring-indigo-500">
-                            <p class="text-[11px] text-slate-400 text-center">Tanyakan 6 digit token kepada pengawas ruang ujian Anda.</p>
+                            <p class="text-[11px] text-slate-400 text-center">Tanyakan token rilis kepada pengawas ruang ujian Anda.</p>
                         </div>
                     </template>
 
@@ -329,11 +377,11 @@
                     </template>
 
                     <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
-                        <button type="button" @click="selectedExam = null" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700">
+                        <button type="button" @click="selectedExam = null" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700 cursor-pointer">
                             Batal
                         </button>
-                        <button type="submit" :disabled="selectedExam && selectedExam.enable_geofence && (!userLat || !userLng)" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-md shadow-indigo-600/20 transition">
-                            Mulai Mengerjakan Sekarang
+                        <button type="submit" :disabled="selectedExam && selectedExam.enable_geofence && (!userLat || !userLng)" class="px-5 py-2.5 rounded-xl text-xs font-black bg-[#1d4f91] hover:bg-[#163d70] disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-md transition cursor-pointer">
+                            ▶ Mulai Ujian (Layar Penuh)
                         </button>
                     </div>
                 </form>

@@ -1008,6 +1008,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/exams/{exam}/save-answer', [CbtStudentController::class, 'saveAnswer'])->name('student.save_answer');
         Route::post('/exams/{exam}/report-violation', [CbtStudentController::class, 'reportViolation'])->name('student.report_violation');
         Route::post('/exams/{exam}/finish', [CbtStudentController::class, 'finish'])->name('student.finish');
+        Route::get('/exams/{exam}/closed', [CbtStudentController::class, 'closed'])->name('student.closed');
         Route::get('/exams/{exam}/result', [CbtStudentController::class, 'result'])->name('student.result');
 
         // Manajemen Ujian (Guru, Wali Kelas, Kurikulum, Admin)
