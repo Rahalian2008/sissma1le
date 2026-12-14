@@ -13,8 +13,11 @@ use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Models\Violation;
+use App\Services\AuditLogPresenterService;
 use App\Services\ReportService;
+use App\Services\UserWorkSummaryService;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -657,83 +660,49 @@ class ReportController extends Controller
      * Laporan Audit Log Aktivitas Pengguna (Guru, Tenaga Administrasi & Siswa)
      * Mengetahui frekuensi masuk (login) dan intensitas penggunaan aplikasi sistem.
      */
-    public function userActivityReport(Request $request): View
+    public function userActivityReport(Request $request, UserWorkSummaryService $workSummaryService): View
     {
         $this->checkStudentAccess();
 
-        $roleCategory = $request->input('role', 'all');
+        $roleCategory = (string) $request->input('role', 'all');
         $search = trim((string) $request->input('search', ''));
-        $startDate = $request->input('start_date');
-        $endDate = $request->input('end_date');
-        $sort = $request->input('sort', 'login_desc');
+        $startDate = $request->input('start_date') ?: null;
+        $endDate = $request->input('end_date') ?: null;
+        $sort = (string) $request->input('sort', 'login_desc');
+        $activityFilter = (string) $request->input('activity_status', 'all');
 
-        $userQuery = User::query();
+        $userQuery = $this->buildUserActivityQuery($roleCategory, $search, $startDate, $endDate, $sort, $activityFilter);
+        $users = $userQuery->paginate(20)->withQueryString();
 
-        if ($roleCategory === 'guru') {
-            $userQuery->where(function ($q) {
-                $q->whereIn('role', ['guru', 'wali_kelas', 'pembina_ekstra', 'koordinator_keagamaan', 'bk'])
-                    ->orWhereHas('teacher');
-            });
-        } elseif ($roleCategory === 'administrasi' || $roleCategory === 'staff') {
-            $userQuery->where(function ($q) {
-                $q->whereIn('role', [
-                    'admin', 'super_admin', 'kepala_sekolah', 'wakasek_kurikulum',
-                    'wakasek_kesiswaan', 'wakasek_humas', 'wakasek_sarpras', 'kesiswaan',
-                    'tenaga_administrasi', 'kepala_administrasi', 'ta_kesiswaan', 'ta_kepegawaian', 'ta_persuratan',
-                    'bendahara', 'ta_sarpras', 'operator', 'kepala_perpustakaan', 'pengelola_perpustakaan', 'pustakawan',
-                ]);
-            });
-        } elseif ($roleCategory === 'siswa') {
-            $userQuery->where(function ($q) {
-                $q->whereIn('role', ['siswa', 'sekretaris_kelas', 'sekretaris_ekstra'])
-                    ->orWhereHas('student');
-            });
+        $insights = $workSummaryService->buildBatchTableInsights(
+            $users->pluck('id')->all(),
+            $startDate,
+            $endDate
+        );
+
+        // Statistik Terfilter Akurat Sesuai Kategori & Rentang Tanggal
+        $filteredUserIdsQuery = $this->applyUserActivityScope(User::query(), $roleCategory, $search);
+        $filteredAuditQuery = AuditLog::query()
+            ->whereIn('user_id', (clone $filteredUserIdsQuery)->select('id'));
+        if ($startDate) {
+            $filteredAuditQuery->whereDate('created_at', '>=', $startDate);
+        }
+        if ($endDate) {
+            $filteredAuditQuery->whereDate('created_at', '<=', $endDate);
         }
 
-        if (! empty($search)) {
-            $userQuery->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('username', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
-            });
-        }
+        $totalLogins = (clone $filteredAuditQuery)->whereIn('action', AuditLog::LOGIN_ACTIONS)->count();
+        $totalDirectLogins = (clone $filteredAuditQuery)->whereIn('action', ['LOGIN', 'LOGIN_2FA', 'LOGIN_2FA_RECOVERY'])->count();
+        $totalRememberLogins = (clone $filteredAuditQuery)->where('action', 'LOGIN_REMEMBER')->count();
+        $totalActivities = (clone $filteredAuditQuery)->whereNotIn('action', AuditLog::SESSION_BOUNDARY_ACTIONS)->count();
+        $totalUsersWithLogin = (clone $filteredAuditQuery)->whereIn('action', AuditLog::LOGIN_ACTIONS)->distinct('user_id')->count('user_id');
 
-        $userQuery->withCount([
-            'auditLogs as total_activities_count' => function ($q) use ($startDate, $endDate) {
-                if ($startDate) {
-                    $q->whereDate('created_at', '>=', $startDate);
-                }
-                if ($endDate) {
-                    $q->whereDate('created_at', '<=', $endDate);
-                }
-            },
-            'auditLogs as login_count' => function ($q) use ($startDate, $endDate) {
-                $q->where('action', 'LOGIN');
-                if ($startDate) {
-                    $q->whereDate('created_at', '>=', $startDate);
-                }
-                if ($endDate) {
-                    $q->whereDate('created_at', '<=', $endDate);
-                }
-            },
-        ]);
-
-        if ($sort === 'login_desc') {
-            $userQuery->orderByDesc('login_count')->orderByDesc('total_activities_count');
-        } elseif ($sort === 'activity_desc') {
-            $userQuery->orderByDesc('total_activities_count')->orderByDesc('login_count');
-        } elseif ($sort === 'name_asc') {
-            $userQuery->orderBy('name');
-        } else {
-            $userQuery->orderByDesc('login_count');
-        }
-
-        $users = $userQuery->with(['lastLoginAudit', 'lastActivityAudit'])->paginate(20)->withQueryString();
-
-        // Statistik Total
-        $totalLogins = AuditLog::where('action', 'LOGIN')->count();
-        $totalActivities = AuditLog::count();
-        $totalUsersWithLogin = AuditLog::where('action', 'LOGIN')->distinct('user_id')->count('user_id');
+        $usersWithLoginIds = (clone $filteredAuditQuery)->whereIn('action', AuditLog::LOGIN_ACTIONS)->distinct()->pluck('user_id');
+        $usersActionNoLoginCount = (clone $filteredAuditQuery)
+            ->whereNotIn('action', AuditLog::LOGIN_ACTIONS)
+            ->whereNotIn('user_id', $usersWithLoginIds)
+            ->distinct('user_id')
+            ->count('user_id');
 
         $guruCount = User::where(function ($q) {
             $q->whereIn('role', ['guru', 'wali_kelas', 'pembina_ekstra', 'koordinator_keagamaan', 'bk'])
@@ -753,9 +722,13 @@ class ReportController extends Controller
         })->count();
 
         $stats = [
+            'total_users_filtered' => (clone $filteredUserIdsQuery)->count(),
             'total_logins' => $totalLogins,
+            'total_direct_logins' => $totalDirectLogins,
+            'total_remember_logins' => $totalRememberLogins,
             'total_activities' => $totalActivities,
             'total_users_logged_in' => $totalUsersWithLogin,
+            'users_action_without_login' => $usersActionNoLoginCount,
             'guru_count' => $guruCount,
             'staff_count' => $staffCount,
             'siswa_count' => $siswaCount,
@@ -763,11 +736,13 @@ class ReportController extends Controller
 
         return view('reports.user_activity', compact(
             'users',
+            'insights',
             'roleCategory',
             'search',
             'startDate',
             'endDate',
             'sort',
+            'activityFilter',
             'stats'
         ));
     }
@@ -776,18 +751,160 @@ class ReportController extends Controller
      * Cetak Resmi Dokumen Rekapitulasi Frekuensi Akses & Aktivitas Pengguna (A4 / F4)
      * Kepala Sekolah Wajib Berada di Sebelah Kiri
      */
-    public function printUserActivityReport(Request $request): View
+    public function printUserActivityReport(Request $request, UserWorkSummaryService $workSummaryService): View
     {
         $this->checkStudentAccess();
 
-        $roleCategory = $request->input('role', 'all');
+        $roleCategory = (string) $request->input('role', 'all');
         $search = trim((string) $request->input('search', ''));
-        $startDate = $request->input('start_date');
-        $endDate = $request->input('end_date');
-        $sort = $request->input('sort', 'login_desc');
+        $startDate = $request->input('start_date') ?: null;
+        $endDate = $request->input('end_date') ?: null;
+        $sort = (string) $request->input('sort', 'login_desc');
+        $activityFilter = (string) $request->input('activity_status', 'all');
 
-        $userQuery = User::query();
+        $users = $this->buildUserActivityQuery($roleCategory, $search, $startDate, $endDate, $sort, $activityFilter)
+            ->get();
 
+        $insights = $workSummaryService->buildBatchTableInsights(
+            $users->pluck('id')->all(),
+            $startDate,
+            $endDate
+        );
+
+        $schoolName = SchoolSetting::get('school_name', 'SMA Negeri 1 Lengkong');
+        $schoolAddress = SchoolSetting::get('school_address', 'Jalan Raya Tegalega, Kecamatan Lengkong, Kabupaten Sukabumi, Provinsi Jawa Barat');
+        $schoolCity = SchoolSetting::get('school_city', 'Sukabumi');
+        $schoolBranch = SchoolSetting::get('school_branch', 'CABANG DINAS PENDIDIKAN WILAYAH V');
+        $schoolEmail = SchoolSetting::get('school_email', 'sman1lengkong@gmail.com');
+        $schoolWebsite = SchoolSetting::get('school_website', 'https://sman1lengkong.sch.id');
+        $headmaster = Teacher::getHeadmaster();
+        $headmasterName = $headmaster['name'];
+        $headmasterNip = $headmaster['nip'];
+
+        $summary = [
+            'total_users' => $users->count(),
+            'total_logins' => $users->sum('login_count'),
+            'total_direct_logins' => $users->sum('direct_login_count'),
+            'total_remember_logins' => $users->sum('remember_login_count'),
+            'total_activities' => $users->sum('total_activities_count'),
+            'active_users_count' => $users->filter(fn ($u) => $u->login_count > 0 || $u->total_activities_count > 0)->count(),
+        ];
+
+        return view('reports.print_user_activity', compact(
+            'users',
+            'insights',
+            'roleCategory',
+            'startDate',
+            'endDate',
+            'activityFilter',
+            'summary',
+            'schoolName',
+            'schoolAddress',
+            'schoolCity',
+            'schoolBranch',
+            'schoolEmail',
+            'schoolWebsite',
+            'headmasterName',
+            'headmasterNip'
+        ));
+    }
+
+    /**
+     * Detail Linimasa & Dimensi Aktivitas Seorang Pengguna
+     */
+    public function userDetailActivity(Request $request, User $user, UserWorkSummaryService $workSummaryService): View
+    {
+        $this->checkStudentAccess();
+
+        $user->load(['teacher.homeroomClass', 'teacher.ledExtracurriculars', 'student.schoolClass', 'employee']);
+
+        $startDate = $request->input('start_date') ?: null;
+        $endDate = $request->input('end_date') ?: null;
+        $dimension = (string) $request->input('dimension', 'all');
+        $scope = (string) $request->input('scope', 'all');
+        $search = trim((string) $request->input('q', ''));
+
+        $summary = $workSummaryService->buildForUser($user, $startDate, $endDate);
+
+        $logsQuery = AuditLog::where('user_id', $user->id)
+            ->with('actor:id,name');
+
+        if ($startDate) {
+            $logsQuery->whereDate('created_at', '>=', $startDate);
+        }
+        if ($endDate) {
+            $logsQuery->whereDate('created_at', '<=', $endDate);
+        }
+
+        if ($scope === 'actions_only') {
+            $logsQuery->whereNotIn('action', AuditLog::SESSION_BOUNDARY_ACTIONS);
+        } elseif ($scope === 'logins_only') {
+            $logsQuery->whereIn('action', AuditLog::LOGIN_ACTIONS);
+        }
+
+        if ($search !== '') {
+            $logsQuery->where(function ($q) use ($search) {
+                $q->where('action', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%")
+                    ->orWhere('auditable_type', 'like', "%{$search}%")
+                    ->orWhere('ip_address', 'like', "%{$search}%");
+            });
+        }
+
+        if ($dimension !== 'all' && isset(AuditLogPresenterService::DIMENSIONS[$dimension])) {
+            $matchingIds = (clone $logsQuery)
+                ->get(['id', 'action', 'auditable_type', 'module', 'new_values'])
+                ->filter(function (AuditLog $log) use ($dimension): bool {
+                    $explicit = $log->module ?? (is_array($log->new_values) ? ($log->new_values['_module'] ?? null) : null);
+
+                    return AuditLogPresenterService::inferModule($log->action, $log->auditable_type, $explicit) === $dimension;
+                })
+                ->pluck('id')
+                ->all();
+
+            $logsQuery->whereIn('id', $matchingIds !== [] ? $matchingIds : [0]);
+        }
+
+        $logs = $logsQuery->latest()->paginate(30)->withQueryString();
+        $logs->through(function (AuditLog $log) {
+            $log->setAttribute('presented', AuditLogPresenterService::present($log));
+
+            return $log;
+        });
+
+        $loginCount = $summary['metrics']['login_count'];
+        $totalActivities = $summary['metrics']['system_actions_count'];
+        $lastLogin = AuditLog::where('user_id', $user->id)
+            ->whereIn('action', AuditLog::LOGIN_ACTIONS)
+            ->latest()
+            ->first();
+
+        $dimensionsCatalog = AuditLogPresenterService::DIMENSIONS;
+
+        return view('reports.user_activity_detail', compact(
+            'user',
+            'logs',
+            'summary',
+            'loginCount',
+            'totalActivities',
+            'lastLogin',
+            'startDate',
+            'endDate',
+            'dimension',
+            'scope',
+            'search',
+            'dimensionsCatalog'
+        ));
+    }
+
+    /**
+     * Terapkan filter peran & pencarian pada query User untuk laporan aktivitas.
+     *
+     * @param  Builder<User>  $userQuery
+     * @return Builder<User>
+     */
+    protected function applyUserActivityScope(Builder $userQuery, string $roleCategory, string $search): Builder
+    {
         if ($roleCategory === 'guru') {
             $userQuery->where(function ($q) {
                 $q->whereIn('role', ['guru', 'wali_kelas', 'pembina_ekstra', 'koordinator_keagamaan', 'bk'])
@@ -809,7 +926,7 @@ class ReportController extends Controller
             });
         }
 
-        if (! empty($search)) {
+        if ($search !== '') {
             $userQuery->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('username', 'like', "%{$search}%")
@@ -817,93 +934,99 @@ class ReportController extends Controller
             });
         }
 
-        $userQuery->withCount([
-            'auditLogs as total_activities_count' => function ($q) use ($startDate, $endDate) {
-                if ($startDate) {
-                    $q->whereDate('created_at', '>=', $startDate);
-                }
-                if ($endDate) {
-                    $q->whereDate('created_at', '<=', $endDate);
-                }
-            },
-            'auditLogs as login_count' => function ($q) use ($startDate, $endDate) {
-                $q->where('action', 'LOGIN');
-                if ($startDate) {
-                    $q->whereDate('created_at', '>=', $startDate);
-                }
-                if ($endDate) {
-                    $q->whereDate('created_at', '<=', $endDate);
-                }
-            },
-        ]);
-
-        if ($sort === 'login_desc') {
-            $userQuery->orderByDesc('login_count')->orderByDesc('total_activities_count');
-        } elseif ($sort === 'activity_desc') {
-            $userQuery->orderByDesc('total_activities_count')->orderByDesc('login_count');
-        } elseif ($sort === 'name_asc') {
-            $userQuery->orderBy('name');
-        } else {
-            $userQuery->orderByDesc('login_count');
-        }
-
-        $users = $userQuery->with(['lastLoginAudit'])->limit(200)->get();
-
-        $schoolName = SchoolSetting::get('school_name', 'SMA Negeri 1 Lengkong');
-        $schoolAddress = SchoolSetting::get('school_address', 'Jalan Raya Tegalega, Kecamatan Lengkong, Kabupaten Sukabumi, Provinsi Jawa Barat');
-        $schoolCity = SchoolSetting::get('school_city', 'Sukabumi');
-        $schoolBranch = SchoolSetting::get('school_branch', 'CABANG DINAS PENDIDIKAN WILAYAH V');
-        $schoolEmail = SchoolSetting::get('school_email', 'sman1lengkong@gmail.com');
-        $schoolWebsite = SchoolSetting::get('school_website', 'https://sman1lengkong.sch.id');
-        $headmaster = Teacher::getHeadmaster();
-        $headmasterName = $headmaster['name'];
-        $headmasterNip = $headmaster['nip'];
-
-        $summary = [
-            'total_users' => $users->count(),
-            'total_logins' => $users->sum('login_count'),
-            'total_activities' => $users->sum('total_activities_count'),
-            'active_users_count' => $users->where('login_count', '>', 0)->count(),
-        ];
-
-        return view('reports.print_user_activity', compact(
-            'users',
-            'roleCategory',
-            'startDate',
-            'endDate',
-            'summary',
-            'schoolName',
-            'schoolAddress',
-            'schoolCity',
-            'schoolBranch',
-            'schoolEmail',
-            'schoolWebsite',
-            'headmasterName',
-            'headmasterNip'
-        ));
+        return $userQuery;
     }
 
     /**
-     * Detail Linimasa Log Aktivitas Seorang Pengguna
+     * Susun query pengguna dengan hitungan akurat Login, Sesi Remember/Switch, Aktivitas Sistem Nyata & relasi terakhir.
+     *
+     * @return Builder<User>
      */
-    public function userDetailActivity(User $user): View
-    {
-        $this->checkStudentAccess();
+    protected function buildUserActivityQuery(
+        string $roleCategory,
+        string $search,
+        ?string $startDate,
+        ?string $endDate,
+        string $sort,
+        string $activityFilter = 'all'
+    ): Builder {
+        $applyDates = function ($q) use ($startDate, $endDate): void {
+            if ($startDate) {
+                $q->whereDate('created_at', '>=', $startDate);
+            }
+            if ($endDate) {
+                $q->whereDate('created_at', '<=', $endDate);
+            }
+        };
 
-        $logs = AuditLog::where('user_id', $user->id)
-            ->latest()
-            ->paginate(30);
+        $userQuery = $this->applyUserActivityScope(User::query(), $roleCategory, $search);
 
-        $loginCount = AuditLog::where('user_id', $user->id)->where('action', 'LOGIN')->count();
-        $totalActivities = AuditLog::where('user_id', $user->id)->count();
-        $lastLogin = AuditLog::where('user_id', $user->id)->where('action', 'LOGIN')->latest()->first();
+        $userQuery->withCount([
+            'auditLogs as total_activities_count' => function ($q) use ($applyDates) {
+                $q->whereNotIn('action', AuditLog::SESSION_BOUNDARY_ACTIONS);
+                $applyDates($q);
+            },
+            'auditLogs as total_audit_events_count' => function ($q) use ($applyDates) {
+                $applyDates($q);
+            },
+            'auditLogs as login_count' => function ($q) use ($applyDates) {
+                $q->whereIn('action', AuditLog::LOGIN_ACTIONS);
+                $applyDates($q);
+            },
+            'auditLogs as direct_login_count' => function ($q) use ($applyDates) {
+                $q->whereIn('action', ['LOGIN', 'LOGIN_2FA', 'LOGIN_2FA_RECOVERY']);
+                $applyDates($q);
+            },
+            'auditLogs as remember_login_count' => function ($q) use ($applyDates) {
+                $q->where('action', 'LOGIN_REMEMBER');
+                $applyDates($q);
+            },
+            'auditLogs as admin_switch_count' => function ($q) use ($applyDates) {
+                $q->where('action', 'QUICK_ROLE_SWITCH');
+                $applyDates($q);
+            },
+        ])->withMax([
+            'auditLogs as latest_activity_at' => function ($q) use ($applyDates) {
+                $applyDates($q);
+            },
+        ], 'created_at');
 
-        return view('reports.user_activity_detail', compact(
-            'user',
-            'logs',
-            'loginCount',
-            'totalActivities',
-            'lastLogin'
-        ));
+        if ($activityFilter === 'logged_in') {
+            $userQuery->whereHas('auditLogs', function ($q) use ($applyDates) {
+                $q->whereIn('action', AuditLog::LOGIN_ACTIONS);
+                $applyDates($q);
+            });
+        } elseif ($activityFilter === 'no_login_with_actions') {
+            $userQuery->whereDoesntHave('auditLogs', function ($q) use ($applyDates) {
+                $q->whereIn('action', AuditLog::LOGIN_ACTIONS);
+                $applyDates($q);
+            })->whereHas('auditLogs', function ($q) use ($applyDates) {
+                $q->whereNotIn('action', AuditLog::LOGIN_ACTIONS);
+                $applyDates($q);
+            });
+        } elseif ($activityFilter === 'never_accessed') {
+            $userQuery->whereDoesntHave('auditLogs', function ($q) use ($applyDates) {
+                $applyDates($q);
+            });
+        }
+
+        if ($sort === 'activity_desc') {
+            $userQuery->orderByDesc('total_activities_count')->orderByDesc('login_count')->orderBy('name');
+        } elseif ($sort === 'recent_desc') {
+            $userQuery->orderByDesc('latest_activity_at')->orderByDesc('login_count');
+        } elseif ($sort === 'name_asc') {
+            $userQuery->orderBy('name');
+        } else {
+            $userQuery->orderByDesc('login_count')->orderByDesc('total_activities_count')->orderBy('name');
+        }
+
+        return $userQuery->with([
+            'teacher:id,user_id',
+            'student:id,user_id,class_id',
+            'student.schoolClass:id,name',
+            'lastLoginAudit',
+            'lastSystemActionAudit',
+            'lastActivityAudit',
+        ]);
     }
 }

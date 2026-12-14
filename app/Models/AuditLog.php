@@ -99,8 +99,8 @@ class AuditLog extends Model
             'user_agent' => request()->userAgent(),
         ];
 
-        static $hasDimensionCols = null;
-        if ($hasDimensionCols === null) {
+        static $hasDimensionCols = false;
+        if (! $hasDimensionCols) {
             $hasDimensionCols = Schema::hasColumns('audit_logs', ['actor_id', 'module', 'description']);
         }
 

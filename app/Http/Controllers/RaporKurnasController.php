@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AcademicYear;
 use App\Models\Attendance;
+use App\Models\AuditLog;
 use App\Models\CourseClass;
 use App\Models\Extracurricular;
 use App\Models\KurnasCocurricularProject;
@@ -1050,6 +1051,13 @@ class RaporKurnasController extends Controller
             }
         });
 
+        AuditLog::log('KURNAS_COURSE_SCORES_SAVED', 'CourseClass', $courseClass->id, null, [
+            'subject' => $courseClass->subject?->name,
+            'class' => $courseClass->schoolClass?->name,
+            'semester' => $setting->semester,
+            'students_count' => count($validated['scores'] ?? []),
+        ]);
+
         return back()->with('success', 'Nilai akhir rapor dan deskripsi capaian kompetensi berhasil disimpan.');
     }
 
@@ -1342,6 +1350,12 @@ class RaporKurnasController extends Controller
                 ]
             );
         }
+
+        AuditLog::log('KURNAS_EXTRA_SCORES_SAVED', 'Extracurricular', $extra->id, null, [
+            'extracurricular' => $extra->name,
+            'semester' => $setting->semester,
+            'students_count' => count($validated['scores'] ?? []),
+        ]);
 
         return back()->with('success', 'Penilaian ekstrakurikuler berhasil disimpan.');
     }

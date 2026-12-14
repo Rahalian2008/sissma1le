@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Cbt;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\CbtAnswer;
 use App\Models\CbtExam;
 use App\Models\CbtRoomStudent;
@@ -190,6 +191,12 @@ class CbtStudentController extends Controller
                 $startUpdates['room_name'] = $masterRoomName;
             }
             $session->update($startUpdates);
+
+            AuditLog::log('CBT_EXAM_STARTED', 'CbtExam', $exam->id, null, [
+                'title' => $exam->title,
+                'room_name' => $startUpdates['room_name'] ?? $session->room_name,
+                'student' => $student->name,
+            ]);
         } else {
             $extraUpdates = [];
             if ($masterRoomName && empty($session->room_name) && Schema::hasColumn('cbt_sessions', 'room_name')) {
@@ -475,6 +482,12 @@ class CbtStudentController extends Controller
 
         // Rekap nilai akhir
         $grading->recalculateSession($session);
+
+        AuditLog::log('CBT_EXAM_FINISHED', 'CbtExam', $exam->id, null, [
+            'title' => $exam->title,
+            'student' => $student->name,
+            'score' => $session->fresh()?->final_grade,
+        ]);
 
         $closeUrl = route('cbt.student.closed', $exam->id);
 

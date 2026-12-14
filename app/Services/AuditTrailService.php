@@ -43,8 +43,8 @@ class AuditTrailService
             'created_at' => now(),
         ];
 
-        static $hasDimensionCols = null;
-        if ($hasDimensionCols === null) {
+        static $hasDimensionCols = false;
+        if (! $hasDimensionCols) {
             $hasDimensionCols = Schema::hasColumns('audit_logs', ['actor_id', 'module', 'description']);
         }
 
