@@ -123,7 +123,7 @@ class CbtController extends Controller
         $stats = [
             'total_exams' => CbtExam::count(),
             'total_questions' => CbtExamQuestion::count(),
-            'active_exams' => CbtExam::where('status', 'published')->count(),
+            'active_exams' => CbtExam::whereIn('status', ['published', 'ongoing'])->count(),
             'total_participants' => CbtSession::count(),
             'blocked_participants' => CbtSession::where('is_blocked', true)->count(),
         ];

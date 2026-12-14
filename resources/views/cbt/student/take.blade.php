@@ -75,13 +75,47 @@
             background-color: #1d4f91;
             color: #ffffff;
         }
-        .tka-overlay-z65 { z-index: 65; }
-        .tka-overlay-z68 { z-index: 68; }
-        .tka-overlay-z69 { z-index: 69; }
-        .tka-overlay-z70 { z-index: 70; }
-        .tka-overlay-z71 { z-index: 71; }
-        .tka-overlay-z75 { z-index: 75; }
+        .tka-overlay-z75 { z-index: 75; background-color: rgba(76, 5, 25, 0.96); }
         .tka-overlay-z80 { z-index: 80; }
+        .tka-overlay-z65 { z-index: 65; background-color: rgba(15, 23, 42, 0.96); }
+        .tka-overlay-z68 { z-index: 68; background-color: rgba(15, 23, 42, 0.88); }
+        .tka-overlay-z69 { z-index: 69; background-color: rgba(15, 23, 42, 0.78); }
+        .tka-overlay-z70 { z-index: 70; background-color: rgba(2, 6, 23, 0.98); }
+        .tka-overlay-z71 { z-index: 71; background-color: rgba(2, 6, 23, 0.98); }
+        .tka-primary-text, .text-\[\#1d4f91\] { color: #1d4f91; }
+        .tka-primary-bg, .bg-\[\#1d4f91\] { background-color: #1d4f91; }
+        .tka-primary-border, .border-\[\#1d4f91\] { border-color: #1d4f91; }
+        .focus\:border-\[\#1d4f91\]:focus { border-color: #1d4f91; outline: none; }
+        .focus\:ring-\[\#1d4f91\]:focus { box-shadow: 0 0 0 3px rgba(29, 79, 145, 0.28); }
+        .z-\[65\] { z-index: 65; }
+        .z-\[68\] { z-index: 68; }
+        .z-\[69\] { z-index: 69; }
+        .z-\[71\] { z-index: 71; }
+        .z-\[75\] { z-index: 75; }
+        .z-\[80\] { z-index: 80; }
+        .bg-slate-950\/98 { background-color: rgba(2, 6, 23, 0.98); }
+        .bg-amber-300 { background-color: #fcd34d; }
+        .border-blue-800 { border-color: #1e40af; }
+        .border-blue-900\/50 { border-color: rgba(30, 58, 138, 0.5); }
+        .py-0\.2 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+        .flex-row { flex-direction: row; }
+        .order-first { order: -9999; }
+        .tka-cam-sidebar { order: -1; }
+        button:disabled, .disabled\:opacity-45:disabled { opacity: 0.45; cursor: not-allowed; }
+        @media (min-width: 640px) {
+            .sm\:max-w-lg { max-width: 32rem; }
+            .sm\:px-7 { padding-left: 1.75rem; padding-right: 1.75rem; }
+        }
+        @media (min-width: 1024px) {
+            .lg\:order-last { order: 9999; }
+            .lg\:w-full { width: 100%; }
+            .lg\:h-36 { height: 9rem; }
+            .lg\:items-stretch { align-items: stretch; }
+            .lg\:self-start { align-self: flex-start; }
+        }
+        @media (min-width: 1280px) {
+            .xl\:w-52 { width: 13rem; }
+        }
         .tka-split-pane {
             display: grid;
             grid-template-columns: 1fr;
@@ -97,8 +131,14 @@
                 overflow-y: auto;
             }
             .tka-cam-sidebar {
+                order: 99;
                 width: 13rem;
                 flex-shrink: 0;
+                align-self: flex-start;
+            }
+            .tka-cam-video-box {
+                width: 100%;
+                height: 9rem;
             }
         }
         .tka-qbox {
@@ -374,7 +414,7 @@
                             this.sendCameraSnapshot();
                         }
                         this.scheduleNextCameraSnapshot();
-                    }, 7000 + jitterMs);
+                    }, 10000 + Math.floor(Math.random() * 3000));
                 },
 
                 isCameraTrackHealthy() {
@@ -1243,7 +1283,7 @@
             <aside x-show="hasEnteredFullscreen && !cameraOfflineLock && !isBlocked && !examClosed" x-cloak
                    aria-label="Ruang Kamera Pengawasan Siswa"
                    class="tka-cam-sidebar order-first lg:order-last w-full lg:w-48 xl:w-52 shrink-0 flex flex-row lg:flex-col items-center lg:items-stretch gap-3 p-3 rounded-2xl bg-white border border-slate-200 shadow-xs lg:self-start">
-                <div class="relative w-28 h-20 lg:w-full lg:h-36 rounded-xl overflow-hidden bg-slate-900 border-2 shrink-0"
+                <div class="tka-cam-video-box relative w-28 h-20 lg:w-full lg:h-36 rounded-xl overflow-hidden bg-slate-900 border-2 shrink-0"
                      :class="cameraReady ? 'border-emerald-500' : 'border-rose-500'">
                     <video x-ref="livePiPVideo"
                            autoplay muted playsinline

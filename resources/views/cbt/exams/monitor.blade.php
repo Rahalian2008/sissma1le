@@ -3,9 +3,13 @@
 @section('title', 'Live Monitor Pengawas & Kamera Wajah - ' . $exam->title)
 
 @section('content')
+<style>
+    .bg-indigo-950\/85 { background-color: rgba(30, 27, 75, 0.85); }
+    .bg-black\/70 { background-color: rgba(0, 0, 0, 0.7); }
+</style>
 <div class="space-y-6" x-data="cbtProctorMonitor({
     examId: {{ $exam->id }},
-    feedUrl: '{{ route('cbt.exams.monitor_feed', $exam->id) }}',
+    feedUrl: '{{ route('cbt.exams.monitor_feed', $exam->id, false) }}',
     initialRoom: '{{ addslashes($selectedRoom ?? '') }}'
 })" x-init="initMonitor()">
 
@@ -139,7 +143,7 @@
 
                     <!-- FRAME KAMERA WAJAH -->
                     <div class="relative aspect-video bg-slate-950 cursor-pointer group overflow-hidden" @click="zoomSession = item">
-                        <img :src="item.camera_feed_url" :alt="item.student_name" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                        <img :src="item.camera_feed_url ? (item.camera_feed_url + (item.camera_feed_url.includes('?') ? '&' : '?') + 't=' + feedNonce) : ''" :alt="item.student_name" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
 
                         <div class="absolute top-2 left-2 flex items-center gap-1">
                             <template x-if="item.camera_status === 'active' && !item.is_camera_stale">
@@ -336,7 +340,7 @@
                 <button type="button" @click="zoomSession = null" class="text-slate-300 hover:text-white text-xl font-bold cursor-pointer">&times;</button>
             </div>
             <div class="bg-black flex items-center justify-center">
-                <img :src="zoomSession ? zoomSession.camera_feed_url : ''" alt="Live Camera" class="w-full max-h-[65vh] object-contain">
+                <img :src="(zoomSession && zoomSession.camera_feed_url) ? (zoomSession.camera_feed_url + (zoomSession.camera_feed_url.includes('?') ? '&' : '?') + 't=' + feedNonce) : ''" alt="Live Camera" class="w-full max-h-[65vh] object-contain">
             </div>
             <div class="p-4 flex items-center justify-between gap-2 text-xs">
                 <span class="text-slate-500 font-mono" x-text="zoomSession && zoomSession.last_camera_at ? ('Diambil pukul: ' + zoomSession.last_camera_at) : 'Kamera belum mengirim foto'"></span>
@@ -364,6 +368,7 @@ function cbtProctorMonitor(config) {
         filterStatus: '',
         autoRefresh: true,
         lastSyncAt: '',
+        feedNonce: Date.now(),
         zoomSession: null,
         stats: @json($stats),
         sessions: [],
@@ -403,6 +408,7 @@ function cbtProctorMonitor(config) {
                         this.stats = data.stats;
                         this.sessions = data.sessions || [];
                         this.lastSyncAt = data.server_time || '';
+                        this.feedNonce = Date.now();
                         if (this.zoomSession) {
                             const updated = this.sessions.find(s => s.id === this.zoomSession.id);
                             if (updated) this.zoomSession = updated;

@@ -333,7 +333,7 @@ class CbtRoomController extends Controller
             return back()->with('error', 'Belum ada ruang ujian master yang dibuat.');
         }
 
-        $publishedExams = CbtExam::where('status', 'published')->get();
+        $publishedExams = CbtExam::whereIn('status', ['published', 'ongoing'])->get();
         foreach ($publishedExams as $exam) {
             $exam->update(['available_rooms' => $roomNames]);
         }
@@ -484,7 +484,7 @@ class CbtRoomController extends Controller
             ->pluck('student_id')
             ->all();
 
-        $publishedExamIds = CbtExam::where('status', 'published')->pluck('id')->all();
+        $publishedExamIds = CbtExam::whereIn('status', ['published', 'ongoing'])->pluck('id')->all();
 
         $sessionsByStudent = CbtSession::with(['exam:id,title,subject_id', 'exam.subject:id,name'])
             ->select([
@@ -720,7 +720,7 @@ class CbtRoomController extends Controller
         $targetDate = $dateInput !== '' ? Carbon::parse($dateInput) : now();
 
         $exams = CbtExam::with('subject:id,name')
-            ->where('status', 'published')
+            ->whereIn('status', ['published', 'ongoing'])
             ->orderBy('title')
             ->get(['id', 'title', 'subject_id', 'duration_minutes', 'exam_type', 'start_time']);
 
@@ -902,7 +902,7 @@ class CbtRoomController extends Controller
             return;
         }
 
-        $publishedExamIds = CbtExam::where('status', 'published')->pluck('id')->all();
+        $publishedExamIds = CbtExam::whereIn('status', ['published', 'ongoing'])->pluck('id')->all();
         if (empty($publishedExamIds)) {
             return;
         }

@@ -101,7 +101,7 @@ class CbtExam extends Model
 
     public function isActiveNow(): bool
     {
-        if ($this->status !== 'published') {
+        if (! in_array($this->status, ['published', 'ongoing'], true)) {
             return false;
         }
 

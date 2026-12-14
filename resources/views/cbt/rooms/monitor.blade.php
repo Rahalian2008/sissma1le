@@ -3,6 +3,13 @@
 @section('title', 'Monitoring Kamera per Ruang CBT - SIS-SMA1LE')
 
 @section('content')
+<style>
+    .cursor-zoom-in { cursor: zoom-in; }
+    .bg-slate-950\/85 { background-color: rgba(2, 6, 23, 0.85); }
+    .hover\:bg-emerald-500\/30:hover { background-color: rgba(16, 185, 129, 0.3); }
+    .text-rose-700\/80 { color: rgba(190, 18, 60, 0.8); }
+    .text-sky-700\/80 { color: rgba(3, 105, 161, 0.8); }
+</style>
 <div class="max-w-7xl mx-auto space-y-6">
 
     <!-- CBT HUB NAVIGATION TABS & LIVE CONTROLS -->
@@ -33,7 +40,7 @@
 
             <button type="button" id="autoSyncToggleBtn" onclick="toggleAutoSync()"
                     class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-xs transition">
-                Auto-Sync 6 dtk: AKTIF
+                Auto-Sync 12 dtk: AKTIF
             </button>
 
             <button type="button" onclick="fetchRoomMonitorFeed(true)"
@@ -188,11 +195,12 @@
 </div>
 
 <script>
-    const MONITOR_FEED_URL = @json(route('cbt.rooms.monitor_feed'));
+    const MONITOR_FEED_URL = @json(route('cbt.rooms.monitor_feed', [], false));
     const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const ROOM_MONITOR_PAGE_SIZE = 36;
 
     let currentPayload = @json($initialPayload);
+    let activeZoomStudentId = null;
     let selectedRoomId = currentPayload.selected_room_id || null;
     let activeStatusFilter = 'all';
     let currentPage = 1;
@@ -253,7 +261,7 @@
         const btn = document.getElementById('autoSyncToggleBtn');
         const dot = document.getElementById('livePulseDot');
         if (autoSyncEnabled) {
-            btn.textContent = 'Auto-Sync 6 dtk: AKTIF';
+            btn.textContent = 'Auto-Sync 12 dtk: AKTIF';
             btn.className = 'px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-xs transition';
             dot.classList.add('animate-pulse', 'bg-emerald-400');
             dot.classList.remove('bg-slate-500');
@@ -278,7 +286,7 @@
             if (autoSyncEnabled && !document.hidden) {
                 fetchRoomMonitorFeed(false);
             }
-        }, 6000);
+        }, 12000);
     }
 
     async function fetchRoomMonitorFeed(force = false) {
@@ -329,6 +337,12 @@
 
         renderRoomTabs();
         renderStudentGrid();
+        if (activeZoomStudentId !== null) {
+            const modalEl = document.getElementById('cameraZoomModal');
+            if (modalEl && !modalEl.classList.contains('hidden')) {
+                openZoomModal(activeZoomStudentId);
+            }
+        }
     }
 
     function renderRoomTabs() {
@@ -492,7 +506,8 @@
 
             let cameraViewportHtml = '';
             if (hasCameraImage) {
-                const liveSrc = escapeHtml(item.camera_feed_url) + '&t=' + Date.now();
+                const rawUrl = String(item.camera_feed_url);
+                const liveSrc = escapeHtml(rawUrl + (rawUrl.includes('?') ? '&' : '?') + 't=' + Date.now());
                 cameraViewportHtml = `
                     <img src="${liveSrc}"
                          alt="Kamera ${escapeHtml(item.student_name)}"
@@ -617,6 +632,7 @@
         if (!item) {
             return;
         }
+        activeZoomStudentId = Number(item.student_id);
 
         document.getElementById('zoomStudentName').textContent = `${item.student_name} (${item.class_name})`;
         document.getElementById('zoomStudentMeta').textContent = `${item.room_name} • Kursi ${item.seat_number || '-'} • Status: ${item.presence_label}`;
@@ -624,7 +640,8 @@
         const imgEl = document.getElementById('zoomCameraImage');
         const emptyEl = document.getElementById('zoomCameraEmpty');
         if (item.camera_feed_url) {
-            imgEl.src = item.camera_feed_url;
+            const rawUrl = String(item.camera_feed_url);
+            imgEl.src = rawUrl + (rawUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
             imgEl.classList.remove('hidden');
             emptyEl.classList.add('hidden');
         } else {
@@ -653,6 +670,7 @@
     }
 
     function closeZoomModal() {
+        activeZoomStudentId = null;
         document.getElementById('cameraZoomModal').classList.add('hidden');
     }
 

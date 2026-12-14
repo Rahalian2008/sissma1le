@@ -3,6 +3,12 @@
 @section('title', 'Portal Ujian Online (CBT) Siswa')
 
 @section('content')
+<style>
+    .bg-\[\#1d4f91\] { background-color: #1d4f91; }
+    .text-\[\#1d4f91\] { color: #1d4f91; }
+    .hover\:bg-\[\#163d70\]:hover { background-color: #163d70; }
+    .cursor-crosshair { cursor: crosshair; }
+</style>
 <div class="space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -391,7 +397,7 @@
                 </div>
 
                 <form method="POST"
-                      :action="selectedExam ? '{{ url('cbt/exams') }}/' + selectedExam.id + '/start' : '#'"
+                      :action="selectedExam ? '/cbt/exams/' + selectedExam.id + '/start' : '#'"
                       @submit.prevent="launchExamForm($el)"
                       class="p-6 space-y-4">
                     @csrf
