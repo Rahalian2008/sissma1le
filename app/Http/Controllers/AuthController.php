@@ -140,10 +140,15 @@ class AuthController extends Controller
 
                 Auth::login($user, $request->boolean('remember'));
                 $request->session()->regenerate();
+                $request->session()->put('audit_login_recorded', true);
+                $request->session()->forget(['audit_impersonator_id', 'audit_impersonator_name']);
 
                 app(UserRoleSyncService::class)->syncUserRolesFromMasterData($user, null, null, $user->teacher !== null);
 
-                AuditLog::log('LOGIN', 'User', $user->id, null, ['role' => $user->role]);
+                AuditLog::log('LOGIN', 'User', $user->id, null, [
+                    'role' => $user->role,
+                    'method' => $request->boolean('remember') ? 'password_remember' : 'password',
+                ]);
 
                 return redirect()->intended(route('dashboard'))
                     ->with('success', 'Selamat datang kembali, '.$user->name.'!');
@@ -291,19 +296,32 @@ class AuthController extends Controller
             return back()->with('error', "Akun untuk role {$role} belum tersedia.");
         }
 
+        $actorUser = Auth::user();
+
         Auth::login($user);
         $request->session()->regenerate();
+        $request->session()->put('audit_login_recorded', true);
 
         if ($role === 'super_admin') {
-            session()->forget('switched_from_super_admin');
-            session()->forget('active_role');
+            session()->forget(['switched_from_super_admin', 'active_role', 'audit_impersonator_id', 'audit_impersonator_name']);
         } elseif ($isFromSuperAdmin) {
-            session(['switched_from_super_admin' => true, 'active_role' => $role]);
+            $impersonatorId = session('audit_impersonator_id') ?: $actorUser?->id;
+            $impersonatorName = session('audit_impersonator_name') ?: $actorUser?->name;
+            session([
+                'switched_from_super_admin' => true,
+                'active_role' => $role,
+                'audit_impersonator_id' => $impersonatorId,
+                'audit_impersonator_name' => $impersonatorName,
+            ]);
         } else {
             session(['active_role' => $role]);
         }
 
-        AuditLog::log('QUICK_ROLE_SWITCH', 'User', $user->id, null, ['switched_to' => $role]);
+        AuditLog::log('QUICK_ROLE_SWITCH', 'User', $user->id, null, [
+            'switched_to' => $role,
+            'actor_id' => $actorUser?->id,
+            'actor_name' => $actorUser?->name,
+        ]);
 
         return redirect()->route('dashboard')
             ->with('success', "Beralih ke akun {$user->name} (Role: ".strtoupper(str_replace('_', ' ', $role)).').');

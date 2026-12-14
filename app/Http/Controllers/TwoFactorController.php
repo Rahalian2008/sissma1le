@@ -243,6 +243,7 @@ class TwoFactorController extends Controller
                 $request->session()->forget(['auth_2fa_user_id', 'auth_2fa_remember']);
                 Auth::login($user, $remember);
                 $request->session()->regenerate();
+                $request->session()->put('audit_login_recorded', true);
 
                 AuditLog::log('LOGIN_2FA_RECOVERY', 'User', $user->id, null, ['remaining_codes' => count($user->getRecoveryCodes())]);
 
@@ -267,6 +268,7 @@ class TwoFactorController extends Controller
             $request->session()->forget(['auth_2fa_user_id', 'auth_2fa_remember']);
             Auth::login($user, $remember);
             $request->session()->regenerate();
+            $request->session()->put('audit_login_recorded', true);
 
             AuditLog::log('LOGIN_2FA', 'User', $user->id);
 

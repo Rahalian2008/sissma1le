@@ -1236,13 +1236,22 @@ class User extends Authenticatable
         return $this->hasOne(AuditLog::class)->ofMany([
             'id' => 'max',
         ], function ($query) {
-            $query->where('action', 'LOGIN');
+            $query->whereIn('action', AuditLog::LOGIN_ACTIONS);
         });
     }
 
     public function lastActivityAudit(): HasOne
     {
         return $this->hasOne(AuditLog::class)->latestOfMany();
+    }
+
+    public function lastSystemActionAudit(): HasOne
+    {
+        return $this->hasOne(AuditLog::class)->ofMany([
+            'id' => 'max',
+        ], function ($query) {
+            $query->whereNotIn('action', AuditLog::SESSION_BOUNDARY_ACTIONS);
+        });
     }
 
     public function getOfficialName(): string
