@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\CbtAiService;
 use App\Services\CbtDocumentService;
 use App\Services\CbtGradingService;
+use App\Services\CbtLiveVideoSignalingService;
 use App\Services\CbtScoreExcelService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -828,7 +829,9 @@ class CbtController extends Controller
         $sessions = $sessionsQuery->get();
         $now = now();
 
-        $mapped = $sessions->map(function (CbtSession $s) use ($exam, $now): array {
+        $signaling = app(CbtLiveVideoSignalingService::class);
+
+        $mapped = $sessions->map(function (CbtSession $s) use ($exam, $now, $signaling): array {
             $hasSnapshot = ! empty($s->last_camera_snapshot_path);
             $secondsAgo = $s->last_camera_at ? (int) $s->last_camera_at->diffInSeconds($now) : null;
             $isStale = $s->status === 'in_progress' && ($secondsAgo === null || $secondsAgo > 75);
@@ -849,6 +852,7 @@ class CbtController extends Controller
                 'is_camera_stale' => $isStale,
                 'last_camera_at' => $s->last_camera_at?->format('H:i:s'),
                 'last_camera_seconds_ago' => $secondsAgo,
+                'frame_ts' => $signaling->getLiveFrameTimestamp($s->id),
                 'camera_feed_url' => route('cbt.exams.camera_feed', [$exam->id, $s->id], false).'?v='.($s->last_camera_at?->timestamp ?? 0),
             ];
         })->values();
@@ -856,6 +860,9 @@ class CbtController extends Controller
         return response()->json([
             'success' => true,
             'server_time' => $now->format('H:i:s'),
+            'webrtc_ice_servers' => config('cbt.webrtc.ice_servers', []),
+            'webrtc_max_streams' => (int) config('cbt.webrtc.max_concurrent_streams', 12),
+            'live_fallback_interval_ms' => (int) config('cbt.live_stream.fallback_interval_ms', 750),
             'stats' => [
                 'total' => $sessions->count(),
                 'in_progress' => $sessions->where('status', 'in_progress')->count(),

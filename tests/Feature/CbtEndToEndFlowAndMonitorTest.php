@@ -348,3 +348,157 @@ test('ujian berstatus ongoing tetap aktif di portal siswa, monitor ruang, dan me
     expect($examMonitorHtml)->toContain('.bg-indigo-950\/85')
         ->and($examMonitorHtml)->toContain("'/cbt/exams/{$exam->id}/monitor-feed'");
 });
+
+test('signaling WebRTC live video antara siswa dan pengawas serta throttling frame CCTV bekerja dengan aman', function () {
+    Storage::fake('local');
+
+    $exam = CbtExam::create([
+        'title' => 'TKA Live Video CCTV',
+        'exam_code' => 'TKA-VID-01',
+        'exam_type' => 'tka_sma',
+        'subject_id' => $this->subject->id,
+        'teacher_id' => $this->teacher->id,
+        'duration_minutes' => 90,
+        'available_rooms' => ['Ruang Live Video'],
+        'require_token' => false,
+        'enable_geofence' => false,
+        'enable_camera' => true,
+        'enable_attendance_signature' => false,
+        'status' => 'published',
+        'start_time' => now()->subMinute(),
+        'end_time' => now()->addHours(2),
+        'created_by' => $this->teacherUser->id,
+    ]);
+    $exam->classes()->attach($this->class->id);
+
+    $this->actingAs($this->studentUser)
+        ->post(route('cbt.student.start', $exam->id))
+        ->assertRedirect(route('cbt.student.take', $exam->id));
+
+    $session = CbtSession::where('cbt_exam_id', $exam->id)
+        ->where('student_id', $this->student->id)
+        ->firstOrFail();
+
+    // Siswa tidak boleh mengakses endpoint signaling pengawas
+    $this->actingAs($this->studentUser)
+        ->postJson(route('cbt.webrtc.proctor_sync'), [
+            'viewer_id' => 'view_hack',
+            'watch_session_ids' => [$session->id],
+        ])
+        ->assertForbidden();
+
+    // 1. Pengawas mulai menonton & mengirim WebRTC Offer + ICE
+    $this->actingAs($this->admin)
+        ->postJson(route('cbt.webrtc.proctor_sync'), [
+            'viewer_id' => 'view_proctor_1',
+            'watch_session_ids' => [$session->id],
+            'offers' => [
+                $session->id => [
+                    'offer_id' => 'off_1001',
+                    'type' => 'offer',
+                    'sdp' => 'v=0-fake-offer-sdp',
+                ],
+            ],
+            'ice_candidates' => [
+                $session->id => [
+                    ['candidate' => 'candidate:1 1 udp 2122260223 192.168.1.10 50000 typ host', 'sdpMid' => '0', 'sdpMLineIndex' => 0],
+                ],
+            ],
+        ])
+        ->assertOk()
+        ->assertJsonPath('success', true);
+
+    // 2. Siswa mengambil offer via student-sync & membalas dengan answer + ICE siswa
+    $studentPull = $this->actingAs($this->studentUser)
+        ->postJson(route('cbt.student.webrtc_sync', $exam->id), [
+            'boot_id' => 'boot_stu_99',
+        ])
+        ->assertOk()
+        ->json();
+
+    expect($studentPull['watch_active'])->toBeTrue()
+        ->and($studentPull['watchers_count'])->toBe(1)
+        ->and($studentPull['offers'])->toHaveCount(1)
+        ->and($studentPull['offers'][0]['offer_id'])->toBe('off_1001')
+        ->and($studentPull['offers'][0]['sdp'])->toBe('v=0-fake-offer-sdp');
+
+    $this->actingAs($this->studentUser)
+        ->postJson(route('cbt.student.webrtc_sync', $exam->id), [
+            'boot_id' => 'boot_stu_99',
+            'answers' => [
+                'view_proctor_1' => [
+                    'offer_id' => 'off_1001',
+                    'type' => 'answer',
+                    'sdp' => 'v=0-fake-answer-sdp',
+                ],
+            ],
+            'ice_candidates' => [
+                'view_proctor_1' => [
+                    ['candidate' => 'candidate:2 1 udp 2122260223 192.168.1.25 51000 typ host', 'sdpMid' => '0', 'sdpMLineIndex' => 0],
+                ],
+            ],
+        ])
+        ->assertOk();
+
+    // 3. Pengawas menerima answer & ICE siswa dalam batch proctor-sync
+    $proctorPoll = $this->actingAs($this->admin)
+        ->postJson(route('cbt.webrtc.proctor_sync'), [
+            'viewer_id' => 'view_proctor_1',
+            'watch_session_ids' => [$session->id],
+        ])
+        ->assertOk()
+        ->json();
+
+    $sessSync = $proctorPoll['sessions'][$session->id] ?? null;
+    expect($sessSync)->not->toBeNull()
+        ->and($sessSync['student_boot_id'])->toBe('boot_stu_99')
+        ->and($sessSync['answer']['sdp'])->toBe('v=0-fake-answer-sdp')
+        ->and($sessSync['ice_candidates'])->toHaveCount(1);
+
+    // 4. Mode live stream frame cepat melaporkan watch_active & memperbarui file serta frame_ts
+    $fakeJpeg = "\xFF\xD8\xFF\xE0".str_repeat('V', 200);
+    $snapRes = $this->actingAs($this->studentUser)
+        ->postJson(route('cbt.student.camera_snapshot', $exam->id), [
+            'camera_status' => 'active',
+            'is_live_frame' => 1,
+            'image_data' => 'data:image/jpeg;base64,'.base64_encode($fakeJpeg),
+        ])
+        ->assertOk()
+        ->json();
+
+    expect($snapRes['watch_active'])->toBeTrue()
+        ->and($snapRes['frame_ts'])->toBeGreaterThan(0);
+
+    // 5. Pengawas berhenti menonton -> status pantauan siswa kembali idle (hemat server)
+    $this->actingAs($this->admin)
+        ->postJson(route('cbt.webrtc.proctor_sync'), [
+            'viewer_id' => 'view_proctor_1',
+            'watch_session_ids' => [],
+            'stop_session_ids' => [$session->id],
+        ])
+        ->assertOk();
+
+    $afterStop = $this->actingAs($this->studentUser)
+        ->postJson(route('cbt.student.webrtc_sync', $exam->id), [
+            'boot_id' => 'boot_stu_99',
+        ])
+        ->assertOk()
+        ->json();
+
+    expect($afterStop['watch_active'])->toBeFalse()
+        ->and($afterStop['watchers_count'])->toBe(0);
+
+    // 6. Halaman player dan kedua halaman monitor memuat modul live video & elemen <video>/<canvas>
+    $takeHtml = $this->actingAs($this->studentUser)->get(route('cbt.student.take', $exam->id))->assertOk()->getContent();
+    $roomMonitorHtml = $this->actingAs($this->admin)->get(route('cbt.rooms.monitor'))->assertOk()->getContent();
+    $examMonitorHtml = $this->actingAs($this->admin)->get(route('cbt.exams.monitor', $exam->id))->assertOk()->getContent();
+
+    expect($takeHtml)->toContain('js/cbt-live-video.js')
+        ->and($takeHtml)->toContain('webrtcSyncUrl')
+        ->and($roomMonitorHtml)->toContain('js/cbt-live-video.js')
+        ->and($roomMonitorHtml)->toContain('data-live-video')
+        ->and($roomMonitorHtml)->toContain('data-zoom-live-video')
+        ->and($examMonitorHtml)->toContain('js/cbt-live-video.js')
+        ->and($examMonitorHtml)->toContain('data-live-video')
+        ->and($examMonitorHtml)->toContain('data-zoom-live-video');
+});

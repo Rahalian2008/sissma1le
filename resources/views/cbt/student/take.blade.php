@@ -34,6 +34,11 @@
         'finishUrl' => route('cbt.student.finish', $exam->id, false),
         'closedUrl' => route('cbt.student.closed', $exam->id, false),
         'portalUrl' => route('cbt.student.index', [], false),
+        'webrtcSyncUrl' => route('cbt.student.webrtc_sync', $exam->id, false),
+        'webrtcIceServers' => config('cbt.webrtc.ice_servers', []),
+        'webrtcMaxBitrateBps' => (int) config('cbt.webrtc.max_video_bitrate_bps', 180000),
+        'liveFallbackIntervalMs' => (int) config('cbt.live_stream.fallback_interval_ms', 750),
+        'idleHeartbeatMs' => (int) config('cbt.live_stream.idle_heartbeat_ms', 12000),
         'csrfToken' => csrf_token(),
     ];
 @endphp
@@ -51,6 +56,7 @@
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800,900&display=swap" rel="stylesheet" />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <script defer src="{{ asset('js/alpine.min.js') }}"></script>
+    <script src="{{ asset('js/cbt-live-video.js') }}?v=2"></script>
 
     <!-- KaTeX with mhchem Extension for Math, Chemistry, Physics & Biology Formulas -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
@@ -218,11 +224,17 @@
                 answersMap: (config.initialAnswers && !Array.isArray(config.initialAnswers)) ? config.initialAnswers : {},
                 saveUrl: config.saveUrl || '',
                 cameraSnapshotUrl: config.cameraSnapshotUrl || '',
+                webrtcSyncUrl: config.webrtcSyncUrl || '',
+                webrtcIceServers: Array.isArray(config.webrtcIceServers) ? config.webrtcIceServers : [],
+                webrtcMaxBitrateBps: Number(config.webrtcMaxBitrateBps || 180000),
+                liveFallbackIntervalMs: Number(config.liveFallbackIntervalMs || 750),
+                idleHeartbeatMs: Number(config.idleHeartbeatMs || 12000),
                 violationUrl: config.violationUrl || '',
                 finishUrl: config.finishUrl || '',
                 closedUrl: config.closedUrl || '',
                 portalUrl: config.portalUrl || '/cbt/portal',
                 csrfToken: config.csrfToken || '',
+                liveVideoClient: null,
 
                 currentIndex: 0,
                 fontSize: 'md',
@@ -352,7 +364,12 @@
                             this.mediaStream.getTracks().forEach((t) => t.stop());
                         }
                         const stream = await navigator.mediaDevices.getUserMedia({
-                            video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
+                            video: {
+                                facingMode: 'user',
+                                width: { ideal: 320 },
+                                height: { ideal: 240 },
+                                frameRate: { ideal: 15, max: 20 }
+                            },
                             audio: false
                         });
                         this.mediaStream = stream;
@@ -394,8 +411,44 @@
                 startCameraProctoringLoop() {
                     if (this.cameraInterval) clearTimeout(this.cameraInterval);
                     if (this.cameraWatchInterval) clearInterval(this.cameraWatchInterval);
+                    if (this.liveVideoClient) {
+                        this.liveVideoClient.stop();
+                        this.liveVideoClient = null;
+                    }
 
-                    this.scheduleNextCameraSnapshot();
+                    if (typeof window.CbtLiveVideoStudent === 'function' && this.webrtcSyncUrl) {
+                        this.liveVideoClient = new window.CbtLiveVideoStudent({
+                            syncUrl: this.webrtcSyncUrl,
+                            snapshotUrl: this.cameraSnapshotUrl,
+                            csrfToken: this.csrfToken,
+                            iceServers: this.webrtcIceServers,
+                            maxBitrateBps: this.webrtcMaxBitrateBps,
+                            fallbackIntervalMs: this.liveFallbackIntervalMs,
+                            idleHeartbeatMs: this.idleHeartbeatMs,
+                            getMediaStream: () => this.mediaStream,
+                            isReadyToStream: () => this.hasEnteredFullscreen && !this.isFinishing && !this.examClosed && this.isCameraTrackHealthy(),
+                            getCaptureElements: () => {
+                                const pip = this.$refs.livePiPVideo;
+                                const preview = this.$refs.previewVideo;
+                                const video = (pip && pip.videoWidth > 0 && pip.videoHeight > 0)
+                                    ? pip
+                                    : ((preview && preview.videoWidth > 0 && preview.videoHeight > 0) ? preview : null);
+                                return { video, canvas: this.$refs.snapshotCanvas || null };
+                            },
+                            onStatusChange: (status) => {
+                                if (status.mode === 'webrtc_video') {
+                                    this.cameraUploadNote = 'Live Video CCTV (' + status.webrtcConnectedCount + ' Pengawas)';
+                                } else if (status.mode === 'live_stream') {
+                                    this.cameraUploadNote = 'Live Stream CCTV Aktif';
+                                } else {
+                                    this.cameraUploadNote = 'Live (' + new Date().toLocaleTimeString('id-ID', { hour12: false }) + ')';
+                                }
+                            }
+                        });
+                        this.liveVideoClient.start();
+                    } else {
+                        this.scheduleNextCameraSnapshot();
+                    }
 
                     this.cameraWatchInterval = setInterval(() => {
                         if (this.isFinishing || this.examClosed || !this.hasEnteredFullscreen) return;
@@ -526,6 +579,10 @@
                 stopCameraStream() {
                     if (this.cameraInterval) clearTimeout(this.cameraInterval);
                     if (this.cameraWatchInterval) clearInterval(this.cameraWatchInterval);
+                    if (this.liveVideoClient) {
+                        this.liveVideoClient.stop();
+                        this.liveVideoClient = null;
+                    }
                     if (this.mediaStream) {
                         this.mediaStream.getTracks().forEach((t) => t.stop());
                         this.mediaStream = null;

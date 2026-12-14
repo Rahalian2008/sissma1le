@@ -1008,6 +1008,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/exams/{exam}/take', [CbtStudentController::class, 'take'])->name('student.take');
         Route::post('/exams/{exam}/save-answer', [CbtStudentController::class, 'saveAnswer'])->name('student.save_answer');
         Route::post('/exams/{exam}/camera-snapshot', [CbtStudentController::class, 'uploadCameraSnapshot'])->name('student.camera_snapshot');
+        Route::post('/exams/{exam}/webrtc/student-sync', [CbtStudentController::class, 'webrtcStudentSync'])->name('student.webrtc_sync');
         Route::post('/exams/{exam}/report-violation', [CbtStudentController::class, 'reportViolation'])->name('student.report_violation');
         Route::post('/exams/{exam}/finish', [CbtStudentController::class, 'finish'])->name('student.finish');
         Route::get('/exams/{exam}/closed', [CbtStudentController::class, 'closed'])->name('student.closed');
@@ -1024,6 +1025,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/rooms/{room}/students/{student}', [CbtRoomController::class, 'removeStudent'])->name('rooms.remove_student');
         Route::get('/rooms/monitor', [CbtRoomController::class, 'monitor'])->name('rooms.monitor');
         Route::get('/rooms/monitor-feed', [CbtRoomController::class, 'monitorFeed'])->name('rooms.monitor_feed');
+        Route::post('/webrtc/proctor-sync', [CbtRoomController::class, 'webrtcProctorSync'])->name('webrtc.proctor_sync');
         Route::get('/rooms/documents/daftar-hadir', [CbtRoomController::class, 'printRoomDaftarHadir'])->name('rooms.daftar_hadir');
         Route::get('/rooms/documents/berita-acara', [CbtRoomController::class, 'printRoomBeritaAcara'])->name('rooms.berita_acara');
 

@@ -7,9 +7,15 @@
     .bg-indigo-950\/85 { background-color: rgba(30, 27, 75, 0.85); }
     .bg-black\/70 { background-color: rgba(0, 0, 0, 0.7); }
 </style>
+<script src="{{ asset('js/cbt-live-video.js') }}?v=2"></script>
 <div class="space-y-6" x-data="cbtProctorMonitor({
     examId: {{ $exam->id }},
     feedUrl: '{{ route('cbt.exams.monitor_feed', $exam->id, false) }}',
+    webrtcSyncUrl: '{{ route('cbt.webrtc.proctor_sync', [], false) }}',
+    iceServers: @js(config('cbt.webrtc.ice_servers', [])),
+    maxStreams: {{ (int) config('cbt.webrtc.max_concurrent_streams', 12) }},
+    fallbackIntervalMs: {{ (int) config('cbt.live_stream.fallback_interval_ms', 750) }},
+    csrfToken: '{{ csrf_token() }}',
     initialRoom: '{{ addslashes($selectedRoom ?? '') }}'
 })" x-init="initMonitor()">
 
@@ -141,15 +147,21 @@
                 <div class="rounded-2xl border overflow-hidden flex flex-col justify-between transition bg-slate-50 dark:bg-slate-900/60"
                      :class="item.is_blocked ? 'border-rose-400 dark:border-rose-700' : (item.status === 'in_progress' && item.camera_status === 'active' ? 'border-cyan-300 dark:border-cyan-800' : 'border-slate-200 dark:border-slate-700')">
 
-                    <!-- FRAME KAMERA WAJAH -->
-                    <div class="relative aspect-video bg-slate-950 cursor-pointer group overflow-hidden" @click="zoomSession = item">
-                        <img :src="item.camera_feed_url ? (item.camera_feed_url + (item.camera_feed_url.includes('?') ? '&' : '?') + 't=' + feedNonce) : ''" :alt="item.student_name" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                    <!-- FRAME VIDEO LIVE KAMERA WAJAH -->
+                    <div class="relative aspect-video bg-slate-950 cursor-pointer group overflow-hidden"
+                         data-live-viewport
+                         :data-session-id="item.id"
+                         :data-is-online="(item.status === 'in_progress' && item.camera_status === 'active' && !item.is_camera_stale) ? '1' : '0'"
+                         @click="openZoom(item)">
+                        <img data-live-poster :src="item.camera_feed_url ? (item.camera_feed_url + (item.camera_feed_url.includes('?') ? '&' : '?') + 't=' + feedNonce) : ''" :alt="item.student_name" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                        <canvas :data-live-canvas="item.id" width="320" height="240" class="hidden absolute inset-0 w-full h-full object-cover"></canvas>
+                        <video :data-live-video="item.id" autoplay muted playsinline class="hidden absolute inset-0 w-full h-full object-cover"></video>
 
                         <div class="absolute top-2 left-2 flex items-center gap-1">
                             <template x-if="item.camera_status === 'active' && !item.is_camera_stale">
                                 <span class="px-2 py-0.5 rounded-md bg-emerald-600/90 text-white text-[10px] font-black flex items-center gap-1">
                                     <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
-                                    LIVE
+                                    <span :data-live-badge="item.id">LIVE CCTV</span>
                                 </span>
                             </template>
                             <template x-if="item.status === 'in_progress' && (item.camera_status !== 'active' || item.is_camera_stale)">
@@ -330,17 +342,22 @@
     </div>
 
     <!-- MODAL ZOOM KAMERA SISWA -->
-    <div x-show="zoomSession !== null" x-cloak class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4" @click.self="zoomSession = null">
+    <div x-show="zoomSession !== null" x-cloak class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4" @click.self="closeZoom()">
         <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full overflow-hidden border border-slate-700 shadow-2xl" x-show="zoomSession !== null">
             <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
                 <div>
-                    <div class="text-sm font-black" x-text="zoomSession ? zoomSession.student_name : ''"></div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm font-black" x-text="zoomSession ? zoomSession.student_name : ''"></span>
+                        <span data-zoom-live-badge class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-black uppercase">LIVE CCTV</span>
+                    </div>
                     <div class="text-[11px] text-slate-300" x-text="zoomSession ? (zoomSession.room_name + ' • Kelas ' + zoomSession.class_name) : ''"></div>
                 </div>
-                <button type="button" @click="zoomSession = null" class="text-slate-300 hover:text-white text-xl font-bold cursor-pointer">&times;</button>
+                <button type="button" @click="closeZoom()" class="text-slate-300 hover:text-white text-xl font-bold cursor-pointer">&times;</button>
             </div>
-            <div class="bg-black flex items-center justify-center">
-                <img :src="(zoomSession && zoomSession.camera_feed_url) ? (zoomSession.camera_feed_url + (zoomSession.camera_feed_url.includes('?') ? '&' : '?') + 't=' + feedNonce) : ''" alt="Live Camera" class="w-full max-h-[65vh] object-contain">
+            <div class="bg-black flex items-center justify-center min-h-[260px]">
+                <video data-zoom-live-video autoplay muted playsinline class="hidden w-full max-h-[65vh] object-contain bg-black"></video>
+                <canvas data-zoom-live-canvas width="320" height="240" class="hidden w-full max-h-[65vh] object-contain bg-black"></canvas>
+                <img data-zoom-live-poster :src="(zoomSession && zoomSession.camera_feed_url) ? (zoomSession.camera_feed_url + (zoomSession.camera_feed_url.includes('?') ? '&' : '?') + 't=' + feedNonce) : ''" alt="Live Camera" class="w-full max-h-[65vh] object-contain">
             </div>
             <div class="p-4 flex items-center justify-between gap-2 text-xs">
                 <span class="text-slate-500 font-mono" x-text="zoomSession && zoomSession.last_camera_at ? ('Diambil pukul: ' + zoomSession.last_camera_at) : 'Kamera belum mengirim foto'"></span>
@@ -363,6 +380,11 @@ function cbtProctorMonitor(config) {
     return {
         examId: config.examId,
         feedUrl: config.feedUrl,
+        webrtcSyncUrl: config.webrtcSyncUrl || '/cbt/webrtc/proctor-sync',
+        iceServers: Array.isArray(config.iceServers) ? config.iceServers : [],
+        maxStreams: Number(config.maxStreams || 12),
+        fallbackIntervalMs: Number(config.fallbackIntervalMs || 750),
+        csrfToken: config.csrfToken || '',
         roomFilter: config.initialRoom || '',
         search: '',
         filterStatus: '',
@@ -373,6 +395,7 @@ function cbtProctorMonitor(config) {
         stats: @json($stats),
         sessions: [],
         pollHandle: null,
+        proctorVideo: null,
 
         get filteredCameraSessions() {
             const q = this.search.trim().toLowerCase();
@@ -386,12 +409,58 @@ function cbtProctorMonitor(config) {
         },
 
         initMonitor() {
+            if (typeof window.CbtLiveVideoProctor === 'function') {
+                this.proctorVideo = new window.CbtLiveVideoProctor({
+                    syncUrl: this.webrtcSyncUrl,
+                    csrfToken: this.csrfToken,
+                    iceServers: this.iceServers,
+                    maxStreams: this.maxStreams,
+                    fallbackIntervalMs: this.fallbackIntervalMs,
+                    zoomIntervalMs: 550,
+                    getZoomSessionId: () => (this.zoomSession ? Number(this.zoomSession.id) : null),
+                    getVisibleSessions: () => this.filteredCameraSessions.map((item) => ({
+                        sessionId: Number(item.id),
+                        examId: Number(this.examId),
+                        isOnline: item.status === 'in_progress' && item.camera_status === 'active' && !item.is_camera_stale,
+                        cameraFeedUrl: item.camera_feed_url || ''
+                    }))
+                });
+                this.proctorVideo.start();
+            }
+            this.$watch('search', () => this.$nextTick(() => this.proctorVideo && this.proctorVideo.refreshViewports(document)));
+            this.$watch('filterStatus', () => this.$nextTick(() => this.proctorVideo && this.proctorVideo.refreshViewports(document)));
             this.fetchFeed();
             this.pollHandle = setInterval(() => {
                 if (this.autoRefresh && !document.hidden) {
                     this.fetchFeed();
                 }
             }, 6000);
+        },
+
+        openZoom(item) {
+            this.zoomSession = item;
+            this.$nextTick(() => {
+                if (this.proctorVideo) {
+                    this.proctorVideo.refreshViewports(document);
+                    this.proctorVideo.syncNow();
+                }
+            });
+        },
+
+        closeZoom() {
+            this.zoomSession = null;
+            const zoomVideo = document.querySelector('[data-zoom-live-video]');
+            if (zoomVideo) {
+                zoomVideo.srcObject = null;
+                zoomVideo.classList.add('hidden');
+            }
+            const zoomCanvas = document.querySelector('[data-zoom-live-canvas]');
+            if (zoomCanvas) {
+                zoomCanvas.classList.add('hidden');
+            }
+            if (this.proctorVideo) {
+                this.proctorVideo.refreshViewports(document);
+            }
         },
 
         setRoom(r) {
@@ -413,6 +482,12 @@ function cbtProctorMonitor(config) {
                             const updated = this.sessions.find(s => s.id === this.zoomSession.id);
                             if (updated) this.zoomSession = updated;
                         }
+                        this.$nextTick(() => {
+                            if (this.proctorVideo) {
+                                this.proctorVideo.refreshViewports(document);
+                                this.proctorVideo.syncNow();
+                            }
+                        });
                     }
                 })
                 .catch(() => {});

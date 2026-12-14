@@ -12,6 +12,7 @@ use App\Models\CbtViolation;
 use App\Models\Student;
 use App\Services\CbtGeofenceService;
 use App\Services\CbtGradingService;
+use App\Services\CbtLiveVideoSignalingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -345,9 +346,9 @@ class CbtStudentController extends Controller
     }
 
     /**
-     * Terima Snapshot Kamera Wajah Siswa Secara Berkala untuk Pantauan Pengawas / Admin / Wakasek Kurikulum.
+     * Terima Snapshot / Stream Frame Kamera Wajah Siswa & Status Monitor Secara Real-Time.
      */
-    public function uploadCameraSnapshot(Request $request, CbtExam $exam): JsonResponse
+    public function uploadCameraSnapshot(Request $request, CbtExam $exam, CbtLiveVideoSignalingService $signaling): JsonResponse
     {
         $user = Auth::user();
         $studentId = Student::where('user_id', $user->id)->value('id');
@@ -385,7 +386,18 @@ class CbtStudentController extends Controller
                     $binary = $decoded;
                 }
             }
+        } elseif ($request->filled('snapshot_data_url')) {
+            $rawData = (string) $request->input('snapshot_data_url');
+            if (preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/i', $rawData, $matches)) {
+                $decoded = base64_decode($matches[2], true);
+                if ($decoded !== false && strlen($decoded) <= 700_000) {
+                    $binary = $decoded;
+                }
+            }
         }
+
+        $frameTs = $signaling->getLiveFrameTimestamp($session->id);
+        $storedNewBinary = false;
 
         if ($binary !== null && strlen($binary) > 100 && strlen($binary) <= 700_000) {
             $dirPath = "cbt_proctoring/{$exam->id}";
@@ -394,22 +406,82 @@ class CbtStudentController extends Controller
             if (Storage::disk('local')->put($relativePath, $binary)) {
                 $snapshotPath = $relativePath;
                 $cameraStatus = 'active';
+                $frameTs = $signaling->touchLiveFrameTimestamp($session->id);
+                $storedNewBinary = true;
             }
         }
 
         $capturedAt = now();
-        CbtSession::where('id', $session->id)->update([
-            'camera_status' => $cameraStatus,
-            'last_camera_snapshot_path' => $snapshotPath,
-            'last_camera_at' => $capturedAt,
-        ]);
+        $isLiveFrame = $request->boolean('is_live_frame');
+        $dbTouchSeconds = (int) config('cbt.live_stream.db_touch_interval_seconds', 8);
+        $shouldPersistDb = ! $isLiveFrame
+            || ! $storedNewBinary
+            || $session->camera_status !== $cameraStatus
+            || $session->last_camera_snapshot_path !== $snapshotPath
+            || $session->last_camera_at === null
+            || $session->last_camera_at->diffInSeconds($capturedAt) >= $dbTouchSeconds;
+
+        if ($shouldPersistDb) {
+            CbtSession::where('id', $session->id)->update([
+                'camera_status' => $cameraStatus,
+                'last_camera_snapshot_path' => $snapshotPath,
+                'last_camera_at' => $capturedAt,
+            ]);
+        }
+
+        $watchersCount = $signaling->getWatchersCount($session->id);
 
         return response()->json([
             'success' => true,
             'camera_status' => $cameraStatus,
             'has_snapshot' => ! empty($snapshotPath),
-            'snapshot_url' => $snapshotPath ? route('cbt.exams.camera_feed', [$exam->id, $session->id], false).'?v='.$capturedAt->timestamp : null,
+            'snapshot_url' => $snapshotPath ? route('cbt.exams.camera_feed', [$exam->id, $session->id], false).'?v='.($frameTs > 0 ? $frameTs : $capturedAt->timestamp) : null,
+            'frame_ts' => $frameTs,
+            'watch_active' => $watchersCount > 0,
+            'watchers_count' => $watchersCount,
             'captured_at' => $capturedAt->toIso8601String(),
+        ]);
+    }
+
+    /**
+     * Sinkronisasi WebRTC Signaling Sisi Siswa (Terima Offer Pengawas & Kirim Answer/ICE).
+     */
+    public function webrtcStudentSync(Request $request, CbtExam $exam, CbtLiveVideoSignalingService $signaling): JsonResponse
+    {
+        $user = Auth::user();
+        $studentId = Student::where('user_id', $user->id)->value('id');
+
+        if (! $studentId) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $session = CbtSession::select(['id', 'status'])
+            ->where('cbt_exam_id', $exam->id)
+            ->where('student_id', $studentId)
+            ->first();
+
+        if (! $session || $session->status === 'submitted') {
+            return response()->json(['success' => false, 'message' => 'Sesi ujian telah berakhir'], 400);
+        }
+
+        $validated = $request->validate([
+            'boot_id' => ['required', 'string', 'max:64'],
+            'answers' => ['nullable', 'array'],
+            'ice_candidates' => ['nullable', 'array'],
+        ]);
+
+        $syncPayload = $signaling->pullStudentSync(
+            $session->id,
+            (string) $validated['boot_id'],
+            is_array($validated['answers'] ?? null) ? $validated['answers'] : [],
+            is_array($validated['ice_candidates'] ?? null) ? $validated['ice_candidates'] : []
+        );
+
+        return response()->json([
+            'success' => true,
+            'watch_active' => $syncPayload['watch_active'],
+            'watchers_count' => $syncPayload['watchers_count'],
+            'offers' => $syncPayload['offers'],
         ]);
     }
 

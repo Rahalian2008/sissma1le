@@ -11,12 +11,14 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\CbtDocumentService;
+use App\Services\CbtLiveVideoSignalingService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class CbtRoomController extends Controller
@@ -416,7 +418,7 @@ class CbtRoomController extends Controller
             $room = CbtRoom::firstOrCreate(
                 ['name' => $roomName],
                 [
-                    'code' => strtoupper(\Illuminate\Support\Str::slug($roomName, '-')),
+                    'code' => strtoupper(Str::slug($roomName, '-')),
                     'capacity' => 40,
                     'sort_order' => ((int) CbtRoom::max('sort_order')) + 1,
                     'is_active' => true,
@@ -432,6 +434,42 @@ class CbtRoomController extends Controller
                 ]
             );
         }
+    }
+
+    /**
+     * Endpoint Batch Signaling WebRTC & Watch Request Pengawas (Mendukung Monitor Ruang & Monitor Ujian).
+     */
+    public function webrtcProctorSync(Request $request, CbtLiveVideoSignalingService $signaling): JsonResponse
+    {
+        $this->requireProctorAccess();
+
+        $validated = $request->validate([
+            'viewer_id' => ['required', 'string', 'max:64'],
+            'watch_session_ids' => ['nullable', 'array', 'max:40'],
+            'watch_session_ids.*' => ['integer', 'min:1'],
+            'stop_session_ids' => ['nullable', 'array', 'max:50'],
+            'stop_session_ids.*' => ['integer', 'min:1'],
+            'offers' => ['nullable', 'array'],
+            'ice_candidates' => ['nullable', 'array'],
+        ]);
+
+        $viewerId = (string) $validated['viewer_id'];
+        $stopIds = is_array($validated['stop_session_ids'] ?? null) ? $validated['stop_session_ids'] : [];
+        if ($stopIds !== []) {
+            $signaling->removeWatcher($viewerId, $stopIds);
+        }
+
+        $sessions = $signaling->pullProctorSync(
+            $viewerId,
+            is_array($validated['watch_session_ids'] ?? null) ? $validated['watch_session_ids'] : [],
+            is_array($validated['offers'] ?? null) ? $validated['offers'] : [],
+            is_array($validated['ice_candidates'] ?? null) ? $validated['ice_candidates'] : []
+        );
+
+        return response()->json([
+            'success' => true,
+            'sessions' => $sessions,
+        ]);
     }
 
     /**
@@ -647,6 +685,7 @@ class CbtRoomController extends Controller
                 'is_allowed' => (bool) ($sess?->is_allowed ?? true),
                 'violation_count' => (int) ($sess?->violation_count ?? 0),
                 'remaining_seconds' => (int) ($sess?->remaining_seconds ?? 0),
+                'frame_ts' => $sess ? app(CbtLiveVideoSignalingService::class)->getLiveFrameTimestamp($sess->id) : 0,
                 'camera_feed_url' => ($sess && $res['has_snapshot'])
                     ? route('cbt.exams.camera_feed', [$sess->cbt_exam_id, $sess->id], false).'?v='.($sess->last_camera_at?->timestamp ?? 0)
                     : null,
@@ -669,6 +708,9 @@ class CbtRoomController extends Controller
             'success' => true,
             'server_time' => $now->format('H:i:s'),
             'selected_room_id' => $selectedRoomId,
+            'webrtc_ice_servers' => config('cbt.webrtc.ice_servers', []),
+            'webrtc_max_streams' => (int) config('cbt.webrtc.max_concurrent_streams', 12),
+            'live_fallback_interval_ms' => (int) config('cbt.live_stream.fallback_interval_ms', 750),
             'stats' => $stats,
             'room_summaries' => $roomSummaries,
             'students' => $studentsPayload,
