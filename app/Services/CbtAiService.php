@@ -332,7 +332,7 @@ PROMPT;
         similar_text($normTeacher, $normStudent, $charPct);
         $combinedRatio = max($recall, ($recall * 0.75) + (($charPct / 100) * 0.25));
 
-        if ($recall === 0.0 && $charPct < 55.0) {
+        if ($recall <= 0.0 && $charPct < 55.0) {
             return [
                 'score' => $minScale,
                 'min' => $minScale,

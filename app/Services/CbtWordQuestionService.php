@@ -89,7 +89,7 @@ XML;
             .'<m:r><m:t>m</m:t></m:r>'
             .'<m:sSup><m:e><m:r><m:t>v</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup>'
             .'</m:oMath>'
-            .'<w:r><w:t xml:space="preserve"> dengan massa m = 4 kg dan kecepatan v = 5 m/s.</w:t></m:r>'
+            .'<w:r><w:t xml:space="preserve"> dengan massa m = 4 kg dan kecepatan v = 5 m/s.</w:t></w:r>'
             .'</w:p>';
 
         $imageDrawingXml = '<w:p><w:r><w:drawing>'
@@ -383,10 +383,10 @@ XML;
 
         foreach ($lines as $line) {
             if (preg_match('/^\s*(?:={2,}\s*SOAL(?:\s+\d+)?\s*={2,}|\[SOAL(?:\s+\d+)?\]|-{3,}\s*SOAL(?:\s+\d+)?(?:\s*-{3,})?)\s*$/iu', $line)) {
-                $foundExplicitHeader = true;
-                if (! empty($current)) {
+                if ($foundExplicitHeader && ! empty($current)) {
                     $blocks[] = $current;
                 }
+                $foundExplicitHeader = true;
                 $current = [];
 
                 continue;

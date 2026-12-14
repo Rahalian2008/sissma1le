@@ -181,27 +181,29 @@ test('guru dapat mengunduh template Word (.docx) lalu mengimpor seluruh 6 tipe s
             'essay',
         ]);
 
-    // Soal #1 memiliki gambar yang otomatis terekstrak ke storage/public + rumus LaTeX
+    // Soal #1 memiliki gambar yang otomatis terekstrak ke storage/public + rumus LaTeX dari OMML Word
     $q1 = $questions[0];
     expect($q1->media_path)->not->toBeNull();
     Storage::disk('public')->assertExists($q1->media_path);
     expect($q1->question_text)->toContain('\\frac{1}{2}')
-        ->and($q1->question_text)->toContain('x^{2}');
+        ->and($q1->question_text)->toContain('{v}^{2}');
 
-    // Soal #2 PGK memuat teks Al-Qur'an lengkap dengan harakat dan lebih dari satu kunci
+    // Soal #2 PGK memuat persamaan kuadrat LaTeX dan lebih dari satu kunci (A, C)
     $q2 = $questions[1];
-    expect($q2->question_text)->toContain('إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ')
+    expect($q2->question_text)->toContain('x^2 - 5x + 6 = 0')
         ->and($q2->correct_answer)->toContain('A')
-        ->and($q2->correct_answer)->toContain('B');
+        ->and($q2->correct_answer)->toContain('C');
 
     // Soal #3 Benar/Salah & Soal #4 Menjodohkan
     expect($questions[2]->options)->toBeArray()->not->toBeEmpty()
         ->and($questions[3]->options)->toBeArray()->not->toBeEmpty();
 
-    // Soal #5 Isian Singkat & Soal #6 Esai wajib menyimpan jawaban/pedoman guru
+    // Soal #5 Isian Singkat (teks Al-Qur'an di stimulus) & Soal #6 Esai (ayat QS. Al-Ashr) wajib menyimpan jawaban guru
     expect($questions[4]->question_type)->toBe('short_answer')
-        ->and($questions[4]->correct_answer)->not->toBeEmpty()
+        ->and($questions[4]->stimulus)->toContain('إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ')
+        ->and($questions[4]->correct_answer)->toContain('Al-Kautsar')
         ->and($questions[5]->question_type)->toBe('essay')
+        ->and($questions[5]->question_text)->toContain('وَالْعَصْرِ')
         ->and($questions[5]->correct_answer)->not->toBeEmpty();
 
     // 3. Halaman guru, kartu soal, dan layar siswa merender gambar, rumus, dan teks Arab dengan aman
@@ -216,9 +218,20 @@ test('guru dapat mengunduh template Word (.docx) lalu mengimpor seluruh 6 tipe s
     $this->actingAs($this->studentUser)->post(route('cbt.student.start', $exam->id))->assertRedirect(route('cbt.student.take', $exam->id));
     $takeHtml = $this->actingAs($this->studentUser)->get(route('cbt.student.take', $exam->id))->assertOk()->getContent();
 
+    preg_match('/<script id="cbt-player-payload" type="application\/json">(.*?)<\/script>/s', $takeHtml, $payloadMatches);
+    expect($payloadMatches)->toHaveCount(2);
+    $playerPayload = json_decode($payloadMatches[1], true);
+    $playerQuestions = collect($playerPayload['questions'] ?? []);
+    $playerQ1 = $playerQuestions->firstWhere('id', $q1->id);
+    $playerQ5 = $playerQuestions->firstWhere('id', $questions[4]->id);
+
     expect($takeHtml)->toContain('renderRichContent')
         ->and($takeHtml)->toContain('cbt-arabic-text')
-        ->and($takeHtml)->toContain($q1->media_path);
+        ->and($playerQ1)->not->toBeNull()
+        ->and($playerQ1['media_path'])->toBe($q1->media_path)
+        ->and($playerQ1['question_text'])->toContain('\\frac{1}{2}')
+        ->and($playerQ5)->not->toBeNull()
+        ->and($playerQ5['stimulus'])->toContain('إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ');
 });
 
 test('parser docx menolak mc:Fallback duplikat dan mewajibkan jawaban guru untuk isian singkat dan esai', function () {
@@ -384,7 +397,7 @@ test('AI menganalisa jawaban esai dan isian singkat dengan skala 1-10 dan 1-100 
                 'content' => [
                     'parts' => [[
                         'text' => json_encode([
-                            'results' => [
+                            'evaluations' => [
                                 [
                                     'answer_id' => $ansShort->id,
                                     'score' => 100,
