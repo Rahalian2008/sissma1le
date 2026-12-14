@@ -18,6 +18,7 @@
                 'question_text' => $q->question_text,
                 'options' => $q->options,
                 'normalized_options' => $q->normalized_options,
+                'randomized_responses' => $q->getAttribute('randomized_responses_override'),
                 'cognitive_level' => $q->cognitive_level,
                 'score_weight' => $q->score_weight,
             ];
@@ -890,7 +891,14 @@
                     const ansObj = this.answersMap[q.id];
                     if (!this.hasAnswerValue(ansObj)) return '';
                     if (typeof ansObj.answer === 'string' && ansObj.answer.length <= 2) {
-                        return ansObj.answer.toUpperCase();
+                        const rawKey = ansObj.answer.toUpperCase();
+                        if (q && Array.isArray(q.normalized_options)) {
+                            const matched = q.normalized_options.find((opt) => String(opt.key || '').toUpperCase() === rawKey);
+                            if (matched && matched.display_key) {
+                                return String(matched.display_key).toUpperCase();
+                            }
+                        }
+                        return rawKey;
                     }
                     return '✓';
                 },
@@ -1234,7 +1242,7 @@
                                             <input type="radio" :name="'mc_' + currentQuestion.id" :value="opt.key" x-model="currentAnswer" @change="saveCurrentAnswer()" class="sr-only">
                                             <span class="w-8 h-8 rounded-full font-black text-xs flex items-center justify-center shrink-0 border-2 transition"
                                                   :class="currentAnswer === opt.key ? 'bg-[#1d4f91] border-[#1d4f91] text-white' : 'bg-slate-50 border-slate-300 text-slate-700'"
-                                                  x-text="opt.key"></span>
+                                                  x-text="opt.display_key || String.fromCharCode(65 + idx)"></span>
                                             <span class="font-medium flex-1" :class="'tka-font-' + fontSize" x-text="opt.text"></span>
                                         </label>
                                     </template>
@@ -1251,7 +1259,7 @@
                                         <label class="flex items-center gap-3.5 p-3.5 rounded-xl border-2 cursor-pointer transition"
                                                :class="(Array.isArray(currentAnswer) && currentAnswer.includes(opt.key)) ? 'bg-blue-50 border-[#1d4f91] text-slate-950' : 'bg-white border-slate-200 hover:border-blue-300 hover:bg-slate-50 text-slate-800'">
                                             <input type="checkbox" :value="opt.key" :checked="Array.isArray(currentAnswer) && currentAnswer.includes(opt.key)" @change="toggleComplexOption(opt.key)" class="w-5 h-5 rounded text-[#1d4f91] border-slate-300 focus:ring-[#1d4f91]">
-                                            <span class="font-black text-[#1d4f91] w-6 shrink-0 text-sm" x-text="opt.key + '.'"></span>
+                                            <span class="font-black text-[#1d4f91] w-6 shrink-0 text-sm" x-text="(opt.display_key || String.fromCharCode(65 + idx)) + '.'"></span>
                                             <span class="font-medium flex-1" :class="'tka-font-' + fontSize" x-text="opt.text"></span>
                                         </label>
                                     </template>
@@ -1303,7 +1311,7 @@
                                                 <span class="font-semibold text-slate-800 sm:w-1/2" :class="'tka-font-' + fontSize" x-text="pair.premise"></span>
                                                 <select :value="currentAnswer ? currentAnswer[idx] : ''" @change="setMatching(idx, $event.target.value)" class="text-xs sm:text-sm rounded-lg bg-white border border-slate-300 py-2 px-3 text-slate-900 sm:w-1/2 font-semibold">
                                                     <option value="">-- Pilih Pasangan Jawaban --</option>
-                                                    <template x-for="(target, tIdx) in (currentQuestion.normalized_options || [])" :key="currentQuestion.id + '_mt_' + tIdx">
+                                                    <template x-for="(target, tIdx) in (currentQuestion.randomized_responses || currentQuestion.normalized_options || [])" :key="currentQuestion.id + '_mt_' + tIdx">
                                                         <option :value="target.response" x-text="target.response"></option>
                                                     </template>
                                                 </select>

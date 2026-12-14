@@ -128,7 +128,11 @@ class CbtExamQuestion extends Model
                     $t = trim((string) $val);
                 }
                 if ($t !== '') {
-                    $normalized[] = ['key' => strval($k), 'text' => $t];
+                    $normalized[] = [
+                        'display_key' => chr(65 + count($normalized)),
+                        'key' => strval($k),
+                        'text' => $t,
+                    ];
                 }
             }
 

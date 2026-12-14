@@ -138,7 +138,83 @@ test('lembar soal CBT mengirim seluruh butir soal aman dalam JSON script walau b
         ->and($payload['studentClassName'])->toBe("XII IPA 'A'");
 
     $mcQuestion = collect($payload['questions'])->firstWhere('question_type', 'multiple_choice');
-    expect($mcQuestion['normalized_options'])->toHaveCount(4);
+    expect($mcQuestion['normalized_options'])->toHaveCount(4)
+        ->and(array_column($mcQuestion['normalized_options'], 'display_key'))->toBe(['A', 'B', 'C', 'D']);
+
+    expect($html)->toContain('opt.display_key || String.fromCharCode(65 + idx)');
+});
+
+test('acak opsi pilihan ganda hanya mengacak posisi isi jawaban dengan label A-B-C-D tetap urut normal serta koreksi nilai akurat', function () {
+    $exam = CbtExam::create([
+        'title' => 'TKA Uji Acak Posisi Jawaban',
+        'exam_code' => 'TKA-SHUFFLE-01',
+        'exam_type' => 'tka_sma',
+        'subject_id' => $this->subject->id,
+        'teacher_id' => $this->teacher->id,
+        'duration_minutes' => 60,
+        'require_token' => false,
+        'enable_geofence' => false,
+        'enable_camera' => false,
+        'enable_attendance_signature' => false,
+        'randomize_questions' => true,
+        'randomize_options' => true,
+        'status' => 'published',
+        'start_time' => now()->subMinute(),
+        'end_time' => now()->addHours(2),
+        'created_by' => $this->teacherUser->id,
+    ]);
+    $exam->classes()->attach($this->class->id);
+
+    $qMc = CbtExamQuestion::create([
+        'cbt_exam_id' => $exam->id,
+        'question_number' => 1,
+        'question_type' => 'multiple_choice',
+        'question_text' => 'Ibu kota Provinsi Jawa Timur adalah ...',
+        'options' => [
+            'A' => 'Surabaya',
+            'B' => 'Bandung',
+            'C' => 'Semarang',
+            'D' => 'Serang',
+        ],
+        'correct_answer' => 'A',
+        'score_weight' => 10,
+    ]);
+
+    $this->actingAs($this->studentUser)
+        ->post(route('cbt.student.start', $exam->id))
+        ->assertRedirect(route('cbt.student.take', $exam->id));
+
+    $takeHtml = $this->actingAs($this->studentUser)
+        ->get(route('cbt.student.take', $exam->id))
+        ->assertOk()
+        ->getContent();
+
+    preg_match('/<script id="cbt-player-payload" type="application\/json">(.*?)<\/script>/s', $takeHtml, $m);
+    $payload = json_decode($m[1], true);
+    $opts = $payload['questions'][0]['normalized_options'];
+
+    // Label huruf visual dari atas ke bawah wajib tetap A, B, C, D secara berurutan
+    expect(array_column($opts, 'display_key'))->toBe(['A', 'B', 'C', 'D']);
+
+    // Cari opsi "Surabaya" di layar siswa & kirimkan canonical key-nya ('A') saat siswa memilih posisi tampilannya
+    $surabayaOption = collect($opts)->firstWhere('text', 'Surabaya');
+    expect($surabayaOption)->not->toBeNull()
+        ->and($surabayaOption['key'])->toBe('A');
+
+    $session = CbtSession::where('cbt_exam_id', $exam->id)
+        ->where('student_id', $this->student->id)
+        ->firstOrFail();
+
+    $this->actingAs($this->studentUser)
+        ->postJson(route('cbt.student.save_answer', $exam->id), [
+            'question_id' => $qMc->id,
+            'answer' => $surabayaOption['key'],
+            'is_doubtful' => false,
+        ])
+        ->assertOk();
+
+    app(CbtGradingService::class)->recalculateSession($session->fresh());
+    expect((float) $session->fresh()->final_grade)->toBe(100.0);
 });
 
 test('siswa aktif yang belum dipetakan di Menu Ruang tetap tampil dengan foto kamera live di Monitor Ruang dan endpoint camera-feed', function () {

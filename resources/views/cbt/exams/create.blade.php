@@ -174,7 +174,7 @@
                     <label class="flex items-center gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer select-none">
                         <input type="checkbox" name="randomize_options" value="1" {{ old('randomize_options') ? 'checked' : '' }} class="rounded text-indigo-600 focus:ring-0">
                         <div class="text-xs font-bold text-slate-800 dark:text-slate-200">
-                            🔀 Acak Opsi Pilihan Ganda
+                            🔀 Acak Posisi Jawaban (Label A–E Tetap Urut)
                         </div>
                     </label>
 

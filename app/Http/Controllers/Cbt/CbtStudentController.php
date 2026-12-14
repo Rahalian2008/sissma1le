@@ -266,7 +266,23 @@ class CbtStudentController extends Controller
                         mt_srand($student->id * 1000 + $q->id);
                         shuffle($opts);
                         mt_srand();
-                        $q->setAttribute('randomized_options_override', $opts);
+
+                        $relabeled = [];
+                        foreach (array_values($opts) as $idx => $opt) {
+                            $opt['display_key'] = chr(65 + $idx);
+                            $relabeled[] = $opt;
+                        }
+
+                        $q->setAttribute('randomized_options_override', $relabeled);
+                    }
+                } elseif ($q->question_type === 'matching') {
+                    $pairs = $q->normalized_options;
+                    if (count($pairs) > 1) {
+                        mt_srand($student->id * 1000 + $q->id);
+                        shuffle($pairs);
+                        mt_srand();
+
+                        $q->setAttribute('randomized_responses_override', array_values($pairs));
                     }
                 }
             });
