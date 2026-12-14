@@ -862,7 +862,8 @@ class CbtController extends Controller
             'server_time' => $now->format('H:i:s'),
             'webrtc_ice_servers' => config('cbt.webrtc.ice_servers', []),
             'webrtc_max_streams' => (int) config('cbt.webrtc.max_concurrent_streams', 12),
-            'live_fallback_interval_ms' => (int) config('cbt.live_stream.fallback_interval_ms', 750),
+            'live_fallback_interval_ms' => (int) config('cbt.live_stream.fallback_interval_ms', 260),
+            'live_zoom_interval_ms' => (int) config('cbt.live_stream.zoom_fallback_interval_ms', 150),
             'stats' => [
                 'total' => $sessions->count(),
                 'in_progress' => $sessions->where('status', 'in_progress')->count(),
@@ -877,22 +878,37 @@ class CbtController extends Controller
     }
 
     /**
-     * Sajikan Snapshot Terbaru Kamera Wajah Siswa (Private, Khusus Admin / Wakasek Kurikulum / Pengawas).
+     * Sajikan Snapshot / Frame Stream Terbaru Kamera Wajah Siswa (Mendukung ETag 304 & WebP/JPEG Cepat).
      */
-    public function cameraFeed(CbtExam $exam, CbtSession $session): BinaryFileResponse|Response
+    public function cameraFeed(Request $request, CbtExam $exam, CbtSession $session, CbtLiveVideoSignalingService $signaling): BinaryFileResponse|Response
     {
         $this->requireProctorAccess();
         if ((int) $session->cbt_exam_id !== (int) $exam->id) {
             abort(404);
         }
 
+        $frameTs = $signaling->getLiveFrameTimestamp($session->id);
+        $etag = $frameTs > 0 ? "\"cbt-f-{$session->id}-{$frameTs}\"" : null;
+        if ($etag !== null && trim((string) $request->header('If-None-Match', '')) === $etag) {
+            return response('', 304, [
+                'ETag' => $etag,
+                'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+            ]);
+        }
+
         if (! empty($session->last_camera_snapshot_path) && Storage::disk('local')->exists($session->last_camera_snapshot_path)) {
             $binary = Storage::disk('local')->get($session->last_camera_snapshot_path);
             if ($binary !== null && $binary !== '') {
-                return response($binary, 200, [
-                    'Content-Type' => 'image/jpeg',
+                $isWebp = strlen($binary) >= 12 && substr($binary, 0, 4) === 'RIFF' && substr($binary, 8, 4) === 'WEBP';
+                $headers = [
+                    'Content-Type' => $isWebp ? 'image/webp' : 'image/jpeg',
                     'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
-                ]);
+                ];
+                if ($etag !== null) {
+                    $headers['ETag'] = $etag;
+                }
+
+                return response($binary, 200, $headers);
             }
         }
 

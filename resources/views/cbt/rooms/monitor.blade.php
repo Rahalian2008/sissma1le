@@ -199,7 +199,7 @@
     </div>
 </div>
 
-<script src="{{ asset('js/cbt-live-video.js') }}?v=2"></script>
+<script src="{{ asset('js/cbt-live-video.js') }}?v=3"></script>
 <script>
     const MONITOR_FEED_URL = @json(route('cbt.rooms.monitor_feed', [], false));
     const WEBRTC_PROCTOR_SYNC_URL = @json(route('cbt.webrtc.proctor_sync', [], false));
@@ -839,8 +839,8 @@
                 csrfToken: CSRF_TOKEN,
                 iceServers: currentPayload.webrtc_ice_servers || [],
                 maxStreams: Number(currentPayload.webrtc_max_streams || 12),
-                fallbackIntervalMs: Number(currentPayload.live_fallback_interval_ms || 750),
-                zoomIntervalMs: 550,
+                fallbackIntervalMs: Number(currentPayload.live_fallback_interval_ms || 260),
+                zoomIntervalMs: Number(currentPayload.live_zoom_interval_ms || 150),
                 getZoomSessionId: () => activeZoomSessionId,
                 getVisibleSessions: () => (currentPageItems || [])
                     .filter((item) => Number(item.session_id || 0) > 0)

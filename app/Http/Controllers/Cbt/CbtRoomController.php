@@ -449,6 +449,7 @@ class CbtRoomController extends Controller
             'watch_session_ids.*' => ['integer', 'min:1'],
             'stop_session_ids' => ['nullable', 'array', 'max:50'],
             'stop_session_ids.*' => ['integer', 'min:1'],
+            'zoom_session_id' => ['nullable', 'integer', 'min:0'],
             'offers' => ['nullable', 'array'],
             'ice_candidates' => ['nullable', 'array'],
         ]);
@@ -463,7 +464,8 @@ class CbtRoomController extends Controller
             $viewerId,
             is_array($validated['watch_session_ids'] ?? null) ? $validated['watch_session_ids'] : [],
             is_array($validated['offers'] ?? null) ? $validated['offers'] : [],
-            is_array($validated['ice_candidates'] ?? null) ? $validated['ice_candidates'] : []
+            is_array($validated['ice_candidates'] ?? null) ? $validated['ice_candidates'] : [],
+            isset($validated['zoom_session_id']) ? (int) $validated['zoom_session_id'] : null
         );
 
         return response()->json([
@@ -710,7 +712,8 @@ class CbtRoomController extends Controller
             'selected_room_id' => $selectedRoomId,
             'webrtc_ice_servers' => config('cbt.webrtc.ice_servers', []),
             'webrtc_max_streams' => (int) config('cbt.webrtc.max_concurrent_streams', 12),
-            'live_fallback_interval_ms' => (int) config('cbt.live_stream.fallback_interval_ms', 750),
+            'live_fallback_interval_ms' => (int) config('cbt.live_stream.fallback_interval_ms', 260),
+            'live_zoom_interval_ms' => (int) config('cbt.live_stream.zoom_fallback_interval_ms', 150),
             'stats' => $stats,
             'room_summaries' => $roomSummaries,
             'students' => $studentsPayload,

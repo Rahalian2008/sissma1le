@@ -131,6 +131,20 @@ class CbtLiveVideoSignalingService
     }
 
     /**
+     * Periksa apakah sesi siswa sedang dipantau dengan modal Zoom aktif oleh pengawas.
+     */
+    public function isZoomed(int $sessionId): bool
+    {
+        if ($sessionId <= 0) {
+            return false;
+        }
+
+        $ts = (int) Cache::get($this->zoomKey($sessionId), 0);
+
+        return $ts > 0 && (time() - $ts) <= 15;
+    }
+
+    /**
      * Sinkronisasi sisi Pengawas: tandai siswa yang dipantau, kirim SDP offer / ICE baru, dan ambil SDP answer / ICE siswa.
      *
      * @param  array<int, int>  $watchSessionIds
@@ -142,11 +156,23 @@ class CbtLiveVideoSignalingService
         string $viewerId,
         array $watchSessionIds,
         array $offersBySession = [],
-        array $iceBySession = []
+        array $iceBySession = [],
+        ?int $zoomSessionId = null
     ): array {
         $cleanViewer = $this->sanitizeId($viewerId);
         if ($cleanViewer === '') {
             return [];
+        }
+
+        $prevZoomSid = (int) Cache::get($this->zoomViewerKey($cleanViewer), 0);
+        $targetZoomSid = ($zoomSessionId !== null && $zoomSessionId > 0) ? $zoomSessionId : 0;
+        if ($prevZoomSid > 0 && $prevZoomSid !== $targetZoomSid) {
+            Cache::forget($this->zoomKey($prevZoomSid));
+            Cache::forget($this->zoomViewerKey($cleanViewer));
+        }
+        if ($targetZoomSid > 0) {
+            Cache::put($this->zoomViewerKey($cleanViewer), $targetZoomSid, now()->addSeconds(20));
+            Cache::put($this->zoomKey($targetZoomSid), time(), now()->addSeconds(15));
         }
 
         $signalTtl = now()->addSeconds((int) config('cbt.webrtc.signal_ttl_seconds', 45));
@@ -267,6 +293,7 @@ class CbtLiveVideoSignalingService
 
         return [
             'watch_active' => count($watchers) > 0,
+            'zoom_active' => $this->isZoomed($sessionId),
             'watchers_count' => count($watchers),
             'offers' => $offers,
         ];
@@ -390,5 +417,15 @@ class CbtLiveVideoSignalingService
     protected function studentIceKey(int $sessionId, string $viewerId): string
     {
         return "cbt:webrtc:ice_student:{$sessionId}:{$viewerId}";
+    }
+
+    protected function zoomKey(int $sessionId): string
+    {
+        return "cbt:webrtc:zoom:{$sessionId}";
+    }
+
+    protected function zoomViewerKey(string $viewerId): string
+    {
+        return "cbt:webrtc:zoom_viewer:{$viewerId}";
     }
 }

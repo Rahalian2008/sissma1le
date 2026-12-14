@@ -545,6 +545,66 @@ test('signaling WebRTC live video antara siswa dan pengawas serta throttling fra
     expect($snapRes['watch_active'])->toBeTrue()
         ->and($snapRes['frame_ts'])->toBeGreaterThan(0);
 
+    // 4b. Pengawas membuka Modal Zoom untuk sesi ini -> student mendapat zoom_active = true, dan WebP + ETag 304 bekerja
+    $this->actingAs($this->admin)
+        ->postJson(route('cbt.webrtc.proctor_sync'), [
+            'viewer_id' => 'view_proctor_1',
+            'watch_session_ids' => [$session->id],
+            'zoom_session_id' => $session->id,
+        ])
+        ->assertOk();
+
+    $zoomCheck = $this->actingAs($this->studentUser)
+        ->postJson(route('cbt.student.webrtc_sync', $exam->id), [
+            'boot_id' => 'boot_stu_99',
+        ])
+        ->assertOk()
+        ->json();
+
+    expect($zoomCheck['zoom_active'])->toBeTrue();
+
+    $fakeWebp = "RIFF\x00\x00\x00\x00WEBPVP8 ".str_repeat('W', 160);
+    $webpSnap = $this->actingAs($this->studentUser)
+        ->postJson(route('cbt.student.camera_snapshot', $exam->id), [
+            'camera_status' => 'active',
+            'is_live_frame' => 1,
+            'image_data' => 'data:image/webp;base64,'.base64_encode($fakeWebp),
+        ])
+        ->assertOk()
+        ->json();
+
+    $feedFirst = $this->actingAs($this->admin)
+        ->get(route('cbt.exams.camera_feed', [$exam->id, $session->id]))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'image/webp');
+
+    $etag = $feedFirst->headers->get('ETag');
+    expect($etag)->not->toBeEmpty()
+        ->and($webpSnap['zoom_active'])->toBeTrue();
+
+    $this->actingAs($this->admin)
+        ->withHeaders(['If-None-Match' => $etag])
+        ->get(route('cbt.exams.camera_feed', [$exam->id, $session->id]))
+        ->assertStatus(304);
+
+    // Tutup Zoom
+    $this->actingAs($this->admin)
+        ->postJson(route('cbt.webrtc.proctor_sync'), [
+            'viewer_id' => 'view_proctor_1',
+            'watch_session_ids' => [$session->id],
+            'zoom_session_id' => 0,
+        ])
+        ->assertOk();
+
+    $afterZoomClose = $this->actingAs($this->studentUser)
+        ->postJson(route('cbt.student.webrtc_sync', $exam->id), [
+            'boot_id' => 'boot_stu_99',
+        ])
+        ->assertOk()
+        ->json();
+
+    expect($afterZoomClose['zoom_active'])->toBeFalse();
+
     // 5. Pengawas berhenti menonton -> status pantauan siswa kembali idle (hemat server)
     $this->actingAs($this->admin)
         ->postJson(route('cbt.webrtc.proctor_sync'), [

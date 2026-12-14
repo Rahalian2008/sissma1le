@@ -37,8 +37,9 @@
         'portalUrl' => route('cbt.student.index', [], false),
         'webrtcSyncUrl' => route('cbt.student.webrtc_sync', $exam->id, false),
         'webrtcIceServers' => config('cbt.webrtc.ice_servers', []),
-        'webrtcMaxBitrateBps' => (int) config('cbt.webrtc.max_video_bitrate_bps', 180000),
-        'liveFallbackIntervalMs' => (int) config('cbt.live_stream.fallback_interval_ms', 750),
+        'webrtcMaxBitrateBps' => (int) config('cbt.webrtc.max_video_bitrate_bps', 240000),
+        'liveFallbackIntervalMs' => (int) config('cbt.live_stream.fallback_interval_ms', 260),
+        'zoomFallbackIntervalMs' => (int) config('cbt.live_stream.zoom_fallback_interval_ms', 150),
         'idleHeartbeatMs' => (int) config('cbt.live_stream.idle_heartbeat_ms', 12000),
         'csrfToken' => csrf_token(),
     ];
@@ -57,7 +58,7 @@
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800,900&display=swap" rel="stylesheet" />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <script defer src="{{ asset('js/alpine.min.js') }}"></script>
-    <script src="{{ asset('js/cbt-live-video.js') }}?v=2"></script>
+    <script src="{{ asset('js/cbt-live-video.js') }}?v=3"></script>
 
     <!-- KaTeX with mhchem Extension for Math, Chemistry, Physics & Biology Formulas -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
@@ -227,8 +228,9 @@
                 cameraSnapshotUrl: config.cameraSnapshotUrl || '',
                 webrtcSyncUrl: config.webrtcSyncUrl || '',
                 webrtcIceServers: Array.isArray(config.webrtcIceServers) ? config.webrtcIceServers : [],
-                webrtcMaxBitrateBps: Number(config.webrtcMaxBitrateBps || 180000),
-                liveFallbackIntervalMs: Number(config.liveFallbackIntervalMs || 750),
+                webrtcMaxBitrateBps: Number(config.webrtcMaxBitrateBps || 240000),
+                liveFallbackIntervalMs: Number(config.liveFallbackIntervalMs || 260),
+                zoomFallbackIntervalMs: Number(config.zoomFallbackIntervalMs || 150),
                 idleHeartbeatMs: Number(config.idleHeartbeatMs || 12000),
                 violationUrl: config.violationUrl || '',
                 finishUrl: config.finishUrl || '',
@@ -369,7 +371,7 @@
                                 facingMode: 'user',
                                 width: { ideal: 320 },
                                 height: { ideal: 240 },
-                                frameRate: { ideal: 15, max: 20 }
+                                frameRate: { ideal: 24, max: 30 }
                             },
                             audio: false
                         });
@@ -425,6 +427,7 @@
                             iceServers: this.webrtcIceServers,
                             maxBitrateBps: this.webrtcMaxBitrateBps,
                             fallbackIntervalMs: this.liveFallbackIntervalMs,
+                            zoomFallbackIntervalMs: this.zoomFallbackIntervalMs,
                             idleHeartbeatMs: this.idleHeartbeatMs,
                             getMediaStream: () => this.mediaStream,
                             isReadyToStream: () => this.hasEnteredFullscreen && !this.isFinishing && !this.examClosed && this.isCameraTrackHealthy(),

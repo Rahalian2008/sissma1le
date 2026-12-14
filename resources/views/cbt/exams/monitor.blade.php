@@ -7,14 +7,15 @@
     .bg-indigo-950\/85 { background-color: rgba(30, 27, 75, 0.85); }
     .bg-black\/70 { background-color: rgba(0, 0, 0, 0.7); }
 </style>
-<script src="{{ asset('js/cbt-live-video.js') }}?v=2"></script>
+<script src="{{ asset('js/cbt-live-video.js') }}?v=3"></script>
 <div class="space-y-6" x-data="cbtProctorMonitor({
     examId: {{ $exam->id }},
     feedUrl: '{{ route('cbt.exams.monitor_feed', $exam->id, false) }}',
     webrtcSyncUrl: '{{ route('cbt.webrtc.proctor_sync', [], false) }}',
     iceServers: @js(config('cbt.webrtc.ice_servers', [])),
     maxStreams: {{ (int) config('cbt.webrtc.max_concurrent_streams', 12) }},
-    fallbackIntervalMs: {{ (int) config('cbt.live_stream.fallback_interval_ms', 750) }},
+    fallbackIntervalMs: {{ (int) config('cbt.live_stream.fallback_interval_ms', 260) }},
+    zoomIntervalMs: {{ (int) config('cbt.live_stream.zoom_fallback_interval_ms', 150) }},
     csrfToken: '{{ csrf_token() }}',
     initialRoom: '{{ addslashes($selectedRoom ?? '') }}'
 })" x-init="initMonitor()">
@@ -383,7 +384,8 @@ function cbtProctorMonitor(config) {
         webrtcSyncUrl: config.webrtcSyncUrl || '/cbt/webrtc/proctor-sync',
         iceServers: Array.isArray(config.iceServers) ? config.iceServers : [],
         maxStreams: Number(config.maxStreams || 12),
-        fallbackIntervalMs: Number(config.fallbackIntervalMs || 750),
+        fallbackIntervalMs: Number(config.fallbackIntervalMs || 260),
+        zoomIntervalMs: Number(config.zoomIntervalMs || 150),
         csrfToken: config.csrfToken || '',
         roomFilter: config.initialRoom || '',
         search: '',
@@ -416,7 +418,7 @@ function cbtProctorMonitor(config) {
                     iceServers: this.iceServers,
                     maxStreams: this.maxStreams,
                     fallbackIntervalMs: this.fallbackIntervalMs,
-                    zoomIntervalMs: 550,
+                    zoomIntervalMs: this.zoomIntervalMs,
                     getZoomSessionId: () => (this.zoomSession ? Number(this.zoomSession.id) : null),
                     getVisibleSessions: () => this.filteredCameraSessions.map((item) => ({
                         sessionId: Number(item.id),

@@ -41,7 +41,7 @@
             try {
                 pc.addEventListener('icegatheringstatechange', onChange);
             } catch (e) {}
-            setTimeout(finish, timeoutMs || 550);
+            setTimeout(finish, timeoutMs || 260);
         });
     }
 
@@ -52,8 +52,35 @@
         return cs === 'connected' || ice === 'connected' || ice === 'completed';
     }
 
+    let _webpSupportedCache = null;
+    function encodeCanvasFrame(canvas, quality, callback) {
+        if (typeof canvas.toBlob !== 'function') {
+            callback(null, null);
+            return;
+        }
+
+        const preferWebp = _webpSupportedCache !== false;
+        const mime = preferWebp ? 'image/webp' : 'image/jpeg';
+
+        canvas.toBlob((blob) => {
+            if (blob && blob.type === 'image/webp') {
+                _webpSupportedCache = true;
+                callback(blob, 'cam.webp');
+                return;
+            }
+            if (preferWebp) {
+                _webpSupportedCache = false;
+                canvas.toBlob((jpgBlob) => {
+                    callback(jpgBlob || null, 'cam.jpg');
+                }, 'image/jpeg', quality);
+                return;
+            }
+            callback(blob || null, 'cam.jpg');
+        }, mime, quality);
+    }
+
     /**
-     * Sisi Siswa: Kirim Live Video WebRTC ke Pengawas (dan otomatis fallback stream cepat bila NAT ketat memblokir P2P).
+     * Sisi Siswa: Live Video WebRTC Low-Latency (<150ms) + Adaptive WebP/JPEG Fallback (~150-260ms).
      */
     class CbtLiveVideoStudent {
         constructor(options) {
@@ -62,8 +89,9 @@
             this.csrfToken = options.csrfToken || '';
             this.bootId = options.bootId || makeRandomId('boot');
             this.iceServers = Array.isArray(options.iceServers) ? options.iceServers : [{ urls: 'stun:stun.l.google.com:19302' }];
-            this.maxBitrateBps = Number(options.maxBitrateBps) > 0 ? Number(options.maxBitrateBps) : 180000;
-            this.fallbackIntervalMs = Math.max(400, Number(options.fallbackIntervalMs) || 750);
+            this.maxBitrateBps = Number(options.maxBitrateBps) > 0 ? Number(options.maxBitrateBps) : 240000;
+            this.fallbackIntervalMs = Math.max(150, Number(options.fallbackIntervalMs) || 260);
+            this.zoomFallbackIntervalMs = Math.max(100, Number(options.zoomFallbackIntervalMs) || 150);
             this.idleHeartbeatMs = Math.max(5000, Number(options.idleHeartbeatMs) || 12000);
             this.getMediaStream = typeof options.getMediaStream === 'function' ? options.getMediaStream : () => null;
             this.getCaptureElements = typeof options.getCaptureElements === 'function' ? options.getCaptureElements : () => ({ video: null, canvas: null });
@@ -72,27 +100,29 @@
 
             this.peers = new Map();
             this.watchActive = false;
+            this.zoomActive = false;
             this.watchersCount = 0;
             this.running = false;
             this.syncTimer = null;
             this.frameTimer = null;
             this.syncInFlight = false;
+            this.resyncRequested = false;
             this.frameInFlight = false;
             this.pendingAnswers = {};
             this.pendingLocalIce = {};
             this.immediateSyncDebounce = null;
-            this.lastWatchSwitchAt = 0;
         }
 
         start() {
             if (this.running) return;
             this.running = true;
             this.syncNow();
-            this.scheduleNextFrameUpload(250);
+            this.scheduleNextFrameUpload(120);
         }
 
         stop() {
             this.running = false;
+            this.resyncRequested = false;
             if (this.syncTimer) {
                 clearTimeout(this.syncTimer);
                 this.syncTimer = null;
@@ -110,6 +140,7 @@
             }
             this.peers.clear();
             this.watchActive = false;
+            this.zoomActive = false;
             this.watchersCount = 0;
         }
 
@@ -142,10 +173,33 @@
             }
             this.onStatusChange({
                 watchActive: this.watchActive,
+                zoomActive: this.zoomActive,
                 watchersCount: this.watchersCount,
                 webrtcConnectedCount: connectedCount,
                 mode: connectedCount > 0 ? 'webrtc_video' : (this.watchActive ? 'live_stream' : 'heartbeat')
             });
+        }
+
+        applySenderTuning() {
+            const targetBitrate = this.zoomActive ? Math.max(420000, this.maxBitrateBps * 2) : this.maxBitrateBps;
+            for (const entry of this.peers.values()) {
+                const sender = entry && entry.sender;
+                if (!sender || typeof sender.getParameters !== 'function' || typeof sender.setParameters !== 'function') {
+                    continue;
+                }
+                try {
+                    const params = sender.getParameters() || {};
+                    if (!Array.isArray(params.encodings) || params.encodings.length === 0) {
+                        params.encodings = [{}];
+                    }
+                    if (params.encodings[0].maxBitrate !== targetBitrate) {
+                        params.encodings[0].maxBitrate = targetBitrate;
+                        params.encodings[0].maxFramerate = 24;
+                        params.degradationPreference = 'maintain-framerate';
+                        sender.setParameters(params).catch(() => {});
+                    }
+                } catch (e) {}
+            }
         }
 
         disposePeer(entry) {
@@ -156,26 +210,31 @@
                 entry.pc.oniceconnectionstatechange = null;
                 entry.pc.close();
             } catch (e) {}
+            entry.sender = null;
         }
 
         scheduleImmediateSync(delayMs) {
             if (!this.running) return;
+            if (this.syncInFlight) {
+                this.resyncRequested = true;
+                return;
+            }
             if (this.immediateSyncDebounce) {
                 clearTimeout(this.immediateSyncDebounce);
             }
             this.immediateSyncDebounce = setTimeout(() => {
                 this.immediateSyncDebounce = null;
                 this.syncNow();
-            }, delayMs || 120);
+            }, typeof delayMs === 'number' ? delayMs : 35);
         }
 
         scheduleNextSync() {
             if (!this.running) return;
             if (this.syncTimer) clearTimeout(this.syncTimer);
             const hasPending = this.hasPendingNegotiation() || Object.keys(this.pendingAnswers).length > 0;
-            let delay = 7000;
+            let delay = 2800;
             if (this.watchActive) {
-                delay = hasPending || !this.hasConnectedWebRtcPeer() ? 1600 : 4200;
+                delay = hasPending || !this.hasConnectedWebRtcPeer() ? 600 : 3000;
             }
             this.syncTimer = setTimeout(() => this.syncNow(), delay);
         }
@@ -183,10 +242,11 @@
         async syncNow() {
             if (!this.running || !this.syncUrl) return;
             if (this.syncInFlight) {
-                this.scheduleNextSync();
+                this.resyncRequested = true;
                 return;
             }
             this.syncInFlight = true;
+            this.resyncRequested = false;
 
             const answersSnapshot = { ...this.pendingAnswers };
             const iceSnapshot = {};
@@ -226,12 +286,16 @@
                     }
 
                     const wasWatchActive = this.watchActive;
+                    const wasZoomActive = this.zoomActive;
                     this.watchActive = Boolean(data.watch_active);
+                    this.zoomActive = Boolean(data.zoom_active);
                     this.watchersCount = Number(data.watchers_count || 0);
 
-                    if (this.watchActive && !wasWatchActive) {
-                        this.lastWatchSwitchAt = Date.now();
-                        this.scheduleNextFrameUpload(60);
+                    if ((this.watchActive && !wasWatchActive) || (this.zoomActive && !wasZoomActive)) {
+                        this.scheduleNextFrameUpload(30);
+                    }
+                    if (this.zoomActive !== wasZoomActive) {
+                        this.applySenderTuning();
                     }
 
                     const offers = Array.isArray(data.offers) ? data.offers : [];
@@ -241,7 +305,12 @@
             } catch (e) {
             } finally {
                 this.syncInFlight = false;
-                this.scheduleNextSync();
+                if (this.resyncRequested) {
+                    this.resyncRequested = false;
+                    setTimeout(() => this.syncNow(), 15);
+                } else {
+                    this.scheduleNextSync();
+                }
             }
         }
 
@@ -297,34 +366,28 @@
                 return null;
             }
 
+            const track = tracks[0];
+            try {
+                if ('contentHint' in track) {
+                    track.contentHint = 'motion';
+                }
+            } catch (e) {}
+
             const pc = new global.RTCPeerConnection({ iceServers: this.iceServers });
             const entry = {
                 viewerId,
                 offerId,
                 pc,
+                sender: null,
                 appliedIce: new Set(),
                 lastSeenAt: Date.now()
             };
             this.peers.set(viewerId, entry);
+            this.pendingLocalIce[viewerId] = [];
 
-            if (!this.pendingLocalIce[viewerId]) {
-                this.pendingLocalIce[viewerId] = [];
-            } else {
-                this.pendingLocalIce[viewerId] = [];
-            }
-
-            const track = tracks[0];
             try {
-                const sender = pc.addTrack(track, stream);
-                if (sender && typeof sender.getParameters === 'function' && typeof sender.setParameters === 'function') {
-                    const params = sender.getParameters() || {};
-                    if (!Array.isArray(params.encodings) || params.encodings.length === 0) {
-                        params.encodings = [{}];
-                    }
-                    params.encodings[0].maxBitrate = this.maxBitrateBps;
-                    params.encodings[0].maxFramerate = 15;
-                    sender.setParameters(params).catch(() => {});
-                }
+                entry.sender = pc.addTrack(track, stream);
+                this.applySenderTuning();
             } catch (e) {
                 this.disposePeer(entry);
                 this.peers.delete(viewerId);
@@ -338,7 +401,7 @@
                         this.pendingLocalIce[viewerId] = [];
                     }
                     this.pendingLocalIce[viewerId].push(cand);
-                    this.scheduleImmediateSync(100);
+                    this.scheduleImmediateSync(40);
                 }
             };
 
@@ -352,7 +415,7 @@
                 await pc.setRemoteDescription({ type: 'offer', sdp: offerSdp });
                 const answer = await pc.createAnswer();
                 await pc.setLocalDescription(answer);
-                await waitForInitialIce(pc, 450);
+                await waitForInitialIce(pc, 260);
 
                 if (pc.localDescription && pc.localDescription.sdp) {
                     this.pendingAnswers[viewerId] = {
@@ -360,7 +423,7 @@
                         type: 'answer',
                         sdp: pc.localDescription.sdp
                     };
-                    this.scheduleImmediateSync(40);
+                    this.resyncRequested = true;
                 }
                 return entry;
             } catch (e) {
@@ -377,9 +440,11 @@
             let delayMs = explicitDelayMs;
             if (typeof delayMs !== 'number') {
                 const needsFastFallback = this.watchActive && !this.hasConnectedWebRtcPeer();
-                delayMs = needsFastFallback
-                    ? this.fallbackIntervalMs
-                    : (this.idleHeartbeatMs + Math.floor(Math.random() * 2500));
+                if (needsFastFallback) {
+                    delayMs = this.zoomActive ? this.zoomFallbackIntervalMs : this.fallbackIntervalMs;
+                } else {
+                    delayMs = this.idleHeartbeatMs + Math.floor(Math.random() * 2500);
+                }
             }
 
             this.frameTimer = setTimeout(() => {
@@ -396,7 +461,7 @@
 
             const { video, canvas } = this.getCaptureElements();
             if (!video || !canvas || !video.videoWidth || !video.videoHeight) {
-                this.scheduleNextFrameUpload(450);
+                this.scheduleNextFrameUpload(350);
                 return;
             }
 
@@ -407,7 +472,7 @@
             }
 
             const isLiveFrame = this.watchActive && !this.hasConnectedWebRtcPeer();
-            const quality = isLiveFrame ? 0.42 : 0.48;
+            const quality = isLiveFrame ? (this.zoomActive ? 0.45 : 0.36) : 0.48;
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
             const finishUpload = (resData) => {
@@ -415,9 +480,10 @@
                 if (resData && typeof resData.watch_active === 'boolean') {
                     const turnedOn = resData.watch_active && !this.watchActive;
                     this.watchActive = resData.watch_active;
+                    this.zoomActive = Boolean(resData.zoom_active);
                     this.watchersCount = Number(resData.watchers_count || 0);
                     if (turnedOn) {
-                        this.syncNow();
+                        this.scheduleImmediateSync(10);
                     }
                     this.emitStatus();
                 }
@@ -451,39 +517,34 @@
                 }
             };
 
-            if (typeof canvas.toBlob === 'function') {
-                canvas.toBlob((blob) => {
-                    if (!blob) {
-                        sendJsonFallback();
-                        return;
-                    }
-                    const formData = new FormData();
-                    formData.append('camera_status', 'active');
-                    formData.append('is_live_frame', isLiveFrame ? '1' : '0');
-                    formData.append('snapshot', blob, 'cam.jpg');
+            encodeCanvasFrame(canvas, quality, (blob, filename) => {
+                if (!blob) {
+                    sendJsonFallback();
+                    return;
+                }
+                const formData = new FormData();
+                formData.append('camera_status', 'active');
+                formData.append('is_live_frame', isLiveFrame ? '1' : '0');
+                formData.append('snapshot', blob, filename || 'cam.jpg');
 
-                    fetch(this.snapshotUrl, {
-                        method: 'POST',
-                        credentials: 'same-origin',
-                        headers: {
-                            'X-CSRF-TOKEN': this.csrfToken,
-                            'Accept': 'application/json'
-                        },
-                        body: formData
-                    })
-                        .then((r) => (r.ok ? r.json() : null))
-                        .then(finishUpload)
-                        .catch(() => finishUpload(null));
-                }, 'image/jpeg', quality);
-                return;
-            }
-
-            sendJsonFallback();
+                fetch(this.snapshotUrl, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-CSRF-TOKEN': this.csrfToken,
+                        'Accept': 'application/json'
+                    },
+                    body: formData
+                })
+                    .then((r) => (r.ok ? r.json() : null))
+                    .then(finishUpload)
+                    .catch(() => finishUpload(null));
+            });
         }
     }
 
     /**
-     * Sisi Pengawas: Terima Live Video WebRTC 15-24 FPS dari Browser Siswa + Fallback Motion Canvas Tanpa Flicker.
+     * Sisi Pengawas: WebRTC Zero-Buffer Video Receiver + Stream ETag/createImageBitmap Cepat Tanpa Delay.
      */
     class CbtLiveVideoProctor {
         constructor(options) {
@@ -492,8 +553,8 @@
             this.viewerId = makeRandomId('view');
             this.iceServers = Array.isArray(options.iceServers) ? options.iceServers : [{ urls: 'stun:stun.l.google.com:19302' }];
             this.maxStreams = Math.max(1, Number(options.maxStreams) || 12);
-            this.fallbackIntervalMs = Math.max(400, Number(options.fallbackIntervalMs) || 750);
-            this.zoomIntervalMs = Math.max(350, Number(options.zoomIntervalMs) || 550);
+            this.fallbackIntervalMs = Math.max(150, Number(options.fallbackIntervalMs) || 260);
+            this.zoomIntervalMs = Math.max(100, Number(options.zoomIntervalMs) || 150);
             this.getVisibleSessions = typeof options.getVisibleSessions === 'function' ? options.getVisibleSessions : () => [];
             this.getZoomSessionId = typeof options.getZoomSessionId === 'function' ? options.getZoomSessionId : () => null;
             this.onStreamUpdate = typeof options.onStreamUpdate === 'function' ? options.onStreamUpdate : () => {};
@@ -505,6 +566,7 @@
             this.syncTimer = null;
             this.canvasTimer = null;
             this.syncInFlight = false;
+            this.resyncRequested = false;
             this.pendingStopIds = new Set();
 
             this._boundUnload = () => this.notifyUnload();
@@ -520,6 +582,7 @@
 
         stop() {
             this.running = false;
+            this.resyncRequested = false;
             global.removeEventListener('beforeunload', this._boundUnload);
             if (this.syncTimer) {
                 clearTimeout(this.syncTimer);
@@ -648,16 +711,15 @@
 
                 if (badgeEl && isOnline) {
                     if (hasLiveWebRtc) {
-                        badgeEl.textContent = 'LIVE VIDEO';
+                        badgeEl.textContent = 'LIVE VIDEO (P2P)';
                         badgeEl.setAttribute('data-stream-mode', 'webrtc');
                     } else {
-                        badgeEl.textContent = 'LIVE CCTV';
+                        badgeEl.textContent = 'LIVE STREAM';
                         badgeEl.setAttribute('data-stream-mode', 'stream');
                     }
                 }
             });
 
-            // Tangani modal Zoom secara khusus bila aktif
             const zoomVideoEl = rootEl.querySelector('[data-zoom-live-video]');
             const zoomCanvasEl = rootEl.querySelector('[data-zoom-live-canvas]');
             const zoomImgEl = rootEl.querySelector('[data-zoom-live-poster]');
@@ -685,7 +747,7 @@
                     zoomVideoEl.classList.remove('hidden');
                     if (zoomCanvasEl) zoomCanvasEl.classList.add('hidden');
                     if (zoomImgEl) zoomImgEl.classList.add('hidden');
-                    if (zoomBadgeEl) zoomBadgeEl.textContent = 'LIVE VIDEO P2P';
+                    if (zoomBadgeEl) zoomBadgeEl.textContent = 'LIVE VIDEO P2P • REAL-TIME';
                 } else {
                     if (zoomVideoEl.srcObject) zoomVideoEl.srcObject = null;
                     zoomVideoEl.classList.add('hidden');
@@ -693,7 +755,7 @@
                     if (zoomCanvasEl && isOnline && cState && cState.hasDrawn) {
                         zoomCanvasEl.classList.remove('hidden');
                         if (zoomImgEl) zoomImgEl.classList.add('hidden');
-                        if (zoomBadgeEl) zoomBadgeEl.textContent = 'LIVE CCTV STREAM';
+                        if (zoomBadgeEl) zoomBadgeEl.textContent = 'LIVE STREAM ZOOM';
                     } else {
                         if (zoomCanvasEl) zoomCanvasEl.classList.add('hidden');
                         if (zoomImgEl && meta && meta.cameraFeedUrl) zoomImgEl.classList.remove('hidden');
@@ -730,6 +792,17 @@
             } catch (e) {}
 
             pc.ontrack = (event) => {
+                try {
+                    if (event.receiver) {
+                        if ('playoutDelayHint' in event.receiver) {
+                            event.receiver.playoutDelayHint = 0;
+                        }
+                        if ('jitterBufferTarget' in event.receiver) {
+                            event.receiver.jitterBufferTarget = 0;
+                        }
+                    }
+                } catch (e) {}
+
                 if (event.streams && event.streams[0]) {
                     peer.stream = event.streams[0];
                 } else if (event.track) {
@@ -743,6 +816,9 @@
                 const cand = serializeCandidate(event.candidate);
                 if (cand) {
                     peer.localIceQueue.push(cand);
+                    if (this.syncInFlight) {
+                        this.resyncRequested = true;
+                    }
                 }
             };
 
@@ -755,7 +831,7 @@
             try {
                 const offer = await pc.createOffer();
                 await pc.setLocalDescription(offer);
-                await waitForInitialIce(pc, 500);
+                await waitForInitialIce(pc, 260);
                 if (pc.localDescription && pc.localDescription.sdp) {
                     peer.offerSdp = pc.localDescription.sdp;
                     peer.offerQueued = true;
@@ -780,22 +856,24 @@
                     break;
                 }
             }
-            const delay = hasPending ? 1400 : 3500;
+            const delay = hasPending ? 600 : 3000;
             this.syncTimer = setTimeout(() => this.syncNow(), delay);
         }
 
         async syncNow() {
             if (!this.running || !this.syncUrl) return;
             if (this.syncInFlight) {
-                this.scheduleNextSync();
+                this.resyncRequested = true;
                 return;
             }
             this.syncInFlight = true;
+            this.resyncRequested = false;
 
             try {
                 const watched = this.getWatchedOnlineSessions();
                 const watchedIds = watched.map((s) => Number(s.sessionId));
                 const watchedSet = new Set(watchedIds);
+                const zoomId = Number(this.getZoomSessionId() || 0);
 
                 for (const [sid, peer] of this.peers.entries()) {
                     if (!watchedSet.has(sid)) {
@@ -858,6 +936,7 @@
                         viewer_id: this.viewerId,
                         watch_session_ids: watchedIds,
                         stop_session_ids: stopIds,
+                        zoom_session_id: zoomId,
                         offers: offersPayload,
                         ice_candidates: icePayload
                     })
@@ -890,7 +969,7 @@
                         if (!serverInfo || !peer) continue;
 
                         if (serverInfo.frame_ts) {
-                            const cState = this.canvasStates.get(sid) || { hasDrawn: false, lastFrameTs: 0, loading: false };
+                            const cState = this.canvasStates.get(sid) || { hasDrawn: false, etag: null, loading: false, lastFetchAt: 0 };
                             cState.serverFrameTs = Number(serverInfo.frame_ts);
                             this.canvasStates.set(sid, cState);
                         }
@@ -899,6 +978,7 @@
                             if (peer.studentBootId && peer.studentBootId !== serverInfo.student_boot_id) {
                                 this.disposePeer(peer);
                                 this.peers.delete(sid);
+                                this.resyncRequested = true;
                                 continue;
                             }
                             peer.studentBootId = serverInfo.student_boot_id;
@@ -930,7 +1010,12 @@
             } catch (e) {
             } finally {
                 this.syncInFlight = false;
-                this.scheduleNextSync();
+                if (this.resyncRequested) {
+                    this.resyncRequested = false;
+                    setTimeout(() => this.syncNow(), 15);
+                } else {
+                    this.scheduleNextSync();
+                }
             }
         }
 
@@ -944,7 +1029,39 @@
                 const interval = zoomId > 0 ? this.zoomIntervalMs : this.fallbackIntervalMs;
                 this.canvasTimer = setTimeout(tick, interval);
             };
-            this.canvasTimer = setTimeout(tick, 450);
+            this.canvasTimer = setTimeout(tick, 180);
+        }
+
+        paintDrawable(sid, drawable, w, h, zoomId) {
+            let paintedAny = false;
+            const cardCanvas = document.querySelector(`[data-live-canvas="${sid}"]`);
+            if (cardCanvas) {
+                const ctx = cardCanvas.getContext('2d');
+                if (ctx) {
+                    if (cardCanvas.width !== w || cardCanvas.height !== h) {
+                        cardCanvas.width = w;
+                        cardCanvas.height = h;
+                    }
+                    ctx.drawImage(drawable, 0, 0, cardCanvas.width, cardCanvas.height);
+                    paintedAny = true;
+                }
+            }
+
+            if (sid === zoomId) {
+                const zoomCanvas = document.querySelector('[data-zoom-live-canvas]');
+                if (zoomCanvas) {
+                    const zctx = zoomCanvas.getContext('2d');
+                    if (zctx) {
+                        if (zoomCanvas.width !== w || zoomCanvas.height !== h) {
+                            zoomCanvas.width = w;
+                            zoomCanvas.height = h;
+                        }
+                        zctx.drawImage(drawable, 0, 0, zoomCanvas.width, zoomCanvas.height);
+                        paintedAny = true;
+                    }
+                }
+            }
+            return paintedAny;
         }
 
         drawFallbackFrames() {
@@ -962,14 +1079,14 @@
 
                 let cState = this.canvasStates.get(sid);
                 if (!cState) {
-                    cState = { hasDrawn: false, lastFrameTs: 0, loading: false, lastFetchAt: 0 };
+                    cState = { hasDrawn: false, etag: null, loading: false, lastFetchAt: 0 };
                     this.canvasStates.set(sid, cState);
                 }
                 if (cState.loading) continue;
 
                 const now = Date.now();
                 const minGap = sid === zoomId ? this.zoomIntervalMs : this.fallbackIntervalMs;
-                if (now - (cState.lastFetchAt || 0) < minGap - 80) {
+                if (now - (cState.lastFetchAt || 0) < minGap - 40) {
                     continue;
                 }
 
@@ -978,50 +1095,77 @@
 
                 const baseUrl = String(item.cameraFeedUrl).split('?')[0];
                 const fetchUrl = baseUrl + '?t=' + now + '&ts=' + (cState.serverFrameTs || 0);
+                const reqHeaders = { 'Accept': 'image/*' };
+                if (cState.etag) {
+                    reqHeaders['If-None-Match'] = cState.etag;
+                }
 
-                const img = new Image();
-                img.onload = () => {
-                    cState.loading = false;
-                    if (!img.naturalWidth || !img.naturalHeight) return;
-
-                    let paintedAny = false;
-                    const cardCanvas = document.querySelector(`[data-live-canvas="${sid}"]`);
-                    if (cardCanvas) {
-                        const ctx = cardCanvas.getContext('2d');
-                        if (ctx) {
-                            if (cardCanvas.width !== img.naturalWidth || cardCanvas.height !== img.naturalHeight) {
-                                cardCanvas.width = img.naturalWidth;
-                                cardCanvas.height = img.naturalHeight;
-                            }
-                            ctx.drawImage(img, 0, 0, cardCanvas.width, cardCanvas.height);
-                            paintedAny = true;
+                fetch(fetchUrl, {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    headers: reqHeaders,
+                    cache: 'no-store'
+                })
+                    .then(async (res) => {
+                        if (res.status === 304) {
+                            return null;
                         }
-                    }
+                        if (!res.ok) {
+                            return null;
+                        }
+                        const etag = res.headers.get('ETag');
+                        if (etag) {
+                            cState.etag = etag;
+                        }
+                        const blob = await res.blob();
+                        if (!blob || blob.size < 80) {
+                            return null;
+                        }
 
-                    if (sid === zoomId) {
-                        const zoomCanvas = document.querySelector('[data-zoom-live-canvas]');
-                        if (zoomCanvas) {
-                            const zctx = zoomCanvas.getContext('2d');
-                            if (zctx) {
-                                if (zoomCanvas.width !== img.naturalWidth || zoomCanvas.height !== img.naturalHeight) {
-                                    zoomCanvas.width = img.naturalWidth;
-                                    zoomCanvas.height = img.naturalHeight;
+                        if (typeof global.createImageBitmap === 'function') {
+                            const bitmap = await global.createImageBitmap(blob);
+                            try {
+                                const painted = this.paintDrawable(sid, bitmap, bitmap.width, bitmap.height, Number(this.getZoomSessionId() || 0));
+                                if (painted) {
+                                    cState.hasDrawn = true;
+                                    this.refreshViewports(document);
                                 }
-                                zctx.drawImage(img, 0, 0, zoomCanvas.width, zoomCanvas.height);
-                                paintedAny = true;
+                            } finally {
+                                if (typeof bitmap.close === 'function') {
+                                    bitmap.close();
+                                }
                             }
+                        } else {
+                            await new Promise((resolve) => {
+                                const objUrl = URL.createObjectURL(blob);
+                                const img = new Image();
+                                img.onload = () => {
+                                    try {
+                                        if (img.naturalWidth && img.naturalHeight) {
+                                            const painted = this.paintDrawable(sid, img, img.naturalWidth, img.naturalHeight, Number(this.getZoomSessionId() || 0));
+                                            if (painted) {
+                                                cState.hasDrawn = true;
+                                                this.refreshViewports(document);
+                                            }
+                                        }
+                                    } finally {
+                                        URL.revokeObjectURL(objUrl);
+                                        resolve();
+                                    }
+                                };
+                                img.onerror = () => {
+                                    URL.revokeObjectURL(objUrl);
+                                    resolve();
+                                };
+                                img.src = objUrl;
+                            });
                         }
-                    }
-
-                    if (paintedAny) {
-                        cState.hasDrawn = true;
-                        this.refreshViewports(document);
-                    }
-                };
-                img.onerror = () => {
-                    cState.loading = false;
-                };
-                img.src = fetchUrl;
+                        return true;
+                    })
+                    .catch(() => {})
+                    .finally(() => {
+                        cState.loading = false;
+                    });
             }
         }
     }

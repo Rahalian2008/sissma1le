@@ -17,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -367,9 +368,9 @@ class CbtStudentController extends Controller
     public function uploadCameraSnapshot(Request $request, CbtExam $exam, CbtLiveVideoSignalingService $signaling): JsonResponse
     {
         $user = Auth::user();
-        $studentId = Student::where('user_id', $user->id)->value('id');
+        $studentId = (int) Cache::remember("cbt:user_stu_id:{$user->id}", 300, fn () => Student::where('user_id', $user->id)->value('id') ?? 0);
 
-        if (! $studentId) {
+        if ($studentId <= 0) {
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
         }
 
@@ -454,6 +455,7 @@ class CbtStudentController extends Controller
             'snapshot_url' => $snapshotPath ? route('cbt.exams.camera_feed', [$exam->id, $session->id], false).'?v='.($frameTs > 0 ? $frameTs : $capturedAt->timestamp) : null,
             'frame_ts' => $frameTs,
             'watch_active' => $watchersCount > 0,
+            'zoom_active' => $signaling->isZoomed($session->id),
             'watchers_count' => $watchersCount,
             'captured_at' => $capturedAt->toIso8601String(),
         ]);
@@ -465,9 +467,9 @@ class CbtStudentController extends Controller
     public function webrtcStudentSync(Request $request, CbtExam $exam, CbtLiveVideoSignalingService $signaling): JsonResponse
     {
         $user = Auth::user();
-        $studentId = Student::where('user_id', $user->id)->value('id');
+        $studentId = (int) Cache::remember("cbt:user_stu_id:{$user->id}", 300, fn () => Student::where('user_id', $user->id)->value('id') ?? 0);
 
-        if (! $studentId) {
+        if ($studentId <= 0) {
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
         }
 
@@ -496,6 +498,7 @@ class CbtStudentController extends Controller
         return response()->json([
             'success' => true,
             'watch_active' => $syncPayload['watch_active'],
+            'zoom_active' => $syncPayload['zoom_active'] ?? false,
             'watchers_count' => $syncPayload['watchers_count'],
             'offers' => $syncPayload['offers'],
         ]);
