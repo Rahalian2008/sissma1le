@@ -50,16 +50,16 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-            <a href="{{ route('cbt.rooms.daftar_hadir') }}" target="_blank"
-               class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5">
+            <button type="button" onclick="openRoomPrintModal('daftar_hadir', '', '')"
+               class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer">
                 <span>📋</span>
                 <span>Daftar Hadir Per Ruang</span>
-            </a>
-            <a href="{{ route('cbt.rooms.berita_acara') }}" target="_blank"
-               class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-xs transition flex items-center gap-1.5">
+            </button>
+            <button type="button" onclick="openRoomPrintModal('berita_acara', '', '')"
+               class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer">
                 <span>📜</span>
                 <span>Berita Acara Per Ruang</span>
-            </a>
+            </button>
             <form action="{{ route('cbt.rooms.sync_exams') }}" method="POST" class="inline">
                 @csrf
                 <button type="submit"
@@ -256,16 +256,22 @@
                             </div>
 
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <a href="{{ route('cbt.rooms.daftar_hadir', ['room_id' => $room->id]) }}" target="_blank"
-                                   class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition"
-                                   title="Daftar Hadir Ruang {{ $room->name }}">
+                                <button type="button"
+                                        data-room-id="{{ $room->id }}"
+                                        data-proctor="{{ $room->proctor_name ?? '' }}"
+                                        onclick="openRoomPrintModal('daftar_hadir', this.dataset.roomId, this.dataset.proctor)"
+                                        class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition cursor-pointer"
+                                        title="Cetak Daftar Hadir Ruang {{ $room->name }}">
                                     📋
-                                </a>
-                                <a href="{{ route('cbt.rooms.berita_acara', ['room_id' => $room->id]) }}" target="_blank"
-                                   class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900 text-amber-700 dark:text-amber-300 text-xs font-bold transition"
-                                   title="Berita Acara Ruang {{ $room->name }}">
+                                </button>
+                                <button type="button"
+                                        data-room-id="{{ $room->id }}"
+                                        data-proctor="{{ $room->proctor_name ?? '' }}"
+                                        onclick="openRoomPrintModal('berita_acara', this.dataset.roomId, this.dataset.proctor)"
+                                        class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900 text-amber-700 dark:text-amber-300 text-xs font-bold transition cursor-pointer"
+                                        title="Cetak Berita Acara Ruang {{ $room->name }}">
                                     📜
-                                </a>
+                                </button>
                                 <a href="{{ route('cbt.rooms.monitor', ['room_id' => $room->id]) }}"
                                    class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold transition flex items-center gap-1.5"
                                    title="Monitor Kamera Ruang Ini">
@@ -383,172 +389,188 @@
 
 </div>
 
+@push('modals')
 <!-- MODAL 1: TAMBAH / EDIT RUANG UJIAN -->
-<div id="roomFormModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-            <h3 id="roomFormTitle" class="text-base font-black text-slate-900 dark:text-white">Tambah Ruang Ujian Baru</h3>
-            <button type="button" onclick="closeRoomFormModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-white text-lg font-bold">✕</button>
+<div id="roomFormModal" class="hidden fixed inset-0 overflow-y-auto bg-slate-950/75 backdrop-blur-xs" style="z-index: 120;" onclick="if (event.target === this) closeRoomFormModal()">
+    <div class="flex min-h-full items-end sm:items-center justify-center p-2 sm:p-6">
+        <div class="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col my-auto" style="max-height: calc(100dvh - 1.5rem);" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 gap-3">
+                <h3 id="roomFormTitle" class="text-base font-black text-slate-900 dark:text-white truncate">Tambah Ruang Ujian Baru</h3>
+                <button type="button" onclick="closeRoomFormModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white text-lg font-bold cursor-pointer">✕</button>
+            </div>
+
+            <form id="roomFormElement" action="{{ route('cbt.rooms.store') }}" method="POST" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+                @csrf
+                <input type="hidden" name="_method" id="roomFormMethod" value="POST">
+
+                <div class="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nama Ruang Ujian *</label>
+                            <input type="text" name="name" id="roomInputName" required placeholder="Misal: Ruang 01"
+                                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kode Ruang</label>
+                            <input type="text" name="code" id="roomInputCode" placeholder="R01"
+                                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Lokasi / Gedung</label>
+                            <input type="text" name="location" id="roomInputLocation" placeholder="Gedung A Lantai 1"
+                                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kapasitas Maksimal *</label>
+                            <input type="number" name="capacity" id="roomInputCapacity" required min="1" max="200" value="36"
+                                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">Pilihan Nama Pengawas / Proktor Ruang</label>
+                        <select id="roomInputProctorSelect" onchange="syncRoomProctorSelect(this.value)"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500">
+                            <option value="">-- Pilih dari Daftar Guru / Ketik Manual di Bawah --</option>
+                            @foreach($proctors ?? [] as $p)
+                                <option value="{{ $p->name }}">{{ $p->name }} {{ $p->nip ? '(NIP. '.$p->nip.')' : '' }}</option>
+                            @endforeach
+                        </select>
+                        <input type="text" name="proctor_name" id="roomInputProctor" placeholder="Atau ketik nama pengawas ruang secara manual..."
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Catatan Ruang</label>
+                        <textarea name="notes" id="roomInputNotes" rows="2" placeholder="Misal: Campuran Kelas X & XI sesi pagi"
+                                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500"></textarea>
+                    </div>
+
+                    <div id="roomActiveWrapper" class="hidden flex items-center gap-2">
+                        <input type="hidden" name="is_active" value="0">
+                        <input type="checkbox" name="is_active" id="roomInputActive" value="1" checked
+                               class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                        <label for="roomInputActive" class="text-xs font-bold text-slate-700 dark:text-slate-300">Ruang aktif digunakan</label>
+                    </div>
+                </div>
+
+                <div class="px-5 py-3.5 sm:px-6 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 bg-slate-50/80 dark:bg-slate-900/95">
+                    <button type="button" onclick="closeRoomFormModal()"
+                            class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit"
+                            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-sm cursor-pointer">
+                        Simpan Ruang
+                    </button>
+                </div>
+            </form>
         </div>
-
-        <form id="roomFormElement" action="{{ route('cbt.rooms.store') }}" method="POST" class="p-6 space-y-4">
-            @csrf
-            <input type="hidden" name="_method" id="roomFormMethod" value="POST">
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div class="sm:col-span-2">
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nama Ruang Ujian *</label>
-                    <input type="text" name="name" id="roomInputName" required placeholder="Misal: Ruang 01"
-                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kode Ruang</label>
-                    <input type="text" name="code" id="roomInputCode" placeholder="R01"
-                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500">
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Lokasi / Gedung</label>
-                    <input type="text" name="location" id="roomInputLocation" placeholder="Gedung A Lantai 1"
-                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kapasitas Maksimal *</label>
-                    <input type="number" name="capacity" id="roomInputCapacity" required min="1" max="200" value="36"
-                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500">
-                </div>
-            </div>
-
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nama Pengawas / Proktor Ruang</label>
-                <input type="text" name="proctor_name" id="roomInputProctor" placeholder="Opsional: nama pengawas utama"
-                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500">
-            </div>
-
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Catatan Ruang</label>
-                <textarea name="notes" id="roomInputNotes" rows="2" placeholder="Misal: Campuran Kelas X & XI sesi pagi"
-                          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500"></textarea>
-            </div>
-
-            <div id="roomActiveWrapper" class="hidden flex items-center gap-2">
-                <input type="hidden" name="is_active" value="0">
-                <input type="checkbox" name="is_active" id="roomInputActive" value="1" checked
-                       class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                <label for="roomInputActive" class="text-xs font-bold text-slate-700 dark:text-slate-300">Ruang aktif digunakan</label>
-            </div>
-
-            <div class="pt-2 flex items-center justify-end gap-2">
-                <button type="button" onclick="closeRoomFormModal()"
-                        class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold">
-                    Batal
-                </button>
-                <button type="submit"
-                        class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-sm">
-                    Simpan Ruang
-                </button>
-            </div>
-        </form>
     </div>
 </div>
 
 <!-- MODAL 2: PILIH / KELOLA SISWA LINTAS KELAS KE RUANG -->
-<div id="assignStudentsModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="w-full max-w-4xl max-h-[90vh] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col">
-        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
-            <div>
-                <h3 class="text-base font-black text-slate-900 dark:text-white">
-                    Kelola Peserta Ruang: <span id="assignModalRoomName" class="text-indigo-600 dark:text-indigo-400"></span>
-                </h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400">
-                    Centang siswa dari kelas manapun (bisa gabung Kelas X, XI, dan XII).
-                    <span id="assignSelectedCounter" class="font-extrabold text-emerald-600 dark:text-emerald-400"></span>
-                </p>
+<div id="assignStudentsModal" class="hidden fixed inset-0 overflow-y-auto bg-slate-950/75 backdrop-blur-xs" style="z-index: 120;" onclick="if (event.target === this) closeAssignStudentsModal()">
+    <div class="flex min-h-full items-end sm:items-center justify-center p-2 sm:p-6">
+        <div class="w-full max-w-4xl rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col my-auto" style="max-height: calc(100dvh - 1.5rem);" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                <div>
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">
+                        Kelola Peserta Ruang: <span id="assignModalRoomName" class="text-indigo-600 dark:text-indigo-400"></span>
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">
+                        Centang siswa dari kelas manapun (bisa gabung Kelas X, XI, dan XII).
+                        <span id="assignSelectedCounter" class="font-extrabold text-emerald-600 dark:text-emerald-400"></span>
+                    </p>
+                </div>
+                <button type="button" onclick="closeAssignStudentsModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white text-lg font-bold cursor-pointer">✕</button>
             </div>
-            <button type="button" onclick="closeAssignStudentsModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-white text-lg font-bold">✕</button>
+
+            <!-- Filters -->
+            <div class="p-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 space-y-3 shrink-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" data-grade-btn="ALL" onclick="setAssignGradeFilter('ALL')"
+                            class="assign-grade-pill px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-600 text-white">Semua Tingkat</button>
+                    <button type="button" data-grade-btn="X" onclick="setAssignGradeFilter('X')"
+                            class="assign-grade-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">Kelas X</button>
+                    <button type="button" data-grade-btn="XI" onclick="setAssignGradeFilter('XI')"
+                            class="assign-grade-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">Kelas XI</button>
+                    <button type="button" data-grade-btn="XII" onclick="setAssignGradeFilter('XII')"
+                            class="assign-grade-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">Kelas XII</button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <select id="assignClassFilter" onchange="renderAssignStudentList()"
+                            class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white">
+                        <option value="">Semua Rombel / Kelas</option>
+                        @foreach($allClasses as $cls)
+                            <option value="{{ $cls->id }}">{{ $cls->name }} (Tingkat {{ $cls->grade }})</option>
+                        @endforeach
+                    </select>
+                    <input type="text" id="assignSearchInput" oninput="renderAssignStudentList()" placeholder="Cari nama siswa atau NIS..."
+                           class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="toggleVisibleAssignStudents(true)"
+                                class="flex-1 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer">
+                            ✓ Pilih Tampil
+                        </button>
+                        <button type="button" onclick="toggleVisibleAssignStudents(false)"
+                                class="flex-1 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer">
+                            ✕ Kosongkan Tampil
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <form id="assignStudentsForm" method="POST" class="flex-1 flex flex-col min-h-0 overflow-hidden">
+                @csrf
+                <input type="hidden" name="sync_room" value="1">
+                <div id="assignHiddenSelectedInputs"></div>
+
+                <div id="assignStudentListContainer" class="flex-1 min-h-0 overflow-y-auto p-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <!-- Rendered via JS -->
+                </div>
+
+                <div class="px-5 py-3.5 sm:px-6 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-900/90 shrink-0">
+                    <div class="text-xs text-slate-500 dark:text-slate-400">
+                        Jika siswa sudah di ruang lain, mencentang siswa ini akan memindahkannya ke ruang ini dan memperbarui sesi CBT-nya.
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" onclick="closeAssignStudentsModal()"
+                                class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer">
+                            Batal
+                        </button>
+                        <button type="submit"
+                                class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-sm cursor-pointer">
+                            💾 Simpan Daftar Peserta Ruang
+                        </button>
+                    </div>
+                </div>
+            </form>
         </div>
-
-        <!-- Filters -->
-        <div class="p-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 space-y-3">
-            <div class="flex flex-wrap items-center gap-2">
-                <button type="button" data-grade-btn="ALL" onclick="setAssignGradeFilter('ALL')"
-                        class="assign-grade-pill px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-600 text-white">Semua Tingkat</button>
-                <button type="button" data-grade-btn="X" onclick="setAssignGradeFilter('X')"
-                        class="assign-grade-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">Kelas X</button>
-                <button type="button" data-grade-btn="XI" onclick="setAssignGradeFilter('XI')"
-                        class="assign-grade-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">Kelas XI</button>
-                <button type="button" data-grade-btn="XII" onclick="setAssignGradeFilter('XII')"
-                        class="assign-grade-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">Kelas XII</button>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <select id="assignClassFilter" onchange="renderAssignStudentList()"
-                        class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white">
-                    <option value="">Semua Rombel / Kelas</option>
-                    @foreach($allClasses as $cls)
-                        <option value="{{ $cls->id }}">{{ $cls->name }} (Tingkat {{ $cls->grade }})</option>
-                    @endforeach
-                </select>
-                <input type="text" id="assignSearchInput" oninput="renderAssignStudentList()" placeholder="Cari nama siswa atau NIS..."
-                       class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                <div class="flex items-center gap-2">
-                    <button type="button" onclick="toggleVisibleAssignStudents(true)"
-                            class="flex-1 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
-                        ✓ Pilih Tampil
-                    </button>
-                    <button type="button" onclick="toggleVisibleAssignStudents(false)"
-                            class="flex-1 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold">
-                        ✕ Kosongkan Tampil
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <form id="assignStudentsForm" method="POST" class="flex-1 flex flex-col min-h-0">
-            @csrf
-            <input type="hidden" name="sync_room" value="1">
-            <div id="assignHiddenSelectedInputs"></div>
-
-            <div id="assignStudentListContainer" class="flex-1 overflow-y-auto p-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <!-- Rendered via JS -->
-            </div>
-
-            <div class="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-900/90">
-                <div class="text-xs text-slate-500 dark:text-slate-400">
-                    Jika siswa sudah di ruang lain, mencentang siswa ini akan memindahkannya ke ruang ini dan memperbarui sesi CBT-nya.
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <button type="button" onclick="closeAssignStudentsModal()"
-                            class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold">
-                        Batal
-                    </button>
-                    <button type="submit"
-                            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-sm">
-                        💾 Simpan Daftar Peserta Ruang
-                    </button>
-                </div>
-            </div>
-        </form>
     </div>
 </div>
 
 <!-- MODAL 3: BAGI SISWA LINTAS KELAS OTOMATIS (ZIG-ZAG / SEKUENSIAL) -->
-<div id="autoDistributeModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="w-full max-w-3xl max-h-[90vh] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col">
-        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-            <div>
-                <h3 class="text-base font-black text-slate-900 dark:text-white">⚡ Bagi Siswa Lintas Kelas ke Ruang Ujian</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400">
-                    Gabungkan beberapa tingkat/kelas (misal Kelas X + Kelas XI, atau Kelas XI + Kelas XII) lalu distribusikan secara merata ke ruang ujian.
-                </p>
+<div id="autoDistributeModal" class="hidden fixed inset-0 overflow-y-auto bg-slate-950/75 backdrop-blur-xs" style="z-index: 120;" onclick="if (event.target === this) closeAutoDistributeModal()">
+    <div class="flex min-h-full items-end sm:items-center justify-center p-2 sm:p-6">
+        <div class="w-full max-w-3xl rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col my-auto" style="max-height: calc(100dvh - 1.5rem);" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 gap-3">
+                <div class="min-w-0">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white truncate">⚡ Bagi Siswa Lintas Kelas ke Ruang Ujian</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">
+                        Gabungkan beberapa tingkat/kelas (misal Kelas X + Kelas XI, atau Kelas XI + Kelas XII) lalu distribusikan secara merata ke ruang ujian.
+                    </p>
+                </div>
+                <button type="button" onclick="closeAutoDistributeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white text-lg font-bold cursor-pointer shrink-0">✕</button>
             </div>
-            <button type="button" onclick="closeAutoDistributeModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-white text-lg font-bold">✕</button>
-        </div>
 
-        <form action="{{ route('cbt.rooms.auto_distribute') }}" method="POST" class="flex-1 overflow-y-auto p-6 space-y-5">
-            @csrf
+            <form action="{{ route('cbt.rooms.auto_distribute') }}" method="POST" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+                @csrf
+                <div class="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5">
 
             <!-- Step 1: Select Classes -->
             <div class="space-y-2">
@@ -649,29 +671,176 @@
                 </div>
             </div>
 
-            <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
-                <button type="button" onclick="closeAutoDistributeModal()"
-                        class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold">
-                    Batal
-                </button>
-                <button type="submit"
-                        class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-sm">
-                    ⚡ Jalankan Pembagian Ruang
-                </button>
-            </div>
-        </form>
+                </div>
+
+                <div class="px-5 py-3.5 sm:px-6 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 bg-slate-50/80 dark:bg-slate-900/95">
+                    <button type="button" onclick="closeAutoDistributeModal()"
+                            class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit"
+                            class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-sm cursor-pointer">
+                        ⚡ Jalankan Pembagian Ruang
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
+
+<!-- MODAL 4: CETAK DAFTAR HADIR & BERITA ACARA PER RUANG + PILIH PENGAWAS -->
+<div id="roomPrintModal" class="hidden fixed inset-0 overflow-y-auto bg-slate-950/75 backdrop-blur-xs" style="z-index: 120;" onclick="if (event.target === this) closeRoomPrintModal()">
+    <div class="flex min-h-full items-end sm:items-center justify-center p-2 sm:p-6">
+        <div class="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col my-auto" style="max-height: calc(100dvh - 1.5rem);" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                <div class="min-w-0">
+                    <h3 id="roomPrintModalTitle" class="text-base font-black text-slate-900 dark:text-white truncate">🖨️ Cetak Dokumen Per Ruang</h3>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Pilih ruangan, nama pengawas, tanggal, serta sifat format dokumen</p>
+                </div>
+                <button type="button" onclick="closeRoomPrintModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white text-lg font-bold cursor-pointer shrink-0">✕</button>
+            </div>
+
+            <form id="roomPrintForm" method="GET" action="{{ route('cbt.rooms.daftar_hadir') }}" target="_blank" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div class="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Jenis Dokumen</label>
+                        <select id="roomPrintDocType" onchange="updateRoomPrintFormAction(this.value)"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white">
+                            <option value="daftar_hadir">📋 Daftar Hadir Peserta Per Ruang</option>
+                            <option value="berita_acara">📜 Berita Acara Pelaksanaan (BAP) Per Ruang</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Ruang Ujian *</label>
+                            <select name="room_id" id="roomPrintRoomId" onchange="syncDefaultProctorForRoom(this)"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white">
+                                @foreach($rooms as $r)
+                                    <option value="{{ $r->id }}" data-proctor="{{ $r->proctor_name ?? '' }}">{{ $r->name }} {{ $r->code ? "({$r->code})" : '' }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Tanggal Pelaksanaan</label>
+                            <input type="date" name="date" value="{{ now()->toDateString() }}"
+                                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white">
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">Pilihan Nama Pengawas Ruang</label>
+                        <select name="proctor_id" id="roomPrintProctorId" onchange="if (this.value) document.getElementById('roomPrintProctorName').value = ''"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white">
+                            <option value="">-- Sesuai Pengawas Ruang Default / Ketik Manual --</option>
+                            @foreach($proctors ?? [] as $p)
+                                <option value="{{ $p->id }}">{{ $p->name }} {{ $p->nip ? '(NIP. '.$p->nip.')' : '' }}</option>
+                            @endforeach
+                        </select>
+                        <input type="text" name="proctor_name" id="roomPrintProctorName"
+                               oninput="if (this.value.trim() !== '') document.getElementById('roomPrintProctorId').value = ''"
+                               placeholder="Atau ketik manual nama pengawas..."
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Format Dokumen</label>
+                        <select name="is_manual"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white">
+                            <option value="0">Otomatis (TTD &amp; Data Kehadiran Tervalidasi)</option>
+                            <option value="1">Format Manual (Blanko Kosong Tulis Tangan)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="px-5 py-3.5 sm:px-6 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 bg-slate-50/80 dark:bg-slate-900/95">
+                    <button type="button" onclick="closeRoomPrintModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer">Batal</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-sm cursor-pointer">
+                        🖨️ Buka &amp; Cetak Dokumen
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endpush
 
 <script>
     const ALL_CBT_STUDENTS = @json($studentsPayload);
     const ROOM_STORE_URL = @json(route('cbt.rooms.store'));
     const ROOM_UPDATE_BASE_URL = @json(url('/cbt/rooms'));
+    const ROOM_DAFTAR_HADIR_URL = @json(route('cbt.rooms.daftar_hadir'));
+    const ROOM_BERITA_ACARA_URL = @json(route('cbt.rooms.berita_acara'));
 
     let currentAssignRoomId = null;
     let currentAssignCapacity = 36;
     let currentAssignGradeFilter = 'ALL';
     let selectedAssignStudentIds = new Set();
+
+    function syncRoomProctorSelect(value) {
+        if (value) {
+            document.getElementById('roomInputProctor').value = value;
+        }
+    }
+
+    function updateRoomPrintFormAction(docType) {
+        const form = document.getElementById('roomPrintForm');
+        const title = document.getElementById('roomPrintModalTitle');
+        if (docType === 'berita_acara') {
+            form.action = ROOM_BERITA_ACARA_URL;
+            title.textContent = '📜 Cetak Berita Acara (BAP) Per Ruang';
+        } else {
+            form.action = ROOM_DAFTAR_HADIR_URL;
+            title.textContent = '📋 Cetak Daftar Hadir Per Ruang';
+        }
+    }
+
+    function syncDefaultProctorForRoom(selectEl) {
+        const opt = selectEl?.options[selectEl.selectedIndex];
+        const proctorName = opt?.dataset?.proctor || '';
+        const proctorSelect = document.getElementById('roomPrintProctorId');
+        const proctorInput = document.getElementById('roomPrintProctorName');
+        let matched = false;
+        if (proctorName) {
+            for (const option of proctorSelect.options) {
+                if (option.value && option.text.toLowerCase().includes(proctorName.toLowerCase())) {
+                    proctorSelect.value = option.value;
+                    proctorInput.value = '';
+                    matched = true;
+                    break;
+                }
+            }
+        }
+        if (!matched) {
+            proctorSelect.value = '';
+            proctorInput.value = proctorName;
+        }
+    }
+
+    function openRoomPrintModal(docType, roomId, defaultProctor) {
+        const typeSelect = document.getElementById('roomPrintDocType');
+        typeSelect.value = docType === 'berita_acara' ? 'berita_acara' : 'daftar_hadir';
+        updateRoomPrintFormAction(typeSelect.value);
+
+        const roomSelect = document.getElementById('roomPrintRoomId');
+        if (roomId) {
+            roomSelect.value = String(roomId);
+        }
+        if (defaultProctor !== undefined && defaultProctor !== '') {
+            const proctorInput = document.getElementById('roomPrintProctorName');
+            const proctorSelect = document.getElementById('roomPrintProctorId');
+            proctorSelect.value = '';
+            proctorInput.value = defaultProctor;
+        } else {
+            syncDefaultProctorForRoom(roomSelect);
+        }
+
+        document.getElementById('roomPrintModal').classList.remove('hidden');
+    }
+
+    function closeRoomPrintModal() {
+        document.getElementById('roomPrintModal').classList.add('hidden');
+    }
 
     function openCreateRoomModal() {
         document.getElementById('roomFormTitle').textContent = 'Tambah Ruang Ujian Baru';
@@ -681,6 +850,7 @@
         document.getElementById('roomInputCode').value = '';
         document.getElementById('roomInputLocation').value = '';
         document.getElementById('roomInputCapacity').value = 36;
+        document.getElementById('roomInputProctorSelect').value = '';
         document.getElementById('roomInputProctor').value = '';
         document.getElementById('roomInputNotes').value = '';
         document.getElementById('roomActiveWrapper').classList.add('hidden');
@@ -695,6 +865,7 @@
         document.getElementById('roomInputCode').value = room.code || '';
         document.getElementById('roomInputLocation').value = room.location || '';
         document.getElementById('roomInputCapacity').value = room.capacity || 36;
+        document.getElementById('roomInputProctorSelect').value = room.proctor_name || '';
         document.getElementById('roomInputProctor').value = room.proctor_name || '';
         document.getElementById('roomInputNotes').value = room.notes || '';
         document.getElementById('roomInputActive').checked = Boolean(room.is_active);

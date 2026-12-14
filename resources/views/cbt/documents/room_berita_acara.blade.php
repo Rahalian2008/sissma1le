@@ -39,7 +39,7 @@
         <a href="{{ route('cbt.rooms.index') }}" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-sans font-bold transition">
             ← Kembali ke Ruang
         </a>
-        <a href="{{ route('cbt.rooms.daftar_hadir', ['room_id' => $selectedRoom?->id, 'exam_id' => $selectedExamId, 'is_manual' => $is_manual ? 1 : 0]) }}"
+        <a href="{{ route('cbt.rooms.daftar_hadir', array_filter(['room_id' => $selectedRoom?->id, 'exam_id' => $selectedExamId, 'is_manual' => $is_manual ? 1 : 0, 'proctor_id' => $selectedProctorId, 'proctor_name' => $selectedProctorId ? null : request('proctor_name')])) }}"
            class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-sans font-bold transition">
             📋 Daftar Hadir Ruang
         </a>
@@ -77,31 +77,29 @@
                 <option value="0" {{ ! $is_manual ? 'selected' : '' }}>Format Otomatis (Tervalidasi)</option>
                 <option value="1" {{ $is_manual ? 'selected' : '' }}>Format Manual / Blanko Kosong</option>
             </select>
+
+            <select name="proctor_id" onchange="this.form.submit()" class="text-xs rounded-xl border-slate-300 py-1.5 px-3 bg-white font-bold text-indigo-800">
+                <option value="">-- Pilih Pengawas ({{ $selectedRoom?->proctor_name ? 'Default: '.$selectedRoom->proctor_name : 'Guru' }}) --</option>
+                @foreach($proctors ?? [] as $p)
+                    <option value="{{ $p->id }}" {{ (int) ($selectedProctorId ?? 0) === (int) $p->id ? 'selected' : '' }}>
+                        Pengawas: {{ $p->name }}
+                    </option>
+                @endforeach
+            </select>
+
+            <div class="flex items-center gap-1">
+                <input type="text" name="proctor_name" value="{{ $selectedProctorId ? '' : request('proctor_name', '') }}"
+                       placeholder="Atau ketik nama pengawas..."
+                       class="text-xs rounded-xl border-slate-300 py-1.5 px-3 bg-white w-44">
+                <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold cursor-pointer">
+                    Terapkan
+                </button>
+            </div>
         </form>
     </div>
 
-    <!-- KOP RESMI SEKOLAH -->
-    <div class="border-b-4 border-double border-black pb-3 mb-6">
-        <div class="flex items-center justify-between gap-4">
-            <div class="w-20 h-20 flex items-center justify-center flex-shrink-0">
-                @if(!empty($school['logo_url']))
-                    <img src="{{ $school['logo_url'] }}" alt="Logo" class="max-h-20 max-w-20 object-contain">
-                @else
-                    <div class="w-16 h-16 border-2 border-black rounded-full flex items-center justify-center font-bold text-xs text-center font-sans">
-                        LOGO
-                    </div>
-                @endif
-            </div>
-            <div class="flex-1 text-center font-serif leading-tight">
-                <div class="text-xs uppercase tracking-wider">Pemerintah Daerah Provinsi Jawa Barat</div>
-                <div class="text-xs uppercase tracking-wider">Dinas Pendidikan - Cabang Dinas Wilayah V</div>
-                <div class="text-xl font-bold uppercase tracking-wide mt-0.5">{{ $school['name'] }}</div>
-                <div class="text-[11px] mt-0.5">{{ $school['address'] }} • NPSN: {{ $school['npsn'] }}</div>
-                <div class="text-[10px] italic text-slate-700">Surel: sman1lengkong@gmail.com</div>
-            </div>
-            <div class="w-20 flex-shrink-0"></div>
-        </div>
-    </div>
+    <!-- KOP RESMI SEKOLAH (MASTER DATA LOGO & KOP SEKOLAH) -->
+    <x-print-kop :school="$school" />
 
     <!-- JUDUL DOKUMEN -->
     <div class="text-center mb-6">
@@ -161,6 +159,11 @@
             <td class="py-1 font-bold">7. Jumlah Peserta Tidak Hadir</td>
             <td>:</td>
             <td><strong>{{ $is_manual ? '......' : $stats['absent'] }}</strong> orang</td>
+        </tr>
+        <tr>
+            <td class="py-1 font-bold">8. Pengawas Ruang Ujian</td>
+            <td>:</td>
+            <td class="font-bold">{{ ($selectedProctorName ?? $selectedRoom?->proctor_name) ?: '........................................' }}</td>
         </tr>
     </table>
 
@@ -275,11 +278,11 @@
             <div>NIP. {{ $school['headmaster_nip'] }}</div>
         </div>
         <div class="text-center w-64">
-            <div>Lengkong, {{ $targetDate->translatedFormat('d F Y') }}</div>
+            <div>{{ $school['sign_city'] ?? 'Lengkong' }}, {{ $targetDate->translatedFormat('d F Y') }}</div>
             <div class="font-bold">Pengawas Ruang ({{ $selectedRoom?->name ?? 'Ruang 01' }})</div>
             <div class="h-20"></div>
-            <div class="font-bold underline">{{ $selectedRoom?->proctor_name ?: '(...................................................)' }}</div>
-            <div>NIP. .................................................</div>
+            <div class="font-bold underline">{{ ($selectedProctorName ?? $selectedRoom?->proctor_name) ?: '(...................................................)' }}</div>
+            <div>NIP. {{ !empty($selectedProctorNip) ? $selectedProctorNip : '.................................................' }}</div>
         </div>
     </div>
 

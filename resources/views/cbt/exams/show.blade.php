@@ -60,6 +60,8 @@
     printRoom: '',
     printClass: '',
     printManual: '0',
+    printProctorId: '',
+    printProctorName: '',
 
     previewMath() {
         this.$nextTick(() => {
@@ -110,6 +112,10 @@
         if (this.printRoom) params.append('room', this.printRoom);
         if (this.printClass) params.append('class_id', this.printClass);
         if (this.printManual === '1') params.append('is_manual', '1');
+        if (this.printDoc === 'daftar_hadir' || this.printDoc === 'berita_acara') {
+            if (this.printProctorId) params.append('proctor_id', this.printProctorId);
+            else if (this.printProctorName && this.printProctorName.trim() !== '') params.append('proctor_name', this.printProctorName.trim());
+        }
 
         let q = params.toString();
         return base + (q ? ('?' + q) : '');
@@ -633,21 +639,26 @@
     <!-- ===================================================================== -->
     <!-- MODAL 1: TAMBAH SOAL MANUAL DENGAN FORMULA TOOLBAR LENGKAP & LIVE PREVIEW -->
     <!-- ===================================================================== -->
-    <div x-show="manualModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto">
-        <div class="bg-white dark:bg-slate-900 w-full max-w-4xl rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto shadow-2xl">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div class="flex items-center gap-2">
-                    <span class="text-2xl">📐</span>
-                    <div>
-                        <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">Tambah Butir Soal Baru (Editor Rumus Lengkap)</h3>
-                        <p class="text-[11px] text-slate-400">Mendukung formula Matematika, Kimia (mhchem), Fisika & Biologi dengan Live KaTeX Preview</p>
+    <template x-teleport="body">
+        <div x-show="manualModal" x-cloak @keydown.escape.window="manualModal = false" @click.self="manualModal = false"
+             class="fixed inset-0 overflow-y-auto bg-slate-950/80 backdrop-blur-sm" style="z-index: 120;">
+            <div class="flex min-h-full items-end sm:items-center justify-center p-2 sm:p-6">
+                <div class="relative bg-white dark:bg-slate-900 w-full max-w-4xl rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden my-auto"
+                     style="max-height: calc(100dvh - 1.5rem);" @click.stop>
+                    <div class="px-5 py-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-2xl shrink-0">📐</span>
+                            <div class="min-w-0">
+                                <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white truncate">Tambah Butir Soal Baru (Editor Rumus Lengkap)</h3>
+                                <p class="text-[11px] text-slate-400 truncate">Mendukung formula Matematika, Kimia (mhchem), Fisika &amp; Biologi dengan Live KaTeX Preview</p>
+                            </div>
+                        </div>
+                        <button type="button" @click="manualModal = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 text-xl font-bold cursor-pointer shrink-0">✕</button>
                     </div>
-                </div>
-                <button type="button" @click="manualModal = false" class="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">✕</button>
-            </div>
 
-            <form action="{{ route('cbt.exams.questions.store', $exam->id) }}" method="POST" enctype="multipart/form-data" class="space-y-5">
-                @csrf
+                    <form action="{{ route('cbt.exams.questions.store', $exam->id) }}" method="POST" enctype="multipart/form-data" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+                        @csrf
+                        <div class="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5">
 
                 <!-- Pilihan Tipe Soal & Bobot -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -865,403 +876,451 @@
                     <textarea name="essay_rubric" rows="3" :required="selectedType === 'essay'" placeholder="Tuliskan jawaban ideal / rubrik poin penilaian guru sebagai acuan AI menilai jawaban siswa..." class="w-full p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"></textarea>
                 </div>
 
-                <!-- Pembahasan -->
-                <div class="space-y-1">
-                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pembahasan / Penjelasan Jawaban</label>
-                    <textarea name="explanation" rows="2" placeholder="Penjelasan mengapa jawaban tersebut benar..." class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"></textarea>
-                </div>
+                        <!-- Pembahasan -->
+                        <div class="space-y-1">
+                            <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pembahasan / Penjelasan Jawaban</label>
+                            <textarea name="explanation" rows="2" placeholder="Penjelasan mengapa jawaban tersebut benar..." class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"></textarea>
+                        </div>
+                    </div>
 
-                <!-- Submit Button -->
-                <div class="pt-4 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
-                    <button type="button" @click="manualModal = false" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Batal</button>
-                    <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-xs shadow-md shadow-indigo-600/30">
-                        Simpan Butir Soal
-                    </button>
-                </div>
-            </form>
+                    <!-- Sticky Submit Footer -->
+                    <div class="px-5 py-3.5 sm:px-6 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 bg-slate-50/80 dark:bg-slate-900/95">
+                        <button type="button" @click="manualModal = false" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer">Batal</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs shadow-md shadow-indigo-600/30 cursor-pointer">
+                            Simpan Butir Soal
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
+    </template>
 
     <!-- ===================================================================== -->
     <!-- MODAL 2: GENERATE SOAL DENGAN AI (GEMINI) -->
     <!-- ===================================================================== -->
-    <div x-show="aiModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto">
-        <div class="bg-white dark:bg-slate-900 w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-6 shadow-2xl">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div class="flex items-center gap-2">
-                    <span class="text-2xl">✨</span>
-                    <div>
-                        <h3 class="text-base font-black text-slate-900 dark:text-white">AI Question Generator</h3>
-                        <p class="text-[11px] text-slate-400">Generate paket soal otomatis berkarakter AKM & Kurikulum Merdeka</p>
+    <template x-teleport="body">
+        <div x-show="aiModal" x-cloak @keydown.escape.window="aiModal = false" @click.self="aiModal = false"
+             class="fixed inset-0 overflow-y-auto bg-slate-950/80 backdrop-blur-sm" style="z-index: 120;">
+            <div class="flex min-h-full items-end sm:items-center justify-center p-2 sm:p-6">
+                <div class="relative bg-white dark:bg-slate-900 w-full max-w-xl rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden my-auto"
+                     style="max-height: calc(100dvh - 1.5rem);" @click.stop>
+                    <div class="px-5 py-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-2xl shrink-0">✨</span>
+                            <div class="min-w-0">
+                                <h3 class="text-base font-black text-slate-900 dark:text-white truncate">AI Question Generator</h3>
+                                <p class="text-[11px] text-slate-400 truncate">Generate paket soal otomatis berkarakter AKM &amp; Kurikulum Merdeka</p>
+                            </div>
+                        </div>
+                        <button type="button" @click="aiModal = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0">✕</button>
                     </div>
+
+                    <form action="{{ route('cbt.exams.ai_generate', $exam->id) }}" method="POST" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+                        @csrf
+                        <div class="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4">
+                            <div class="space-y-1">
+                                <label class="text-xs font-bold text-slate-700 dark:text-slate-300">
+                                    Topik / Materi Pokok / Capaian Pembelajaran (CP) <span class="text-rose-500">*</span>
+                                </label>
+                                <input type="text" name="topic" required placeholder="Contoh: Stoikiometri Larutan & Reaksi Redoks" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-amber-500">
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div class="space-y-1">
+                                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Jumlah Soal</label>
+                                    <input type="number" name="count" value="5" min="1" max="20" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Fokus Kognitif</label>
+                                    <select name="cognitive_focus" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                                        <option value="Campuran L1, L2, L3 (HOTS)" selected>Campuran L1, L2 &amp; L3</option>
+                                        <option value="Dominan L3 (HOTS / Penalaran)">Dominan L3 (HOTS)</option>
+                                        <option value="Dominan L2 (Aplikasi & Perhitungan)">Dominan L2 (Aplikasi)</option>
+                                        <option value="L1 (Pemahaman Dasar Konsep)">L1 (Pemahaman Dasar)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2">
+                                <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pilih Tipe Soal yang Ingin Digenerate:</label>
+                                <div class="grid grid-cols-2 gap-2 text-xs">
+                                    <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                                        <input type="checkbox" name="question_types[]" value="multiple_choice" checked class="rounded text-amber-600">
+                                        <span>Pilihan Ganda</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                                        <input type="checkbox" name="question_types[]" value="complex_multiple_choice" checked class="rounded text-amber-600">
+                                        <span>PG Kompleks</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                                        <input type="checkbox" name="question_types[]" value="true_false" checked class="rounded text-amber-600">
+                                        <span>Benar / Salah</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                                        <input type="checkbox" name="question_types[]" value="matching" checked class="rounded text-amber-600">
+                                        <span>Menjodohkan</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                                        <input type="checkbox" name="question_types[]" value="short_answer" class="rounded text-amber-600">
+                                        <span>Isian Singkat</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                                        <input type="checkbox" name="question_types[]" value="essay" class="rounded text-amber-600">
+                                        <span>Uraian / Esai</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="space-y-1">
+                                <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Catatan Tambahan untuk AI (Opsional)</label>
+                                <textarea name="additional_notes" rows="2" placeholder="Contoh: Sertakan formula reaksi kimia berformat LaTeX \\ce{...}..." class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"></textarea>
+                            </div>
+                        </div>
+
+                        <div class="px-5 py-3.5 sm:px-6 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 bg-slate-50/80 dark:bg-slate-900/95">
+                            <button type="button" @click="aiModal = false" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer">Batal</button>
+                            <button type="submit" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs shadow-md shadow-amber-500/30 transition flex items-center gap-1.5 cursor-pointer">
+                                <span>✨ Generate Sekarang</span>
+                            </button>
+                        </div>
+                    </form>
                 </div>
-                <button type="button" @click="aiModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
             </div>
-
-            <form action="{{ route('cbt.exams.ai_generate', $exam->id) }}" method="POST" class="space-y-4">
-                @csrf
-
-                <div class="space-y-1">
-                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        Topik / Materi Pokok / Capaian Pembelajaran (CP) <span class="text-rose-500">*</span>
-                    </label>
-                    <input type="text" name="topic" required placeholder="Contoh: Stoikiometri Larutan & Reaksi Redoks" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-amber-500">
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="space-y-1">
-                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Jumlah Soal</label>
-                        <input type="number" name="count" value="5" min="1" max="20" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
-                    </div>
-                    <div class="space-y-1">
-                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Fokus Kognitif</label>
-                        <select name="cognitive_focus" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
-                            <option value="Campuran L1, L2, L3 (HOTS)" selected>Campuran L1, L2 & L3</option>
-                            <option value="Dominan L3 (HOTS / Penalaran)">Dominan L3 (HOTS)</option>
-                            <option value="Dominan L2 (Aplikasi & Perhitungan)">Dominan L2 (Aplikasi)</option>
-                            <option value="L1 (Pemahaman Dasar Konsep)">L1 (Pemahaman Dasar)</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="space-y-2">
-                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pilih Tipe Soal yang Ingin Digenerate:</label>
-                    <div class="grid grid-cols-2 gap-2 text-xs">
-                        <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
-                            <input type="checkbox" name="question_types[]" value="multiple_choice" checked class="rounded text-amber-600">
-                            <span>Pilihan Ganda</span>
-                        </label>
-                        <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
-                            <input type="checkbox" name="question_types[]" value="complex_multiple_choice" checked class="rounded text-amber-600">
-                            <span>PG Kompleks</span>
-                        </label>
-                        <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
-                            <input type="checkbox" name="question_types[]" value="true_false" checked class="rounded text-amber-600">
-                            <span>Benar / Salah</span>
-                        </label>
-                        <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
-                            <input type="checkbox" name="question_types[]" value="matching" checked class="rounded text-amber-600">
-                            <span>Menjodohkan</span>
-                        </label>
-                        <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
-                            <input type="checkbox" name="question_types[]" value="short_answer" class="rounded text-amber-600">
-                            <span>Isian Singkat</span>
-                        </label>
-                        <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
-                            <input type="checkbox" name="question_types[]" value="essay" class="rounded text-amber-600">
-                            <span>Uraian / Esai</span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="space-y-1">
-                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Catatan Tambahan untuk AI (Opsional)</label>
-                    <textarea name="additional_notes" rows="2" placeholder="Contoh: Sertakan formula reaksi kimia berformat LaTeX \\ce{...}..." class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"></textarea>
-                </div>
-
-                <div class="pt-4 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
-                    <button type="button" @click="aiModal = false" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Batal</button>
-                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs shadow-md shadow-amber-500/30 transition flex items-center gap-1.5 cursor-pointer">
-                        <span>✨ Generate Sekarang</span>
-                    </button>
-                </div>
-            </form>
         </div>
-    </div>
+    </template>
 
     <!-- ===================================================================== -->
     <!-- MODAL 3: IMPORT SOAL (MICROSOFT WORD .DOCX / CSV / JSON) -->
     <!-- ===================================================================== -->
-    <div x-show="importModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto">
-        <div class="bg-white dark:bg-slate-900 w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-5 shadow-2xl">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div class="flex items-center gap-2">
-                    <span class="text-2xl">📄</span>
-                    <div>
-                        <h3 class="text-base font-black text-slate-900 dark:text-white">Import Butir Soal Microsoft Word (.docx) / CSV</h3>
-                        <p class="text-[11px] text-slate-400">Mendukung semua bentuk soal, gambar tertanam, rumus Equation/LaTeX, dan teks Arab / Al-Qur'an</p>
+    <template x-teleport="body">
+        <div x-show="importModal" x-cloak @keydown.escape.window="importModal = false" @click.self="importModal = false"
+             class="fixed inset-0 overflow-y-auto bg-slate-950/80 backdrop-blur-sm" style="z-index: 120;">
+            <div class="flex min-h-full items-end sm:items-center justify-center p-2 sm:p-6">
+                <div class="relative bg-white dark:bg-slate-900 w-full max-w-xl rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden my-auto"
+                     style="max-height: calc(100dvh - 1.5rem);" @click.stop>
+                    <div class="px-5 py-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-2xl shrink-0">📄</span>
+                            <div class="min-w-0">
+                                <h3 class="text-base font-black text-slate-900 dark:text-white truncate">Import Butir Soal Microsoft Word (.docx) / CSV</h3>
+                                <p class="text-[11px] text-slate-400">Mendukung semua bentuk soal, gambar tertanam, rumus Equation/LaTeX, dan teks Arab / Al-Qur'an</p>
+                            </div>
+                        </div>
+                        <button type="button" @click="importModal = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0">✕</button>
                     </div>
+
+                    <form action="{{ route('cbt.exams.import', $exam->id) }}" method="POST" enctype="multipart/form-data" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+                        @csrf
+                        <div class="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5">
+                            <!-- DOWNLOAD TEMPLATE BANNER -->
+                            <div class="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 space-y-3 text-xs">
+                                <div>
+                                    <span class="font-bold text-indigo-950 dark:text-indigo-200 block">Unduh Template Microsoft Office Word (.docx):</span>
+                                    <span class="text-[11px] text-indigo-700 dark:text-indigo-400">Template sudah berisi contoh 6 tipe soal lengkap dengan gambar, rumus Equation Word, teks Al-Qur'an, dan jawaban guru untuk Isian Singkat &amp; Esai.</span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <a href="{{ route('cbt.exams.download_word_template') }}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs shrink-0 shadow-xs flex items-center gap-1.5">
+                                        <span>📘 Unduh Template Word (.docx)</span>
+                                    </a>
+                                    <a href="{{ route('cbt.exams.download_template') }}" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-indigo-200 dark:border-slate-700 text-indigo-700 dark:text-indigo-300 font-bold text-xs shrink-0 flex items-center gap-1">
+                                        <span>📥 Template CSV Alternatif</span>
+                                    </a>
+                                </div>
+                            </div>
+
+                            <div class="space-y-1">
+                                <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pilihan 1: Upload File Microsoft Word (.docx) atau CSV</label>
+                                <input type="file" name="import_file" accept=".docx,.csv,text/csv,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 dark:file:bg-slate-800 file:text-indigo-700 dark:file:text-slate-300 hover:file:bg-indigo-100">
+                                <p class="text-[10px] text-slate-400">Gambar dalam dokumen Word otomatis diekstrak, rumus Word Equation dikonversi ke tampilan matematika, dan tulisan Arab/Al-Qur'an dipertahankan utuh.</p>
+                            </div>
+
+                            <div class="relative flex py-1 items-center">
+                                <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
+                                <span class="flex-shrink mx-4 text-slate-400 text-[10px] font-bold uppercase">Atau Tempel JSON</span>
+                                <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
+                            </div>
+
+                            <div class="space-y-1">
+                                <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pilihan 2: Tempel Data JSON Format Soal</label>
+                                <textarea name="import_data" rows="4" placeholder='[{"question_type": "multiple_choice", "question_text": "Hitung $\\int_0^1 x dx$", "options": {"A": "1/2", "B": "1"}, "correct_answer": "A"}]' class="w-full p-3 font-mono text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"></textarea>
+                            </div>
+                        </div>
+
+                        <div class="px-5 py-3.5 sm:px-6 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 bg-slate-50/80 dark:bg-slate-900/95">
+                            <button type="button" @click="importModal = false" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer">Batal</button>
+                            <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs shadow-md shadow-indigo-600/20 cursor-pointer">
+                                Mulai Import Soal
+                            </button>
+                        </div>
+                    </form>
                 </div>
-                <button type="button" @click="importModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
             </div>
-
-            <!-- DOWNLOAD TEMPLATE BANNER -->
-            <div class="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 space-y-3 text-xs">
-                <div>
-                    <span class="font-bold text-indigo-950 dark:text-indigo-200 block">Unduh Template Microsoft Office Word (.docx):</span>
-                    <span class="text-[11px] text-indigo-700 dark:text-indigo-400">Template sudah berisi contoh 6 tipe soal lengkap dengan gambar, rumus Equation Word, teks Al-Qur'an, dan jawaban guru untuk Isian Singkat &amp; Esai.</span>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <a href="{{ route('cbt.exams.download_word_template') }}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs shrink-0 shadow-xs flex items-center gap-1.5">
-                        <span>📘 Unduh Template Word (.docx)</span>
-                    </a>
-                    <a href="{{ route('cbt.exams.download_template') }}" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-indigo-200 dark:border-slate-700 text-indigo-700 dark:text-indigo-300 font-bold text-xs shrink-0 flex items-center gap-1">
-                        <span>📥 Template CSV Alternatif</span>
-                    </a>
-                </div>
-            </div>
-
-            <form action="{{ route('cbt.exams.import', $exam->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
-                @csrf
-
-                <div class="space-y-1">
-                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pilihan 1: Upload File Microsoft Word (.docx) atau CSV</label>
-                    <input type="file" name="import_file" accept=".docx,.csv,text/csv,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 dark:file:bg-slate-800 file:text-indigo-700 dark:file:text-slate-300 hover:file:bg-indigo-100">
-                    <p class="text-[10px] text-slate-400">Gambar dalam dokumen Word otomatis diekstrak, rumus Word Equation dikonversi ke tampilan matematika, dan tulisan Arab/Al-Qur'an dipertahankan utuh.</p>
-                </div>
-
-                <div class="relative flex py-2 items-center">
-                    <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
-                    <span class="flex-shrink mx-4 text-slate-400 text-[10px] font-bold uppercase">Atau Tempel JSON</span>
-                    <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
-                </div>
-
-                <div class="space-y-1">
-                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pilihan 2: Tempel Data JSON Format Soal</label>
-                    <textarea name="import_data" rows="6" placeholder='[{"question_type": "multiple_choice", "question_text": "Hitung $\\int_0^1 x dx$", "options": {"A": "1/2", "B": "1"}, "correct_answer": "A"}]' class="w-full p-3 font-mono text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"></textarea>
-                </div>
-
-                <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
-                    <button type="button" @click="importModal = false" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Batal</button>
-                    <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-xs shadow-md shadow-indigo-600/20">
-                        Mulai Import Soal
-                    </button>
-                </div>
-            </form>
         </div>
-    </div>
+    </template>
 
     <!-- ===================================================================== -->
     <!-- MODAL 4: DISTRIBUSI RUANG UJIAN OTOMATIS (ZIG-ZAG / SEQUENTIAL) -->
     <!-- ===================================================================== -->
-    <div x-show="distributeModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto">
-        <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-5 shadow-2xl">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div class="flex items-center gap-2">
-                    <span class="text-2xl">🏛️</span>
-                    <div>
-                        <h3 class="text-base font-black text-slate-900 dark:text-white">Distribusi Peserta ke Ruang Ujian</h3>
-                        <p class="text-[11px] text-slate-400">Pembagian peserta ujian antar ruang secara selang-seling rombel</p>
+    <template x-teleport="body">
+        <div x-show="distributeModal" x-cloak @keydown.escape.window="distributeModal = false" @click.self="distributeModal = false"
+             class="fixed inset-0 overflow-y-auto bg-slate-950/80 backdrop-blur-sm" style="z-index: 120;">
+            <div class="flex min-h-full items-end sm:items-center justify-center p-2 sm:p-6">
+                <div class="relative bg-white dark:bg-slate-900 w-full max-w-lg rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden my-auto"
+                     style="max-height: calc(100dvh - 1.5rem);" @click.stop>
+                    <div class="px-5 py-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-2xl shrink-0">🏛️</span>
+                            <div class="min-w-0">
+                                <h3 class="text-base font-black text-slate-900 dark:text-white truncate">Distribusi Peserta ke Ruang Ujian</h3>
+                                <p class="text-[11px] text-slate-400 truncate">Pembagian peserta ujian antar ruang secara selang-seling rombel</p>
+                            </div>
+                        </div>
+                        <button type="button" @click="distributeModal = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0">✕</button>
                     </div>
+
+                    <form action="{{ route('cbt.exams.distribute_rooms', $exam->id) }}" method="POST" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+                        @csrf
+                        <div class="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4">
+                            <div class="space-y-1">
+                                <label class="text-xs font-bold text-slate-700 dark:text-slate-300">
+                                    Daftar Ruang Ujian (Pisahkan dengan koma) <span class="text-rose-500">*</span>
+                                </label>
+                                <input type="text" name="rooms" value="{{ implode(', ', $availableRooms) ?: 'Ruang 01, Ruang 02, Ruang 03' }}" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
+                                <p class="text-[11px] text-slate-400">Contoh: Ruang 01, Ruang 02, Ruang 03, Lab Komputer A</p>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div class="space-y-1">
+                                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Kapasitas Maks per Ruang</label>
+                                    <input type="number" name="capacity" value="20" min="5" max="100" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
+                                </div>
+
+                                <div class="space-y-1">
+                                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pola Pembagian Siswa</label>
+                                    <select name="mode" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
+                                        <option value="zigzag" selected>Selang-Seling Rombel (Zig-Zag)</option>
+                                        <option value="sequential">Per Kelas / Rombel Berurutan</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 text-xs text-amber-900 dark:text-amber-300 space-y-1">
+                                <strong class="block font-bold">💡 Apa itu Mode Zig-Zag?</strong>
+                                <p class="text-[11px] leading-relaxed">
+                                    Jika ujian ini diikuti oleh beberapa kelas (misal Kelas 10A dan Kelas 11A), sistem akan menempatkan siswa 10A dan 11A secara selang-seling dalam satu ruang yang sama untuk meminimalkan potensi kerja sama saat ujian.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="px-5 py-3.5 sm:px-6 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 bg-slate-50/80 dark:bg-slate-900/95">
+                            <button type="button" @click="distributeModal = false" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer">Batal</button>
+                            <button type="submit" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 text-slate-950 font-black text-xs shadow-md shadow-amber-500/20 cursor-pointer">
+                                ⚡ Jalankan Distribusi Ruang Sekarang
+                            </button>
+                        </div>
+                    </form>
                 </div>
-                <button type="button" @click="distributeModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
             </div>
-
-            <form action="{{ route('cbt.exams.distribute_rooms', $exam->id) }}" method="POST" class="space-y-4">
-                @csrf
-
-                <div class="space-y-1">
-                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        Daftar Ruang Ujian (Pisahkan dengan koma) <span class="text-rose-500">*</span>
-                    </label>
-                    <input type="text" name="rooms" value="{{ implode(', ', $availableRooms) ?: 'Ruang 01, Ruang 02, Ruang 03' }}" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
-                    <p class="text-[11px] text-slate-400">Contoh: Ruang 01, Ruang 02, Ruang 03, Lab Komputer A</p>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="space-y-1">
-                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Kapasitas Maks per Ruang</label>
-                        <input type="number" name="capacity" value="20" min="5" max="100" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
-                    </div>
-
-                    <div class="space-y-1">
-                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pola Pembagian Siswa</label>
-                        <select name="mode" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
-                            <option value="zigzag" selected>Selang-Seling Rombel (Zig-Zag)</option>
-                            <option value="sequential">Per Kelas / Rombel Berurutan</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 text-xs text-amber-900 dark:text-amber-300 space-y-1">
-                    <strong class="block font-bold">💡 Apa itu Mode Zig-Zag?</strong>
-                    <p class="text-[11px] leading-relaxed">
-                        Jika ujian ini diikuti oleh beberapa kelas (misal Kelas 10A dan Kelas 11A), sistem akan menempatkan siswa 10A dan 11A secara selang-seling dalam satu ruang yang sama untuk meminimalkan potensi kerja sama saat ujian.
-                    </p>
-                </div>
-
-                <div class="pt-3 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
-                    <button type="button" @click="distributeModal = false" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Batal</button>
-                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 text-slate-950 font-black text-xs shadow-md shadow-amber-500/20">
-                        ⚡ Jalankan Distribusi Ruang Sekarang
-                    </button>
-                </div>
-            </form>
         </div>
-    </div>
+    </template>
 
     <!-- ===================================================================== -->
     <!-- MODAL 4B: ATUR SISWA PER RUANG UJIAN SECARA MANUAL -->
     <!-- ===================================================================== -->
-    <div x-show="manualRoomModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto">
-        <div class="bg-white dark:bg-slate-900 w-full max-w-3xl rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-7 space-y-4 shadow-2xl my-auto">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div class="flex items-center gap-2">
-                    <span class="text-2xl">🧑‍🎓</span>
-                    <div>
-                        <h3 class="text-base font-black text-slate-900 dark:text-white">Atur Siswa ke Dalam Ruang Ujian (Manual)</h3>
-                        <p class="text-[11px] text-slate-400">Pilih ruangan tujuan lalu centang siapa saja siswa yang masuk di ruangan tersebut.</p>
-                    </div>
-                </div>
-                <button type="button" @click="manualRoomModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
-            </div>
-
-            <form action="{{ route('cbt.exams.assign_room_students', $exam->id) }}" method="POST" class="space-y-4 text-xs">
-                @csrf
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div class="space-y-1">
-                        <label class="font-bold text-slate-700 dark:text-slate-300 block">1. Pilih Ruang Tujuan *</label>
-                        <select x-model="roomTarget" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
-                            @foreach($availableRooms as $r)
-                                <option value="{{ $r }}">{{ $r }}</option>
-                            @endforeach
-                            <option value="__custom__">+ Buat Nama Ruang Baru...</option>
-                        </select>
+    <template x-teleport="body">
+        <div x-show="manualRoomModal" x-cloak @keydown.escape.window="manualRoomModal = false" @click.self="manualRoomModal = false"
+             class="fixed inset-0 overflow-y-auto bg-slate-950/80 backdrop-blur-sm" style="z-index: 120;">
+            <div class="flex min-h-full items-end sm:items-center justify-center p-2 sm:p-6">
+                <div class="relative bg-white dark:bg-slate-900 w-full max-w-3xl rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden my-auto"
+                     style="max-height: calc(100dvh - 1.5rem);" @click.stop>
+                    <div class="px-5 py-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-2xl shrink-0">🧑‍🎓</span>
+                            <div class="min-w-0">
+                                <h3 class="text-base font-black text-slate-900 dark:text-white truncate">Atur Siswa ke Dalam Ruang Ujian (Manual)</h3>
+                                <p class="text-[11px] text-slate-400">Pilih ruangan tujuan lalu centang siapa saja siswa yang masuk di ruangan tersebut.</p>
+                            </div>
+                        </div>
+                        <button type="button" @click="manualRoomModal = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0">✕</button>
                     </div>
 
-                    <div class="space-y-1">
-                        <label class="font-bold text-slate-700 dark:text-slate-300 block">Nama Ruang Tersimpan</label>
-                        <input type="text" name="room_name"
-                               :value="roomTarget === '__custom__' ? roomCustom : roomTarget"
-                               @input="if (roomTarget === '__custom__') roomCustom = $event.target.value"
-                               required placeholder="Contoh: Ruang 04"
-                               class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
-                    </div>
-                </div>
+                    <form action="{{ route('cbt.exams.assign_room_students', $exam->id) }}" method="POST" class="flex flex-col flex-1 min-h-0 overflow-hidden text-xs">
+                        @csrf
+                        <div class="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div class="space-y-1">
+                                    <label class="font-bold text-slate-700 dark:text-slate-300 block">1. Pilih Ruang Tujuan *</label>
+                                    <select x-model="roomTarget" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
+                                        @foreach($availableRooms as $r)
+                                            <option value="{{ $r }}">{{ $r }}</option>
+                                        @endforeach
+                                        <option value="__custom__">+ Buat Nama Ruang Baru...</option>
+                                    </select>
+                                </div>
 
-                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 cursor-pointer">
-                    <input type="checkbox" name="sync_room" value="1" class="rounded text-amber-600">
-                    <span class="font-semibold text-amber-900 dark:text-amber-200">
-                        Jadikan daftar centang ini isi pasti ruang tersebut (keluarkan siswa lain yang tidak dicentang dari ruang ini)
-                    </span>
-                </label>
-
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <div class="flex items-center gap-2 flex-1">
-                        <input type="text" x-model="studentFilterText" placeholder="Cari nama / NIS siswa..." class="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
-                        <select x-model="studentFilterClass" class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
-                            <option value="">Semua Kelas</option>
-                            @foreach($allClasses as $cls)
-                                <option value="{{ $cls->id }}">{{ $cls->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" @click="toggleVisibleRoomCheckboxes(true)" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-bold cursor-pointer">Centang Tampil</button>
-                        <button type="button" @click="toggleVisibleRoomCheckboxes(false)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-600 font-bold cursor-pointer">Reset</button>
-                    </div>
-                </div>
-
-                <div class="max-h-64 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
-                    @foreach($allStudents as $st)
-                        @php
-                            $stSession = $sessionsByStudent->get($st->id);
-                            $currentStRoom = $stSession?->room_name ?? 'Belum Diatur';
-                            $searchStr = strtolower($st->name . ' ' . $st->nis . ' ' . ($st->schoolClass?->name ?? ''));
-                        @endphp
-                        <label class="manual-room-student-row flex items-center justify-between gap-3 px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer"
-                               data-class-id="{{ $st->class_id }}"
-                               data-search="{{ $searchStr }}"
-                               x-show="(!studentFilterClass || '{{ $st->class_id }}' === studentFilterClass) && (!studentFilterText || '{{ addslashes($searchStr) }}'.includes(studentFilterText.toLowerCase()))">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <input type="checkbox" name="student_ids[]" value="{{ $st->id }}"
-                                       class="rounded text-indigo-600 shrink-0">
-                                <div class="min-w-0">
-                                    <div class="font-bold text-slate-900 dark:text-white truncate">{{ $st->name }}</div>
-                                    <div class="text-[10px] text-slate-400">NIS: {{ $st->nis }} &bull; Kelas {{ $st->schoolClass?->name ?? '-' }}</div>
+                                <div class="space-y-1">
+                                    <label class="font-bold text-slate-700 dark:text-slate-300 block">Nama Ruang Tersimpan</label>
+                                    <input type="text" name="room_name"
+                                           :value="roomTarget === '__custom__' ? roomCustom : roomTarget"
+                                           @input="if (roomTarget === '__custom__') roomCustom = $event.target.value"
+                                           required placeholder="Contoh: Ruang 04"
+                                           class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
                                 </div>
                             </div>
-                            <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold shrink-0 {{ $stSession ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800' }}">
-                                {{ $currentStRoom }}
-                            </span>
-                        </label>
-                    @endforeach
-                </div>
 
-                <div class="pt-3 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
-                    <button type="button" @click="manualRoomModal = false" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold cursor-pointer">Batal</button>
-                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black shadow-md cursor-pointer">
-                        ✓ Simpan Siswa ke Ruang Terpilih
-                    </button>
+                            <label class="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 cursor-pointer">
+                                <input type="checkbox" name="sync_room" value="1" class="rounded text-amber-600">
+                                <span class="font-semibold text-amber-900 dark:text-amber-200">
+                                    Jadikan daftar centang ini isi pasti ruang tersebut (keluarkan siswa lain yang tidak dicentang dari ruang ini)
+                                </span>
+                            </label>
+
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                                <div class="flex items-center gap-2 flex-1">
+                                    <input type="text" x-model="studentFilterText" placeholder="Cari nama / NIS siswa..." class="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                                    <select x-model="studentFilterClass" class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
+                                        <option value="">Semua Kelas</option>
+                                        @foreach($allClasses as $cls)
+                                            <option value="{{ $cls->id }}">{{ $cls->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button type="button" @click="toggleVisibleRoomCheckboxes(true)" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-bold cursor-pointer">Centang Tampil</button>
+                                    <button type="button" @click="toggleVisibleRoomCheckboxes(false)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-600 font-bold cursor-pointer">Reset</button>
+                                </div>
+                            </div>
+
+                            <div class="max-h-64 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
+                                @foreach($allStudents as $st)
+                                    @php
+                                        $stSession = $sessionsByStudent->get($st->id);
+                                        $currentStRoom = $stSession?->room_name ?? 'Belum Diatur';
+                                        $searchStr = strtolower($st->name . ' ' . $st->nis . ' ' . ($st->schoolClass?->name ?? ''));
+                                    @endphp
+                                    <label class="manual-room-student-row flex items-center justify-between gap-3 px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer"
+                                           data-class-id="{{ $st->class_id }}"
+                                           data-search="{{ $searchStr }}"
+                                           x-show="(!studentFilterClass || '{{ $st->class_id }}' === studentFilterClass) && (!studentFilterText || '{{ addslashes($searchStr) }}'.includes(studentFilterText.toLowerCase()))">
+                                        <div class="flex items-center gap-2.5 min-w-0">
+                                            <input type="checkbox" name="student_ids[]" value="{{ $st->id }}"
+                                                   class="rounded text-indigo-600 shrink-0">
+                                            <div class="min-w-0">
+                                                <div class="font-bold text-slate-900 dark:text-white truncate">{{ $st->name }}</div>
+                                                <div class="text-[10px] text-slate-400">NIS: {{ $st->nis }} &bull; Kelas {{ $st->schoolClass?->name ?? '-' }}</div>
+                                            </div>
+                                        </div>
+                                        <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold shrink-0 {{ $stSession ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800' }}">
+                                            {{ $currentStRoom }}
+                                        </span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        <div class="px-5 py-3.5 sm:px-6 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 bg-slate-50/80 dark:bg-slate-900/95">
+                            <button type="button" @click="manualRoomModal = false" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold cursor-pointer">Batal</button>
+                            <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black shadow-md cursor-pointer">
+                                ✓ Simpan Siswa ke Ruang Terpilih
+                            </button>
+                        </div>
+                    </form>
                 </div>
-            </form>
+            </div>
         </div>
-    </div>
+    </template>
 
     <!-- ===================================================================== -->
     <!-- MODAL 5: CETAK DOKUMEN PER RUANG & FORMAT MANUAL (BLANKO) -->
     <!-- ===================================================================== -->
-    <div x-show="printModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto">
-        <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-5 shadow-2xl">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div class="flex items-center gap-2">
-                    <span class="text-2xl">🖨️</span>
-                    <div>
-                        <h3 class="text-base font-black text-slate-900 dark:text-white">Opsi Cetak Dokumen Ujian</h3>
-                        <p class="text-[11px] text-slate-400">Pilih jenis dokumen, filter ruang, serta format otomatis / manual</p>
-                    </div>
-                </div>
-                <button type="button" @click="printModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
-            </div>
-
-            <div class="space-y-4">
-                <div class="space-y-1">
-                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pilih Jenis Dokumen</label>
-                    <select x-model="printDoc" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
-                        <option value="daftar_hadir">Daftar Hadir Per Mata Pelajaran (Mapel / Kelas)</option>
-                        <option value="berita_acara">Berita Acara Per Mata Pelajaran (BAP Mapel)</option>
-                        <option value="kartu_peserta">Kartu Peserta Ujian (Akun & PIN)</option>
-                        <option value="kartu_soal">Kartu Soal Kurikulum</option>
-                        <option value="kisi_kisi">Kisi-Kisi Ujian Lengkap</option>
-                    </select>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="space-y-1">
-                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pilih Ruang Ujian</label>
-                        <select x-model="printRoom" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
-                            <option value="">-- Semua Ruang --</option>
-                            @foreach($availableRooms as $r)
-                                <option value="{{ $r }}">{{ $r }}</option>
-                            @endforeach
-                        </select>
+    <template x-teleport="body">
+        <div x-show="printModal" x-cloak @keydown.escape.window="printModal = false" @click.self="printModal = false"
+             class="fixed inset-0 overflow-y-auto bg-slate-950/80 backdrop-blur-sm" style="z-index: 120;">
+            <div class="flex min-h-full items-end sm:items-center justify-center p-2 sm:p-6">
+                <div class="relative bg-white dark:bg-slate-900 w-full max-w-lg rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden my-auto"
+                     style="max-height: calc(100dvh - 1.5rem);" @click.stop>
+                    <div class="px-5 py-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-2xl shrink-0">🖨️</span>
+                            <div class="min-w-0">
+                                <h3 class="text-base font-black text-slate-900 dark:text-white truncate">Opsi Cetak Dokumen Ujian</h3>
+                                <p class="text-[11px] text-slate-400 truncate">Pilih jenis dokumen, filter ruang, pengawas, serta format otomatis / manual</p>
+                            </div>
+                        </div>
+                        <button type="button" @click="printModal = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0">✕</button>
                     </div>
 
-                    <div class="space-y-1">
-                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Filter Rombel / Kelas</label>
-                        <select x-model="printClass" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
-                            <option value="">-- Semua Kelas --</option>
-                            @foreach($exam->classes as $cls)
-                                <option value="{{ $cls->id }}">{{ $cls->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
+                    <div class="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4">
+                        <div class="space-y-1">
+                            <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pilih Jenis Dokumen</label>
+                            <select x-model="printDoc" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                                <option value="daftar_hadir">Daftar Hadir Per Mata Pelajaran (Mapel / Kelas)</option>
+                                <option value="berita_acara">Berita Acara Per Mata Pelajaran (BAP Mapel)</option>
+                                <option value="kartu_peserta">Kartu Peserta Ujian (Akun &amp; PIN)</option>
+                                <option value="kartu_soal">Kartu Soal Kurikulum</option>
+                                <option value="kisi_kisi">Kisi-Kisi Ujian Lengkap</option>
+                            </select>
+                        </div>
 
-                <div class="space-y-1" x-show="printDoc === 'daftar_hadir' || printDoc === 'berita_acara'">
-                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Sifat Format Dokumen</label>
-                    <div class="grid grid-cols-2 gap-2 text-xs">
-                        <label class="flex items-center gap-2 p-3 rounded-xl border cursor-pointer" :class="printManual === '0' ? 'bg-indigo-50 border-indigo-500 font-bold text-indigo-900' : 'bg-slate-50 border-slate-200 text-slate-700'">
-                            <input type="radio" x-model="printManual" value="0" class="text-indigo-600">
-                            <span>Otomatis (Isian Data Siswa Lengkap)</span>
-                        </label>
-                        <label class="flex items-center gap-2 p-3 rounded-xl border cursor-pointer" :class="printManual === '1' ? 'bg-amber-50 border-amber-500 font-bold text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-700'">
-                            <input type="radio" x-model="printManual" value="1" class="text-amber-600">
-                            <span>Format Manual (Blanko Kosong Tulis Tangan)</span>
-                        </label>
-                    </div>
-                </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="space-y-1">
+                                <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pilih Ruang Ujian</label>
+                                <select x-model="printRoom" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                                    <option value="">-- Semua Ruang --</option>
+                                    @foreach($availableRooms as $r)
+                                        <option value="{{ $r }}">{{ $r }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
 
-                <div class="pt-3 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
-                    <button type="button" @click="printModal = false" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Tutup</button>
-                    <a :href="getPrintUrl()" target="_blank" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs shadow-md shadow-indigo-600/20 flex items-center gap-1.5">
-                        <span>🖨️ Buka & Cetak Dokumen</span>
-                    </a>
+                            <div class="space-y-1">
+                                <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Filter Rombel / Kelas</label>
+                                <select x-model="printClass" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                                    <option value="">-- Semua Kelas --</option>
+                                    @foreach($exam->classes as $cls)
+                                        <option value="{{ $cls->id }}">{{ $cls->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2" x-show="printDoc === 'daftar_hadir' || printDoc === 'berita_acara'">
+                            <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pilihan Nama Pengawas Ruang</label>
+                            <select x-model="printProctorId" @change="if (printProctorId) printProctorName = ''" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                                <option value="">-- Sesuai Pengawas Ruang Default / Kosong --</option>
+                                @foreach($proctors ?? [] as $p)
+                                    <option value="{{ $p->id }}">{{ $p->name }} {{ $p->nip ? '(NIP. '.$p->nip.')' : '' }}</option>
+                                @endforeach
+                            </select>
+                            <input type="text" x-model="printProctorName" @input="if (printProctorName.trim() !== '') printProctorId = ''" placeholder="Atau ketik manual nama pengawas (opsional)..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                        </div>
+
+                        <div class="space-y-1" x-show="printDoc === 'daftar_hadir' || printDoc === 'berita_acara'">
+                            <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Sifat Format Dokumen</label>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                                <label class="flex items-center gap-2 p-3 rounded-xl border cursor-pointer" :class="printManual === '0' ? 'bg-indigo-50 border-indigo-500 font-bold text-indigo-900' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'">
+                                    <input type="radio" x-model="printManual" value="0" class="text-indigo-600">
+                                    <span>Otomatis (Isian Data Siswa Lengkap)</span>
+                                </label>
+                                <label class="flex items-center gap-2 p-3 rounded-xl border cursor-pointer" :class="printManual === '1' ? 'bg-amber-50 border-amber-500 font-bold text-amber-900' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'">
+                                    <input type="radio" x-model="printManual" value="1" class="text-amber-600">
+                                    <span>Format Manual (Blanko Kosong Tulis Tangan)</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="px-5 py-3.5 sm:px-6 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 bg-slate-50/80 dark:bg-slate-900/95">
+                        <button type="button" @click="printModal = false" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer">Tutup</button>
+                        <a :href="getPrintUrl()" target="_blank" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs shadow-md shadow-indigo-600/20 flex items-center gap-1.5">
+                            <span>🖨️ Buka &amp; Cetak Dokumen</span>
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+    </template>
 
 </div>
 @endsection

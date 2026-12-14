@@ -50,7 +50,7 @@ class CbtRoomController extends Controller
     /**
      * Menu Master Ruang Ujian & Pengaturan Siswa per Ruang (Mendukung Lintas Kelas X/XI/XII).
      */
-    public function index(): View
+    public function index(CbtDocumentService $docService): View
     {
         $this->requireProctorAccess();
 
@@ -69,13 +69,15 @@ class CbtRoomController extends Controller
         $assignmentsByStudent = CbtRoomStudent::with('room:id,name,code')->get()->keyBy('student_id');
         $assignedStudentIds = $assignmentsByStudent->keys()->all();
         $unassignedStudents = $allActiveStudents->reject(fn (Student $s): bool => in_array($s->id, $assignedStudentIds, true))->values();
+        $proctors = $docService->getProctorCandidates();
 
         return view('cbt.rooms.index', compact(
             'rooms',
             'allClasses',
             'allActiveStudents',
             'assignmentsByStudent',
-            'unassignedStudents'
+            'unassignedStudents',
+            'proctors'
         ));
     }
 
@@ -763,6 +765,14 @@ class CbtRoomController extends Controller
         $isManual = $request->boolean('is_manual');
         $dateInput = trim((string) $request->query('date', ''));
         $targetDate = $dateInput !== '' ? Carbon::parse($dateInput) : now();
+        $proctorId = $request->filled('proctor_id') ? (int) $request->query('proctor_id') : null;
+        $proctorName = $request->filled('proctor_name') ? trim((string) $request->query('proctor_name')) : null;
+        $proctorInfo = $docService->resolveProctorSelection(
+            $proctorId,
+            $proctorName,
+            $selectedRoom?->name,
+            $selectedRoom
+        );
 
         $exams = CbtExam::with('subject:id,name')
             ->whereIn('status', ['published', 'ongoing'])
@@ -788,7 +798,7 @@ class CbtRoomController extends Controller
                 ];
             }
 
-            return [
+            return array_merge([
                 'school' => $docService->getSchoolMetadata(),
                 'rooms' => $rooms,
                 'selectedRoom' => $selectedRoom,
@@ -807,7 +817,7 @@ class CbtRoomController extends Controller
                     'absent' => 0,
                     'signed' => 0,
                 ],
-            ];
+            ], $proctorInfo);
         }
 
         $rosters = CbtRoomStudent::with([
@@ -914,7 +924,7 @@ class CbtRoomController extends Controller
 
         ksort($classStatsMap);
 
-        return [
+        return array_merge([
             'school' => $docService->getSchoolMetadata(),
             'rooms' => $rooms,
             'selectedRoom' => $selectedRoom,
@@ -933,7 +943,7 @@ class CbtRoomController extends Controller
                 'absent' => count($absentStudents),
                 'signed' => $signedCount,
             ],
-        ];
+        ], $proctorInfo);
     }
 
     /**

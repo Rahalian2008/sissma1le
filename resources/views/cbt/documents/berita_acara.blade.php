@@ -90,34 +90,32 @@
                 <option value="1" {{ $is_manual ? 'selected' : '' }}>Format Manual / Blanko Kosong</option>
             </select>
 
+            <select name="proctor_id" onchange="this.form.submit()" class="text-xs rounded-xl border-slate-300 py-1.5 px-3 bg-white font-bold text-indigo-800">
+                <option value="">-- Pilih Pengawas Ruang --</option>
+                @foreach($proctors ?? [] as $p)
+                    <option value="{{ $p->id }}" {{ (int) ($selectedProctorId ?? 0) === (int) $p->id ? 'selected' : '' }}>
+                        Pengawas: {{ $p->name }}
+                    </option>
+                @endforeach
+            </select>
+
+            <div class="flex items-center gap-1">
+                <input type="text" name="proctor_name" value="{{ $selectedProctorId ? '' : request('proctor_name', '') }}"
+                       placeholder="Atau ketik pengawas..."
+                       class="text-xs rounded-xl border-slate-300 py-1.5 px-3 bg-white w-40">
+                <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white font-bold cursor-pointer">
+                    Terapkan
+                </button>
+            </div>
+
             <a href="{{ route('cbt.rooms.berita_acara') }}" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold">
                 🏛️ Versi Per Ruangan
             </a>
         </form>
     </div>
 
-    <!-- KOP RESMI SEKOLAH -->
-    <div class="border-b-4 border-double border-black pb-3 mb-6">
-        <div class="flex items-center justify-between gap-4">
-            <div class="w-20 h-20 flex items-center justify-center flex-shrink-0">
-                @if(!empty($school['logo_url']))
-                    <img src="{{ $school['logo_url'] }}" alt="Logo" class="max-h-20 max-w-20 object-contain">
-                @else
-                    <div class="w-16 h-16 border-2 border-black rounded-full flex items-center justify-center font-bold text-xs text-center font-sans">
-                        LOGO
-                    </div>
-                @endif
-            </div>
-            <div class="flex-1 text-center font-serif leading-tight">
-                <div class="text-xs uppercase tracking-wider">Pemerintah Daerah Provinsi Jawa Barat</div>
-                <div class="text-xs uppercase tracking-wider">Dinas Pendidikan - Cabang Dinas Wilayah V</div>
-                <div class="text-xl font-bold uppercase tracking-wide mt-0.5">{{ $school['name'] }}</div>
-                <div class="text-[11px] mt-0.5">{{ $school['address'] }} • NPSN: {{ $school['npsn'] }}</div>
-                <div class="text-[10px] italic text-slate-700">Surel: sman1lengkong@gmail.com</div>
-            </div>
-            <div class="w-20 flex-shrink-0"></div>
-        </div>
-    </div>
+    <!-- KOP RESMI SEKOLAH (MASTER DATA LOGO & KOP SEKOLAH) -->
+    <x-print-kop :school="$school" />
 
     <!-- JUDUL DOKUMEN -->
     <div class="text-center mb-6">
@@ -135,7 +133,7 @@
     @endphp
 
     <p class="mb-4 text-justify">
-        Pada hari ini <strong>{{ $examDate->translatedFormat('l') }}</strong>, tanggal <strong>{{ $examDate->translatedFormat('d') }}</strong> bulan <strong>{{ $examDate->translatedFormat('F') }}</strong> tahun <strong>{{ $examDate->translatedFormat('Y') }}</strong>, di SMA Negeri 1 Lengkong telah diselenggarakan Asesmen Ujian Berbasis Komputer (CBT) dengan rincian data pelaksanaan sebagai berikut:
+        Pada hari ini <strong>{{ $examDate->translatedFormat('l') }}</strong>, tanggal <strong>{{ $examDate->translatedFormat('d') }}</strong> bulan <strong>{{ $examDate->translatedFormat('F') }}</strong> tahun <strong>{{ $examDate->translatedFormat('Y') }}</strong>, di {{ $school['name'] }} telah diselenggarakan Asesmen Ujian Berbasis Komputer (CBT) dengan rincian data pelaksanaan sebagai berikut:
     </p>
 
     <!-- RINCIAN IDENTITAS UJIAN -->
@@ -285,17 +283,17 @@
     <div class="flex justify-between items-start text-xs pt-2" style="page-break-inside: avoid;">
         <div class="text-center w-64">
             <div>Mengetahui,</div>
-            <div class="font-bold">Kepala SMA Negeri 1 Lengkong</div>
+            <div class="font-bold">Kepala {{ $school['name'] }}</div>
             <div class="h-20"></div>
             <div class="font-bold underline">{{ $school['headmaster_name'] }}</div>
             <div>NIP. {{ $school['headmaster_nip'] }}</div>
         </div>
         <div class="text-center w-64">
-            <div>Lengkong, {{ now()->translatedFormat('d F Y') }}</div>
+            <div>{{ $school['sign_city'] ?? 'Lengkong' }}, {{ now()->translatedFormat('d F Y') }}</div>
             <div class="font-bold">Pengawas Ruang ({{ $selectedRoom ?: 'Ruang 01' }})</div>
             <div class="h-20"></div>
-            <div class="font-bold underline">(...................................................)</div>
-            <div>NIP. .................................................</div>
+            <div class="font-bold underline">{{ $selectedProctorName ?: '(...................................................)' }}</div>
+            <div>NIP. {{ !empty($selectedProctorNip) ? $selectedProctorNip : '.................................................' }}</div>
         </div>
     </div>
 

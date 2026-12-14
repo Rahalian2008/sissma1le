@@ -343,36 +343,42 @@
     </div>
 
     <!-- MODAL ZOOM KAMERA SISWA -->
-    <div x-show="zoomSession !== null" x-cloak class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4" @click.self="closeZoom()">
-        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full overflow-hidden border border-slate-700 shadow-2xl" x-show="zoomSession !== null">
-            <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
-                <div>
-                    <div class="flex items-center gap-2">
-                        <span class="text-sm font-black" x-text="zoomSession ? zoomSession.student_name : ''"></span>
-                        <span data-zoom-live-badge class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-black uppercase">LIVE CCTV</span>
+    <template x-teleport="body">
+        <div x-show="zoomSession !== null" x-cloak @keydown.escape.window="closeZoom()" @click.self="closeZoom()"
+             class="fixed inset-0 overflow-y-auto bg-slate-950/85 backdrop-blur-sm" style="z-index: 120;">
+            <div class="flex min-h-full items-center justify-center p-3 sm:p-6">
+                <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full flex flex-col overflow-hidden border border-slate-700 shadow-2xl my-auto"
+                     style="max-height: calc(100dvh - 1.5rem);" x-show="zoomSession !== null" @click.stop>
+                    <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm font-black" x-text="zoomSession ? zoomSession.student_name : ''"></span>
+                                <span data-zoom-live-badge class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-black uppercase">LIVE CCTV</span>
+                            </div>
+                            <div class="text-[11px] text-slate-300" x-text="zoomSession ? (zoomSession.room_name + ' • Kelas ' + zoomSession.class_name) : ''"></div>
+                        </div>
+                        <button type="button" @click="closeZoom()" class="text-slate-300 hover:text-white text-xl font-bold cursor-pointer">&times;</button>
                     </div>
-                    <div class="text-[11px] text-slate-300" x-text="zoomSession ? (zoomSession.room_name + ' • Kelas ' + zoomSession.class_name) : ''"></div>
-                </div>
-                <button type="button" @click="closeZoom()" class="text-slate-300 hover:text-white text-xl font-bold cursor-pointer">&times;</button>
-            </div>
-            <div class="bg-black flex items-center justify-center min-h-[260px]">
-                <video data-zoom-live-video autoplay muted playsinline class="hidden w-full max-h-[65vh] object-contain bg-black"></video>
-                <canvas data-zoom-live-canvas width="320" height="240" class="hidden w-full max-h-[65vh] object-contain bg-black"></canvas>
-                <img data-zoom-live-poster :src="(zoomSession && zoomSession.camera_feed_url) ? (zoomSession.camera_feed_url + (zoomSession.camera_feed_url.includes('?') ? '&' : '?') + 't=' + feedNonce) : ''" alt="Live Camera" class="w-full max-h-[65vh] object-contain">
-            </div>
-            <div class="p-4 flex items-center justify-between gap-2 text-xs">
-                <span class="text-slate-500 font-mono" x-text="zoomSession && zoomSession.last_camera_at ? ('Diambil pukul: ' + zoomSession.last_camera_at) : 'Kamera belum mengirim foto'"></span>
-                <div class="flex items-center gap-2">
-                    <template x-if="zoomSession && zoomSession.is_blocked">
-                        <button type="button" @click="unblockStudent(zoomSession)" class="px-3.5 py-1.5 rounded-xl bg-rose-600 text-white font-bold cursor-pointer">Buka Blokir</button>
-                    </template>
-                    <button type="button" @click="zoomSession ? toggleAccess(zoomSession) : null"
-                            class="px-3.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold cursor-pointer"
-                            x-text="zoomSession && zoomSession.is_allowed ? 'Kunci Akses Siswa' : 'Aktifkan Akses'"></button>
+                    <div class="bg-black flex items-center justify-center min-h-[260px] flex-1 min-h-0 overflow-hidden">
+                        <video data-zoom-live-video autoplay muted playsinline class="hidden w-full max-h-[65vh] object-contain bg-black"></video>
+                        <canvas data-zoom-live-canvas width="320" height="240" class="hidden w-full max-h-[65vh] object-contain bg-black"></canvas>
+                        <img data-zoom-live-poster :src="(zoomSession && zoomSession.camera_feed_url) ? (zoomSession.camera_feed_url + (zoomSession.camera_feed_url.includes('?') ? '&' : '?') + 't=' + feedNonce) : ''" alt="Live Camera" class="w-full max-h-[65vh] object-contain">
+                    </div>
+                    <div class="p-4 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+                        <span class="text-slate-500 font-mono" x-text="zoomSession && zoomSession.last_camera_at ? ('Diambil pukul: ' + zoomSession.last_camera_at) : 'Kamera belum mengirim foto'"></span>
+                        <div class="flex items-center gap-2">
+                            <template x-if="zoomSession && zoomSession.is_blocked">
+                                <button type="button" @click="unblockStudent(zoomSession)" class="px-3.5 py-1.5 rounded-xl bg-rose-600 text-white font-bold cursor-pointer">Buka Blokir</button>
+                            </template>
+                            <button type="button" @click="zoomSession ? toggleAccess(zoomSession) : null"
+                                    class="px-3.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold cursor-pointer"
+                                    x-text="zoomSession && zoomSession.is_allowed ? 'Kunci Akses Siswa' : 'Aktifkan Akses'"></button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+    </template>
 
 </div>
 

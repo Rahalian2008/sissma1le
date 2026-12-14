@@ -170,34 +170,38 @@
 </div>
 
 <!-- ZOOM CAMERA MODAL -->
-<div id="cameraZoomModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target === this) closeZoomModal()">
-    <div class="w-full max-w-2xl rounded-3xl bg-slate-900 border border-slate-700 text-white shadow-2xl overflow-hidden">
-        <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3">
-            <div>
-                <div class="flex items-center gap-2 flex-wrap">
-                    <h3 id="zoomStudentName" class="text-base font-black">-</h3>
-                    <span data-zoom-live-badge class="px-2 py-0.5 rounded-md bg-rose-600/80 text-white text-[10px] font-black uppercase tracking-wide">LIVE CCTV</span>
+@push('modals')
+<div id="cameraZoomModal" class="hidden fixed inset-0 overflow-y-auto bg-slate-950/85 backdrop-blur-sm" style="z-index: 120;" onclick="if (event.target === this) closeZoomModal()">
+    <div class="flex min-h-full items-center justify-center p-3 sm:p-6">
+        <div class="w-full max-w-2xl rounded-3xl bg-slate-900 border border-slate-700 text-white shadow-2xl flex flex-col overflow-hidden my-auto" style="max-height: calc(100dvh - 1.5rem);" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h3 id="zoomStudentName" class="text-base font-black">-</h3>
+                        <span data-zoom-live-badge class="px-2 py-0.5 rounded-md bg-rose-600/80 text-white text-[10px] font-black uppercase tracking-wide">LIVE CCTV</span>
+                    </div>
+                    <p id="zoomStudentMeta" class="text-xs text-slate-400">-</p>
                 </div>
-                <p id="zoomStudentMeta" class="text-xs text-slate-400">-</p>
+                <button type="button" onclick="closeZoomModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold cursor-pointer">✕ Tutup</button>
             </div>
-            <button type="button" onclick="closeZoomModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">✕ Tutup</button>
-        </div>
 
-        <div class="p-4 bg-black flex items-center justify-center relative min-h-[260px]">
-            <video id="zoomCameraVideo" data-zoom-live-video autoplay muted playsinline class="hidden max-h-[60vh] w-full rounded-2xl border border-slate-800 object-contain bg-black"></video>
-            <canvas id="zoomCameraCanvas" data-zoom-live-canvas width="320" height="240" class="hidden max-h-[60vh] w-full rounded-2xl border border-slate-800 object-contain bg-black"></canvas>
-            <img id="zoomCameraImage" data-zoom-live-poster src="" alt="Kamera Peserta" class="max-h-[60vh] w-auto rounded-2xl border border-slate-800 object-contain hidden">
-            <div id="zoomCameraEmpty" class="py-16 text-center text-sm text-slate-400 hidden">
-                Kamera belum mengirim video terbaru.
+            <div class="p-4 bg-black flex items-center justify-center relative min-h-[260px] flex-1 min-h-0 overflow-hidden">
+                <video id="zoomCameraVideo" data-zoom-live-video autoplay muted playsinline class="hidden max-h-[60vh] w-full rounded-2xl border border-slate-800 object-contain bg-black"></video>
+                <canvas id="zoomCameraCanvas" data-zoom-live-canvas width="320" height="240" class="hidden max-h-[60vh] w-full rounded-2xl border border-slate-800 object-contain bg-black"></canvas>
+                <img id="zoomCameraImage" data-zoom-live-poster src="" alt="Kamera Peserta" class="max-h-[60vh] w-auto rounded-2xl border border-slate-800 object-contain hidden">
+                <div id="zoomCameraEmpty" class="py-16 text-center text-sm text-slate-400 hidden">
+                    Kamera belum mengirim video terbaru.
+                </div>
             </div>
-        </div>
 
-        <div class="px-5 py-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-950">
-            <div id="zoomExamInfo" class="text-xs text-slate-300">-</div>
-            <div id="zoomActionsContainer" class="flex items-center gap-2"></div>
+            <div class="px-5 py-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-950 shrink-0">
+                <div id="zoomExamInfo" class="text-xs text-slate-300">-</div>
+                <div id="zoomActionsContainer" class="flex items-center gap-2"></div>
+            </div>
         </div>
     </div>
 </div>
+@endpush
 
 <script src="{{ asset('js/cbt-live-video.js') }}?v=3"></script>
 <script>

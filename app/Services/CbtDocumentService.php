@@ -9,8 +9,11 @@ use App\Models\SchoolClass;
 use App\Models\SchoolIdentity;
 use App\Models\SchoolSetting;
 use App\Models\Student;
+use App\Models\Teacher;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class CbtDocumentService
@@ -18,35 +21,142 @@ class CbtDocumentService
     /**
      * Ambil metadata identitas resmi sekolah untuk kop surat dan dokumen ujian.
      *
-     * @return array{
-     *     name: string,
-     *     npsn: string,
-     *     address: string,
-     *     headmaster_name: string,
-     *     headmaster_nip: string,
-     *     logo_url: string|null,
-     *     kop_image_url: string|null,
-     *     city: string,
-     *     province: string
-     * }
+     * @return array<string, mixed>
      */
     public function getSchoolMetadata(): array
     {
-        $identity = SchoolIdentity::first();
+        $identity = SchoolIdentity::current();
 
-        $logoPath = SchoolSetting::get('school_logo');
-        $kopPath = SchoolSetting::get('school_kop') ?: SchoolSetting::get('kop_surat_image');
+        $logoPath = SchoolSetting::get('school_logo') ?: ($identity?->logo_path ?? null);
+        $kopPath = SchoolSetting::get('school_kop')
+            ?: (SchoolSetting::get('kop_surat_image')
+            ?: (SchoolSetting::get('kop_image') ?: ($identity?->header_image_path ?? null)));
+
+        $resolvePublicAsset = static function (?string $path): ?string {
+            if (empty($path)) {
+                return null;
+            }
+            $clean = ltrim($path, '/');
+            if (str_starts_with($path, 'http')) {
+                return $path;
+            }
+            if (Storage::disk('public')->exists($clean) || file_exists(public_path('storage/'.$clean))) {
+                return asset('storage/'.$clean);
+            }
+            if (file_exists(public_path($clean))) {
+                return asset($clean);
+            }
+
+            return null;
+        };
+
+        $city = trim((string) ($identity?->city ?: SchoolSetting::get('school_city', 'Kabupaten Sukabumi')));
+        $district = trim((string) ($identity?->district ?: SchoolSetting::get('school_district', 'Kecamatan Lengkong')));
+        $signCity = trim((string) preg_replace('/^(Kabupaten|Kota|Kecamatan|Kec\.)\s+/i', '', $district ?: $city));
 
         return [
-            'name' => $identity?->name ?? SchoolSetting::get('school_name', 'SMA Negeri 1 Lengkong'),
-            'npsn' => $identity?->npsn ?? SchoolSetting::get('school_npsn', '20202265'),
-            'address' => $identity?->address ?? SchoolSetting::get('school_address', 'Jl. Raya Lengkong No. 1, Desa Lengkong'),
-            'headmaster_name' => $identity?->headmaster_name ?? SchoolSetting::get('headmaster_name', 'Pian Sopian, S.Pd., M.M.Pd'),
-            'headmaster_nip' => $identity?->headmaster_nip ?? SchoolSetting::get('headmaster_nip', '198009132008011005'),
-            'logo_url' => $logoPath ? asset('storage/'.$logoPath) : ($identity?->logo_path ? asset('storage/'.$identity->logo_path) : null),
-            'kop_image_url' => $kopPath ? asset('storage/'.$kopPath) : null,
-            'city' => $identity?->city ?? 'Kabupaten Sukabumi',
-            'province' => $identity?->province ?? 'Jawa Barat',
+            'name' => $identity?->name ?: SchoolSetting::get('school_name', 'SMA Negeri 1 Lengkong'),
+            'npsn' => $identity?->npsn ?: SchoolSetting::get('school_npsn', '20202265'),
+            'address' => $identity?->address ?: SchoolSetting::get('school_address', 'Jl. Raya Lengkong No. 1, Desa Lengkong'),
+            'headmaster_name' => $identity?->headmaster_name ?: SchoolSetting::get('headmaster_name', 'Pian Sopian, S.Pd., M.M.Pd'),
+            'headmaster_nip' => $identity?->headmaster_nip ?: SchoolSetting::get('headmaster_nip', '198009132008011005'),
+            'logo_path' => $logoPath,
+            'logo_url' => $resolvePublicAsset($logoPath) ?? $identity?->logo_url,
+            'header_image_path' => $kopPath,
+            'kop_image' => $kopPath,
+            'kop_image_url' => $resolvePublicAsset($kopPath),
+            'city' => $city,
+            'district' => $district,
+            'sign_city' => $signCity !== '' ? $signCity : 'Lengkong',
+            'province' => $identity?->province ?: SchoolSetting::get('school_province', 'JAWA BARAT'),
+            'branch_office' => SchoolSetting::get('school_branch') ?: ($identity?->branch_office ?: 'CABANG DINAS PENDIDIKAN WILAYAH V'),
+            'phone' => $identity?->phone ?: SchoolSetting::get('school_phone', '-'),
+            'email' => $identity?->email ?: SchoolSetting::get('school_email', 'sman1lengkong@gmail.com'),
+            'website' => $identity?->website ?: SchoolSetting::get('school_website', 'https://sman1lengkong.school'),
+        ];
+    }
+
+    /**
+     * Ambil daftar guru aktif untuk pilihan nama pengawas ruang ujian.
+     *
+     * @return Collection<int, Teacher>
+     */
+    public function getProctorCandidates(): Collection
+    {
+        if (! Schema::hasTable('teachers')) {
+            return collect();
+        }
+
+        return Teacher::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'nip']);
+    }
+
+    /**
+     * Resolusikan pilihan pengawas ruang (dari ID guru, input manual, atau default ruang CBT).
+     *
+     * @return array{
+     *     proctors: Collection<int, Teacher>,
+     *     selectedProctorId: ?int,
+     *     selectedProctorName: ?string,
+     *     selectedProctorNip: ?string
+     * }
+     */
+    public function resolveProctorSelection(
+        ?int $proctorId = null,
+        ?string $proctorName = null,
+        ?string $roomName = null,
+        ?CbtRoom $room = null
+    ): array {
+        $proctors = $this->getProctorCandidates();
+        $selectedProctorId = null;
+        $resolvedName = null;
+        $resolvedNip = null;
+
+        $manualName = trim((string) ($proctorName ?? ''));
+
+        if ($proctorId) {
+            $teacher = $proctors->firstWhere('id', $proctorId) ?? Teacher::find($proctorId, ['id', 'name', 'nip']);
+            if ($teacher) {
+                $selectedProctorId = $teacher->id;
+                $resolvedName = $teacher->name;
+                $resolvedNip = $teacher->nip ?: null;
+            }
+        }
+
+        if ($resolvedName === null && $manualName !== '') {
+            $resolvedName = $manualName;
+            $matched = $proctors->first(fn (Teacher $t): bool => mb_strtolower(trim($t->name)) === mb_strtolower($manualName));
+            if ($matched) {
+                $selectedProctorId = $matched->id;
+                $resolvedNip = $matched->nip ?: null;
+            }
+        }
+
+        if ($resolvedName === null) {
+            $roomProctor = $room?->proctor_name;
+            if ($roomProctor === null && $roomName && Schema::hasTable('cbt_rooms')) {
+                $roomProctor = CbtRoom::query()
+                    ->where('name', $roomName)
+                    ->orWhere('code', $roomName)
+                    ->value('proctor_name');
+            }
+            if (! empty($roomProctor)) {
+                $resolvedName = trim((string) $roomProctor);
+                $matched = $proctors->first(fn (Teacher $t): bool => mb_strtolower(trim($t->name)) === mb_strtolower($resolvedName));
+                if ($matched) {
+                    $selectedProctorId = $matched->id;
+                    $resolvedNip = $matched->nip ?: null;
+                }
+            }
+        }
+
+        return [
+            'proctors' => $proctors,
+            'selectedProctorId' => $selectedProctorId,
+            'selectedProctorName' => $resolvedName,
+            'selectedProctorNip' => $resolvedNip,
         ];
     }
 
@@ -311,13 +421,24 @@ class CbtDocumentService
     /**
      * Siapkan data untuk Cetak Daftar Hadir Ujian.
      */
-    public function prepareDaftarHadirData(CbtExam $exam, ?int $classId = null, ?string $roomName = null, bool $isManual = false): array
-    {
+    public function prepareDaftarHadirData(
+        CbtExam $exam,
+        ?int $classId = null,
+        ?string $roomName = null,
+        bool $isManual = false,
+        ?int $proctorId = null,
+        ?string $proctorName = null
+    ): array {
         $exam->loadMissing(['subject', 'teacher.user', 'classes']);
 
         $availableRooms = $this->getAvailableRooms($exam);
         $selectedClass = $classId ? SchoolClass::find($classId) : null;
         $hasRoomCol = Schema::hasTable('cbt_sessions') && Schema::hasColumn('cbt_sessions', 'room_name');
+        $proctorInfo = $this->resolveProctorSelection(
+            $proctorId,
+            $proctorName,
+            $roomName ?: ($availableRooms[0] ?? 'Ruang 01')
+        );
 
         if ($isManual) {
             // Generate 30 baris manual kosong (blanko untuk pengawas)
@@ -335,7 +456,7 @@ class CbtDocumentService
                 ];
             }
 
-            return [
+            return array_merge([
                 'school' => $this->getSchoolMetadata(),
                 'exam' => $exam,
                 'selectedClass' => $selectedClass,
@@ -350,7 +471,7 @@ class CbtDocumentService
                     'absent' => 0,
                     'signed' => 0,
                 ],
-            ];
+            ], $proctorInfo);
         }
 
         $sessionQuery = $exam->sessions()->with(['student.schoolClass']);
@@ -429,7 +550,7 @@ class CbtDocumentService
 
         ksort($classStatsMap);
 
-        return [
+        return array_merge([
             'school' => $this->getSchoolMetadata(),
             'exam' => $exam,
             'selectedClass' => $selectedClass,
@@ -444,22 +565,33 @@ class CbtDocumentService
                 'absent' => count(array_filter($rows, fn ($r) => ! $r['has_attended'])),
                 'signed' => count(array_filter($rows, fn ($r) => $r['is_signed'])),
             ],
-        ];
+        ], $proctorInfo);
     }
 
     /**
      * Siapkan data untuk Cetak Berita Acara Pelaksanaan Ujian (BAP).
      */
-    public function prepareBeritaAcaraData(CbtExam $exam, ?int $classId = null, ?string $roomName = null, bool $isManual = false): array
-    {
+    public function prepareBeritaAcaraData(
+        CbtExam $exam,
+        ?int $classId = null,
+        ?string $roomName = null,
+        bool $isManual = false,
+        ?int $proctorId = null,
+        ?string $proctorName = null
+    ): array {
         $exam->loadMissing(['subject', 'teacher.user', 'classes']);
 
         $availableRooms = $this->getAvailableRooms($exam);
         $selectedClass = $classId ? SchoolClass::find($classId) : null;
         $hasRoomCol = Schema::hasTable('cbt_sessions') && Schema::hasColumn('cbt_sessions', 'room_name');
+        $proctorInfo = $this->resolveProctorSelection(
+            $proctorId,
+            $proctorName,
+            $roomName ?: ($availableRooms[0] ?? 'Ruang 01')
+        );
 
         if ($isManual) {
-            return [
+            return array_merge([
                 'school' => $this->getSchoolMetadata(),
                 'exam' => $exam,
                 'selectedClass' => $selectedClass,
@@ -471,7 +603,7 @@ class CbtDocumentService
                 'total_absent' => '......',
                 'absent_students' => [],
                 'class_breakdown' => [],
-            ];
+            ], $proctorInfo);
         }
 
         $sessionQuery = $exam->sessions()->with(['student.schoolClass']);
@@ -533,7 +665,7 @@ class CbtDocumentService
 
         ksort($classStatsMap);
 
-        return [
+        return array_merge([
             'school' => $this->getSchoolMetadata(),
             'exam' => $exam,
             'selectedClass' => $selectedClass,
@@ -545,6 +677,6 @@ class CbtDocumentService
             'total_absent' => count($absentList),
             'absent_students' => $absentList,
             'class_breakdown' => array_values($classStatsMap),
-        ];
+        ], $proctorInfo);
     }
 }

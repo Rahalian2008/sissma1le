@@ -65,29 +65,8 @@
         </button>
     </div>
 
-    <!-- KOP RESMI SEKOLAH -->
-    <div class="border-b-4 border-double border-black pb-3 mb-4">
-        <div class="flex items-center justify-between gap-4">
-            <div class="w-20 h-20 flex items-center justify-center flex-shrink-0">
-                @if(!empty($school['logo_url']))
-                    <img src="{{ $school['logo_url'] }}" alt="Logo" class="max-h-20 max-w-20 object-contain">
-                @else
-                    <div class="w-16 h-16 border-2 border-black rounded-full flex items-center justify-center font-bold text-xs text-center font-sans">
-                        LOGO
-                    </div>
-                @endif
-            </div>
-            <div class="flex-1 text-center font-serif leading-tight">
-                <div class="text-xs uppercase tracking-wider">Pemerintah Daerah Provinsi Jawa Barat</div>
-                <div class="text-xs uppercase tracking-wider">Dinas Pendidikan</div>
-                <div class="text-xs uppercase tracking-wider">Cabang Dinas Pendidikan Wilayah V</div>
-                <div class="text-xl font-bold uppercase tracking-wide mt-0.5">{{ $school['name'] }}</div>
-                <div class="text-[11px] mt-0.5">{{ $school['address'] }} • NPSN: {{ $school['npsn'] }}</div>
-                <div class="text-[10px] italic text-slate-700">Website: sman1lengkong.sch.id • Surel: sman1lengkong@gmail.com</div>
-            </div>
-            <div class="w-20 flex-shrink-0"></div>
-        </div>
-    </div>
+    <!-- KOP RESMI SEKOLAH (MASTER DATA LOGO & KOP SEKOLAH) -->
+    <x-print-kop :school="$school" />
 
     <!-- JUDUL DOKUMEN -->
     <div class="text-center mb-4">
@@ -191,13 +170,13 @@
     <div class="flex justify-between items-start text-xs pt-4" style="page-break-inside: avoid;">
         <div class="text-center w-64">
             <div>Mengetahui,</div>
-            <div class="font-bold">Kepala SMA Negeri 1 Lengkong</div>
+            <div class="font-bold">Kepala {{ $school['name'] }}</div>
             <div class="h-20"></div>
             <div class="font-bold underline">{{ $school['headmaster_name'] }}</div>
             <div>NIP. {{ $school['headmaster_nip'] }}</div>
         </div>
         <div class="text-center w-64">
-            <div>Lengkong, {{ now()->translatedFormat('d F Y') }}</div>
+            <div>{{ $school['sign_city'] ?? 'Lengkong' }}, {{ now()->translatedFormat('d F Y') }}</div>
             <div class="font-bold">Guru Mata Pelajaran</div>
             <div class="h-20"></div>
             <div class="font-bold underline">{{ $exam->teacher?->name ?? 'Guru Mata Pelajaran' }}</div>

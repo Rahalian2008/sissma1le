@@ -68,27 +68,8 @@
         </button>
     </div>
 
-    <!-- KOP RESMI SEKOLAH -->
-    <div class="border-b-4 border-double border-black pb-3 mb-4">
-        <div class="flex items-center justify-between gap-4">
-            <div class="w-16 h-16 flex items-center justify-center flex-shrink-0">
-                @if(!empty($school['logo_url']))
-                    <img src="{{ $school['logo_url'] }}" alt="Logo" class="max-h-16 max-w-16 object-contain">
-                @else
-                    <div class="w-14 h-14 border border-black rounded-full flex items-center justify-center font-bold text-[10px] text-center font-sans">
-                        LOGO
-                    </div>
-                @endif
-            </div>
-            <div class="flex-1 text-center font-serif leading-tight">
-                <div class="text-[11px] uppercase tracking-wider">Pemerintah Daerah Provinsi Jawa Barat - Dinas Pendidikan</div>
-                <div class="text-[11px] uppercase tracking-wider">Cabang Dinas Pendidikan Wilayah V</div>
-                <div class="text-lg font-bold uppercase tracking-wide mt-0.5">{{ $school['name'] }}</div>
-                <div class="text-[10px] mt-0.5">{{ $school['address'] }} • NPSN: {{ $school['npsn'] }}</div>
-            </div>
-            <div class="w-16 flex-shrink-0"></div>
-        </div>
-    </div>
+    <!-- KOP RESMI SEKOLAH (MASTER DATA LOGO & KOP SEKOLAH) -->
+    <x-print-kop :school="$school" />
 
     <div class="text-center mb-6">
         <h2 class="text-base font-bold uppercase underline tracking-wider">KARTU SOAL BENTUK RESMI (KEMDIKBUD)</h2>

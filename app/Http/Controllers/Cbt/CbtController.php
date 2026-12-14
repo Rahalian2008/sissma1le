@@ -227,6 +227,7 @@ class CbtController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'nis', 'class_id']);
         $sessionsByStudent = $sessions->keyBy('student_id');
+        $proctors = $docService->getProctorCandidates();
 
         return view('cbt.exams.show', compact(
             'exam',
@@ -234,7 +235,8 @@ class CbtController extends Controller
             'availableRooms',
             'allClasses',
             'allStudents',
-            'sessionsByStudent'
+            'sessionsByStudent',
+            'proctors'
         ));
     }
 
@@ -1482,9 +1484,11 @@ class CbtController extends Controller
     public function printDaftarHadir(Request $request, CbtExam $exam, CbtDocumentService $docService): View
     {
         $classId = $request->filled('class_id') ? (int) $request->class_id : null;
-        $roomName = $request->filled('room') ? trim($request->room) : null;
+        $roomName = $request->filled('room') ? trim((string) $request->room) : null;
         $isManual = $request->boolean('is_manual');
-        $data = $docService->prepareDaftarHadirData($exam, $classId, $roomName, $isManual);
+        $proctorId = $request->filled('proctor_id') ? (int) $request->query('proctor_id') : null;
+        $proctorName = $request->filled('proctor_name') ? trim((string) $request->query('proctor_name')) : null;
+        $data = $docService->prepareDaftarHadirData($exam, $classId, $roomName, $isManual, $proctorId, $proctorName);
 
         return view('cbt.documents.daftar_hadir', $data);
     }
@@ -1492,9 +1496,11 @@ class CbtController extends Controller
     public function printBeritaAcara(Request $request, CbtExam $exam, CbtDocumentService $docService): View
     {
         $classId = $request->filled('class_id') ? (int) $request->class_id : null;
-        $roomName = $request->filled('room') ? trim($request->room) : null;
+        $roomName = $request->filled('room') ? trim((string) $request->room) : null;
         $isManual = $request->boolean('is_manual');
-        $data = $docService->prepareBeritaAcaraData($exam, $classId, $roomName, $isManual);
+        $proctorId = $request->filled('proctor_id') ? (int) $request->query('proctor_id') : null;
+        $proctorName = $request->filled('proctor_name') ? trim((string) $request->query('proctor_name')) : null;
+        $data = $docService->prepareBeritaAcaraData($exam, $classId, $roomName, $isManual, $proctorId, $proctorName);
 
         return view('cbt.documents.berita_acara', $data);
     }

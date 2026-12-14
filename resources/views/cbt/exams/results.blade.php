@@ -184,75 +184,81 @@
 
                             <!-- MODAL KOREKSI ESAI PER SISWA -->
                             @if($essayAnswers->count() > 0 && $session->status === 'submitted')
-                                <div x-show="activeEssaySession === {{ $session->id }}" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-                                    <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 text-left space-y-5" @click.away="activeEssaySession = null">
-                                        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
-                                            <div>
-                                                <h3 class="text-base font-bold text-slate-800 dark:text-white">Koreksi Jawaban Esai: {{ $student?->name }}</h3>
-                                                <p class="text-xs text-slate-500">Kelas: {{ $className }} • Nilai Saat Ini: {{ number_format($session->final_grade, 1) }}</p>
-                                            </div>
-                                            <button type="button" @click="activeEssaySession = null" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
-                                        </div>
-
-                                        <form method="POST" action="{{ route('cbt.exams.grade_essay', [$exam->id, $session->id]) }}" class="space-y-4">
-                                            @csrf
-                                            <div class="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
-                                                @foreach($essayAnswers as $ans)
-                                                    @php $q = $ans->question; @endphp
-                                                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
-                                                        <div class="flex items-center justify-between text-xs">
-                                                            <span class="font-bold text-indigo-600 dark:text-indigo-400">Soal No. {{ $q->question_number }} (Bobot Maks: {{ $q->score_weight }})</span>
-                                                            <div class="flex items-center gap-1.5">
-                                                                @if($ans->ai_raw_score !== null)
-                                                                    <span class="text-[11px] px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-extrabold">
-                                                                        🤖 Skor {{ $ans->graded_by_ai ? 'AI' : 'Skala' }}: {{ number_format((float) $ans->ai_raw_score, 0) }} / {{ $ans->ai_score_max ?? 10 }}
-                                                                    </span>
-                                                                @endif
-                                                                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 font-medium">{{ $q->question_type === 'short_answer' ? 'Isian Singkat' : 'Uraian / Esai' }}</span>
-                                                            </div>
-                                                        </div>
-                                                        <div class="text-xs font-semibold text-slate-800 dark:text-slate-200">{!! \App\Support\CbtContentRenderer::toSafeHtml($q->question_text) !!}</div>
-                                                        
-                                                        <div class="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
-                                                            <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Jawaban Siswa:</div>
-                                                            <div class="text-slate-700 dark:text-slate-200 whitespace-pre-wrap">{{ is_array($ans->answer) ? json_encode($ans->answer, JSON_UNESCAPED_UNICODE) : (($ans->answer ?? '') !== '' ? $ans->answer : '(Tidak dijawab)') }}</div>
-                                                        </div>
-
-                                                        @if(!empty($q->correct_answer) || !empty($q->explanation))
-                                                            <div class="bg-amber-50 dark:bg-amber-950/30 p-2.5 rounded-xl border border-amber-200 dark:border-amber-900 text-[11px] text-amber-800 dark:text-amber-300">
-                                                                <span class="font-bold">Jawaban / Pedoman Guru:</span> {{ is_array($q->correct_answer) ? implode(', ', $q->correct_answer) : ($q->correct_answer ?: $q->explanation) }}
-                                                            </div>
-                                                        @endif
-
-                                                        @if(!empty($ans->ai_analysis))
-                                                            <div class="bg-indigo-50 dark:bg-indigo-950/30 p-2.5 rounded-xl border border-indigo-200 dark:border-indigo-900 text-[11px] text-indigo-800 dark:text-indigo-200">
-                                                                <span class="font-bold">🤖 Analisa AI:</span> {{ $ans->ai_analysis }}
-                                                            </div>
-                                                        @endif
-
-                                                        @php $bounds = $exam->getAiScoreScaleBounds(); @endphp
-                                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                                                            <div>
-                                                                <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Nilai Skala ({{ $bounds['min'] }} - {{ $bounds['max'] }}, salah total = 1):</label>
-                                                                <input type="number" step="1" min="{{ $bounds['min'] }}" max="{{ $bounds['max'] }}" name="ai_scale_scores[{{ $ans->id }}]" value="{{ $ans->ai_raw_score !== null ? (int) round((float) $ans->ai_raw_score) : $bounds['min'] }}" class="w-full text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 py-1.5 px-3 font-bold text-slate-800 dark:text-white">
-                                                                <input type="hidden" name="essay_scores[{{ $ans->id }}]" value="{{ $ans->score_earned ?? 0 }}">
-                                                            </div>
-                                                            <div>
-                                                                <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Catatan Koreksi Guru (Opsional):</label>
-                                                                <input type="text" name="essay_feedbacks[{{ $ans->id }}]" value="{{ $ans->teacher_feedback }}" placeholder="Catatan untuk siswa..." class="w-full text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 py-1.5 px-3 text-slate-800 dark:text-white">
-                                                            </div>
-                                                        </div>
+                                <template x-teleport="body">
+                                    <div x-show="activeEssaySession === {{ $session->id }}" x-cloak @keydown.escape.window="activeEssaySession = null" @click.self="activeEssaySession = null"
+                                         class="fixed inset-0 overflow-y-auto bg-slate-900/70 backdrop-blur-sm" style="z-index: 120;">
+                                        <div class="flex min-h-full items-end sm:items-center justify-center p-2 sm:p-6">
+                                            <div class="relative bg-white dark:bg-slate-800 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-200 dark:border-slate-700 text-left flex flex-col overflow-hidden my-auto"
+                                                 style="max-height: calc(100dvh - 1.5rem);" @click.stop>
+                                                <div class="flex items-center justify-between px-5 py-4 sm:px-6 border-b border-slate-100 dark:border-slate-700 shrink-0 gap-3">
+                                                    <div class="min-w-0">
+                                                        <h3 class="text-base font-bold text-slate-800 dark:text-white truncate">Koreksi Jawaban Esai: {{ $student?->name }}</h3>
+                                                        <p class="text-xs text-slate-500">Kelas: {{ $className }} &bull; Nilai Saat Ini: {{ number_format($session->final_grade, 1) }}</p>
                                                     </div>
-                                                @endforeach
-                                            </div>
+                                                    <button type="button" @click="activeEssaySession = null" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 text-xl font-bold cursor-pointer shrink-0">&times;</button>
+                                                </div>
 
-                                            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
-                                                <button type="button" @click="activeEssaySession = null" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Batal</button>
-                                                <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">Simpan Koreksi Nilai</button>
+                                                <form method="POST" action="{{ route('cbt.exams.grade_essay', [$exam->id, $session->id]) }}" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+                                                    @csrf
+                                                    <div class="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4">
+                                                        @foreach($essayAnswers as $ans)
+                                                            @php $q = $ans->question; @endphp
+                                                            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                                                                <div class="flex items-center justify-between text-xs">
+                                                                    <span class="font-bold text-indigo-600 dark:text-indigo-400">Soal No. {{ $q->question_number }} (Bobot Maks: {{ $q->score_weight }})</span>
+                                                                    <div class="flex items-center gap-1.5">
+                                                                        @if($ans->ai_raw_score !== null)
+                                                                            <span class="text-[11px] px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-extrabold">
+                                                                                🤖 Skor {{ $ans->graded_by_ai ? 'AI' : 'Skala' }}: {{ number_format((float) $ans->ai_raw_score, 0) }} / {{ $ans->ai_score_max ?? 10 }}
+                                                                            </span>
+                                                                        @endif
+                                                                        <span class="text-[11px] px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 font-medium">{{ $q->question_type === 'short_answer' ? 'Isian Singkat' : 'Uraian / Esai' }}</span>
+                                                                    </div>
+                                                                </div>
+                                                                <div class="text-xs font-semibold text-slate-800 dark:text-slate-200">{!! \App\Support\CbtContentRenderer::toSafeHtml($q->question_text) !!}</div>
+                                                                
+                                                                <div class="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+                                                                    <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Jawaban Siswa:</div>
+                                                                    <div class="text-slate-700 dark:text-slate-200 whitespace-pre-wrap">{{ is_array($ans->answer) ? json_encode($ans->answer, JSON_UNESCAPED_UNICODE) : (($ans->answer ?? '') !== '' ? $ans->answer : '(Tidak dijawab)') }}</div>
+                                                                </div>
+
+                                                                @if(!empty($q->correct_answer) || !empty($q->explanation))
+                                                                    <div class="bg-amber-50 dark:bg-amber-950/30 p-2.5 rounded-xl border border-amber-200 dark:border-amber-900 text-[11px] text-amber-800 dark:text-amber-300">
+                                                                        <span class="font-bold">Jawaban / Pedoman Guru:</span> {{ is_array($q->correct_answer) ? implode(', ', $q->correct_answer) : ($q->correct_answer ?: $q->explanation) }}
+                                                                    </div>
+                                                                @endif
+
+                                                                @if(!empty($ans->ai_analysis))
+                                                                    <div class="bg-indigo-50 dark:bg-indigo-950/30 p-2.5 rounded-xl border border-indigo-200 dark:border-indigo-900 text-[11px] text-indigo-800 dark:text-indigo-200">
+                                                                        <span class="font-bold">🤖 Analisa AI:</span> {{ $ans->ai_analysis }}
+                                                                    </div>
+                                                                @endif
+
+                                                                @php $bounds = $exam->getAiScoreScaleBounds(); @endphp
+                                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                                                    <div>
+                                                                        <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Nilai Skala ({{ $bounds['min'] }} - {{ $bounds['max'] }}, salah total = 1):</label>
+                                                                        <input type="number" step="1" min="{{ $bounds['min'] }}" max="{{ $bounds['max'] }}" name="ai_scale_scores[{{ $ans->id }}]" value="{{ $ans->ai_raw_score !== null ? (int) round((float) $ans->ai_raw_score) : $bounds['min'] }}" class="w-full text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 py-1.5 px-3 font-bold text-slate-800 dark:text-white">
+                                                                        <input type="hidden" name="essay_scores[{{ $ans->id }}]" value="{{ $ans->score_earned ?? 0 }}">
+                                                                    </div>
+                                                                    <div>
+                                                                        <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Catatan Koreksi Guru (Opsional):</label>
+                                                                        <input type="text" name="essay_feedbacks[{{ $ans->id }}]" value="{{ $ans->teacher_feedback }}" placeholder="Catatan untuk siswa..." class="w-full text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 py-1.5 px-3 text-slate-800 dark:text-white">
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        @endforeach
+                                                    </div>
+
+                                                    <div class="flex items-center justify-end gap-2 px-5 py-3.5 sm:px-6 border-t border-slate-100 dark:border-slate-700 shrink-0 bg-slate-50/80 dark:bg-slate-900/80">
+                                                        <button type="button" @click="activeEssaySession = null" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">Batal</button>
+                                                        <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition cursor-pointer">Simpan Koreksi Nilai</button>
+                                                    </div>
+                                                </form>
                                             </div>
-                                        </form>
+                                        </div>
                                     </div>
-                                </div>
+                                </template>
                             @endif
                         @empty
                             <tr>
