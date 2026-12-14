@@ -33,7 +33,7 @@
 
             <button type="button" id="autoSyncToggleBtn" onclick="toggleAutoSync()"
                     class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-xs transition">
-                Auto-Sync 12 dtk: AKTIF
+                Auto-Sync 6 dtk: AKTIF
             </button>
 
             <button type="button" onclick="fetchRoomMonitorFeed(true)"
@@ -253,7 +253,7 @@
         const btn = document.getElementById('autoSyncToggleBtn');
         const dot = document.getElementById('livePulseDot');
         if (autoSyncEnabled) {
-            btn.textContent = 'Auto-Sync 12 dtk: AKTIF';
+            btn.textContent = 'Auto-Sync 6 dtk: AKTIF';
             btn.className = 'px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-xs transition';
             dot.classList.add('animate-pulse', 'bg-emerald-400');
             dot.classList.remove('bg-slate-500');
@@ -278,7 +278,7 @@
             if (autoSyncEnabled && !document.hidden) {
                 fetchRoomMonitorFeed(false);
             }
-        }, 12000);
+        }, 6000);
     }
 
     async function fetchRoomMonitorFeed(force = false) {
@@ -492,10 +492,12 @@
 
             let cameraViewportHtml = '';
             if (hasCameraImage) {
+                const liveSrc = escapeHtml(item.camera_feed_url) + '&t=' + Date.now();
                 cameraViewportHtml = `
-                    <img src="${escapeHtml(item.camera_feed_url)}"
+                    <img src="${liveSrc}"
                          alt="Kamera ${escapeHtml(item.student_name)}"
-                         loading="lazy" decoding="async"
+                         decoding="async"
+                         onerror="this.style.opacity='0.35'"
                          onclick="openZoomModal(${Number(item.student_id)})"
                          class="w-full h-full object-cover cursor-zoom-in transition hover:scale-[1.02]">
                 `;

@@ -104,9 +104,9 @@
             }
         },
         openExamPopup(winName, url = 'about:blank') {
-            const w = window.screen?.availWidth || window.innerWidth || 1280;
-            const h = window.screen?.availHeight || window.innerHeight || 800;
-            const features = 'popup=yes,menubar=no,toolbar=no,location=no,status=no,scrollbars=yes,resizable=yes,width=' + w + ',height=' + h + ',left=0,top=0';
+            const w = window.screen?.width || window.screen?.availWidth || 1366;
+            const h = window.screen?.height || window.screen?.availHeight || 768;
+            const features = 'menubar=no,toolbar=no,location=no,status=no,scrollbars=yes,resizable=yes,width=' + w + ',height=' + h + ',left=0,top=0';
             try {
                 const win = window.open(url, winName, features);
                 if (win && !win.closed) {

@@ -39,7 +39,7 @@ class CbtStudentController extends Controller
 
         // Ambil ujian yang ditugaskan ke kelas siswa atau secara manual ke ruang ujian siswa
         $exams = CbtExam::with(['subject', 'teacher.user'])
-            ->where('status', 'published')
+            ->whereIn('status', ['published', 'ongoing'])
             ->where(function ($q) use ($classId, $student): void {
                 $q->whereHas('classes', function ($sub) use ($classId): void {
                     $sub->where('school_classes.id', $classId);
@@ -130,6 +130,10 @@ class CbtStudentController extends Controller
         $masterRoomName = Schema::hasTable('cbt_room_students')
             ? CbtRoomStudent::with('room')->where('student_id', $student->id)->first()?->room?->name
             : null;
+        $fallbackRoomName = (is_array($exam->available_rooms) && ! empty($exam->available_rooms))
+            ? trim((string) ($exam->available_rooms[0] ?? 'Ruang 01'))
+            : 'Ruang 01';
+        $resolvedRoomName = $masterRoomName ?: ($fallbackRoomName !== '' ? $fallbackRoomName : 'Ruang 01');
 
         // 4. Buat atau Lanjutkan Sesi Ujian
         $sessionAttributes = [
@@ -148,8 +152,8 @@ class CbtStudentController extends Controller
             $sessionAttributes['attendance_signed_at'] = now();
             $sessionAttributes['attendance_validated'] = true;
         }
-        if ($masterRoomName && Schema::hasColumn('cbt_sessions', 'room_name')) {
-            $sessionAttributes['room_name'] = $masterRoomName;
+        if (Schema::hasColumn('cbt_sessions', 'room_name')) {
+            $sessionAttributes['room_name'] = $resolvedRoomName;
         }
 
         $session = CbtSession::firstOrCreate(
@@ -187,8 +191,8 @@ class CbtStudentController extends Controller
                 $startUpdates['attendance_signed_at'] = now();
                 $startUpdates['attendance_validated'] = true;
             }
-            if ($masterRoomName && empty($session->room_name) && Schema::hasColumn('cbt_sessions', 'room_name')) {
-                $startUpdates['room_name'] = $masterRoomName;
+            if (empty($session->room_name) && Schema::hasColumn('cbt_sessions', 'room_name')) {
+                $startUpdates['room_name'] = $resolvedRoomName;
             }
             $session->update($startUpdates);
 
@@ -199,8 +203,8 @@ class CbtStudentController extends Controller
             ]);
         } else {
             $extraUpdates = [];
-            if ($masterRoomName && empty($session->room_name) && Schema::hasColumn('cbt_sessions', 'room_name')) {
-                $extraUpdates['room_name'] = $masterRoomName;
+            if (empty($session->room_name) && Schema::hasColumn('cbt_sessions', 'room_name')) {
+                $extraUpdates['room_name'] = $resolvedRoomName;
             }
             if ($validSignatureData !== null && empty($session->attendance_signature_data)) {
                 $extraUpdates['attendance_signature_data'] = $validSignatureData;
@@ -245,13 +249,26 @@ class CbtStudentController extends Controller
             return redirect()->route('cbt.student.result', $exam->id);
         }
 
-        // Ambil soal ujian
+        // Ambil soal ujian (pastikan reorder agar randomisasi benar-benar bekerja dan deterministik per siswa)
         $questionsQuery = $exam->questions();
         if ($exam->randomize_questions) {
-            // Gunakan seed berbasis student_id agar urutan acak konsisten saat refresh
-            $questions = $questionsQuery->inRandomOrder($student->id)->get();
+            $questions = $questionsQuery->reorder()->get()->shuffle($student->id)->values();
         } else {
             $questions = $questionsQuery->orderBy('question_number')->get();
+        }
+
+        if ($exam->randomize_options) {
+            $questions->each(function ($q) use ($student): void {
+                if (in_array($q->question_type, ['multiple_choice', 'complex_multiple_choice'], true)) {
+                    $opts = $q->normalized_options;
+                    if (count($opts) > 1) {
+                        mt_srand($student->id * 1000 + $q->id);
+                        shuffle($opts);
+                        mt_srand();
+                        $q->setAttribute('randomized_options_override', $opts);
+                    }
+                }
+            });
         }
 
         // Ambil jawaban yang sudah tersimpan
@@ -371,10 +388,13 @@ class CbtStudentController extends Controller
         }
 
         if ($binary !== null && strlen($binary) > 100 && strlen($binary) <= 700_000) {
-            $relativePath = "cbt_proctoring/{$exam->id}/session_{$session->id}.jpg";
-            Storage::disk('local')->put($relativePath, $binary);
-            $snapshotPath = $relativePath;
-            $cameraStatus = 'active';
+            $dirPath = "cbt_proctoring/{$exam->id}";
+            Storage::disk('local')->makeDirectory($dirPath);
+            $relativePath = "{$dirPath}/session_{$session->id}.jpg";
+            if (Storage::disk('local')->put($relativePath, $binary)) {
+                $snapshotPath = $relativePath;
+                $cameraStatus = 'active';
+            }
         }
 
         $capturedAt = now();
@@ -387,6 +407,8 @@ class CbtStudentController extends Controller
         return response()->json([
             'success' => true,
             'camera_status' => $cameraStatus,
+            'has_snapshot' => ! empty($snapshotPath),
+            'snapshot_url' => $snapshotPath ? route('cbt.exams.camera_feed', [$exam->id, $session->id], false).'?v='.$capturedAt->timestamp : null,
             'captured_at' => $capturedAt->toIso8601String(),
         ]);
     }

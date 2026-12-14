@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Cbt;
 use App\Http\Controllers\Controller;
 use App\Models\CbtExam;
 use App\Models\CbtExamQuestion;
+use App\Models\CbtRoom;
+use App\Models\CbtRoomStudent;
 use App\Models\CbtSession;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -847,7 +849,7 @@ class CbtController extends Controller
                 'is_camera_stale' => $isStale,
                 'last_camera_at' => $s->last_camera_at?->format('H:i:s'),
                 'last_camera_seconds_ago' => $secondsAgo,
-                'camera_feed_url' => route('cbt.exams.camera_feed', [$exam->id, $s->id]).'?v='.($s->last_camera_at?->timestamp ?? 0),
+                'camera_feed_url' => route('cbt.exams.camera_feed', [$exam->id, $s->id], false).'?v='.($s->last_camera_at?->timestamp ?? 0),
             ];
         })->values();
 
@@ -878,10 +880,13 @@ class CbtController extends Controller
         }
 
         if (! empty($session->last_camera_snapshot_path) && Storage::disk('local')->exists($session->last_camera_snapshot_path)) {
-            return response()->file(
-                Storage::disk('local')->path($session->last_camera_snapshot_path),
-                ['Cache-Control' => 'private, max-age=15']
-            );
+            $binary = Storage::disk('local')->get($session->last_camera_snapshot_path);
+            if ($binary !== null && $binary !== '') {
+                return response($binary, 200, [
+                    'Content-Type' => 'image/jpeg',
+                    'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+                ]);
+            }
         }
 
         $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240">'
@@ -962,7 +967,7 @@ class CbtController extends Controller
                 ->update(['room_name' => 'Belum Diatur']);
         }
 
-        foreach ($studentIds as $studentId) {
+        foreach ($studentIds as $idx => $studentId) {
             $session = $exam->sessions()->firstOrCreate(
                 ['student_id' => $studentId],
                 [
@@ -975,6 +980,26 @@ class CbtController extends Controller
 
             if (Schema::hasColumn('cbt_sessions', 'room_name')) {
                 $session->update(['room_name' => $roomName]);
+            }
+
+            if (Schema::hasTable('cbt_rooms') && Schema::hasTable('cbt_room_students')) {
+                $masterRoom = CbtRoom::firstOrCreate(
+                    ['name' => $roomName],
+                    [
+                        'code' => strtoupper(Str::slug($roomName, '-')),
+                        'capacity' => max(36, count($studentIds)),
+                        'sort_order' => ((int) CbtRoom::max('sort_order')) + 1,
+                        'is_active' => true,
+                    ]
+                );
+                CbtRoomStudent::updateOrCreate(
+                    ['student_id' => $studentId],
+                    [
+                        'cbt_room_id' => $masterRoom->id,
+                        'seat_number' => sprintf('%02d', $idx + 1),
+                        'assigned_by' => Auth::id(),
+                    ]
+                );
             }
         }
 

@@ -98,6 +98,10 @@ class CbtExamQuestion extends Model
      */
     public function getNormalizedOptionsAttribute(): array
     {
+        if (array_key_exists('randomized_options_override', $this->attributes) && is_array($this->attributes['randomized_options_override'])) {
+            return $this->attributes['randomized_options_override'];
+        }
+
         $opts = $this->options;
         if (empty($opts)) {
             return [];
@@ -118,12 +122,14 @@ class CbtExamQuestion extends Model
             foreach ($opts as $key => $val) {
                 if (is_array($val)) {
                     $k = $val['key'] ?? (is_numeric($key) ? chr(65 + (int) $key) : $key);
-                    $t = $val['text'] ?? ($val['label'] ?? json_encode($val));
+                    $t = trim((string) ($val['text'] ?? ($val['label'] ?? json_encode($val))));
                 } else {
                     $k = is_numeric($key) ? chr(65 + (int) $key) : $key;
-                    $t = strval($val);
+                    $t = trim((string) $val);
                 }
-                $normalized[] = ['key' => strval($k), 'text' => $t];
+                if ($t !== '') {
+                    $normalized[] = ['key' => strval($k), 'text' => $t];
+                }
             }
 
             return $normalized;
@@ -132,11 +138,13 @@ class CbtExamQuestion extends Model
         if ($this->question_type === 'true_false') {
             foreach ($opts as $key => $val) {
                 if (is_array($val)) {
-                    $st = $val['statement'] ?? ($val['text'] ?? json_encode($val));
+                    $st = trim((string) ($val['statement'] ?? ($val['text'] ?? json_encode($val))));
                 } else {
-                    $st = strval($val);
+                    $st = trim((string) $val);
                 }
-                $normalized[] = ['statement' => $st];
+                if ($st !== '') {
+                    $normalized[] = ['statement' => $st];
+                }
             }
 
             return $normalized;
@@ -147,7 +155,9 @@ class CbtExamQuestion extends Model
                 foreach ($opts['premises'] as $i => $prem) {
                     $p = is_array($prem) ? ($prem['text'] ?? json_encode($prem)) : strval($prem);
                     $r = isset($opts['responses'][$i]) ? (is_array($opts['responses'][$i]) ? ($opts['responses'][$i]['text'] ?? json_encode($opts['responses'][$i])) : strval($opts['responses'][$i])) : '';
-                    $normalized[] = ['premise' => $p, 'response' => $r];
+                    if (trim((string) $p) !== '' || trim((string) $r) !== '') {
+                        $normalized[] = ['premise' => $p, 'response' => $r];
+                    }
                 }
 
                 return $normalized;
@@ -161,7 +171,9 @@ class CbtExamQuestion extends Model
                     $p = strval($val);
                     $r = '';
                 }
-                $normalized[] = ['premise' => $p, 'response' => $r];
+                if (trim((string) $p) !== '' || trim((string) $r) !== '') {
+                    $normalized[] = ['premise' => $p, 'response' => $r];
+                }
             }
 
             return $normalized;

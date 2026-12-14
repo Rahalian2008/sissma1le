@@ -360,6 +360,8 @@ class CbtRoomController extends Controller
     {
         $this->requireProctorAccess();
 
+        $this->syncVirtualRoomsFromActiveSessions();
+
         $rooms = CbtRoom::where('is_active', true)
             ->orderBy('sort_order')
             ->orderBy('name')
@@ -380,11 +382,66 @@ class CbtRoomController extends Controller
     }
 
     /**
+     * Pastikan ruang & siswa yang aktif dari sesi ujian terbaca oleh Monitor Kamera Ruang
+     * walaupun pengawas belum sempat mengisi Menu Ruang Ujian secara manual.
+     */
+    protected function syncVirtualRoomsFromActiveSessions(): void
+    {
+        if (! Schema::hasTable('cbt_rooms') || ! Schema::hasTable('cbt_room_students') || ! Schema::hasTable('cbt_sessions')) {
+            return;
+        }
+
+        $activeSessions = CbtSession::whereIn('status', ['in_progress', 'blocked', 'submitted'])
+            ->get(['student_id', 'room_name']);
+
+        if ($activeSessions->isEmpty()) {
+            return;
+        }
+
+        $alreadyMappedStudentIds = CbtRoomStudent::pluck('student_id')->flip()->all();
+        $unmappedSessions = $activeSessions->filter(
+            fn (CbtSession $s): bool => ! isset($alreadyMappedStudentIds[$s->student_id])
+        );
+
+        if ($unmappedSessions->isEmpty()) {
+            return;
+        }
+
+        foreach ($unmappedSessions->unique('student_id') as $sess) {
+            $roomName = trim((string) ($sess->room_name ?? ''));
+            if ($roomName === '' || $roomName === 'Belum Diatur') {
+                $roomName = 'Ruang 01';
+            }
+
+            $room = CbtRoom::firstOrCreate(
+                ['name' => $roomName],
+                [
+                    'code' => strtoupper(\Illuminate\Support\Str::slug($roomName, '-')),
+                    'capacity' => 40,
+                    'sort_order' => ((int) CbtRoom::max('sort_order')) + 1,
+                    'is_active' => true,
+                ]
+            );
+
+            $seatNum = (int) CbtRoomStudent::where('cbt_room_id', $room->id)->count() + 1;
+            CbtRoomStudent::firstOrCreate(
+                ['student_id' => $sess->student_id],
+                [
+                    'cbt_room_id' => $room->id,
+                    'seat_number' => sprintf('%02d', $seatNum),
+                ]
+            );
+        }
+    }
+
+    /**
      * Endpoint JSON Polling Kamera & Status Online/Meninggalkan Per Ruang.
      */
     public function monitorFeed(Request $request): JsonResponse
     {
         $this->requireProctorAccess();
+
+        $this->syncVirtualRoomsFromActiveSessions();
 
         $rawRoomId = $request->query('room_id');
         $roomId = ($rawRoomId !== null && $rawRoomId !== '' && $rawRoomId !== 'all' && is_numeric($rawRoomId))
@@ -591,7 +648,7 @@ class CbtRoomController extends Controller
                 'violation_count' => (int) ($sess?->violation_count ?? 0),
                 'remaining_seconds' => (int) ($sess?->remaining_seconds ?? 0),
                 'camera_feed_url' => ($sess && $res['has_snapshot'])
-                    ? route('cbt.exams.camera_feed', [$sess->cbt_exam_id, $sess->id]).'?v='.($sess->last_camera_at?->timestamp ?? 0)
+                    ? route('cbt.exams.camera_feed', [$sess->cbt_exam_id, $sess->id], false).'?v='.($sess->last_camera_at?->timestamp ?? 0)
                     : null,
             ];
         }

@@ -60,11 +60,16 @@ class CbtGradingService
                 // Dukung format list of objects: [{'id': 'S1', 'is_true': true}] maupun key-value: ['0' => 'true', '1' => 'false']
                 $userMap = [];
                 if (is_array($userAns)) {
-                    foreach ($userAns as $k => $item) {
+                    foreach (array_values($userAns) as $pos => $item) {
                         if (is_array($item) && isset($item['id'])) {
-                            $userMap[$item['id']] = filter_var($item['is_true'] ?? false, FILTER_VALIDATE_BOOLEAN);
-                        } else {
-                            $userMap[$k] = filter_var(is_array($item) ? ($item['is_true'] ?? false) : $item, FILTER_VALIDATE_BOOLEAN);
+                            $userMap[(string) $item['id']] = filter_var($item['is_true'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                        }
+                    }
+                    foreach ($userAns as $k => $item) {
+                        $boolVal = filter_var(is_array($item) ? ($item['is_true'] ?? false) : $item, FILTER_VALIDATE_BOOLEAN);
+                        $userMap[(string) $k] = $boolVal;
+                        if (is_numeric($k)) {
+                            $userMap['S'.((int) $k + 1)] = $boolVal;
                         }
                     }
                 }
@@ -73,9 +78,9 @@ class CbtGradingService
                 if (is_array($correctAns)) {
                     foreach ($correctAns as $k => $item) {
                         if (is_array($item) && isset($item['id'])) {
-                            $keyMap[$item['id']] = filter_var($item['is_true'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                            $keyMap[(string) $item['id']] = filter_var($item['is_true'] ?? false, FILTER_VALIDATE_BOOLEAN);
                         } else {
-                            $keyMap[$k] = filter_var(is_array($item) ? ($item['is_true'] ?? false) : $item, FILTER_VALIDATE_BOOLEAN);
+                            $keyMap[(string) $k] = filter_var(is_array($item) ? ($item['is_true'] ?? false) : $item, FILTER_VALIDATE_BOOLEAN);
                         }
                     }
                 }
@@ -83,7 +88,7 @@ class CbtGradingService
                 if (! empty($keyMap)) {
                     $matched = 0;
                     foreach ($keyMap as $sid => $expectedBool) {
-                        if (isset($userMap[$sid]) && $userMap[$sid] === $expectedBool) {
+                        if (array_key_exists((string) $sid, $userMap) && $userMap[(string) $sid] === $expectedBool) {
                             $matched++;
                         }
                     }
@@ -94,21 +99,35 @@ class CbtGradingService
                 break;
 
             case 'matching':
-                // Matching pairs: [{'premise_id': 1, 'response_id': 'A'}, ...]
+                // Dukung format [{'premise_id': 1, 'response_id': 'A'}] dan format index-text {'0': 'Jawaban Teks'} dari player
+                $responseTextById = [];
+                $opts = $question->options;
+                if (is_array($opts) && isset($opts['responses']) && is_array($opts['responses'])) {
+                    foreach ($opts['responses'] as $rItem) {
+                        if (is_array($rItem) && isset($rItem['id'])) {
+                            $responseTextById[strtoupper((string) $rItem['id'])] = trim((string) ($rItem['text'] ?? ''));
+                        }
+                    }
+                }
+
                 $userPairs = [];
                 if (is_array($userAns)) {
-                    foreach ($userAns as $p) {
-                        if (isset($p['premise_id'])) {
-                            $userPairs[$p['premise_id']] = strval($p['response_id'] ?? '');
+                    foreach ($userAns as $k => $p) {
+                        if (is_array($p) && isset($p['premise_id'])) {
+                            $userPairs[(int) $p['premise_id']] = trim((string) ($p['response_id'] ?? ''));
+                        } elseif (is_numeric($k)) {
+                            $userPairs[(int) $k + 1] = trim((string) $p);
                         }
                     }
                 }
 
                 $keyPairs = [];
                 if (is_array($correctAns)) {
-                    foreach ($correctAns as $p) {
-                        if (isset($p['premise_id'])) {
-                            $keyPairs[$p['premise_id']] = strval($p['response_id'] ?? '');
+                    foreach ($correctAns as $k => $p) {
+                        if (is_array($p) && isset($p['premise_id'])) {
+                            $keyPairs[(int) $p['premise_id']] = trim((string) ($p['response_id'] ?? ''));
+                        } elseif (is_numeric($k)) {
+                            $keyPairs[(int) $k + 1] = trim((string) $p);
                         }
                     }
                 }
@@ -116,7 +135,15 @@ class CbtGradingService
                 if (! empty($keyPairs)) {
                     $matched = 0;
                     foreach ($keyPairs as $pid => $expectedResp) {
-                        if (isset($userPairs[$pid]) && strcasecmp($userPairs[$pid], $expectedResp) === 0 && ! empty($expectedResp)) {
+                        if (! isset($userPairs[$pid]) || empty($expectedResp)) {
+                            continue;
+                        }
+                        $actual = $userPairs[$pid];
+                        $expectedText = $responseTextById[strtoupper($expectedResp)] ?? null;
+                        if (
+                            strcasecmp($actual, $expectedResp) === 0
+                            || ($expectedText !== null && $expectedText !== '' && strcasecmp($actual, $expectedText) === 0)
+                        ) {
                             $matched++;
                         }
                     }

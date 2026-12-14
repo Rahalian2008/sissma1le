@@ -3,11 +3,15 @@
 namespace App\Services;
 
 use App\Models\CbtExam;
+use App\Models\CbtRoom;
+use App\Models\CbtRoomStudent;
 use App\Models\SchoolClass;
 use App\Models\SchoolIdentity;
 use App\Models\SchoolSetting;
 use App\Models\Student;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class CbtDocumentService
 {
@@ -164,6 +168,26 @@ class CbtDocumentService
         $assignedCount = 0;
         $roomIndex = 0;
         $currentRoomCount = 0;
+        $hasMasterRoomTables = Schema::hasTable('cbt_rooms') && Schema::hasTable('cbt_room_students');
+        $masterRoomsMap = [];
+
+        if ($hasMasterRoomTables) {
+            foreach ($rooms as $rIdx => $rName) {
+                $rName = trim((string) $rName);
+                if ($rName === '') {
+                    continue;
+                }
+                $masterRoomsMap[$rName] = CbtRoom::firstOrCreate(
+                    ['name' => $rName],
+                    [
+                        'code' => strtoupper(Str::slug($rName, '-')),
+                        'capacity' => max($capacity, 36),
+                        'sort_order' => $rIdx + 1,
+                        'is_active' => true,
+                    ]
+                );
+            }
+        }
 
         foreach ($allStudentsSorted as $student) {
             $currentRoom = $rooms[$roomIndex % count($rooms)];
@@ -181,6 +205,17 @@ class CbtDocumentService
                 $session->update([
                     'room_name' => $currentRoom,
                 ]);
+            }
+
+            if ($hasMasterRoomTables && isset($masterRoomsMap[$currentRoom])) {
+                CbtRoomStudent::updateOrCreate(
+                    ['student_id' => $student->id],
+                    [
+                        'cbt_room_id' => $masterRoomsMap[$currentRoom]->id,
+                        'seat_number' => sprintf('%02d', $currentRoomCount + 1),
+                        'assigned_by' => Auth::id(),
+                    ]
+                );
             }
 
             $assignedCount++;

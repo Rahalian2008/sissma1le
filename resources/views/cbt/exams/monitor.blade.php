@@ -36,7 +36,7 @@
                     :class="autoRefresh ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'"
                     class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer">
                 <span class="w-2 h-2 rounded-full" :class="autoRefresh ? 'bg-white animate-ping' : 'bg-slate-500'"></span>
-                <span x-text="autoRefresh ? 'Auto-Sync Kamera 12dtk' : 'Auto-Sync Dijeda'"></span>
+                <span x-text="autoRefresh ? 'Auto-Sync Kamera 6dtk' : 'Auto-Sync Dijeda'"></span>
             </button>
 
             <button type="button" @click="fetchFeed()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-sm transition cursor-pointer">
@@ -139,7 +139,7 @@
 
                     <!-- FRAME KAMERA WAJAH -->
                     <div class="relative aspect-video bg-slate-950 cursor-pointer group overflow-hidden" @click="zoomSession = item">
-                        <img :src="item.camera_feed_url" :alt="item.student_name" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                        <img :src="item.camera_feed_url" :alt="item.student_name" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
 
                         <div class="absolute top-2 left-2 flex items-center gap-1">
                             <template x-if="item.camera_status === 'active' && !item.is_camera_stale">
@@ -386,7 +386,7 @@ function cbtProctorMonitor(config) {
                 if (this.autoRefresh && !document.hidden) {
                     this.fetchFeed();
                 }
-            }, 12000);
+            }, 6000);
         },
 
         setRoom(r) {
