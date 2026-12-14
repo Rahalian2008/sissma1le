@@ -18,6 +18,7 @@ use App\Services\CbtDocumentService;
 use App\Services\CbtGradingService;
 use App\Services\CbtLiveVideoSignalingService;
 use App\Services\CbtScoreExcelService;
+use App\Services\CbtWordQuestionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -166,6 +167,7 @@ class CbtController extends Controller
             'max_violations' => 'nullable|integer|min:1|max:10',
             'class_ids' => 'required|array',
             'class_ids.*' => 'exists:school_classes,id',
+            'ai_score_scale' => 'nullable|in:1_10,1_100',
             'description' => 'nullable|string',
         ]);
 
@@ -198,6 +200,7 @@ class CbtController extends Controller
             'geofence_longitude' => $request->filled('geofence_longitude') ? (float) $request->geofence_longitude : null,
             'geofence_radius' => $request->filled('geofence_radius') ? (int) $request->geofence_radius : 100,
             'pass_percentage' => $validated['pass_percentage'] ?? 75.00,
+            'ai_score_scale' => $validated['ai_score_scale'] ?? '1_10',
             'status' => 'published',
             'description' => $validated['description'] ?? null,
             'created_by' => Auth::id(),
@@ -266,6 +269,7 @@ class CbtController extends Controller
             'max_violations' => 'nullable|integer|min:1|max:10',
             'class_ids' => 'required|array',
             'class_ids.*' => 'exists:school_classes,id',
+            'ai_score_scale' => 'nullable|in:1_10,1_100',
             'status' => 'required|in:draft,published,ongoing,archived',
             'description' => 'nullable|string',
         ]);
@@ -293,6 +297,7 @@ class CbtController extends Controller
             'geofence_longitude' => $request->filled('geofence_longitude') ? (float) $request->geofence_longitude : null,
             'geofence_radius' => $request->filled('geofence_radius') ? (int) $request->geofence_radius : 100,
             'pass_percentage' => $validated['pass_percentage'] ?? 75.00,
+            'ai_score_scale' => $validated['ai_score_scale'] ?? ($exam->ai_score_scale ?? '1_10'),
             'status' => $validated['status'],
             'description' => $validated['description'] ?? null,
         ]);
@@ -320,6 +325,18 @@ class CbtController extends Controller
     /**
      * Download Template Format Import Soal (CSV).
      */
+    public function downloadWordTemplate(CbtWordQuestionService $wordService): Response
+    {
+        $binary = $wordService->generateWordTemplateBinary();
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'Content-Disposition' => 'attachment; filename="Template_Import_Soal_CBT_SIS_SMA1LE.docx"',
+            'Content-Length' => (string) strlen($binary),
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
+
     public function downloadTemplate(): StreamedResponse
     {
         $headers = [
@@ -483,6 +500,11 @@ class CbtController extends Controller
             'cognitive_level' => 'required|in:L1,L2,L3',
             'difficulty_level' => 'required|in:mudah,sedang,sukar',
             'question_image' => 'nullable|image|max:5120',
+            'short_correct_answer' => 'required_if:question_type,short_answer|nullable|string',
+            'essay_rubric' => 'required_if:question_type,essay|nullable|string',
+        ], [
+            'short_correct_answer.required_if' => 'Kunci jawaban guru wajib diisi untuk soal Isian Singkat sebagai acuan analisis AI.',
+            'essay_rubric.required_if' => 'Jawaban / pedoman penskoran guru wajib diisi untuk soal Esai sebagai acuan analisis AI.',
         ]);
 
         $mediaPath = null;
@@ -643,82 +665,101 @@ class CbtController extends Controller
     }
 
     /**
-     * Import Soal dari Format CSV atau JSON.
+     * Import Soal dari Microsoft Word (.docx), CSV, atau JSON.
      */
-    public function importQuestions(Request $request, CbtExam $exam): RedirectResponse
+    public function importQuestions(Request $request, CbtExam $exam, CbtWordQuestionService $wordService): RedirectResponse
     {
         $request->validate([
-            'import_file' => 'nullable|file|mimes:csv,txt|max:5120',
+            'import_file' => 'nullable|file|mimes:docx,zip,csv,txt|max:20480',
             'import_data' => 'nullable|string',
         ]);
 
         $items = [];
+        $importStats = null;
+        $importErrors = [];
 
         if ($request->hasFile('import_file')) {
             $file = $request->file('import_file');
-            $handle = fopen($file->getRealPath(), 'r');
-            if ($handle !== false) {
-                $header = fgetcsv($handle);
-                if ($header !== false) {
-                    $cleanHeader = array_map(function ($col) {
-                        return strtolower(trim(preg_replace('/[\x00-\x1F\x80-\xFF]/', '', $col)));
-                    }, $header);
+            $ext = strtolower((string) $file->getClientOriginalExtension());
 
-                    while (($row = fgetcsv($handle)) !== false) {
-                        if (empty($row) || (count($row) === 1 && empty($row[0]))) {
-                            continue;
-                        }
-                        $rowAssoc = [];
-                        foreach ($cleanHeader as $idx => $key) {
-                            $rowAssoc[$key] = $row[$idx] ?? '';
-                        }
+            if (! in_array($ext, ['docx', 'csv', 'txt'], true)) {
+                return back()->with('error', 'Format berkas tidak didukung. Gunakan file Microsoft Word (.docx), .csv, atau .txt.');
+            }
 
-                        $type = $rowAssoc['question_type'] ?? 'multiple_choice';
-                        $qText = $rowAssoc['question_text'] ?? '';
-                        if (empty($qText)) {
-                            continue;
-                        }
-
-                        $options = null;
-                        $correctAnswer = $rowAssoc['correct_answer'] ?? null;
-
-                        if ($type === 'multiple_choice') {
-                            $options = [
-                                'A' => $rowAssoc['option_a'] ?? '',
-                                'B' => $rowAssoc['option_b'] ?? '',
-                                'C' => $rowAssoc['option_c'] ?? '',
-                                'D' => $rowAssoc['option_d'] ?? '',
-                                'E' => $rowAssoc['option_e'] ?? '',
-                            ];
-                        } elseif ($type === 'complex_multiple_choice') {
-                            $options = array_filter([
-                                'A' => $rowAssoc['option_a'] ?? '',
-                                'B' => $rowAssoc['option_b'] ?? '',
-                                'C' => $rowAssoc['option_c'] ?? '',
-                                'D' => $rowAssoc['option_d'] ?? '',
-                                'E' => $rowAssoc['option_e'] ?? '',
-                            ]);
-                            if (is_string($correctAnswer)) {
-                                $correctAnswer = array_map('trim', explode(',', $correctAnswer));
-                            }
-                        }
-
-                        $items[] = [
-                            'question_type' => $type,
-                            'stimulus' => ! empty($rowAssoc['stimulus']) ? $rowAssoc['stimulus'] : null,
-                            'question_text' => $qText,
-                            'options' => $options,
-                            'correct_answer' => $correctAnswer,
-                            'score_weight' => ! empty($rowAssoc['score_weight']) ? (float) $rowAssoc['score_weight'] : 1.0,
-                            'learning_objective' => $rowAssoc['learning_objective'] ?? null,
-                            'indicator' => $rowAssoc['indicator'] ?? null,
-                            'cognitive_level' => in_array(strtoupper($rowAssoc['cognitive_level'] ?? ''), ['L1', 'L2', 'L3']) ? strtoupper($rowAssoc['cognitive_level']) : 'L2',
-                            'difficulty_level' => in_array(strtolower($rowAssoc['difficulty_level'] ?? ''), ['mudah', 'sedang', 'sukar']) ? strtolower($rowAssoc['difficulty_level']) : 'sedang',
-                            'explanation' => $rowAssoc['explanation'] ?? null,
-                        ];
-                    }
+            if ($ext === 'docx') {
+                try {
+                    $parsed = $wordService->parseDocxUpload($file->getRealPath(), $exam->id);
+                    $items = $parsed['questions'];
+                    $importErrors = $parsed['errors'];
+                    $importStats = $parsed['stats'];
+                } catch (\Throwable $e) {
+                    return back()->with('error', 'Gagal membaca file Word (.docx): '.$e->getMessage());
                 }
-                fclose($handle);
+            } else {
+                $handle = fopen($file->getRealPath(), 'r');
+                if ($handle !== false) {
+                    $header = fgetcsv($handle);
+                    if ($header !== false) {
+                        $cleanHeader = array_map(function ($col) {
+                            return strtolower(trim(preg_replace('/[\x00-\x1F\x80-\xFF]/', '', $col)));
+                        }, $header);
+
+                        while (($row = fgetcsv($handle)) !== false) {
+                            if (empty($row) || (count($row) === 1 && empty($row[0]))) {
+                                continue;
+                            }
+                            $rowAssoc = [];
+                            foreach ($cleanHeader as $idx => $key) {
+                                $rowAssoc[$key] = $row[$idx] ?? '';
+                            }
+
+                            $type = $rowAssoc['question_type'] ?? 'multiple_choice';
+                            $qText = $rowAssoc['question_text'] ?? '';
+                            if (empty($qText)) {
+                                continue;
+                            }
+
+                            $options = null;
+                            $correctAnswer = $rowAssoc['correct_answer'] ?? null;
+
+                            if ($type === 'multiple_choice') {
+                                $options = [
+                                    'A' => $rowAssoc['option_a'] ?? '',
+                                    'B' => $rowAssoc['option_b'] ?? '',
+                                    'C' => $rowAssoc['option_c'] ?? '',
+                                    'D' => $rowAssoc['option_d'] ?? '',
+                                    'E' => $rowAssoc['option_e'] ?? '',
+                                ];
+                            } elseif ($type === 'complex_multiple_choice') {
+                                $options = array_filter([
+                                    'A' => $rowAssoc['option_a'] ?? '',
+                                    'B' => $rowAssoc['option_b'] ?? '',
+                                    'C' => $rowAssoc['option_c'] ?? '',
+                                    'D' => $rowAssoc['option_d'] ?? '',
+                                    'E' => $rowAssoc['option_e'] ?? '',
+                                ]);
+                                if (is_string($correctAnswer)) {
+                                    $correctAnswer = array_map('trim', explode(',', $correctAnswer));
+                                }
+                            }
+
+                            $items[] = [
+                                'question_type' => $type,
+                                'stimulus' => ! empty($rowAssoc['stimulus']) ? $rowAssoc['stimulus'] : null,
+                                'question_text' => $qText,
+                                'options' => $options,
+                                'correct_answer' => $correctAnswer,
+                                'score_weight' => ! empty($rowAssoc['score_weight']) ? (float) $rowAssoc['score_weight'] : 1.0,
+                                'learning_objective' => $rowAssoc['learning_objective'] ?? null,
+                                'indicator' => $rowAssoc['indicator'] ?? null,
+                                'cognitive_level' => in_array(strtoupper($rowAssoc['cognitive_level'] ?? ''), ['L1', 'L2', 'L3']) ? strtoupper($rowAssoc['cognitive_level']) : 'L2',
+                                'difficulty_level' => in_array(strtolower($rowAssoc['difficulty_level'] ?? ''), ['mudah', 'sedang', 'sukar']) ? strtolower($rowAssoc['difficulty_level']) : 'sedang',
+                                'explanation' => $rowAssoc['explanation'] ?? null,
+                            ];
+                        }
+                    }
+                    fclose($handle);
+                }
             }
         } elseif ($request->filled('import_data')) {
             $raw = trim($request->import_data);
@@ -730,28 +771,40 @@ class CbtController extends Controller
 
             $items = isset($decoded['questions']) && is_array($decoded['questions']) ? $decoded['questions'] : $decoded;
         } else {
-            return back()->with('error', 'Silakan pilih file CSV atau tempel teks JSON untuk mengimpor soal.');
+            return back()->with('error', 'Silakan pilih file Microsoft Word (.docx) atau CSV untuk mengimpor soal.');
         }
 
         if (empty($items)) {
-            return back()->with('error', 'Tidak ada butir soal yang valid ditemukan.');
+            $errText = $importErrors !== []
+                ? implode(' | ', array_slice($importErrors, 0, 3))
+                : 'Tidak ada butir soal yang valid ditemukan. Pastikan format mengikuti Template Word (.docx).';
+
+            return back()->with('error', $errText);
         }
 
         $startNum = ($exam->questions()->max('question_number') ?? 0) + 1;
         $count = 0;
 
-        foreach ($items as $item) {
+        foreach ($items as $idx => $item) {
             if (empty($item['question_text'])) {
+                continue;
+            }
+            $qType = $item['question_type'] ?? 'multiple_choice';
+            $cAns = $item['correct_answer'] ?? null;
+            if (in_array($qType, ['short_answer', 'essay'], true) && trim((string) (is_array($cAns) ? implode('', $cAns) : $cAns)) === '') {
+                $importErrors[] = 'Soal #'.($idx + 1).' ('.$qType.') dilewati karena belum memiliki Jawaban Guru.';
+
                 continue;
             }
 
             $exam->questions()->create([
                 'question_number' => $startNum + $count,
-                'question_type' => $item['question_type'] ?? 'multiple_choice',
+                'question_type' => $qType,
                 'stimulus' => $item['stimulus'] ?? null,
+                'media_path' => $item['media_path'] ?? null,
                 'question_text' => $item['question_text'],
                 'options' => $item['options'] ?? null,
-                'correct_answer' => $item['correct_answer'] ?? null,
+                'correct_answer' => $cAns,
                 'explanation' => $item['explanation'] ?? null,
                 'score_weight' => $item['score_weight'] ?? 1.0,
                 'learning_objective' => $item['learning_objective'] ?? null,
@@ -762,8 +815,27 @@ class CbtController extends Controller
             $count++;
         }
 
+        if ($count === 0) {
+            return back()->with('error', $importErrors !== [] ? implode(' | ', $importErrors) : 'Tidak ada soal valid yang berhasil diimpor.');
+        }
+
+        $details = [];
+        if (is_array($importStats)) {
+            if ($importStats['images'] > 0) {
+                $details[] = "{$importStats['images']} gambar";
+            }
+            if ($importStats['formulas'] > 0) {
+                $details[] = "{$importStats['formulas']} rumus Word";
+            }
+            if ($importStats['arabic_blocks'] > 0) {
+                $details[] = "{$importStats['arabic_blocks']} soal teks Arab/Al-Qur'an";
+            }
+        }
+        $extraInfo = $details !== [] ? ' (terdeteksi '.implode(', ', $details).')' : '';
+        $warnText = $importErrors !== [] ? ' Catatan dilewati: '.implode(' | ', array_slice($importErrors, 0, 2)) : '';
+
         return redirect()->route('cbt.exams.show', $exam->id)
-            ->with('success', "✨ Berhasil mengimpor {$count} butir soal ke dalam paket ujian!");
+            ->with('success', "✨ Berhasil mengimpor {$count} butir soal ke dalam paket ujian{$extraInfo}!{$warnText}");
     }
 
     /**
@@ -1298,20 +1370,79 @@ class CbtController extends Controller
     /**
      * Simpan Nilai Koreksi Manual Esai oleh Guru.
      */
+    /**
+     * Analisa & Nilai Otomatis Jawaban Isian Singkat & Esai Menggunakan AI dengan Rentang 1-10 atau 1-100.
+     */
+    public function aiGradeExam(Request $request, CbtExam $exam, CbtGradingService $grading): RedirectResponse
+    {
+        $this->requireProctorAccess();
+
+        $validated = $request->validate([
+            'ai_score_scale' => 'nullable|in:1_10,1_100',
+            'session_id' => 'nullable|integer|exists:cbt_sessions,id',
+            'force_regrade' => 'nullable|boolean',
+        ]);
+
+        if (! empty($validated['ai_score_scale']) && $exam->ai_score_scale !== $validated['ai_score_scale']) {
+            $exam->update(['ai_score_scale' => $validated['ai_score_scale']]);
+            $exam->refresh();
+        }
+
+        $query = $exam->sessions()->where('status', 'submitted');
+        if (! empty($validated['session_id'])) {
+            $query->where('id', (int) $validated['session_id']);
+        }
+
+        $sessions = $query->get();
+        $totalGradedAnswers = 0;
+
+        foreach ($sessions as $session) {
+            $totalGradedAnswers += $grading->gradeSessionSubjectiveWithAi(
+                $session,
+                allowRemoteApi: true,
+                forceRegrade: $request->boolean('force_regrade', true)
+            );
+            $grading->recalculateSession($session);
+        }
+
+        $bounds = $exam->getAiScoreScaleBounds();
+
+        return back()->with(
+            'success',
+            "🤖 AI selesai menganalisa & menilai {$totalGradedAnswers} jawaban esai/isian singkat (Skala {$bounds['label']}, jawaban salah total tetap bernilai {$bounds['min']})."
+        );
+    }
+
     public function gradeEssay(Request $request, CbtExam $exam, CbtSession $session, CbtGradingService $grading): RedirectResponse
     {
         $scores = $request->input('essay_scores', []);
+        $scaleScores = $request->input('ai_scale_scores', []);
         $feedbacks = $request->input('essay_feedbacks', []);
+        $bounds = $exam->getAiScoreScaleBounds();
 
         foreach ($scores as $ansId => $score) {
             $answer = $session->answers()->find($ansId);
             if ($answer) {
                 $maxWeight = (float) ($answer->question?->score_weight ?? 1);
-                $finalScore = min($maxWeight, max(0.0, (float) $score));
+                if (isset($scaleScores[$ansId]) && $scaleScores[$ansId] !== '') {
+                    $scaleVal = max((float) $bounds['min'], min((float) $bounds['max'], (float) $scaleScores[$ansId]));
+                    $finalScore = round(($scaleVal / $bounds['max']) * $maxWeight, 2);
+                    $aiRaw = $scaleVal;
+                } else {
+                    $finalScore = min($maxWeight, max(0.0, (float) $score));
+                    $aiRaw = $maxWeight > 0
+                        ? max($bounds['min'], min($bounds['max'], round(($finalScore / $maxWeight) * $bounds['max'], 1)))
+                        : $bounds['min'];
+                }
+
                 $answer->update([
                     'score_earned' => $finalScore,
+                    'ai_raw_score' => $aiRaw,
+                    'ai_score_min' => $bounds['min'],
+                    'ai_score_max' => $bounds['max'],
                     'is_correct' => $finalScore >= ($maxWeight * 0.5),
                     'teacher_feedback' => $feedbacks[$ansId] ?? null,
+                    'graded_by_ai' => false,
                 ]);
             }
         }

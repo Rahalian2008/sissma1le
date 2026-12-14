@@ -37,6 +37,7 @@ class CbtExam extends Model
         'geofence_longitude',
         'geofence_radius',
         'pass_percentage',
+        'ai_score_scale',
         'status',
         'description',
         'created_by',
@@ -61,7 +62,22 @@ class CbtExam extends Model
             'geofence_longitude' => 'decimal:8',
             'geofence_radius' => 'integer',
             'pass_percentage' => 'decimal:2',
+            'ai_score_scale' => 'string',
         ];
+    }
+
+    /**
+     * Ambil rentang skala minimum dan maksimum penilaian AI untuk esai & isian singkat.
+     *
+     * @return array{min: int, max: int, label: string}
+     */
+    public function getAiScoreScaleBounds(): array
+    {
+        $scale = $this->ai_score_scale === '1_100' ? '1_100' : '1_10';
+
+        return $scale === '1_100'
+            ? ['min' => 1, 'max' => 100, 'label' => '1 – 100']
+            : ['min' => 1, 'max' => 10, 'label' => '1 – 10'];
     }
 
     public function subject(): BelongsTo

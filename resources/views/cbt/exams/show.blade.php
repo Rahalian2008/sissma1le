@@ -4,8 +4,15 @@
 
 @push('styles')
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
     .katex-display { margin: 0.5em 0 !important; }
+    .cbt-arabic-text {
+        font-family: 'Amiri', 'Noto Naskh Arabic', 'Traditional Arabic', serif;
+        font-size: 1.25em;
+        line-height: 2.1;
+        unicode-bidi: plaintext;
+    }
 </style>
 @endpush
 
@@ -239,8 +246,8 @@
                     <button type="button" @click="aiModal = true" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer">
                         <span>✨ Generate Soal AI</span>
                     </button>
-                    <button type="button" @click="importModal = true" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition flex items-center gap-1 cursor-pointer">
-                        <span>📥 Import CSV / JSON</span>
+                    <button type="button" @click="importModal = true" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+                        <span>📄 Import Word / CSV</span>
                     </button>
                 </div>
             </template>
@@ -316,7 +323,7 @@
                     @if(!empty($q->stimulus))
                         <div class="p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40 text-xs text-slate-800 dark:text-amber-200 leading-relaxed font-serif">
                             <div class="text-[10px] font-sans font-black uppercase text-amber-700 dark:text-amber-400 mb-1">Stimulus / Wacana:</div>
-                            {!! nl2br(e($q->stimulus)) !!}
+                            {!! \App\Support\CbtContentRenderer::toSafeHtml($q->stimulus) !!}
                         </div>
                     @endif
 
@@ -328,8 +335,8 @@
                     @endif
 
                     <!-- Teks Soal -->
-                    <div class="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-relaxed whitespace-pre-wrap">
-                        {{ $q->question_text }}
+                    <div class="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-relaxed">
+                        {!! \App\Support\CbtContentRenderer::toSafeHtml($q->question_text) !!}
                     </div>
 
                     <!-- Tampilan Opsi & Kunci Jawaban -->
@@ -356,7 +363,7 @@
                                         <span class="w-6 h-6 rounded-lg {{ $isCorrect ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300' }} font-black text-xs flex items-center justify-center shrink-0">
                                             {{ $k }}
                                         </span>
-                                        <div class="flex-1 pt-0.5">{{ $optText }}</div>
+                                        <div class="flex-1 pt-0.5">{!! \App\Support\CbtContentRenderer::toSafeHtml($optText, 'my-1 max-h-40 rounded-lg border border-slate-200 object-contain block') !!}</div>
                                         @if($isCorrect)
                                             <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[10px] font-black uppercase">
                                                 Kunci Jawaban ✓
@@ -395,7 +402,7 @@
                                             @endphp
                                             <tr>
                                                 <td class="p-2.5 font-bold text-slate-400">{{ $idx + 1 }}</td>
-                                                <td class="p-2.5 font-medium text-slate-800 dark:text-slate-200">{{ $stText }}</td>
+                                                <td class="p-2.5 font-medium text-slate-800 dark:text-slate-200">{!! \App\Support\CbtContentRenderer::toSafeHtml($stText) !!}</td>
                                                 <td class="p-2.5 text-center">
                                                     <span class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase {{ $isTrue ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300' }}">
                                                         {{ $isTrue ? 'BENAR' : 'SALAH' }}
@@ -844,14 +851,18 @@
 
                 <!-- 5. Isian Singkat -->
                 <div x-show="selectedType === 'short_answer'" class="space-y-2 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                    <div class="text-xs font-black text-indigo-600 dark:text-indigo-400">Kunci Jawaban Isian Singkat:</div>
-                    <input type="text" name="short_correct_answer" placeholder="Tuliskan kata kunci jawaban yang tepat..." class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                    <div class="text-xs font-black text-indigo-600 dark:text-indigo-400">
+                        Kunci Jawaban Guru (Isian Singkat) <span class="text-rose-500">* Wajib untuk Analisis AI</span>
+                    </div>
+                    <input type="text" name="short_correct_answer" :required="selectedType === 'short_answer'" placeholder="Tuliskan kata kunci / jawaban tepat dari guru (acuan penilaian AI)..." class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
                 </div>
 
                 <!-- 6. Esai / Uraian -->
                 <div x-show="selectedType === 'essay'" class="space-y-2 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                    <div class="text-xs font-black text-indigo-600 dark:text-indigo-400">Pedoman Penskoran / Rubrik Jawaban Esai:</div>
-                    <textarea name="essay_rubric" rows="3" placeholder="Tuliskan rubrik penilaian dan poin kunci..." class="w-full p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"></textarea>
+                    <div class="text-xs font-black text-indigo-600 dark:text-indigo-400">
+                        Jawaban &amp; Pedoman Penskoran Guru (Esai / Uraian) <span class="text-rose-500">* Wajib untuk Analisis AI</span>
+                    </div>
+                    <textarea name="essay_rubric" rows="3" :required="selectedType === 'essay'" placeholder="Tuliskan jawaban ideal / rubrik poin penilaian guru sebagai acuan AI menilai jawaban siswa..." class="w-full p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"></textarea>
                 </div>
 
                 <!-- Pembahasan -->
@@ -959,38 +970,44 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- MODAL 3: IMPORT SOAL (DENGAN DOWNLOAD CSV TEMPLATE & FILE UPLOAD) -->
+    <!-- MODAL 3: IMPORT SOAL (MICROSOFT WORD .DOCX / CSV / JSON) -->
     <!-- ===================================================================== -->
     <div x-show="importModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto">
         <div class="bg-white dark:bg-slate-900 w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-5 shadow-2xl">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                 <div class="flex items-center gap-2">
-                    <span class="text-2xl">📥</span>
+                    <span class="text-2xl">📄</span>
                     <div>
-                        <h3 class="text-base font-black text-slate-900 dark:text-white">Import Butir Soal (CSV / JSON)</h3>
-                        <p class="text-[11px] text-slate-400">Mendukung file CSV template Excel & formula rumus LaTeX</p>
+                        <h3 class="text-base font-black text-slate-900 dark:text-white">Import Butir Soal Microsoft Word (.docx) / CSV</h3>
+                        <p class="text-[11px] text-slate-400">Mendukung semua bentuk soal, gambar tertanam, rumus Equation/LaTeX, dan teks Arab / Al-Qur'an</p>
                     </div>
                 </div>
                 <button type="button" @click="importModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
             </div>
 
             <!-- DOWNLOAD TEMPLATE BANNER -->
-            <div class="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 flex items-center justify-between gap-3 text-xs">
+            <div class="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 space-y-3 text-xs">
                 <div>
-                    <span class="font-bold text-indigo-950 dark:text-indigo-200 block">Belum punya format file import?</span>
-                    <span class="text-[11px] text-indigo-700 dark:text-indigo-400">Unduh template CSV yang sudah dilengkapi contoh formula rumus lengkap.</span>
+                    <span class="font-bold text-indigo-950 dark:text-indigo-200 block">Unduh Template Microsoft Office Word (.docx):</span>
+                    <span class="text-[11px] text-indigo-700 dark:text-indigo-400">Template sudah berisi contoh 6 tipe soal lengkap dengan gambar, rumus Equation Word, teks Al-Qur'an, dan jawaban guru untuk Isian Singkat &amp; Esai.</span>
                 </div>
-                <a href="{{ route('cbt.exams.download_template') }}" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shrink-0 shadow-xs flex items-center gap-1">
-                    <span>📥 Unduh Template CSV</span>
-                </a>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('cbt.exams.download_word_template') }}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs shrink-0 shadow-xs flex items-center gap-1.5">
+                        <span>📘 Unduh Template Word (.docx)</span>
+                    </a>
+                    <a href="{{ route('cbt.exams.download_template') }}" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-indigo-200 dark:border-slate-700 text-indigo-700 dark:text-indigo-300 font-bold text-xs shrink-0 flex items-center gap-1">
+                        <span>📥 Template CSV Alternatif</span>
+                    </a>
+                </div>
             </div>
 
             <form action="{{ route('cbt.exams.import', $exam->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                 @csrf
 
                 <div class="space-y-1">
-                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pilihan 1: Upload File CSV Template</label>
-                    <input type="file" name="import_file" accept=".csv,text/csv,text/plain" class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-100 dark:file:bg-slate-800 file:text-slate-700 dark:file:text-slate-300 hover:file:bg-slate-200">
+                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Pilihan 1: Upload File Microsoft Word (.docx) atau CSV</label>
+                    <input type="file" name="import_file" accept=".docx,.csv,text/csv,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 dark:file:bg-slate-800 file:text-indigo-700 dark:file:text-slate-300 hover:file:bg-indigo-100">
+                    <p class="text-[10px] text-slate-400">Gambar dalam dokumen Word otomatis diekstrak, rumus Word Equation dikonversi ke tampilan matematika, dan tulisan Arab/Al-Qur'an dipertahankan utuh.</p>
                 </div>
 
                 <div class="relative flex py-2 items-center">

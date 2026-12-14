@@ -158,6 +158,17 @@
                         <input type="number" step="0.5" name="pass_percentage" value="{{ old('pass_percentage', $exam->pass_percentage) }}" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
                     </div>
 
+                    <div class="space-y-1 sm:col-span-3">
+                        <label class="text-xs font-bold text-slate-700 dark:text-slate-300">
+                            Rentang Penilaian AI (Soal Esai &amp; Isian Singkat)
+                        </label>
+                        @php $curScale = old('ai_score_scale', $exam->ai_score_scale ?? '1_10'); @endphp
+                        <select name="ai_score_scale" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="1_10" {{ $curScale === '1_10' ? 'selected' : '' }}>Rentang 1 – 10 (Jawaban salah 100% tetap diberi nilai 1)</option>
+                            <option value="1_100" {{ $curScale === '1_100' ? 'selected' : '' }}>Rentang 1 – 100 (Jawaban salah 100% tetap diberi nilai 1)</option>
+                        </select>
+                    </div>
+
                     <div class="space-y-1">
                         <label class="text-xs font-bold text-slate-700 dark:text-slate-300">
                             Jadwal Mulai Ujian

@@ -2,7 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\CbtAnswer;
+use App\Models\CbtExam;
 use App\Models\SchoolSetting;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -89,7 +92,7 @@ KEMBALIKAN OUTPUT HANYA DALAM FORMAT JSON MURNI TANPA MARKDOWN BACKTICKS, dengan
 PROMPT;
 
         if (! empty($apiKey)) {
-            $result = $this->callGemini($apiKey, $model, $prompt);
+            $result = $this->callGeminiJson($apiKey, $model, $prompt, 'questions');
             if (! empty($result['questions']) && is_array($result['questions'])) {
                 return $result['questions'];
             }
@@ -99,14 +102,269 @@ PROMPT;
         return $this->generateFallbackQuestions($params);
     }
 
-    private function callGemini(string $apiKey, string $model, string $prompt): ?array
+    /**
+     * Analisa dan nilai jawaban Isian Singkat & Esai siswa secara batch terhadap kunci/pedoman guru.
+     * Rentang nilai 1..10 atau 1..100 sesuai pengaturan ujian; jawaban 100% salah tetap mendapat nilai minimal 1.
+     *
+     * @param  Collection<int, CbtAnswer>  $answers
+     * @return array<int, array{score: int, min: int, max: int, analysis: string, used_gemini: bool}>
+     */
+    public function gradeSubjectiveAnswersBatch(CbtExam $exam, Collection $answers, bool $allowRemoteApi = true): array
+    {
+        $bounds = $exam->getAiScoreScaleBounds();
+        $minScale = $bounds['min'];
+        $maxScale = $bounds['max'];
+
+        $itemsPayload = [];
+        $answerLookup = [];
+
+        foreach ($answers as $ans) {
+            $q = $ans->question;
+            if (! $q || ! in_array($q->question_type, ['short_answer', 'essay'], true)) {
+                continue;
+            }
+
+            $rawStudent = $ans->answer;
+            if (is_array($rawStudent)) {
+                $rawStudent = reset($rawStudent) ?: '';
+            }
+            $studentText = trim((string) $rawStudent);
+
+            $rawTeacher = $q->correct_answer;
+            if (is_array($rawTeacher)) {
+                $rawTeacher = implode(', ', array_filter(array_map('strval', $rawTeacher)));
+            }
+            $teacherText = trim((string) ($rawTeacher ?: $q->explanation ?: ''));
+
+            $answerLookup[(int) $ans->id] = [
+                'question_type' => $q->question_type,
+                'question_text' => (string) $q->question_text,
+                'teacher_key' => $teacherText,
+                'student_answer' => $studentText,
+            ];
+
+            if ($studentText !== '' && $teacherText !== '') {
+                $itemsPayload[] = [
+                    'answer_id' => (int) $ans->id,
+                    'question_type' => $q->question_type,
+                    'question_text' => strip_tags((string) $q->question_text),
+                    'teacher_reference_answer' => $teacherText,
+                    'student_answer' => $studentText,
+                ];
+            }
+        }
+
+        $aiByAnswerId = [];
+        $usedGemini = false;
+        $apiKey = trim((string) (SchoolSetting::get('gemini_api_key') ?: config('services.gemini.api_key', '')));
+        $model = trim((string) (SchoolSetting::get('gemini_model') ?: 'gemini-2.5-flash'));
+
+        if ($allowRemoteApi && $apiKey !== '' && $itemsPayload !== []) {
+            $encodedItems = json_encode($itemsPayload, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+            $prompt = <<<PROMPT
+Anda adalah Penilai Akademik AI profesional untuk Ujian CBT SMA Negeri 1 Lengkong.
+Tugas Anda: membandingkan jawaban siswa terhadap jawaban kunci/pedoman resmi yang dibuat oleh guru, lalu memberikan skor dan analisis objektif.
+
+RENTANG PENILAIAN WAJIB: {$minScale} sampai {$maxScale} (bilangan bulat).
+ATURAN MUTLAK:
+1. Nilai minimum adalah {$minScale}, dan nilai maksimum adalah {$maxScale}.
+2. Jika jawaban siswa 100% salah, melenceng total, atau tidak nyambung sama sekali dengan jawaban guru, WAJIB berikan skor {$minScale} (JANGAN pernah memberi skor 0).
+3. Untuk Isian Singkat ("short_answer"), akui ekuivalensi angka (misal 20 vs 20.0), sinonim kata baku, perbedaan kapitalisasi, serta tulisan Arab tanpa/dengan harakat selama ejaan katanya tepat.
+4. Untuk Esai ("essay"), nilai berdasarkan kelengkapan konsep inti, argumen, contoh, serta kesesuaian dengan pedoman/jawaban guru pada rentang {$minScale}–{$maxScale}.
+5. Tulis "analysis" singkat dalam Bahasa Indonesia yang menjelaskan perbandingan jawaban siswa vs jawaban guru.
+
+DATA JAWABAN YANG DINILAI:
+{$encodedItems}
+
+KEMBALIKAN OUTPUT HANYA JSON MURNI TANPA BACKTICK MARKDOWN:
+{
+  "evaluations": [
+    {
+      "answer_id": 123,
+      "score": {$minScale},
+      "analysis": "Penjelasan analisis singkat..."
+    }
+  ]
+}
+PROMPT;
+
+            $decoded = $this->callGeminiJson($apiKey, $model, $prompt, 'evaluations', 25);
+            if (is_array($decoded) && isset($decoded['evaluations']) && is_array($decoded['evaluations'])) {
+                $usedGemini = true;
+                foreach ($decoded['evaluations'] as $eval) {
+                    if (! is_array($eval) || ! isset($eval['answer_id'])) {
+                        continue;
+                    }
+                    $aid = (int) $eval['answer_id'];
+                    $rawScore = (int) round((float) ($eval['score'] ?? $minScale));
+                    $clampedScore = max($minScale, min($maxScale, $rawScore));
+                    $aiByAnswerId[$aid] = [
+                        'score' => $clampedScore,
+                        'min' => $minScale,
+                        'max' => $maxScale,
+                        'analysis' => trim((string) ($eval['analysis'] ?? 'Dianalisis otomatis oleh AI.')),
+                        'used_gemini' => true,
+                    ];
+                }
+            }
+        }
+
+        $results = [];
+        foreach ($answerLookup as $aid => $info) {
+            if (isset($aiByAnswerId[$aid])) {
+                $results[$aid] = $aiByAnswerId[$aid];
+
+                continue;
+            }
+
+            $fallback = $this->evaluateSubjectiveLocalFallback(
+                $info['student_answer'],
+                $info['teacher_key'],
+                $minScale,
+                $maxScale,
+                $info['question_type']
+            );
+            $fallback['used_gemini'] = false;
+            $results[$aid] = $fallback;
+        }
+
+        return $results;
+    }
+
+    /**
+     * Evaluasi cadangan berbasis analisis kesamaan kata kunci, ekuivalensi angka, & normalisasi Arab saat API offline/testing.
+     *
+     * @return array{score: int, min: int, max: int, analysis: string}
+     */
+    public function evaluateSubjectiveLocalFallback(
+        string $studentText,
+        string $teacherKey,
+        int $minScale,
+        int $maxScale,
+        string $questionType
+    ): array {
+        $normStudent = $this->normalizeComparableText($studentText);
+        $normTeacher = $this->normalizeComparableText($teacherKey);
+
+        if ($normStudent === '') {
+            return [
+                'score' => $minScale,
+                'min' => $minScale,
+                'max' => $maxScale,
+                'analysis' => "Siswa belum menuliskan jawaban. Sesuai aturan rentang nilai ({$minScale}–{$maxScale}), diberikan skor minimum {$minScale}.",
+            ];
+        }
+
+        if ($normTeacher === '') {
+            return [
+                'score' => $minScale,
+                'min' => $minScale,
+                'max' => $maxScale,
+                'analysis' => "Pedoman jawaban guru kosong sehingga skor sementara ditetapkan ke minimum {$minScale}.",
+            ];
+        }
+
+        if ($normStudent === $normTeacher) {
+            return [
+                'score' => $maxScale,
+                'min' => $minScale,
+                'max' => $maxScale,
+                'analysis' => "Jawaban siswa tepat 100% sesuai dengan kunci/jawaban guru (Skor {$maxScale}/{$maxScale}).",
+            ];
+        }
+
+        if ($questionType === 'short_answer') {
+            $keyVariants = array_values(array_filter(array_map(
+                fn ($p) => $this->normalizeComparableText($p),
+                preg_split('/[,;|\/]+/', $teacherKey) ?: [$teacherKey]
+            )));
+
+            foreach ($keyVariants as $variant) {
+                if ($variant === '') {
+                    continue;
+                }
+                if ($normStudent === $variant || (is_numeric($normStudent) && is_numeric($variant) && (float) $normStudent === (float) $variant)) {
+                    return [
+                        'score' => $maxScale,
+                        'min' => $minScale,
+                        'max' => $maxScale,
+                        'analysis' => "Jawaban isian singkat sesuai dengan kunci guru (Skor {$maxScale}/{$maxScale}).",
+                    ];
+                }
+                if (mb_strlen($normStudent) >= 4 && mb_strlen($variant) >= 4 && (str_contains($variant, $normStudent) || str_contains($normStudent, $variant))) {
+                    $score = max($minScale, (int) round($maxScale * 0.85));
+
+                    return [
+                        'score' => $score,
+                        'min' => $minScale,
+                        'max' => $maxScale,
+                        'analysis' => "Jawaban siswa mendekati kunci jawaban guru (\"{$teacherKey}\") dengan kesesuaian tinggi.",
+                    ];
+                }
+                if (strlen($normStudent) <= 64 && strlen($variant) <= 64 && levenshtein($normStudent, $variant) <= 2 && max(strlen($normStudent), strlen($variant)) >= 5) {
+                    $score = max($minScale, (int) round($maxScale * 0.8));
+
+                    return [
+                        'score' => $score,
+                        'min' => $minScale,
+                        'max' => $maxScale,
+                        'analysis' => 'Jawaban memiliki kemiripan penulisan sangat dekat dengan kunci guru (minor typo).',
+                    ];
+                }
+            }
+        }
+
+        $teacherTokens = $this->extractMeaningfulTokens($normTeacher);
+        $studentTokens = $this->extractMeaningfulTokens($normStudent);
+
+        if ($teacherTokens === [] || $studentTokens === []) {
+            return [
+                'score' => $minScale,
+                'min' => $minScale,
+                'max' => $maxScale,
+                'analysis' => "Jawaban tidak memuat kata kunci utama dari pedoman guru. Diberikan nilai minimum {$minScale} pada rentang {$minScale}–{$maxScale}.",
+            ];
+        }
+
+        $matchedTokens = array_values(array_intersect($teacherTokens, $studentTokens));
+        $recall = count($matchedTokens) / count($teacherTokens);
+
+        similar_text($normTeacher, $normStudent, $charPct);
+        $combinedRatio = max($recall, ($recall * 0.75) + (($charPct / 100) * 0.25));
+
+        if ($recall === 0.0 && $charPct < 55.0) {
+            return [
+                'score' => $minScale,
+                'min' => $minScale,
+                'max' => $maxScale,
+                'analysis' => "Jawaban siswa 100% tidak sesuai dengan pedoman jawaban guru (0 poin kunci cocok). Diberikan nilai minimum {$minScale}/{$maxScale}.",
+            ];
+        }
+
+        $scaled = (int) round($minScale + (($maxScale - $minScale) * min(1.0, $combinedRatio)));
+        $finalScore = max($minScale, min($maxScale, $scaled));
+
+        $matchedPreview = implode(', ', array_slice($matchedTokens, 0, 5));
+        $analysis = $matchedPreview !== ''
+            ? 'Analisa kecocokan jawaban guru: '.round($recall * 100)."% konsep kunci terpenuhi ({$matchedPreview})."
+            : 'Analisa kemiripan teks terhadap pedoman guru menghasilkan kesesuaian parsial.';
+
+        return [
+            'score' => $finalScore,
+            'min' => $minScale,
+            'max' => $maxScale,
+            'analysis' => $analysis,
+        ];
+    }
+
+    private function callGeminiJson(string $apiKey, string $model, string $prompt, string $requiredRootKey, int $timeoutSeconds = 35): ?array
     {
         $modelsToTry = array_unique([$model, 'gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-flash-latest']);
 
         foreach ($modelsToTry as $m) {
             try {
                 $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$m}:generateContent?key={$apiKey}";
-                $response = Http::withoutVerifying()->timeout(35)->post($endpoint, [
+                $response = Http::withoutVerifying()->timeout($timeoutSeconds)->post($endpoint, [
                     'contents' => [
                         [
                             'role' => 'user',
@@ -116,7 +374,7 @@ PROMPT;
                         ],
                     ],
                     'generationConfig' => [
-                        'temperature' => 0.4,
+                        'temperature' => 0.3,
                         'topP' => 0.9,
                         'responseMimeType' => 'application/json',
                     ],
@@ -130,7 +388,7 @@ PROMPT;
                     $cleanJson = preg_replace('/\s*```$/', '', $cleanJson);
 
                     $decoded = json_decode($cleanJson, true);
-                    if (is_array($decoded) && isset($decoded['questions'])) {
+                    if (is_array($decoded) && isset($decoded[$requiredRootKey])) {
                         return $decoded;
                     }
                 }
@@ -140,6 +398,41 @@ PROMPT;
         }
 
         return null;
+    }
+
+    protected function normalizeComparableText(string $raw): string
+    {
+        $text = strip_tags($raw);
+        // Hapus harakat/diakritik Arab & simbol hiasan ayat agar perbandingan Arab akurat
+        $text = preg_replace('/[\x{064B}-\x{065F}\x{0670}\x{06D6}-\x{06ED}\x{0640}﴿﴾۝]/u', '', $text) ?? $text;
+        $text = str_replace(['أ', 'إ', 'آ'], 'ا', $text);
+        $text = str_replace(['ى', 'ة'], ['ي', 'ه'], $text);
+        $text = mb_strtolower($text, 'UTF-8');
+        $text = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $text) ?? $text;
+
+        return trim((string) preg_replace('/\s+/u', ' ', $text));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function extractMeaningfulTokens(string $normalizedText): array
+    {
+        $stopwords = [
+            'yang', 'dan', 'di', 'ke', 'dari', 'pada', 'adalah', 'untuk', 'dengan', 'atau',
+            'karena', 'ini', 'itu', 'dalam', 'oleh', 'maka', 'agar', 'sebagai', 'serta',
+            'merupakan', 'dapat', 'juga', 'yaitu', 'yakni', 'secara', 'terhadap', 'bagi',
+        ];
+        $parts = preg_split('/\s+/u', trim($normalizedText)) ?: [];
+        $tokens = [];
+        foreach ($parts as $word) {
+            if (mb_strlen($word) < 2 || in_array($word, $stopwords, true)) {
+                continue;
+            }
+            $tokens[] = $word;
+        }
+
+        return array_values(array_unique($tokens));
     }
 
     private function formatTypesList(array $types): string

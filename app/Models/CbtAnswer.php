@@ -17,7 +17,13 @@ class CbtAnswer extends Model
         'is_doubtful',
         'is_correct',
         'score_earned',
+        'ai_raw_score',
+        'ai_score_min',
+        'ai_score_max',
         'teacher_feedback',
+        'ai_analysis',
+        'graded_by_ai',
+        'ai_graded_at',
         'answered_at',
     ];
 
@@ -28,6 +34,11 @@ class CbtAnswer extends Model
             'is_doubtful' => 'boolean',
             'is_correct' => 'boolean',
             'score_earned' => 'decimal:2',
+            'ai_raw_score' => 'decimal:2',
+            'ai_score_min' => 'integer',
+            'ai_score_max' => 'integer',
+            'graded_by_ai' => 'boolean',
+            'ai_graded_at' => 'datetime',
             'answered_at' => 'datetime',
         ];
     }

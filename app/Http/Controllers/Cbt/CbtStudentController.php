@@ -593,6 +593,9 @@ class CbtStudentController extends Controller
             'is_blocked' => false,
         ]);
 
+        // Analisa & nilai otomatis soal Isian Singkat & Esai dengan AI terhadap jawaban guru
+        $grading->gradeSessionSubjectiveWithAi($session, allowRemoteApi: ! app()->runningUnitTests());
+
         // Rekap nilai akhir
         $grading->recalculateSession($session);
 

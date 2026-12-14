@@ -157,7 +157,10 @@
             <!-- RUMUSAN BUTIR SOAL -->
             <div class="border border-black p-3 mb-3 min-h-[140px]">
                 <div class="font-bold underline mb-2">RUMUSAN BUTIR SOAL:</div>
-                <div class="leading-relaxed mb-3 whitespace-pre-wrap">{{ $q->question_text }}</div>
+                @if(!empty($q->media_path))
+                    <img src="{{ asset('storage/'.$q->media_path) }}" alt="Gambar Soal" class="my-2 max-h-56 object-contain">
+                @endif
+                <div class="leading-relaxed mb-3">{!! \App\Support\CbtContentRenderer::toSafeHtml($q->question_text) !!}</div>
 
                 @php
                     $normOpts = $q->normalized_options;

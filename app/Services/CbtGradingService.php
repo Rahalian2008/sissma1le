@@ -154,20 +154,39 @@ class CbtGradingService
                 break;
 
             case 'short_answer':
-                // Case-insensitive trimmed string match
-                $cleanUser = trim(strtolower(strval(is_array($userAns) ? reset($userAns) : $userAns)));
-                $cleanKey = trim(strtolower(strval(is_array($correctAns) ? reset($correctAns) : $correctAns)));
+                $answer->loadMissing('question.exam');
+                $exam = $question->exam;
+                $bounds = $exam ? $exam->getAiScoreScaleBounds() : ['min' => 1, 'max' => 10];
+                $rawStudent = is_array($userAns) ? (string) reset($userAns) : (string) $userAns;
+                $rawTeacher = is_array($correctAns) ? implode(', ', $correctAns) : (string) $correctAns;
 
-                if (! empty($cleanUser) && ($cleanUser === $cleanKey || str_contains($cleanKey, $cleanUser))) {
-                    $isCorrect = true;
-                    $earnedScore = $maxScore;
-                }
-                break;
+                $eval = app(CbtAiService::class)->evaluateSubjectiveLocalFallback(
+                    $rawStudent,
+                    $rawTeacher,
+                    $bounds['min'],
+                    $bounds['max'],
+                    'short_answer'
+                );
+
+                $earnedScore = round(($eval['score'] / $bounds['max']) * $maxScore, 2);
+                $isCorrect = $eval['score'] >= ($bounds['max'] * 0.5);
+
+                $answer->update([
+                    'is_correct' => $isCorrect,
+                    'score_earned' => $earnedScore,
+                    'ai_raw_score' => $eval['score'],
+                    'ai_score_min' => $bounds['min'],
+                    'ai_score_max' => $bounds['max'],
+                    'ai_analysis' => $eval['analysis'],
+                    'graded_by_ai' => true,
+                    'ai_graded_at' => now(),
+                ]);
+
+                return;
 
             case 'essay':
             default:
-                // Esai / Uraian butuh koreksi manual guru, biarkan is_correct = null jika belum dikoreksi
-                // Jika sudah ada teacher score sebelumnya, pertahankan
+                // Esai dinilai melalui AI atau koreksi manual guru
                 return;
         }
 
@@ -175,6 +194,86 @@ class CbtGradingService
             'is_correct' => $isCorrect,
             'score_earned' => $earnedScore,
         ]);
+    }
+
+    /**
+     * Analisa & beri nilai AI secara batch untuk seluruh soal Isian Singkat & Esai dalam satu sesi ujian.
+     */
+    public function gradeSessionSubjectiveWithAi(CbtSession $session, bool $allowRemoteApi = true, bool $forceRegrade = false): int
+    {
+        $exam = $session->exam()->with('questions')->first();
+        if (! $exam) {
+            return 0;
+        }
+
+        $subjectiveQuestions = $exam->questions
+            ->whereIn('question_type', ['short_answer', 'essay'])
+            ->values();
+
+        if ($subjectiveQuestions->isEmpty()) {
+            return 0;
+        }
+
+        foreach ($subjectiveQuestions as $q) {
+            $existing = $session->answers()->where('cbt_exam_question_id', $q->id)->first();
+            if (! $existing) {
+                $session->answers()->create([
+                    'cbt_exam_question_id' => $q->id,
+                    'answer' => '',
+                    'answered_at' => now(),
+                ]);
+            }
+        }
+
+        $answersToGrade = $session->answers()
+            ->with('question.exam')
+            ->whereIn('cbt_exam_question_id', $subjectiveQuestions->pluck('id')->all())
+            ->get()
+            ->filter(function (CbtAnswer $ans) use ($forceRegrade): bool {
+                if ($forceRegrade) {
+                    return true;
+                }
+
+                // Jangan menimpa nilai manual guru jika sebelumnya sudah dikoreksi manual
+                if (! $ans->graded_by_ai && $ans->is_correct !== null && $ans->question?->question_type === 'essay') {
+                    return false;
+                }
+
+                return ! $ans->graded_by_ai || $ans->ai_raw_score === null || $ans->question?->question_type === 'short_answer';
+            })
+            ->values();
+
+        if ($answersToGrade->isEmpty()) {
+            return 0;
+        }
+
+        $evaluations = app(CbtAiService::class)->gradeSubjectiveAnswersBatch($exam, $answersToGrade, $allowRemoteApi);
+        $gradedCount = 0;
+
+        foreach ($answersToGrade as $ans) {
+            if (! isset($evaluations[$ans->id])) {
+                continue;
+            }
+            $ev = $evaluations[$ans->id];
+            $maxWeight = (float) ($ans->question?->score_weight ?? 1.0);
+            $scaleMax = max(1, (int) $ev['max']);
+            $rawScore = max((int) $ev['min'], min($scaleMax, (int) $ev['score']));
+            $earnedScore = round(($rawScore / $scaleMax) * $maxWeight, 2);
+
+            $ans->update([
+                'score_earned' => $earnedScore,
+                'is_correct' => $rawScore >= ($scaleMax * 0.5),
+                'ai_raw_score' => $rawScore,
+                'ai_score_min' => (int) $ev['min'],
+                'ai_score_max' => $scaleMax,
+                'ai_analysis' => $ev['analysis'],
+                'graded_by_ai' => true,
+                'ai_graded_at' => now(),
+            ]);
+            $gradedCount++;
+        }
+
+        return $gradedCount;
     }
 
     /**
@@ -193,25 +292,28 @@ class CbtGradingService
             $maxPossibleScore = max(1.0, (float) $questions->count());
         }
 
-        // Otomatis koreksi seluruh jawaban objektif
+        // Otomatis koreksi seluruh jawaban objektif (pertahankan nilai AI / manual pada esai)
         $answers = $session->answers()->with('question')->get();
         foreach ($answers as $ans) {
             if ($ans->question && $ans->question->question_type !== 'essay') {
+                if ($ans->question->question_type === 'short_answer' && $ans->graded_by_ai && $ans->ai_raw_score !== null) {
+                    continue;
+                }
                 $this->gradeAnswer($ans);
             }
         }
 
         // Reload jawaban setelah dihitung
-        $freshAnswers = $session->answers()->get();
+        $freshAnswers = $session->answers()->with('question')->get();
         $totalScoreEarned = (float) $freshAnswers->sum('score_earned');
 
         // Nilai skala 0 - 100
         $finalGrade = round(($totalScoreEarned / $maxPossibleScore) * 100, 2);
         $finalGrade = min(100.0, max(0.0, $finalGrade));
 
-        // Cek apakah semua soal (termasuk essay) sudah dinilai
+        // Cek apakah semua soal esai sudah dinilai (AI atau guru)
         $hasUnevaluatedEssay = $questions->where('question_type', 'essay')->count() > 0 &&
-            $freshAnswers->where('is_correct', null)->count() > 0;
+            $freshAnswers->filter(fn ($a) => $a->question?->question_type === 'essay' && $a->is_correct === null && ! $a->graded_by_ai)->count() > 0;
 
         $session->update([
             'total_score' => $totalScoreEarned,

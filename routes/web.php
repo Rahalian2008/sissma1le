@@ -1038,8 +1038,9 @@ Route::middleware('auth')->group(function () {
         Route::put('/exams/{exam}', [CbtController::class, 'update'])->name('exams.update');
         Route::delete('/exams/{exam}', [CbtController::class, 'destroy'])->name('exams.destroy');
 
-        // Manajemen Butir Soal (Manual, AI & Import)
+        // Manajemen Butir Soal (Manual, AI & Import Word/CSV)
         Route::get('/exams-template-import', [CbtController::class, 'downloadTemplate'])->name('exams.download_template');
+        Route::get('/exams-template-word', [CbtController::class, 'downloadWordTemplate'])->name('exams.download_word_template');
         Route::post('/exams/{exam}/questions', [CbtController::class, 'storeQuestion'])->name('exams.questions.store');
         Route::delete('/exams/{exam}/questions/{question}', [CbtController::class, 'destroyQuestion'])->name('exams.questions.destroy');
         Route::post('/exams/{exam}/ai-generate', [CbtController::class, 'generateAi'])->name('exams.ai_generate');
@@ -1061,6 +1062,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/exams/{exam}/results', [CbtController::class, 'results'])->name('exams.results');
         Route::get('/exams/{exam}/results/print', [CbtController::class, 'printResults'])->name('exams.print_results');
         Route::get('/exams/{exam}/results/export-excel', [CbtController::class, 'exportResultsExcel'])->name('exams.export_excel');
+        Route::post('/exams/{exam}/ai-grade', [CbtController::class, 'aiGradeExam'])->name('exams.ai_grade');
         Route::post('/exams/{exam}/sessions/{session}/grade-essay', [CbtController::class, 'gradeEssay'])->name('exams.grade_essay');
 
         // Dokumen Kurikulum & Administrasi Ujian Resmi

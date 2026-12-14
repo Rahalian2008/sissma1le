@@ -56,6 +56,7 @@
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800,900&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <script defer src="{{ asset('js/alpine.min.js') }}"></script>
     <script src="{{ asset('js/cbt-live-video.js') }}?v=3"></script>
@@ -198,6 +199,12 @@
         .tka-font-sm { font-size: 0.85rem; line-height: 1.6; }
         .tka-font-md { font-size: 0.97rem; line-height: 1.7; }
         .tka-font-lg { font-size: 1.12rem; line-height: 1.75; }
+        .cbt-arabic-text {
+            font-family: 'Amiri', 'Noto Naskh Arabic', 'Traditional Arabic', serif;
+            font-size: 1.3em;
+            line-height: 2.15;
+            unicode-bidi: plaintext;
+        }
     </style>
 
     <script id="cbt-player-payload" type="application/json">@json($playerPayload)</script>
@@ -654,19 +661,58 @@
 
                 renderMath() {
                     this.$nextTick(() => {
-                        const el = document.getElementById('question-content-container');
-                        if (el && typeof renderMathInElement === 'function') {
-                            renderMathInElement(el, {
-                                delimiters: [
-                                    {left: '$$', right: '$$', display: true},
-                                    {left: '$', right: '$', display: false},
-                                    {left: '\\(', right: '\\)', display: false},
-                                    {left: '\\[', right: '\\]', display: true}
-                                ],
-                                throwOnError: false
-                            });
-                        }
+                        setTimeout(() => {
+                            const el = document.getElementById('question-content-container');
+                            if (el && typeof renderMathInElement === 'function') {
+                                renderMathInElement(el, {
+                                    delimiters: [
+                                        {left: '$$', right: '$$', display: true},
+                                        {left: '$', right: '$', display: false},
+                                        {left: '\\(', right: '\\)', display: false},
+                                        {left: '\\[', right: '\\]', display: true}
+                                    ],
+                                    throwOnError: false
+                                });
+                            }
+                        }, 30);
                     });
+                },
+
+                renderRichContent(raw) {
+                    if (raw === null || raw === undefined) return '';
+                    const text = String(raw);
+                    if (text.trim() === '') return '';
+
+                    const escapeStr = (str) => str
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;')
+                        .replace(/'/g, '&#039;');
+
+                    const tokenRegex = /(\[IMG:\/storage\/cbt_questions\/[a-zA-Z0-9_\/\.-]+\.(?:png|jpe?g|gif|webp)\])/ig;
+                    const arabicRegex = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+                    const parts = text.split(tokenRegex);
+
+                    let html = '';
+                    for (const part of parts) {
+                        const imgMatch = part.match(/^\[IMG:(\/storage\/cbt_questions\/[a-zA-Z0-9_\/\.-]+\.(?:png|jpe?g|gif|webp))\]$/i);
+                        if (imgMatch) {
+                            const src = escapeStr(imgMatch[1]);
+                            html += `<img src="${src}" alt="Gambar Soal" class="my-2 max-h-72 rounded-xl border border-slate-200 object-contain block">`;
+                            continue;
+                        }
+
+                        const lines = part.split(/\r\n|\n|\r/);
+                        html += lines.map((line) => {
+                            const escapedLine = escapeStr(line);
+                            if (arabicRegex.test(line)) {
+                                return `<span dir="auto" class="cbt-arabic-text inline-block max-w-full">${escapedLine}</span>`;
+                            }
+                            return escapedLine;
+                        }).join('<br>');
+                    }
+                    return html;
                 },
 
                 startTimer() {
@@ -1220,9 +1266,9 @@
                             </div>
                         </template>
                         <template x-if="currentQuestion.stimulus">
-                            <div class="text-slate-800 whitespace-pre-line font-sans"
+                            <div class="text-slate-800 font-sans"
                                  :class="'tka-font-' + fontSize"
-                                 x-text="currentQuestion.stimulus"></div>
+                                 x-html="renderRichContent(currentQuestion.stimulus)"></div>
                         </template>
                     </div>
                 </template>
@@ -1231,9 +1277,9 @@
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-7 flex flex-col justify-between tka-scroll-panel"
                      :class="{ 'max-w-4xl mx-auto w-full': !(currentQuestion.stimulus || currentQuestion.media_path) }">
                     <div class="space-y-5">
-                        <div class="text-slate-900 font-semibold whitespace-pre-wrap"
+                        <div class="text-slate-900 font-semibold leading-relaxed"
                              :class="'tka-font-' + fontSize"
-                             x-text="currentQuestion.question_text"></div>
+                             x-html="renderRichContent(currentQuestion.question_text)"></div>
 
                         <div class="pt-2 space-y-3">
                             <!-- 1. PILIHAN GANDA -->
@@ -1246,7 +1292,7 @@
                                             <span class="w-8 h-8 rounded-full font-black text-xs flex items-center justify-center shrink-0 border-2 transition"
                                                   :class="currentAnswer === opt.key ? 'bg-[#1d4f91] border-[#1d4f91] text-white' : 'bg-slate-50 border-slate-300 text-slate-700'"
                                                   x-text="opt.display_key || String.fromCharCode(65 + idx)"></span>
-                                            <span class="font-medium flex-1" :class="'tka-font-' + fontSize" x-text="opt.text"></span>
+                                            <span class="font-medium flex-1" :class="'tka-font-' + fontSize" x-html="renderRichContent(opt.text)"></span>
                                         </label>
                                     </template>
                                 </div>
@@ -1263,7 +1309,7 @@
                                                :class="(Array.isArray(currentAnswer) && currentAnswer.includes(opt.key)) ? 'bg-blue-50 border-[#1d4f91] text-slate-950' : 'bg-white border-slate-200 hover:border-blue-300 hover:bg-slate-50 text-slate-800'">
                                             <input type="checkbox" :value="opt.key" :checked="Array.isArray(currentAnswer) && currentAnswer.includes(opt.key)" @change="toggleComplexOption(opt.key)" class="w-5 h-5 rounded text-[#1d4f91] border-slate-300 focus:ring-[#1d4f91]">
                                             <span class="font-black text-[#1d4f91] w-6 shrink-0 text-sm" x-text="(opt.display_key || String.fromCharCode(65 + idx)) + '.'"></span>
-                                            <span class="font-medium flex-1" :class="'tka-font-' + fontSize" x-text="opt.text"></span>
+                                            <span class="font-medium flex-1" :class="'tka-font-' + fontSize" x-html="renderRichContent(opt.text)"></span>
                                         </label>
                                     </template>
                                 </div>
@@ -1287,7 +1333,7 @@
                                             <tbody class="divide-y divide-slate-200 text-xs sm:text-sm">
                                                 <template x-for="(stmt, idx) in (currentQuestion.normalized_options || [])" :key="currentQuestion.id + '_tf_' + idx">
                                                     <tr class="hover:bg-slate-50">
-                                                        <td class="py-3 px-4 font-medium text-slate-800 border-r border-slate-200" :class="'tka-font-' + fontSize" x-text="stmt.statement"></td>
+                                                        <td class="py-3 px-4 font-medium text-slate-800 border-r border-slate-200" :class="'tka-font-' + fontSize" x-html="renderRichContent(stmt.statement)"></td>
                                                         <td class="py-3 px-4 text-center border-r border-slate-200">
                                                             <input type="radio" :name="'tf_' + currentQuestion.id + '_' + idx" value="true" :checked="currentAnswer && currentAnswer[idx] === 'true'" @change="setTrueFalse(idx, 'true')" class="w-4 h-4 text-[#1d4f91] cursor-pointer">
                                                         </td>
