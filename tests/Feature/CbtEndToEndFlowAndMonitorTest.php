@@ -280,3 +280,71 @@ test('siswa aktif yang belum dipetakan di Menu Ruang tetap tampil dengan foto ka
 
     expect((float) $session->fresh()->final_grade)->toBe(100.0);
 });
+
+test('ujian berstatus ongoing tetap aktif di portal siswa, monitor ruang, dan menyertakan CSS/feed relatif', function () {
+    $exam = CbtExam::create([
+        'title' => 'Asesmen Ongoing TKA Matematika',
+        'exam_code' => 'TKA-ONG-01',
+        'exam_type' => 'tka_sma',
+        'subject_id' => $this->subject->id,
+        'teacher_id' => $this->teacher->id,
+        'duration_minutes' => 90,
+        'available_rooms' => ['Ruang Ongoing 01'],
+        'require_token' => false,
+        'enable_geofence' => false,
+        'enable_camera' => true,
+        'enable_attendance_signature' => false,
+        'status' => 'ongoing',
+        'start_time' => now()->subMinutes(10),
+        'end_time' => now()->addHours(2),
+        'created_by' => $this->teacherUser->id,
+    ]);
+    $exam->classes()->attach($this->class->id);
+
+    CbtExamQuestion::create([
+        'cbt_exam_id' => $exam->id,
+        'question_number' => 1,
+        'question_type' => 'multiple_choice',
+        'question_text' => 'Hasil dari 6 x 7 adalah ...',
+        'options' => ['A' => '36', 'B' => '42', 'C' => '48', 'D' => '49'],
+        'correct_answer' => 'B',
+        'score_weight' => 10,
+    ]);
+
+    expect($exam->isActiveNow())->toBeTrue();
+
+    $portalRes = $this->actingAs($this->studentUser)
+        ->get(route('cbt.student.index'))
+        ->assertOk()
+        ->assertSee('Asesmen Ongoing TKA Matematika');
+
+    expect($portalRes->getContent())->toContain('background-color: #1d4f91');
+
+    $this->actingAs($this->studentUser)
+        ->post(route('cbt.student.start', $exam->id))
+        ->assertRedirect(route('cbt.student.take', $exam->id));
+
+    $takeHtml = $this->actingAs($this->studentUser)
+        ->get(route('cbt.student.take', $exam->id))
+        ->assertOk()
+        ->getContent();
+
+    expect($takeHtml)->toContain('.z-\[65\]')
+        ->and($takeHtml)->toContain('.bg-\[\#1d4f91\]');
+
+    $roomMonitorHtml = $this->actingAs($this->admin)
+        ->get(route('cbt.rooms.monitor'))
+        ->assertOk()
+        ->getContent();
+
+    expect($roomMonitorHtml)->toContain('.cursor-zoom-in')
+        ->and($roomMonitorHtml)->toContain('Ruang Ongoing 01');
+
+    $examMonitorHtml = $this->actingAs($this->admin)
+        ->get(route('cbt.exams.monitor', $exam->id))
+        ->assertOk()
+        ->getContent();
+
+    expect($examMonitorHtml)->toContain('.bg-indigo-950\/85')
+        ->and($examMonitorHtml)->toContain("'/cbt/exams/{$exam->id}/monitor-feed'");
+});
