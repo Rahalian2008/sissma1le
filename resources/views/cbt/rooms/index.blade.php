@@ -90,13 +90,18 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-3 shrink-0">
+                <button type="button" onclick="openRoomImportModal()"
+                        class="px-4 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm shadow-lg shadow-amber-500/20 transition flex items-center gap-2 cursor-pointer">
+                    <span>📥</span>
+                    <span>Import Excel (22+ Ruang)</span>
+                </button>
                 <button type="button" onclick="openAutoDistributeModal()"
-                        class="px-4 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20 transition flex items-center gap-2">
+                        class="px-4 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20 transition flex items-center gap-2 cursor-pointer">
                     <span>⚡</span>
                     <span>Bagi Lintas Kelas (Zig-Zag)</span>
                 </button>
                 <button type="button" onclick="openCreateRoomModal()"
-                        class="px-5 py-3 rounded-2xl bg-indigo-500 hover:bg-indigo-400 text-white font-extrabold text-sm shadow-lg shadow-indigo-500/25 transition flex items-center gap-2">
+                        class="px-5 py-3 rounded-2xl bg-indigo-500 hover:bg-indigo-400 text-white font-extrabold text-sm shadow-lg shadow-indigo-500/25 transition flex items-center gap-2 cursor-pointer">
                     <span>+</span>
                     <span>Tambah Ruang Baru</span>
                 </button>
@@ -763,6 +768,57 @@
         </div>
     </div>
 </div>
+
+<!-- MODAL 5: IMPORT MASSAL MASTER RUANG DARI MICROSOFT EXCEL (.XLSX) -->
+<div id="roomImportModal" class="hidden fixed inset-0 overflow-y-auto bg-slate-950/75 backdrop-blur-xs" style="z-index: 120;" onclick="if (event.target === this) closeRoomImportModal()">
+    <div class="flex min-h-full items-end sm:items-center justify-center p-2 sm:p-6">
+        <div class="w-full max-w-xl rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col my-auto" style="max-height: calc(100dvh - 1.5rem);" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                <div class="min-w-0">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white truncate">📥 Import Massal Ruang Ujian (Microsoft Excel)</h3>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Buat atau perbarui 22+ ruang ujian CBT sekaligus langsung dari Excel (.xlsx)</p>
+                </div>
+                <button type="button" onclick="closeRoomImportModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white text-lg font-bold cursor-pointer shrink-0">✕</button>
+            </div>
+
+            <form action="{{ route('cbt.rooms.import') }}" method="POST" enctype="multipart/form-data" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+                @csrf
+                <div class="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4">
+                    <div class="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 space-y-3 text-xs">
+                        <div>
+                            <span class="font-bold text-indigo-950 dark:text-indigo-200 block">Langkah 1: Unduh Format Template Microsoft Office Excel (.xlsx)</span>
+                            <span class="text-[11px] text-indigo-700 dark:text-indigo-400">Template otomatis memuat contoh <strong>22 ruang ujian (Ruang 01 s.d. Ruang 22)</strong> serta Sheet daftar Nama &amp; NIP Pengawas untuk memudahkan pengisian massal.</span>
+                        </div>
+                        <a href="{{ route('cbt.rooms.import_template') }}"
+                           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs shadow-xs transition">
+                            <span>📘 Unduh Template Excel (.xlsx) — 22+ Ruang</span>
+                        </a>
+                    </div>
+
+                    <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                        <div class="font-extrabold text-slate-800 dark:text-slate-100">Susunan Kolom Format Excel:</div>
+                        <p><code class="font-mono text-indigo-600 dark:text-indigo-300">No | Nama Ruang * | Kode Ruang | Lokasi / Gedung | Kapasitas | Nama Pengawas Ruang | Catatan Ruang | Status</code></p>
+                        <p class="text-slate-500 dark:text-slate-400">Jika <strong>Kode Ruang</strong> atau <strong>Nama Ruang</strong> sudah ada sebelumnya, sistem otomatis memperbarui datanya tanpa membuat duplikat.</p>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">Langkah 2: Upload File Excel (.xlsx / .xls / .csv) *</label>
+                        <input type="file" name="import_file" required
+                               accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
+                               class="w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-100 dark:file:bg-amber-950/60 file:text-amber-800 dark:file:text-amber-300 hover:file:bg-amber-200">
+                    </div>
+                </div>
+
+                <div class="px-5 py-3.5 sm:px-6 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 bg-slate-50/80 dark:bg-slate-900/95">
+                    <button type="button" onclick="closeRoomImportModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer">Batal</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black shadow-sm cursor-pointer">
+                        📥 Upload &amp; Import Ruang Sekarang
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 @endpush
 
 <script>
@@ -840,6 +896,14 @@
 
     function closeRoomPrintModal() {
         document.getElementById('roomPrintModal').classList.add('hidden');
+    }
+
+    function openRoomImportModal() {
+        document.getElementById('roomImportModal').classList.remove('hidden');
+    }
+
+    function closeRoomImportModal() {
+        document.getElementById('roomImportModal').classList.add('hidden');
     }
 
     function openCreateRoomModal() {

@@ -1016,6 +1016,8 @@ Route::middleware('auth')->group(function () {
 
         // Master Ruang Ujian & Monitoring Kamera Live Per Ruang
         Route::get('/rooms', [CbtRoomController::class, 'index'])->name('rooms.index');
+        Route::get('/rooms/import-template', [CbtRoomController::class, 'downloadExcelTemplate'])->name('rooms.import_template');
+        Route::post('/rooms/import', [CbtRoomController::class, 'importExcel'])->name('rooms.import');
         Route::post('/rooms', [CbtRoomController::class, 'store'])->name('rooms.store');
         Route::put('/rooms/{room}', [CbtRoomController::class, 'update'])->name('rooms.update');
         Route::delete('/rooms/{room}', [CbtRoomController::class, 'destroy'])->name('rooms.destroy');

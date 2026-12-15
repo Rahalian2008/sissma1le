@@ -12,10 +12,13 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\CbtDocumentService;
 use App\Services\CbtLiveVideoSignalingService;
+use App\Services\CbtRoomExcelService;
+use App\Services\KurnasScoreExcelService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -79,6 +82,75 @@ class CbtRoomController extends Controller
             'unassignedStudents',
             'proctors'
         ));
+    }
+
+    /**
+     * Unduh Template Microsoft Excel (.xlsx) Impor Massal Master Ruang Ujian CBT.
+     */
+    public function downloadExcelTemplate(CbtRoomExcelService $excelService, CbtDocumentService $docService): Response
+    {
+        $this->requireProctorAccess();
+
+        $existingRooms = CbtRoom::query()
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+        $proctors = $docService->getProctorCandidates();
+
+        $binary = $excelService->generateRoomImportTemplateXlsx($existingRooms, $proctors);
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="Template_Import_Ruang_CBT_SIS_SMA1LE.xlsx"',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
+
+    /**
+     * Impor Massal Master Ruang Ujian CBT dari File Microsoft Office Excel (.xlsx/.xls/.csv).
+     */
+    public function importExcel(
+        Request $request,
+        CbtRoomExcelService $excelService,
+        KurnasScoreExcelService $excelReader
+    ): RedirectResponse {
+        $this->requireProctorAccess();
+
+        $request->validate([
+            'import_file' => 'required|file|mimes:xlsx,xls,csv,txt,zip|max:10240',
+        ], [
+            'import_file.required' => 'Silakan pilih file Microsoft Excel (.xlsx) terlebih dahulu.',
+            'import_file.mimes' => 'Format file harus Microsoft Excel (.xlsx/.xls) atau CSV.',
+        ]);
+
+        $file = $request->file('import_file');
+        $ext = strtolower((string) $file->getClientOriginalExtension());
+        if (! in_array($ext, ['xlsx', 'xls', 'csv', 'txt'], true)) {
+            return back()->with('error', 'Format file tidak didukung. Gunakan file Microsoft Excel (.xlsx / .xls) atau CSV.');
+        }
+
+        try {
+            $result = $excelService->parseAndImportRooms(
+                $file->getRealPath(),
+                (string) $file->getClientOriginalName(),
+                $excelReader
+            );
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Gagal membaca file Excel ruang: '.$e->getMessage());
+        }
+
+        if ($result['total'] === 0) {
+            $detail = ! empty($result['errors']) ? ' ('.implode(' | ', array_slice($result['errors'], 0, 2)).')' : '';
+
+            return back()->with('error', 'Tidak ada baris ruang valid yang dapat diimpor dari file Excel'.$detail.'. Pastikan kolom "Nama Ruang *" terisi.');
+        }
+
+        $msg = "✅ Impor Master Ruang CBT berhasil: {$result['created']} ruang baru dibuat, {$result['updated']} ruang diperbarui.";
+        if (! empty($result['errors'])) {
+            $msg .= ' Catatan: '.implode(' | ', array_slice($result['errors'], 0, 3));
+        }
+
+        return back()->with('success', $msg);
     }
 
     /**
