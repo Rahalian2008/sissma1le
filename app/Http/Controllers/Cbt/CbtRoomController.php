@@ -133,7 +133,8 @@ class CbtRoomController extends Controller
             $result = $excelService->parseAndImportRooms(
                 $file->getRealPath(),
                 (string) $file->getClientOriginalName(),
-                $excelReader
+                $excelReader,
+                $request->boolean('replace_existing')
             );
         } catch (\Throwable $e) {
             return back()->with('error', 'Gagal membaca file Excel ruang: '.$e->getMessage());
@@ -145,7 +146,8 @@ class CbtRoomController extends Controller
             return back()->with('error', 'Tidak ada baris ruang valid yang dapat diimpor dari file Excel'.$detail.'. Pastikan kolom "Nama Ruang *" terisi.');
         }
 
-        $msg = "✅ Impor Master Ruang CBT berhasil: {$result['created']} ruang baru dibuat, {$result['updated']} ruang diperbarui.";
+        $deletedInfo = ($result['deleted'] ?? 0) > 0 ? "{$result['deleted']} ruang lama dihapus, " : '';
+        $msg = "✅ Impor Master Ruang CBT berhasil: {$deletedInfo}{$result['created']} ruang baru dibuat, {$result['updated']} ruang diperbarui.";
         if (! empty($result['errors'])) {
             $msg .= ' Catatan: '.implode(' | ', array_slice($result['errors'], 0, 3));
         }

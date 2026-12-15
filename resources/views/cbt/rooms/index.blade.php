@@ -807,6 +807,14 @@
                                accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
                                class="w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-100 dark:file:bg-amber-950/60 file:text-amber-800 dark:file:text-amber-300 hover:file:bg-amber-200">
                     </div>
+
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 cursor-pointer text-xs">
+                        <input type="checkbox" name="replace_existing" value="1" class="mt-0.5 rounded text-rose-600 focus:ring-rose-500">
+                        <span class="text-rose-900 dark:text-rose-200 font-semibold leading-snug">
+                            Hapus semua ruang lama terlebih dahulu sebelum impor
+                            <span class="block text-[10px] font-normal text-rose-700 dark:text-rose-300 mt-0.5">Centang opsi ini bila ingin mengganti bersih seluruh daftar ruang ujian sebelumnya dengan isi file Excel ini.</span>
+                        </span>
+                    </label>
                 </div>
 
                 <div class="px-5 py-3.5 sm:px-6 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 bg-slate-50/80 dark:bg-slate-900/95">

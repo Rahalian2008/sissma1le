@@ -58,14 +58,6 @@ class CbtRoomExcelService extends CbtScoreExcelService
             'Status',
         ], $addStr);
 
-        $sampleLocations = [
-            'Gedung Utama Lantai 1',
-            'Gedung Utama Lantai 2',
-            'Gedung Timur Lantai 1',
-            'Gedung Barat Lantai 1',
-            'Sayap Lab Komputer',
-        ];
-
         $existingByOrder = $existingRooms->values();
         $proctorList = $proctors->values();
         $rowCount = max(22, $existingByOrder->count());
@@ -80,7 +72,7 @@ class CbtRoomExcelService extends CbtScoreExcelService
             if ($existing) {
                 $roomName = $existing->name;
                 $roomCode = (string) ($existing->code ?? ('R'.$numPad));
-                $location = (string) ($existing->location ?? $sampleLocations[$i % count($sampleLocations)]);
+                $location = (string) ($existing->location ?? '');
                 $capacity = (int) ($existing->capacity ?: 36);
                 $proctorName = (string) ($existing->proctor_name ?? '');
                 $notes = (string) ($existing->notes ?? '');
@@ -88,10 +80,9 @@ class CbtRoomExcelService extends CbtScoreExcelService
             } else {
                 $roomName = "Ruang {$numPad}";
                 $roomCode = "R{$numPad}";
-                $location = $sampleLocations[$i % count($sampleLocations)];
+                $location = '';
                 $capacity = 36;
-                $proctorTeacher = $proctorList->get($i);
-                $proctorName = $proctorTeacher ? (string) $proctorTeacher->name : '';
+                $proctorName = '';
                 $notes = 'Siap digunakan ujian CBT';
                 $statusLabel = 'AKTIF';
             }
@@ -175,12 +166,17 @@ class CbtRoomExcelService extends CbtScoreExcelService
      *     created: int,
      *     updated: int,
      *     skipped: int,
+     *     deleted: int,
      *     total: int,
      *     errors: array<int, string>
      * }
      */
-    public function parseAndImportRooms(string $filePath, string $originalFilename, KurnasScoreExcelService $excelReader): array
-    {
+    public function parseAndImportRooms(
+        string $filePath,
+        string $originalFilename,
+        KurnasScoreExcelService $excelReader,
+        bool $replaceExisting = false
+    ): array {
         $sheets = $excelReader->parseSpreadsheetSheets($filePath, $originalFilename);
         if (empty($sheets) || empty($sheets[0])) {
             throw new RuntimeException('File Excel kosong atau tidak memiliki data ruang yang dapat dibaca.');
@@ -197,119 +193,144 @@ class CbtRoomExcelService extends CbtScoreExcelService
             )->all()
             : [];
 
-        $created = 0;
-        $updated = 0;
+        $preparedRows = [];
         $skipped = 0;
         $errors = [];
 
-        DB::transaction(function () use ($rows, $startIdx, $colMap, $teacherNamesByLower, &$created, &$updated, &$skipped, &$errors): void {
-            $nextSortOrder = (int) (CbtRoom::max('sort_order') ?? 0) + 1;
+        for ($i = $startIdx; $i < count($rows); $i++) {
+            $row = $rows[$i];
+            if (! is_array($row)) {
+                continue;
+            }
 
-            for ($i = $startIdx; $i < count($rows); $i++) {
-                $row = $rows[$i];
-                if (! is_array($row)) {
-                    continue;
-                }
+            $joined = trim(implode('', array_map(fn ($v): string => trim((string) $v), $row)));
+            if ($joined === '') {
+                continue;
+            }
 
-                $joined = trim(implode('', array_map(fn ($v): string => trim((string) $v), $row)));
-                if ($joined === '') {
-                    continue;
-                }
+            $rawName = $this->cellString($row, $colMap['name'] ?? null);
+            $rawCode = $this->cellString($row, $colMap['code'] ?? null);
+            $rawLocation = $this->cellString($row, $colMap['location'] ?? null);
+            $rawCapacity = $this->cellString($row, $colMap['capacity'] ?? null);
+            $rawProctor = $this->cellString($row, $colMap['proctor_name'] ?? null);
+            $rawNotes = $this->cellString($row, $colMap['notes'] ?? null);
+            $rawStatus = $this->cellString($row, $colMap['status'] ?? null);
 
-                $rawName = $this->cellString($row, $colMap['name'] ?? null);
-                $rawCode = $this->cellString($row, $colMap['code'] ?? null);
-                $rawLocation = $this->cellString($row, $colMap['location'] ?? null);
-                $rawCapacity = $this->cellString($row, $colMap['capacity'] ?? null);
-                $rawProctor = $this->cellString($row, $colMap['proctor_name'] ?? null);
-                $rawNotes = $this->cellString($row, $colMap['notes'] ?? null);
-                $rawStatus = $this->cellString($row, $colMap['status'] ?? null);
+            $lowerName = mb_strtolower($rawName);
+            if (
+                $rawName === ''
+                || str_starts_with($lowerName, 'template impor')
+                || str_starts_with($lowerName, 'petunjuk:')
+                || in_array($lowerName, ['nama ruang', 'nama ruang *', 'room name', 'ruang'], true)
+            ) {
+                $skipped++;
 
-                // Lewati baris banner/petunjuk/header duplikat jika tidak sengaja terbaca
-                $lowerName = mb_strtolower($rawName);
-                if (
-                    $rawName === ''
-                    || str_starts_with($lowerName, 'template impor')
-                    || str_starts_with($lowerName, 'petunjuk:')
-                    || in_array($lowerName, ['nama ruang', 'nama ruang *', 'room name', 'ruang'], true)
-                ) {
-                    $skipped++;
+                continue;
+            }
 
-                    continue;
-                }
+            $name = mb_substr($rawName, 0, 80);
+            $code = $rawCode !== '' ? mb_substr(strtoupper(preg_replace('/\s+/', '', $rawCode) ?? $rawCode), 0, 30) : null;
+            $location = $rawLocation !== '' ? mb_substr($rawLocation, 0, 120) : null;
+            $capacity = is_numeric($rawCapacity) ? max(1, min(200, (int) round((float) $rawCapacity))) : 36;
 
-                $name = mb_substr($rawName, 0, 80);
-                $code = $rawCode !== '' ? mb_substr(strtoupper(preg_replace('/\s+/', '', $rawCode) ?? $rawCode), 0, 30) : null;
-                $location = $rawLocation !== '' ? mb_substr($rawLocation, 0, 120) : null;
-                $capacity = is_numeric($rawCapacity) ? max(1, min(200, (int) round((float) $rawCapacity))) : 36;
+            $proctorName = null;
+            if ($rawProctor !== '') {
+                $proctorClean = mb_substr($rawProctor, 0, 120);
+                $proctorName = $teacherNamesByLower[mb_strtolower($proctorClean)] ?? $proctorClean;
+            }
 
-                $proctorName = null;
-                if ($rawProctor !== '') {
-                    $proctorClean = mb_substr($rawProctor, 0, 120);
-                    $proctorName = $teacherNamesByLower[mb_strtolower($proctorClean)] ?? $proctorClean;
-                }
+            $notes = $rawNotes !== '' ? mb_substr($rawNotes, 0, 500) : null;
 
-                $notes = $rawNotes !== '' ? mb_substr($rawNotes, 0, 500) : null;
-
-                $isActive = true;
-                if ($rawStatus !== '') {
-                    $stUpper = strtoupper($rawStatus);
-                    if (in_array($stUpper, ['NONAKTIF', 'NON-AKTIF', 'TIDAK AKTIF', 'INACTIVE', '0', 'NO', 'TIDAK'], true)) {
-                        $isActive = false;
-                    }
-                }
-
-                $existingRoom = null;
-                if ($code !== null) {
-                    $existingRoom = CbtRoom::query()->where('code', $code)->first();
-                }
-                if (! $existingRoom) {
-                    $existingRoom = CbtRoom::query()
-                        ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
-                        ->first();
-                }
-
-                // Pastikan kode unik tidak bentrok dengan baris ruang lain jika dicocokkan lewat nama
-                if ($code !== null && $existingRoom) {
-                    $codeOwner = CbtRoom::query()->where('code', $code)->where('id', '!=', $existingRoom->id)->first();
-                    if ($codeOwner) {
-                        $errors[] = 'Baris '.($i + 1)." ({$name}): Kode ruang '{$code}' sudah digunakan oleh '{$codeOwner->name}'.";
-                        $skipped++;
-
-                        continue;
-                    }
-                }
-
-                if ($existingRoom) {
-                    $existingRoom->update([
-                        'name' => $name,
-                        'code' => $code !== null ? $code : $existingRoom->code,
-                        'location' => $location !== null ? $location : $existingRoom->location,
-                        'capacity' => $capacity,
-                        'proctor_name' => $proctorName !== null ? $proctorName : $existingRoom->proctor_name,
-                        'notes' => $notes !== null ? $notes : $existingRoom->notes,
-                        'is_active' => $isActive,
-                    ]);
-                    $updated++;
-                } else {
-                    CbtRoom::create([
-                        'name' => $name,
-                        'code' => $code,
-                        'location' => $location,
-                        'capacity' => $capacity,
-                        'proctor_name' => $proctorName,
-                        'notes' => $notes,
-                        'sort_order' => $nextSortOrder++,
-                        'is_active' => $isActive,
-                    ]);
-                    $created++;
+            $isActive = true;
+            if ($rawStatus !== '') {
+                $stUpper = strtoupper($rawStatus);
+                if (in_array($stUpper, ['NONAKTIF', 'NON-AKTIF', 'TIDAK AKTIF', 'INACTIVE', '0', 'NO', 'TIDAK'], true)) {
+                    $isActive = false;
                 }
             }
-        });
+
+            $preparedRows[] = [
+                'row_num' => $i + 1,
+                'name' => $name,
+                'code' => $code,
+                'location' => $location,
+                'capacity' => $capacity,
+                'proctor_name' => $proctorName,
+                'notes' => $notes,
+                'is_active' => $isActive,
+            ];
+        }
+
+        $created = 0;
+        $updated = 0;
+        $deleted = 0;
+
+        if (! empty($preparedRows)) {
+            DB::transaction(function () use ($preparedRows, $replaceExisting, &$created, &$updated, &$skipped, &$deleted, &$errors): void {
+                if ($replaceExisting) {
+                    $deleted = CbtRoom::count();
+                    if (Schema::hasTable('cbt_room_students')) {
+                        DB::table('cbt_room_students')->delete();
+                    }
+                    CbtRoom::query()->delete();
+                }
+
+                $nextSortOrder = (int) (CbtRoom::max('sort_order') ?? 0) + 1;
+
+                foreach ($preparedRows as $item) {
+                    $existingRoom = null;
+                    if ($item['code'] !== null) {
+                        $existingRoom = CbtRoom::query()->where('code', $item['code'])->first();
+                    }
+                    if (! $existingRoom) {
+                        $existingRoom = CbtRoom::query()
+                            ->whereRaw('LOWER(name) = ?', [mb_strtolower($item['name'])])
+                            ->first();
+                    }
+
+                    if ($item['code'] !== null && $existingRoom) {
+                        $codeOwner = CbtRoom::query()->where('code', $item['code'])->where('id', '!=', $existingRoom->id)->first();
+                        if ($codeOwner) {
+                            $errors[] = "Baris {$item['row_num']} ({$item['name']}): Kode ruang '{$item['code']}' sudah digunakan oleh '{$codeOwner->name}'.";
+                            $skipped++;
+
+                            continue;
+                        }
+                    }
+
+                    if ($existingRoom) {
+                        $existingRoom->update([
+                            'name' => $item['name'],
+                            'code' => $item['code'] !== null ? $item['code'] : $existingRoom->code,
+                            'location' => $item['location'],
+                            'capacity' => $item['capacity'],
+                            'proctor_name' => $item['proctor_name'],
+                            'notes' => $item['notes'] !== null ? $item['notes'] : $existingRoom->notes,
+                            'is_active' => $item['is_active'],
+                        ]);
+                        $updated++;
+                    } else {
+                        CbtRoom::create([
+                            'name' => $item['name'],
+                            'code' => $item['code'],
+                            'location' => $item['location'],
+                            'capacity' => $item['capacity'],
+                            'proctor_name' => $item['proctor_name'],
+                            'notes' => $item['notes'],
+                            'sort_order' => $nextSortOrder++,
+                            'is_active' => $item['is_active'],
+                        ]);
+                        $created++;
+                    }
+                }
+            });
+        }
 
         return [
             'created' => $created,
             'updated' => $updated,
             'skipped' => $skipped,
+            'deleted' => $deleted,
             'total' => $created + $updated,
             'errors' => $errors,
         ];
