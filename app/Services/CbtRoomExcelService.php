@@ -324,6 +324,8 @@ class CbtRoomExcelService extends CbtScoreExcelService
     protected function detectRoomColumnsAndHeaderRow(array $rows): array
     {
         $maxScan = min(15, count($rows));
+        $bestMatch = null;
+        $bestScore = 0;
 
         for ($r = 0; $r < $maxScan; $r++) {
             $row = $rows[$r] ?? [];
@@ -331,12 +333,22 @@ class CbtRoomExcelService extends CbtScoreExcelService
                 continue;
             }
 
+            $nonEmptyCells = array_filter($row, fn ($c): bool => trim((string) $c) !== '');
+            if (empty($nonEmptyCells)) {
+                continue;
+            }
+
             $colMap = [];
             foreach ($row as $colIdx => $cell) {
-                $norm = trim((string) preg_replace('/[*:\(\)]+/', ' ', mb_strtolower(trim((string) $cell))));
+                $rawCell = trim((string) $cell);
+                if ($rawCell === '' || mb_strlen($rawCell) > 45) {
+                    continue;
+                }
+
+                $norm = trim((string) preg_replace('/[*:\(\)]+/', ' ', mb_strtolower($rawCell)));
                 $norm = trim((string) preg_replace('/\s+/', ' ', $norm));
 
-                if ($norm === '') {
+                if ($norm === '' || str_starts_with($norm, 'petunjuk') || str_starts_with($norm, 'template ')) {
                     continue;
                 }
 
@@ -357,12 +369,18 @@ class CbtRoomExcelService extends CbtScoreExcelService
                 }
             }
 
-            if (isset($colMap['name'])) {
-                return [
+            $score = count($colMap);
+            if (isset($colMap['name']) && $score > $bestScore) {
+                $bestScore = $score;
+                $bestMatch = [
                     'start_row_index' => $r + 1,
                     'col_map' => $colMap,
                 ];
             }
+        }
+
+        if ($bestMatch !== null) {
+            return $bestMatch;
         }
 
         // Fallback apabila guru langsung mengisi daftar tanpa baris header
