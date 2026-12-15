@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\CbtRoomExcelService;
 use App\Services\KurnasScoreExcelService;
 use App\Support\PurePhpZip;
+use Database\Seeders\CbtDefaultRoomsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 
@@ -72,7 +73,11 @@ test('admin dapat mengunduh template Excel (.xlsx) berisi 22 ruang siap edit lal
 
     expect(CbtRoom::count())->toBe(22)
         ->and(CbtRoom::where('code', 'R01')->first()?->name)->toBe('Ruang 01')
+        ->and(CbtRoom::where('code', 'R01')->first()?->location)->toBeNull()
+        ->and(CbtRoom::where('code', 'R01')->first()?->proctor_name)->toBeNull()
         ->and(CbtRoom::where('code', 'R22')->first()?->name)->toBe('Ruang 22')
+        ->and(CbtRoom::where('code', 'R22')->first()?->location)->toBeNull()
+        ->and(CbtRoom::where('code', 'R22')->first()?->proctor_name)->toBeNull()
         ->and(CbtRoom::where('code', 'R22')->first()?->capacity)->toBe(36)
         ->and(CbtRoom::where('code', 'R22')->first()?->is_active)->toBeTrue();
 });
@@ -144,7 +149,7 @@ test('impor ruang CBT mendukung format CSV ekspor Excel serta memblokir akses si
     $this->actingAs($this->studentUser)->post(route('cbt.rooms.import'))->assertForbidden();
 
     // Uji impor CSV hasil ekspor Microsoft Excel (22 baris)
-    $csvLines = ["No,Nama Ruang,Kode Ruang,Lokasi / Gedung,Kapasitas,Nama Pengawas Ruang,Catatan Ruang,Status"];
+    $csvLines = ['No,Nama Ruang,Kode Ruang,Lokasi / Gedung,Kapasitas,Nama Pengawas Ruang,Catatan Ruang,Status'];
     for ($i = 1; $i <= 22; $i++) {
         $pad = sprintf('%02d', $i);
         $csvLines[] = "{$i},Lab CBT {$pad},LAB{$pad},Gedung TIK,30,Pengawas {$pad},Sesi 1,AKTIF";
@@ -175,4 +180,60 @@ test('impor ruang CBT mendukung format CSV ekspor Excel serta memblokir akses si
         ->assertSessionHas('error');
 
     @unlink($tmpEmpty);
+});
+
+test('opsi hapus semua ruang lama sebelum impor dan CbtDefaultRoomsSeeder menghasilkan 22 ruang bersih berkapasitas 36 tanpa lokasi maupun pengawas', function () {
+    CbtRoom::create([
+        'name' => 'Ruang Eksisting A',
+        'code' => 'EXA',
+        'location' => 'Gedung Lama',
+        'capacity' => 18,
+        'proctor_name' => 'Pengawas Lama',
+        'is_active' => true,
+    ]);
+    CbtRoom::create([
+        'name' => 'Ruang Eksisting B',
+        'code' => 'EXB',
+        'location' => 'Gedung B',
+        'capacity' => 25,
+        'proctor_name' => 'Pengawas B',
+        'is_active' => true,
+    ]);
+
+    // 1. Uji impor Excel dengan replace_existing = 1 mengganti bersih 2 ruang lama -> 3 ruang baru
+    $csvContent = implode("\n", [
+        'No,Nama Ruang *,Kode Ruang,Lokasi / Gedung,Kapasitas,Nama Pengawas Ruang,Catatan Ruang,Status',
+        '1,Ruang Baru 01,RB01,,36,,,AKTIF',
+        '2,Ruang Baru 02,RB02,,36,,,AKTIF',
+        '3,Ruang Baru 03,RB03,,36,,,AKTIF',
+    ]);
+    $tmpReplace = tempnam(sys_get_temp_dir(), 'cbt_replace_').'.csv';
+    file_put_contents($tmpReplace, $csvContent);
+    $replaceUpload = new UploadedFile($tmpReplace, 'ganti_ruang.csv', 'text/csv', null, true);
+
+    $this->actingAs($this->admin)
+        ->post(route('cbt.rooms.import'), [
+            'import_file' => $replaceUpload,
+            'replace_existing' => '1',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    @unlink($tmpReplace);
+
+    expect(CbtRoom::count())->toBe(3)
+        ->and(CbtRoom::where('code', 'EXA')->exists())->toBeFalse()
+        ->and(CbtRoom::where('code', 'RB01')->first()?->location)->toBeNull()
+        ->and(CbtRoom::where('code', 'RB01')->first()?->proctor_name)->toBeNull();
+
+    // 2. Uji CbtDefaultRoomsSeeder menghapus 3 ruang sebelumnya lalu membuat tepat 22 ruang berkapasitas 36 tanpa lokasi & pengawas
+    $this->seed(CbtDefaultRoomsSeeder::class);
+
+    expect(CbtRoom::count())->toBe(22)
+        ->and(CbtRoom::where('code', 'RB01')->exists())->toBeFalse()
+        ->and(CbtRoom::where('capacity', 36)->count())->toBe(22)
+        ->and(CbtRoom::whereNull('location')->count())->toBe(22)
+        ->and(CbtRoom::whereNull('proctor_name')->count())->toBe(22)
+        ->and(CbtRoom::orderBy('sort_order')->first()?->name)->toBe('Ruang 01')
+        ->and(CbtRoom::orderByDesc('sort_order')->first()?->name)->toBe('Ruang 22');
 });
