@@ -2089,9 +2089,9 @@ test('sinkronisasi web e-Rapor v2025.1 mendukung CSRF, cekuser, normalisasi URL,
         'is_active' => true,
     ]);
 
-    // 1. Uji normalisasi URL tanpa skema https:// -> https://erapor.sissma1le.school + password administrator1
+    // 1. Uji normalisasi URL tanpa skema https:// -> https://erapor.sman1lengkong.school + password administrator1
     $this->actingAs($this->user)->post(route('rapor_kurnas.backup_restore.web_config'), [
-        'erapor_web_url' => 'erapor.sissma1le.school',
+        'erapor_web_url' => 'erapor.sman1lengkong.school',
         'erapor_web_username' => 'administrator',
         'erapor_web_password' => 'administrator1',
         'erapor_web_semester' => '20261',
@@ -2099,14 +2099,15 @@ test('sinkronisasi web e-Rapor v2025.1 mendukung CSRF, cekuser, normalisasi URL,
     ])->assertRedirect()->assertSessionHas('success');
 
     $fresh = $this->setting->fresh();
-    expect($fresh->erapor_web_url)->toBe('https://erapor.sissma1le.school');
+    expect($fresh->erapor_web_url)->toBe('https://erapor.sman1lengkong.school');
     expect($fresh->getDecryptedEraporWebPassword())->toBe('administrator1');
 
     // 2. Uji pesan error DNS / NXDOMAIN yang jelas saat host tidak terselesaikan
+    $fresh->update(['erapor_web_url' => 'https://erapor-offline.sman1lengkong.test']);
     Http::preventStrayRequests();
     Http::fake([
-        'https://erapor.sissma1le.school/*' => function () {
-            throw new ConnectionException('cURL error 6: Could not resolve host: erapor.sissma1le.school');
+        'https://erapor-offline.sman1lengkong.test/*' => function () {
+            throw new ConnectionException('cURL error 6: Could not resolve host: erapor-offline.sman1lengkong.test');
         },
     ]);
 
