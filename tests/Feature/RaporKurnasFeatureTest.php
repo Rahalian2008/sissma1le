@@ -2185,6 +2185,8 @@ test('sinkronisasi web e-Rapor v2025.1 mendukung CSRF, cekuser, normalisasi URL,
             '<table><tbody><tr><td>1</td><td>Selasa Bersih</td><td>Menjadikan kebersihan budaya mingguan.</td><td>kemandirian : Bertanggung Jawab</td><td>Opsi</td></tr></tbody></table>',
             200
         ),
+        'https://erapor.sman1lengkong.school/map_mapel' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/liststatusnilai_kelas' => Http::response('', 200),
         'https://erapor.sman1lengkong.school/data_mapel' => Http::response('<table><tbody>'
             .'<tr><td>1</td><td>Pendidikan Agama Islam dan Budi Pekerti</td><td>PAIDBP</td></tr>'
             .'<tr><td>2</td><td>Bahasa Indonesia</td><td>BI</td></tr>'
