@@ -2400,3 +2400,148 @@ test('sinkronisasi nilai e-Rapor memakai CourseClass dan guru pengampu asli SISS
         ->assertSee('checked')
         ->assertSee('Mencapai Kompetensi dengan sangat baik dalam hal memahami konsep strategi algoritmik');
 });
+
+test('sinkronisasi e-rapor memetakan mapel informatika kelas XI dan XII ke informatika tingkat lanjut serta mengabaikan mapel nyasar guru lain', function () {
+    $classX = SchoolClass::create(['name' => 'X Merdeka 1', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $classXi = SchoolClass::create(['name' => 'XI Merdeka 1', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $classXii = SchoolClass::create(['name' => 'XII Merdeka 2', 'grade' => 'XII', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+
+    $teacherStray = Teacher::firstOrCreate(['name' => 'Rani Ramayanti, S.Pd.'], ['gender' => 'P', 'teaching_subject' => 'Bahasa Inggris', 'is_active' => true]);
+    $teacherX = Teacher::firstOrCreate(['name' => 'Burhanudin Yusuf, S.Kom.'], ['gender' => 'L', 'teaching_subject' => 'Informatika', 'is_active' => true]);
+    $teacherXi = Teacher::firstOrCreate(['name' => 'Din Puji Abdu Jihad, S.Kom.'], ['gender' => 'L', 'teaching_subject' => 'Informatika', 'is_active' => true]);
+    $teacherXii = Teacher::firstOrCreate(['name' => 'Rahmat Hidayat, S.Kom.'], ['gender' => 'L', 'teaching_subject' => 'Informatika', 'is_active' => true]);
+
+    $subjectInfUmum = Subject::firstOrCreate(['name' => 'Informatika'], ['code' => 'INF-SMA', 'grade' => 'Fase E (Kelas X)', 'group' => 'Mata Pelajaran Wajib', 'kkm' => 75, 'is_active' => true]);
+    $subjectInfLanjut = Subject::firstOrCreate(['name' => 'Informatika Tingkat Lanjut'], ['code' => 'INFL-SMA', 'grade' => 'Fase F (Kelas XI-XII)', 'group' => 'Mata Pelajaran Pilihan', 'kkm' => 75, 'is_active' => true]);
+
+    // Simulasikan CourseClass nyasar hasil Sinkron Mapel sebelumnya (Rani Ramayanti mengajar Informatika di XI & XII)
+    $strayXi = CourseClass::create(['subject_id' => $subjectInfUmum->id, 'class_id' => $classXi->id, 'teacher_id' => $teacherStray->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+    $strayXii = CourseClass::create(['subject_id' => $subjectInfUmum->id, 'class_id' => $classXii->id, 'teacher_id' => $teacherStray->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+
+    $realX = CourseClass::create(['subject_id' => $subjectInfUmum->id, 'class_id' => $classX->id, 'teacher_id' => $teacherX->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+    $realXi = CourseClass::create(['subject_id' => $subjectInfLanjut->id, 'class_id' => $classXi->id, 'teacher_id' => $teacherXi->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+    $realXii = CourseClass::create(['subject_id' => $subjectInfLanjut->id, 'class_id' => $classXii->id, 'teacher_id' => $teacherXii->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+
+    $studentX = Student::create(['name' => 'Siswa Kelas Sepuluh', 'nisn' => '0091000001', 'nis' => '252610001', 'gender' => 'L', 'class_id' => $classX->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $studentXi = Student::create(['name' => 'Siswa Kelas Sebelas', 'nisn' => '0091000002', 'nis' => '242510002', 'gender' => 'P', 'class_id' => $classXi->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $studentXii = Student::create(['name' => 'Siswa Kelas Duabelas', 'nisn' => '0091000003', 'nis' => '232410003', 'gender' => 'L', 'class_id' => $classXii->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+
+    $this->setting->update([
+        'erapor_web_url' => 'https://erapor.sman1lengkong.school',
+        'erapor_web_username' => 'administrator',
+    ]);
+    $this->setting->setEncryptedEraporWebPassword('administrator1');
+    $this->setting->save();
+
+    $buildLeger = static function (string $nama, string $nisn, string $nis, int $score): string {
+        $ss = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="9" uniqueCount="9">'
+            .'<si><t>NO</t></si><si><t>NAMA SISWA</t></si><si><t>NISN</t></si><si><t>NIS</t></si>'
+            .'<si><t>MATA PELAJARAN</t></si><si><t>I</t></si>'
+            .'<si><t>'.$nama.'</t></si><si><t>'.$nisn.'</t></si><si><t>'.$nis.'</t></si>'
+            .'</sst>';
+        $sh = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+            .'<row r="4"><c r="A4" t="s"><v>0</v></c><c r="B4" t="s"><v>1</v></c><c r="C4" t="s"><v>2</v></c><c r="D4" t="s"><v>3</v></c><c r="E4" t="s"><v>4</v></c></row>'
+            .'<row r="5"><c r="E5" t="s"><v>5</v></c></row>'
+            .'<row r="8"><c r="A8"><v>1</v></c><c r="B8" t="s"><v>6</v></c><c r="C8" t="s"><v>7</v></c><c r="D8" t="s"><v>8</v></c><c r="E8"><v>'.$score.'</v></c></row>'
+            .'</sheetData></worksheet>';
+
+        return PurePhpZip::buildBinary(['xl/sharedStrings.xml' => $ss, 'xl/worksheets/sheet1.xml' => $sh]);
+    };
+
+    $legerX = $buildLeger('Siswa Kelas Sepuluh', '0091000001', '252610001', 83);
+    $legerXi = $buildLeger('Siswa Kelas Sebelas', '0091000002', '242510002', 88);
+    $legerXii = $buildLeger('Siswa Kelas Duabelas', '0091000003', '232410003', 92);
+
+    $descHtml = '<table><tbody><tr><td>1</td><td>Informatika</td><td></td><td></td><td></td><td></td>'
+        .'<td>Mencapai Kompetensi dengan sangat baik dalam hal menerapkan berpikir komputasional dalam pemecahan masalah.</td>'
+        .'<td></td></tr></tbody></table>';
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://erapor.sman1lengkong.school/login/login' => Http::response('Not Found', 404),
+        'https://erapor.sman1lengkong.school/' => Http::response('<form action="login/cekuser"><input type="hidden" name="csrf_test_name" value="t2"><select id="semester"><option value="20261">2026/2027</option></select></form>', 200),
+        'https://erapor.sman1lengkong.school/login/cekuser' => Http::response(json_encode(['type' => 'success']), 200),
+        'https://erapor.sman1lengkong.school/dashboard/admin' => Http::response('<a href="logout">Keluar</a>', 200),
+        'https://erapor.sman1lengkong.school/data_siswa' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/data_sekolah' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/tanggal_rapor' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/data_kokurikuler' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/map_mapel' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/data_mapel' => Http::response('<table><tbody><tr><td>1</td><td>Informatika</td><td>I</td></tr></tbody></table>', 200),
+        'https://erapor.sman1lengkong.school/leger_kelas' => Http::response('<select id="kelas"><option value="kx">X Merdeka 1</option><option value="kxi">XI Merdeka 1</option><option value="kxii">XII Merdeka 2</option></select>', 200),
+        'https://erapor.sman1lengkong.school/liststatusnilai_kelas' => Http::response('<table><tr><th>No</th><th>Nama Mapel</th></tr><tr><td>1</td><td>Informatika</td><td>X Merdeka 1, XI Merdeka 1, XII Merdeka 2</td></tr></table>', 200),
+        'https://erapor.sman1lengkong.school/list_perkemb_rapor' => Http::response(
+            '<table><tbody>'
+            .'<tr><td>1</td><td>Siswa Kelas Sepuluh</td><td>0091000001</td><td>252610001</td><td>X Merdeka 1</td><td><button OnClick="cek_riwayatdeskripsi(\'pd-x\',\'10\',\'20261\')"></button></td></tr>'
+            .'<tr><td>2</td><td>Siswa Kelas Sebelas</td><td>0091000002</td><td>242510002</td><td>XI Merdeka 1</td><td><button OnClick="cek_riwayatdeskripsi(\'pd-xi\',\'11\',\'20261\')"></button></td></tr>'
+            .'<tr><td>3</td><td>Siswa Kelas Duabelas</td><td>0091000003</td><td>232410003</td><td>XII Merdeka 2</td><td><button OnClick="cek_riwayatdeskripsi(\'pd-xii\',\'12\',\'20261\')"></button></td></tr>'
+            .'</tbody></table>',
+            200
+        ),
+        'https://erapor.sman1lengkong.school/cek_fulldeskripsirapor6smt' => Http::response($descHtml, 200),
+        'https://erapor.sman1lengkong.school/download_leger' => function (Request $req) {
+            return match ($req->data()['kelas'] ?? '') {
+                'kx' => Http::response('excel/Leger/kx.xlsx', 200),
+                'kxi' => Http::response('excel/Leger/kxi.xlsx', 200),
+                default => Http::response('excel/Leger/kxii.xlsx', 200),
+            };
+        },
+        'https://erapor.sman1lengkong.school/excel/Leger/kx.xlsx' => Http::response($legerX, 200),
+        'https://erapor.sman1lengkong.school/excel/Leger/kxi.xlsx' => Http::response($legerXi, 200),
+        'https://erapor.sman1lengkong.school/excel/Leger/kxii.xlsx' => Http::response($legerXii, 200),
+    ]);
+
+    $this->actingAs($this->user)->post(route('rapor_kurnas.backup_restore.direct_sync_from_erapor'))
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    // Nilai Informatika dari e-Rapor masuk ke Informatika (X) untuk Kelas X, dan Informatika Tingkat Lanjut untuk XI & XII
+    expect(KurnasCourseScore::where('student_id', $studentX->id)->value('course_class_id'))->toBe($realX->id);
+    expect(KurnasCourseScore::where('student_id', $studentXi->id)->value('course_class_id'))->toBe($realXi->id);
+    expect(KurnasCourseScore::where('student_id', $studentXii->id)->value('course_class_id'))->toBe($realXii->id);
+
+    // CourseClass nyasar (Rani Ramayanti mengajar Informatika di XI & XII) tidak menerima nilai sama sekali
+    expect(KurnasCourseScore::whereIn('course_class_id', [$strayXi->id, $strayXii->id])->count())->toBe(0);
+
+    // Tujuan Pembelajaran untuk XI dan XII menggunakan Informatika Tingkat Lanjut & guru Informatika, X tetap Informatika
+    expect(KurnasLearningGoal::where('grade', 'XI')->where('subject_id', $subjectInfUmum->id)->exists())->toBeFalse();
+    expect(KurnasLearningGoal::where('grade', 'XII')->where('subject_id', $subjectInfUmum->id)->exists())->toBeFalse();
+    expect(KurnasLearningGoal::where('grade', 'XI')->where('subject_id', $subjectInfLanjut->id)->value('teacher_id'))->toBe($teacherXi->id);
+    expect(KurnasLearningGoal::where('grade', 'XII')->where('subject_id', $subjectInfLanjut->id)->value('teacher_id'))->toBe($teacherXii->id);
+    expect(KurnasLearningGoal::where('grade', 'X')->where('subject_id', $subjectInfUmum->id)->value('teacher_id'))->toBe($teacherX->id);
+});
+
+test('sinkron mapel membaca teaching_subject, memisahkan Informatika X vs XI/XII, dan tidak mengacak guru secara round-robin jika master sudah ada', function () {
+    $classX = SchoolClass::create(['name' => 'X Merdeka 8', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $classXi = SchoolClass::create(['name' => 'XI Merdeka 8', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $classXii = SchoolClass::create(['name' => 'XII Merdeka 8', 'grade' => 'XII', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+
+    $teacherInggris = Teacher::firstOrCreate(['name' => 'Rani Ramayanti, S.Pd.'], ['gender' => 'P', 'teaching_subject' => 'Bahasa Inggris', 'is_active' => true]);
+    $teacherInf = Teacher::firstOrCreate(['name' => 'Burhanudin Yusuf, S.Kom.'], ['gender' => 'L', 'teaching_subject' => 'Informatika', 'is_active' => true]);
+
+    $subInf = Subject::firstOrCreate(['name' => 'Informatika'], ['code' => 'INF-SMA', 'grade' => 'Fase E (Kelas X)', 'group' => 'Mata Pelajaran Wajib', 'kkm' => 75, 'is_active' => true]);
+    $subInfl = Subject::firstOrCreate(['name' => 'Informatika Tingkat Lanjut'], ['code' => 'INFL-SMA', 'grade' => 'Fase F (Kelas XI-XII)', 'group' => 'Mata Pelajaran Pilihan', 'kkm' => 75, 'is_active' => true]);
+    $subAntrop = Subject::firstOrCreate(['name' => 'Antropologi'], ['code' => 'ANT-SMA', 'grade' => 'Fase F (Kelas XI-XII)', 'group' => 'Mata Pelajaran Pilihan', 'kkm' => 75, 'is_active' => true]);
+
+    // Master kelas sudah terisi sebagian
+    CourseClass::create(['subject_id' => $subInfl->id, 'class_id' => $classXii->id, 'teacher_id' => $teacherInf->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+
+    $this->actingAs($this->user)->post(route('rapor_kurnas.sync_course_classes'))
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    // Kelas XI & XII tidak boleh dibuatkan mapel Informatika (khusus X)
+    expect(CourseClass::whereIn('class_id', [$classXi->id, $classXii->id])->where('subject_id', $subInf->id)->exists())->toBeFalse();
+
+    // Kelas X tidak boleh dibuatkan Informatika Tingkat Lanjut
+    expect(CourseClass::where('class_id', $classX->id)->where('subject_id', $subInfl->id)->exists())->toBeFalse();
+
+    // Kelas X mendapat Informatika dengan guru sesuai teaching_subject (Burhanudin, bukan Rani Ramayanti)
+    expect(CourseClass::where('class_id', $classX->id)->where('subject_id', $subInf->id)->value('teacher_id'))->toBe($teacherInf->id);
+    expect(CourseClass::where('class_id', $classXi->id)->where('subject_id', $subInfl->id)->value('teacher_id'))->toBe($teacherInf->id);
+
+    // Mapel yang tidak punya guru pengampu di SISSMA1LE (Antropologi) tidak boleh asal diisi guru round-robin
+    expect(CourseClass::where('subject_id', $subAntrop->id)->where('teacher_id', $teacherInggris->id)->exists())->toBeFalse();
+});
