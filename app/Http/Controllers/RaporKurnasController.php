@@ -4662,6 +4662,7 @@ class RaporKurnasController extends Controller
             'sync_cocurricular' => 'nullable|boolean',
             'sync_extracurriculars' => 'nullable|boolean',
             'sync_homeroom' => 'nullable|boolean',
+            'sync_student_names' => 'nullable|boolean',
         ]);
 
         $setting = $this->getActiveSetting();
@@ -4674,11 +4675,13 @@ class RaporKurnasController extends Controller
                 'sync_cocurricular' => $request->has('sync_all') || $request->boolean('sync_cocurricular', true),
                 'sync_extracurriculars' => $request->has('sync_all') || $request->boolean('sync_extracurriculars', true),
                 'sync_homeroom' => $request->has('sync_all') || $request->boolean('sync_homeroom', true),
+                'sync_student_names' => $request->has('sync_all') || $request->boolean('sync_student_names', true),
             ]);
 
             $msg = "Sinkronisasi Web e-Rapor ({$summary['remote_url']} | Sem {$summary['remote_semester']}) berhasil! "
-                ."Siswa cocok: {$summary['matched_students']}, Nilai Mapel: {$summary['scores_synced']}, "
-                ."Kokurikuler/P5: {$summary['cocurricular_scores_synced']}, Ekstra: {$summary['extracurriculars_synced']}, "
+                ."Siswa cocok: {$summary['matched_students']}, Nama Siswa Diperbaiki: {$summary['student_names_updated']}, "
+                ."Nilai Mapel: {$summary['scores_synced']}, Kegiatan Kokurikuler: {$summary['cocurricular_projects_synced']}, "
+                ."Nilai Kokurikuler/P5: {$summary['cocurricular_scores_synced']}, Ekstra: {$summary['extracurriculars_synced']}, "
                 ."Kehadiran & Catatan Wali: {$summary['homeroom_synced']}.";
 
             return back()->with('success', $msg)->with('web_sync_summary', $summary);

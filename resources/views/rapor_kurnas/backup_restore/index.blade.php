@@ -48,20 +48,20 @@
                 </div>
                 <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">Sinkronisasi e-Rapor SMA &amp; Backup Restore</h1>
                 <p class="text-sm text-slate-300 mt-1 max-w-2xl leading-relaxed">
-                    Tarik langsung seluruh nilai mata pelajaran, deskripsi kompetensi, capaian kokurikuler/P5, nilai ekstrakurikuler, kehadiran, dan catatan wali kelas dari <strong>{{ $eraporWebConfig['url'] }}</strong> ke Rapor Kurnas SIS-SMA1LE tanpa menimpa Master Data sekolah.
+                    Tarik seluruh data rapor, pengaturan tanggal/kepsek, kokurikuler, nilai, dan catatan wali dari <strong>{{ $eraporWebConfig['url'] }}</strong> ke Rapor Kurnas. Data siswa, guru, serta pengampu mapel tetap merujuk Master Data SIS-SMA1LE, sedangkan nama siswa yang berbeda otomatis diselaraskan dengan e-Rapor.
                 </p>
             </div>
 
             <div class="flex flex-wrap items-center gap-3">
                 <form action="{{ route('rapor_kurnas.backup_restore.direct_sync_from_erapor') }}" method="POST">
                     @csrf
-                    <button type="submit" onclick="return confirm('Tarik seluruh data nilai mapel, kokurikuler, ekskul, dan catatan wali kelas dari {{ $eraporWebConfig['url'] }} sekarang?')"
+                    <button type="submit" onclick="return confirm('Tarik seluruh data Rapor Kurnas & selaraskan nama siswa dari {{ $eraporWebConfig['url'] }} sekarang?')"
                             class="px-4 py-2.5 rounded-xl text-xs font-black bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition flex items-center gap-2 shadow-lg cursor-pointer">
                         <span>⚡ Direct Sync Semua Data Sekarang</span>
                     </button>
                 </form>
 
-                <a href="{{ $eraporWebConfig['url'] }}/login/login" target="_blank"
+                <a href="{{ $eraporWebConfig['url'] }}" target="_blank"
                    class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 border border-white/20 text-white transition flex items-center gap-2 shadow-xs">
                     <span>🌐 Buka Web e-Rapor</span>
                 </a>
@@ -242,6 +242,10 @@
                     <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
                         <input type="checkbox" name="sync_homeroom" value="1" checked class="rounded text-emerald-600">
                         <span class="font-bold text-slate-700 dark:text-slate-200">Kehadiran, Catatan Walas &amp; Kenaikan</span>
+                    </label>
+                    <label class="sm:col-span-2 flex items-center gap-2 p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 cursor-pointer">
+                        <input type="checkbox" name="sync_student_names" value="1" checked class="rounded text-emerald-600">
+                        <span class="font-bold text-slate-700 dark:text-slate-200">Perbaiki Nama Siswa Sesuai Web e-Rapor (Siswa, Guru &amp; Pengampu Mapel Tetap dari SIS-SMA1LE)</span>
                     </label>
                 </div>
 

@@ -2079,8 +2079,19 @@ test('sinkronisasi web e-Rapor v2025.1 mendukung CSRF, cekuser, normalisasi URL,
     $class = SchoolClass::create(['name' => 'X Merdeka 1', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
     $subjectPai = Subject::firstOrCreate(['code' => 'PAI-2025'], ['name' => 'Pendidikan Agama Islam dan Budi Pekerti', 'group' => 'A', 'kkm' => 75, 'is_active' => true]);
     $subjectEng = Subject::firstOrCreate(['code' => 'BING-2025'], ['name' => 'Bahasa Inggris', 'group' => 'A', 'kkm' => 75, 'is_active' => true]);
+    $teacherCustom = Teacher::firstOrCreate(['name' => 'Guru Asli Sissma1le'], ['gender' => 'L', 'is_active' => true]);
+    $existingCoursePai = CourseClass::create([
+        'subject_id' => $subjectPai->id,
+        'class_id' => $class->id,
+        'teacher_id' => $teacherCustom->id,
+        'academic_year_id' => $this->academicYear->id,
+        'kktp' => 75,
+        'is_active' => true,
+    ]);
+    $studentUser = User::factory()->create(['name' => 'Raka Prtama Typo']);
     $student = Student::create([
-        'name' => 'Raka Pratama',
+        'name' => 'Raka Prtama Typo',
+        'user_id' => $studentUser->id,
         'nisn' => '0109998877',
         'nis' => '252610001',
         'gender' => 'L',
@@ -2154,6 +2165,26 @@ test('sinkronisasi web e-Rapor v2025.1 mendukung CSRF, cekuser, normalisasi URL,
             return Http::response(json_encode(['type' => 'success', 'title' => 'Sukses', 'message' => 'Login Sukses']), 200, ['Set-Cookie' => 'ci_session=ses_v2025; path=/']);
         },
         'https://erapor.sman1lengkong.school/dashboard/admin' => Http::response('<a href="logout">Keluar</a><title>e-Rapor SMA 2025.1</title>', 200),
+        'https://erapor.sman1lengkong.school/data_siswa' => Http::response(
+            '<table><tbody><tr><td>1</td><td>Raka Pratama Resmi</td><td>252610001</td><td>0109998877</td><td>L</td></tr></tbody></table>',
+            200
+        ),
+        'https://erapor.sman1lengkong.school/data_sekolah' => Http::response(
+            '<div>Nama Kepala Sekolah Pian Sopian, S.Pd., M.M.Pd NIP. Kepala Sekolah 198009132008011005</div>',
+            200
+        ),
+        'https://erapor.sman1lengkong.school/tanggal_rapor' => Http::response(
+            '<div>Semester : 2026/2027 Ganjil Tanggal Rapor : 23-12-2026 Tempat : KABUPATEN SUKABUMI Semester Ke : 1</div>',
+            200
+        ),
+        'https://erapor.sman1lengkong.school/data_kokurikuler' => Http::response(
+            '<select id="tema"><option value="tm-1">Selasa Bersih</option></select><select id="fase"><option value="E">E</option></select>',
+            200
+        ),
+        'https://erapor.sman1lengkong.school/buka_kegiatanko' => Http::response(
+            '<table><tbody><tr><td>1</td><td>Selasa Bersih</td><td>Menjadikan kebersihan budaya mingguan.</td><td>kemandirian : Bertanggung Jawab</td><td>Opsi</td></tr></tbody></table>',
+            200
+        ),
         'https://erapor.sman1lengkong.school/data_mapel' => Http::response('<table><tbody>'
             .'<tr><td>1</td><td>Pendidikan Agama Islam dan Budi Pekerti</td><td>PAIDBP</td></tr>'
             .'<tr><td>2</td><td>Bahasa Indonesia</td><td>BI</td></tr>'
@@ -2168,6 +2199,8 @@ test('sinkronisasi web e-Rapor v2025.1 mendukung CSRF, cekuser, normalisasi URL,
         ->assertRedirect()
         ->assertSessionHas('success', fn (string $msg): bool => str_contains($msg, '2025.1'));
 
+    $studentCountBeforeSync = Student::count();
+
     $this->actingAs($this->user)->post(route('rapor_kurnas.backup_restore.direct_sync_from_erapor'))
         ->assertRedirect()
         ->assertSessionHas('success');
@@ -2177,8 +2210,94 @@ test('sinkronisasi web e-Rapor v2025.1 mendukung CSRF, cekuser, normalisasi URL,
     expect((float) ($paiScore?->score ?? 0))->toBe(88.0);
     expect((float) ($engScore?->score ?? 0))->toBe(93.0);
 
+    // Pastikan nama siswa + user selaras ke nama e-Rapor, tetapi master pengampu guru & jumlah siswa tetap SISSMA1LE
+    expect($student->fresh()->name)->toBe('Raka Pratama Resmi');
+    expect($studentUser->fresh()->name)->toBe('Raka Pratama Resmi');
+    expect($existingCoursePai->fresh()->teacher_id)->toBe($teacherCustom->id);
+    expect(Student::count())->toBe($studentCountBeforeSync);
+
+    // Pastikan metadata Rapor Kurnas & Kegiatan Kokurikuler ikut tertarik
+    expect($fresh->fresh()->report_place)->toBe('KABUPATEN SUKABUMI');
+    expect(optional($fresh->fresh()->report_date)->format('Y-m-d'))->toBe('2026-12-23');
+    expect(KurnasCocurricularProject::where('title', 'Selasa Bersih')->where('fase', 'E')->exists())->toBeTrue();
+
     $homeroom = KurnasHomeroomRecord::where('student_id', $student->id)->first();
     expect($homeroom?->sick)->toBe(1);
     expect($homeroom?->permission)->toBe(2);
     expect($homeroom?->absent)->toBe(0);
+});
+
+test('sinkronisasi nilai e-Rapor memakai CourseClass dan guru pengampu asli SISSMA1LE termasuk mapel sejenis per kelas', function () {
+    $class = SchoolClass::create(['name' => 'XII Merdeka 2', 'grade' => 'XII', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $teacherReal = Teacher::firstOrCreate(['name' => 'Rahmat Hidayat, S.Kom.'], ['gender' => 'L', 'is_active' => true]);
+    $subjectInfUmum = Subject::firstOrCreate(['code' => 'INF-TST'], ['name' => 'Informatika', 'group' => 'B', 'kkm' => 75, 'is_active' => true]);
+    $subjectInfLanjut = Subject::firstOrCreate(['code' => 'IFL-TST'], ['name' => 'Informatika Tingkat Lanjut', 'group' => 'C', 'kkm' => 75, 'is_active' => true]);
+    $realCourse = CourseClass::create([
+        'subject_id' => $subjectInfLanjut->id,
+        'class_id' => $class->id,
+        'teacher_id' => $teacherReal->id,
+        'academic_year_id' => $this->academicYear->id,
+        'kktp' => 75,
+        'is_active' => true,
+    ]);
+    $student = Student::create([
+        'name' => 'Siswa XII',
+        'nisn' => '0089990001',
+        'nis' => '242510999',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $this->setting->update([
+        'erapor_web_url' => 'https://erapor.sman1lengkong.school',
+        'erapor_web_username' => 'administrator',
+    ]);
+    $this->setting->setEncryptedEraporWebPassword('administrator1');
+    $this->setting->save();
+
+    $sharedStringsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        .'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="9" uniqueCount="9">'
+        .'<si><t>NO</t></si><si><t>NAMA SISWA</t></si><si><t>NISN</t></si><si><t>NIS</t></si>'
+        .'<si><t>MATA PELAJARAN</t></si><si><t>I</t></si>'
+        .'<si><t>Siswa XII</t></si><si><t>0089990001</t></si><si><t>242510999</t></si>'
+        .'</sst>';
+    $sheet1Xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+        .'<row r="4"><c r="A4" t="s"><v>0</v></c><c r="B4" t="s"><v>1</v></c><c r="C4" t="s"><v>2</v></c><c r="D4" t="s"><v>3</v></c><c r="E4" t="s"><v>4</v></c></row>'
+        .'<row r="5"><c r="E5" t="s"><v>5</v></c></row>'
+        .'<row r="8"><c r="A8"><v>1</v></c><c r="B8" t="s"><v>6</v></c><c r="C8" t="s"><v>7</v></c><c r="D8" t="s"><v>8</v></c><c r="E8"><v>87</v></c></row>'
+        .'</sheetData></worksheet>';
+    $legerXlsx = PurePhpZip::buildBinary([
+        'xl/sharedStrings.xml' => $sharedStringsXml,
+        'xl/worksheets/sheet1.xml' => $sheet1Xml,
+    ]);
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://erapor.sman1lengkong.school/login/login' => Http::response('Not Found', 404),
+        'https://erapor.sman1lengkong.school/' => Http::response('<form action="login/cekuser"><input type="hidden" name="csrf_test_name" value="t1"><select id="semester"><option value="20261">2026/2027</option></select></form>', 200),
+        'https://erapor.sman1lengkong.school/login/cekuser' => Http::response(json_encode(['type' => 'success']), 200),
+        'https://erapor.sman1lengkong.school/dashboard/admin' => Http::response('<a href="logout">Keluar</a>', 200),
+        'https://erapor.sman1lengkong.school/data_siswa' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/data_sekolah' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/tanggal_rapor' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/data_kokurikuler' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/data_mapel' => Http::response('<table><tbody><tr><td>1</td><td>Informatika</td><td>I</td></tr></tbody></table>', 200),
+        'https://erapor.sman1lengkong.school/leger_kelas' => Http::response('<select id="kelas"><option value="k2">XII Merdeka 2</option></select>', 200),
+        'https://erapor.sman1lengkong.school/download_leger' => Http::response('excel/Leger/f_leger_XII Merdeka 2.xlsx', 200),
+        'https://erapor.sman1lengkong.school/excel/Leger/f_leger_XII%20Merdeka%202.xlsx' => Http::response($legerXlsx, 200),
+    ]);
+
+    $courseCountBeforeSync = CourseClass::count();
+
+    $this->actingAs($this->user)->post(route('rapor_kurnas.backup_restore.direct_sync_from_erapor'))
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    expect(CourseClass::count())->toBe($courseCountBeforeSync);
+    $savedScore = KurnasCourseScore::where('student_id', $student->id)->first();
+    expect($savedScore?->course_class_id)->toBe($realCourse->id);
+    expect((float) ($savedScore?->score ?? 0))->toBe(87.0);
 });

@@ -14,6 +14,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
+use App\Models\User;
 use App\Support\PurePhpZip;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -95,6 +96,7 @@ class EraporWebSyncService
         $syncCocurricular = (bool) ($options['sync_cocurricular'] ?? true);
         $syncExtracurriculars = (bool) ($options['sync_extracurriculars'] ?? true);
         $syncHomeroom = (bool) ($options['sync_homeroom'] ?? true);
+        $syncStudentNames = (bool) ($options['sync_student_names'] ?? true);
         $schoolClassId = ! empty($options['school_class_id']) ? (int) $options['school_class_id'] : null;
 
         $targetYearId = (int) ($options['target_academic_year_id'] ?? $setting->academic_year_id);
@@ -117,6 +119,8 @@ class EraporWebSyncService
             'school_name' => $session['school_name'],
             'matched_students' => 0,
             'unmatched_students' => 0,
+            'student_names_updated' => 0,
+            'settings_updated' => false,
             'scores_synced' => 0,
             'cocurricular_projects_synced' => 0,
             'cocurricular_scores_synced' => 0,
@@ -131,7 +135,8 @@ class EraporWebSyncService
         $summary['matched_students'] = count($remoteStudentMap['matched']);
         $summary['unmatched_students'] = $remoteStudentMap['unmatched_count'];
 
-        $localStudentsById = Student::whereIn('id', array_values($remoteStudentMap['matched']))
+        $localStudentsById = Student::with('user')
+            ->whereIn('id', array_values($remoteStudentMap['matched']))
             ->get()
             ->keyBy('id');
 
@@ -146,8 +151,22 @@ class EraporWebSyncService
             $syncCocurricular,
             $syncExtracurriculars,
             $syncHomeroom,
+            $syncStudentNames,
             &$summary
         ): void {
+            if (! empty($tables['_meta']) && is_array($tables['_meta'])) {
+                $this->applyRemoteSettingsMetadata($setting, $tables['_meta'], $summary);
+            }
+
+            if ($syncStudentNames) {
+                $this->alignMatchedStudentNames(
+                    $tables['tabel_siswa'] ?? [],
+                    $remoteStudentMap['matched'],
+                    $localStudentsById,
+                    $summary
+                );
+            }
+
             if ($syncScores) {
                 $this->importSubjectScoresAndDescriptions(
                     $tables,
@@ -463,7 +482,7 @@ class EraporWebSyncService
         ?int $schoolClassId = null
     ): array {
         if ($eraporVersion === '2025.1') {
-            return $this->extractTablesFrom2025Leger($baseUrl, $cookies, $schoolClassId);
+            return $this->extractTablesFrom2025Leger($baseUrl, $cookies, $schoolClassId, $semester);
         }
 
         $prefillResp = $this->requestWithCookies('POST', "{$baseUrl}/backup_file/backup_prefill", $cookies, [
@@ -475,7 +494,7 @@ class EraporWebSyncService
         $body = $prefillResp->body();
         if (! preg_match('/backup\/[^\s"\'<>]+\.fbr/i', $body, $match)) {
             if ($prefillResp->status() === 404) {
-                return $this->extractTablesFrom2025Leger($baseUrl, $cookies, $schoolClassId);
+                return $this->extractTablesFrom2025Leger($baseUrl, $cookies, $schoolClassId, $semester);
             }
 
             throw new RuntimeException('Web e-Rapor tidak mengembalikan tautan berkas backup (.fbr). Pastikan role akun di e-Rapor memiliki hak Admin / Backup.');
@@ -512,16 +531,17 @@ class EraporWebSyncService
     }
 
     /**
-     * Ekstrak siswa, nilai mapel, dan ketidakhadiran dari Leger Excel e-Rapor SMA v2025.1
-     * (/data_mapel + /leger_kelas + POST /download_leger -> .xlsx).
+     * Ekstrak seluruh data e-Rapor SMA v2025.1 yang tersedia (daftar siswa /data_siswa, identitas/tanggal rapor,
+     * tema & kegiatan kokurikuler 2025, serta Leger Excel /download_leger -> .xlsx).
      *
      * @param  array<string, string>  $cookies
-     * @return array<string, array<int, array<string, mixed>>>
+     * @return array<string, mixed>
      */
     protected function extractTablesFrom2025Leger(
         string $baseUrl,
         array &$cookies,
-        ?int $schoolClassId = null
+        ?int $schoolClassId = null,
+        string $semester = ''
     ): array {
         $mapelCatalog = $this->fetchV2025MapelCatalog($baseUrl, $cookies);
         $legerPage = $this->requestWithCookies('GET', "{$baseUrl}/leger_kelas", $cookies);
@@ -555,10 +575,16 @@ class EraporWebSyncService
             'tabel_mapel' => [],
             'tabel_nilaiakhir' => [],
             'tabel_kehadiran' => [],
+            'kegiatan_kokurikuler' => [],
+            '_meta' => [],
         ];
 
         $registeredMapels = [];
         $seenStudents = [];
+
+        $this->fetchV2025StudentsIntoTables($baseUrl, $cookies, $tables, $seenStudents);
+        $this->fetchV2025SchoolAndReportMeta($baseUrl, $cookies, $semester, $tables);
+        $this->fetchV2025CocurricularSetup($baseUrl, $cookies, $tables);
 
         foreach ($kelasOptions as $kelasUuid => $kelasName) {
             $dlResp = $this->requestWithCookies(
@@ -600,6 +626,308 @@ class EraporWebSyncService
         }
 
         return $tables;
+    }
+
+    /**
+     * Ambil daftar siswa otoritatif (Nama Siswa, NIS, NISN) dari /data_siswa menggunakan DOMDocument.
+     *
+     * @param  array<string, string>  $cookies
+     * @param  array<string, mixed>  $tables
+     * @param  array<string, string>  $seenStudents
+     */
+    protected function fetchV2025StudentsIntoTables(
+        string $baseUrl,
+        array &$cookies,
+        array &$tables,
+        array &$seenStudents
+    ): void {
+        $resp = $this->requestWithCookies('GET', "{$baseUrl}/data_siswa", $cookies, [], [], 60);
+        $this->mergeCookies($cookies, $resp);
+
+        if (! $resp->successful() || stripos($resp->body(), '<table') === false) {
+            return;
+        }
+
+        $dom = new \DOMDocument;
+        $prevUseErrors = libxml_use_internal_errors(true);
+        @$dom->loadHTML('<?xml encoding="utf-8" ?>'.$resp->body());
+        libxml_clear_errors();
+        libxml_use_internal_errors($prevUseErrors);
+
+        $xpath = new \DOMXPath($dom);
+        $rows = $xpath->query('//table//tbody/tr');
+        if (! $rows || $rows->length === 0) {
+            return;
+        }
+
+        foreach ($rows as $tr) {
+            $cols = [];
+            foreach ($tr->childNodes as $child) {
+                if ($child instanceof \DOMElement && strtolower($child->tagName) === 'td') {
+                    $cols[] = trim((string) preg_replace('/\s+/', ' ', html_entity_decode($child->textContent, ENT_QUOTES, 'UTF-8')));
+                }
+            }
+            if (count($cols) < 4) {
+                continue;
+            }
+
+            $name = $cols[1];
+            $nis = $cols[2] === '-' ? '' : $cols[2];
+            $nisn = $cols[3] === '-' ? '' : $cols[3];
+            if ($name === '') {
+                continue;
+            }
+
+            $studentKey = $nisn !== ''
+                ? 'nisn:'.$nisn
+                : ($nis !== '' ? 'nis:'.$nis : 'name:'.$this->normName($name));
+
+            if (! isset($seenStudents[$studentKey])) {
+                $pdId = 'erapor-siswa-'.(count($seenStudents) + 1);
+                $seenStudents[$studentKey] = $pdId;
+                $tables['tabel_siswa'][] = [
+                    'peserta_didik_id' => $pdId,
+                    'nisn' => $nisn,
+                    'nis' => $nis,
+                    'nm_siswa' => $name,
+                ];
+            }
+        }
+    }
+
+    /**
+     * Ambil Kepala Sekolah (/data_sekolah) serta Tempat & Tanggal Rapor (/tanggal_rapor) dari e-Rapor v2025.1.
+     *
+     * @param  array<string, string>  $cookies
+     * @param  array<string, mixed>  $tables
+     */
+    protected function fetchV2025SchoolAndReportMeta(
+        string $baseUrl,
+        array &$cookies,
+        string $semester,
+        array &$tables
+    ): void {
+        $sekResp = $this->requestWithCookies('GET', "{$baseUrl}/data_sekolah", $cookies);
+        $this->mergeCookies($cookies, $sekResp);
+        if ($sekResp->successful() && trim($sekResp->body()) !== '') {
+            $sekText = trim((string) preg_replace('/\s+/', ' ', strip_tags($sekResp->body())));
+            if (preg_match('/Nama\s+Kepala\s+Sekolah\s+(.+?)\s+NIP\.?\s*Kepala\s+Sekolah\s+([0-9.\s]+)/i', $sekText, $m)) {
+                $ksName = trim($m[1]);
+                $ksNip = trim((string) preg_replace('/\s+/', '', $m[2]));
+                if ($ksName !== '') {
+                    $tables['_meta']['headmaster_name'] = $ksName;
+                }
+                if ($ksNip !== '' && ! preg_match('/^x+$/i', $ksNip)) {
+                    $tables['_meta']['headmaster_nip'] = $ksNip;
+                }
+            }
+        }
+
+        $tglResp = $this->requestWithCookies('GET', "{$baseUrl}/tanggal_rapor", $cookies);
+        $this->mergeCookies($cookies, $tglResp);
+        if ($tglResp->successful() && trim($tglResp->body()) !== '') {
+            $tglText = trim((string) preg_replace('/\s+/', ' ', strip_tags($tglResp->body())));
+            $semPattern = $semester !== '' ? preg_quote($semester, '/') : '\d{5}';
+            if (preg_match('/Tanggal\s+Rapor\s*:\s*(\d{2}-\d{2}-\d{4})\s+Tempat\s*:\s*(.+?)\s+Semester\s+Ke\s*:/i', $tglText, $tm)
+                || preg_match('/'.$semPattern.'.*?Tanggal\s+Rapor\s*:\s*(\d{2}-\d{2}-\d{4})\s+Tempat\s*:\s*(.+?)\s+Semester/i', $tglText, $tm)) {
+                $parts = explode('-', trim($tm[1]));
+                if (count($parts) === 3) {
+                    $tables['_meta']['report_date'] = "{$parts[2]}-{$parts[1]}-{$parts[0]}";
+                }
+                $place = trim($tm[2]);
+                if ($place !== '') {
+                    $tables['_meta']['report_place'] = $place;
+                }
+            }
+        }
+    }
+
+    /**
+     * Ambil daftar Tema & Kegiatan Kokurikuler 2025 beserta Dimensi Profil Lulusan (/data_kokurikuler & /buka_kegiatanko).
+     *
+     * @param  array<string, string>  $cookies
+     * @param  array<string, mixed>  $tables
+     */
+    protected function fetchV2025CocurricularSetup(string $baseUrl, array &$cookies, array &$tables): void
+    {
+        $pageResp = $this->requestWithCookies('GET', "{$baseUrl}/data_kokurikuler", $cookies);
+        $this->mergeCookies($cookies, $pageResp);
+
+        if (! $pageResp->successful()) {
+            return;
+        }
+
+        $themes = $this->parseSelectOptions($pageResp->body(), 'tema');
+        $phases = $this->parseSelectOptions($pageResp->body(), 'fase');
+        if (empty($themes)) {
+            return;
+        }
+
+        $tables['_meta']['cocurricular_themes'] = array_values($themes);
+        if (empty($phases)) {
+            $phases = ['E' => 'E', 'F' => 'F'];
+        }
+
+        $canonicalDims = array_keys(KurnasCocurricularProject::GRADUATE_DIMENSIONS_2025);
+        $addedKeys = [];
+
+        foreach ($themes as $themeUuid => $themeTitle) {
+            foreach (array_keys($phases) as $faseCode) {
+                $actResp = $this->requestWithCookies(
+                    'POST',
+                    "{$baseUrl}/buka_kegiatanko",
+                    $cookies,
+                    [
+                        'tema' => $themeUuid,
+                        'fase' => $faseCode,
+                        'texttema' => $themeTitle,
+                    ],
+                    [
+                        'X-Requested-With' => 'XMLHttpRequest',
+                        'Referer' => "{$baseUrl}/data_kokurikuler",
+                    ]
+                );
+                $this->mergeCookies($cookies, $actResp);
+
+                if (! $actResp->successful() || stripos($actResp->body(), '<tbody') === false) {
+                    continue;
+                }
+
+                $dom = new \DOMDocument;
+                $prevUseErrors = libxml_use_internal_errors(true);
+                @$dom->loadHTML('<?xml encoding="utf-8" ?>'.$actResp->body());
+                libxml_clear_errors();
+                libxml_use_internal_errors($prevUseErrors);
+
+                $xpath = new \DOMXPath($dom);
+                $rows = $xpath->query('//tbody/tr');
+                if (! $rows) {
+                    continue;
+                }
+
+                foreach ($rows as $tr) {
+                    $cols = [];
+                    foreach ($tr->childNodes as $td) {
+                        if ($td instanceof \DOMElement && strtolower($td->tagName) === 'td') {
+                            $cols[] = trim((string) preg_replace('/\s+/', ' ', html_entity_decode($td->textContent, ENT_QUOTES, 'UTF-8')));
+                        }
+                    }
+                    if (count($cols) < 4) {
+                        continue;
+                    }
+
+                    $judul = trim($cols[1]);
+                    $tujuan = trim($cols[2]);
+                    $rawProfil = strtolower($cols[3]);
+                    if ($judul === '') {
+                        continue;
+                    }
+
+                    $dedupeKey = strtolower($judul.'|'.$faseCode);
+                    if (isset($addedKeys[$dedupeKey])) {
+                        continue;
+                    }
+                    $addedKeys[$dedupeKey] = true;
+
+                    $matchedDims = [];
+                    foreach ($canonicalDims as $dimName) {
+                        if (str_contains($rawProfil, strtolower($dimName))) {
+                            $matchedDims[] = $dimName;
+                        }
+                    }
+
+                    $tables['kegiatan_kokurikuler'][] = [
+                        'id_kokurikuler' => 'v2025-ko-'.(count($tables['kegiatan_kokurikuler']) + 1),
+                        'nama_kegiatan' => $judul,
+                        'tema' => $themeTitle,
+                        'fase' => $faseCode,
+                        'grade' => strtoupper((string) $faseCode) === 'E' ? 'X' : 'XI / XII',
+                        'deskripsi' => $tujuan,
+                        'target_dimensions' => ! empty($matchedDims) ? $matchedDims : ['Kemandirian', 'Penalaran Kritis'],
+                    ];
+                }
+            }
+        }
+    }
+
+    /**
+     * Terapkan pembaruan metadata pengaturan Rapor Kurnas dari e-Rapor (Tanggal/Tempat Rapor, Kepsek, Tema Kokurikuler).
+     *
+     * @param  array<string, mixed>  $meta
+     * @param  array<string, mixed>  $summary
+     */
+    protected function applyRemoteSettingsMetadata(KurnasSetting $setting, array $meta, array &$summary): void
+    {
+        $updates = [];
+
+        if (! empty($meta['headmaster_name'])) {
+            $updates['headmaster_name'] = trim((string) $meta['headmaster_name']);
+        }
+        if (! empty($meta['headmaster_nip'])) {
+            $updates['headmaster_nip'] = trim((string) $meta['headmaster_nip']);
+        }
+        if (! empty($meta['report_date'])) {
+            $updates['report_date'] = trim((string) $meta['report_date']);
+        }
+        if (! empty($meta['report_place'])) {
+            $updates['report_place'] = trim((string) $meta['report_place']);
+        }
+        if (! empty($meta['cocurricular_themes']) && is_array($meta['cocurricular_themes'])) {
+            $updates['cocurricular_themes'] = array_values(array_unique(array_filter(array_map('trim', $meta['cocurricular_themes']))));
+            $updates['cocurricular_mode'] = 'kokurikuler_2025';
+        }
+
+        if (! empty($updates)) {
+            $setting->update($updates);
+            $summary['settings_updated'] = true;
+        }
+    }
+
+    /**
+     * Selaraskan nama siswa pada tabel master SISSMA1LE agar sama persis dengan nama resmi di e-Rapor,
+     * tanpa menambah/menghapus siswa dan tanpa mengubah kelas, NIS, NISN, maupun guru/mapel yang diampu.
+     *
+     * @param  array<int, array<string, mixed>>  $remoteStudents
+     * @param  array<string, int>  $studentMap
+     * @param  Collection<int, Student>  $localStudentsById
+     * @param  array<string, mixed>  $summary
+     */
+    protected function alignMatchedStudentNames(
+        array $remoteStudents,
+        array $studentMap,
+        Collection $localStudentsById,
+        array &$summary
+    ): void {
+        $processedStudentIds = [];
+
+        foreach ($remoteStudents as $row) {
+            $pdId = trim((string) ($row['peserta_didik_id'] ?? ''));
+            if ($pdId === '' || ! isset($studentMap[$pdId])) {
+                continue;
+            }
+
+            $localId = $studentMap[$pdId];
+            if (isset($processedStudentIds[$localId])) {
+                continue;
+            }
+            $processedStudentIds[$localId] = true;
+
+            /** @var Student|null $student */
+            $student = $localStudentsById->get($localId);
+            $remoteName = trim((string) preg_replace('/\s+/', ' ', (string) ($row['nm_siswa'] ?? $row['nama'] ?? '')));
+            if (! $student || $remoteName === '') {
+                continue;
+            }
+
+            $localName = trim((string) preg_replace('/\s+/', ' ', (string) $student->name));
+            if ($localName !== $remoteName) {
+                $student->update(['name' => $remoteName]);
+                if ($student->user_id) {
+                    User::where('id', $student->user_id)->update(['name' => $remoteName]);
+                }
+                $summary['student_names_updated']++;
+            }
+        }
     }
 
     /**
@@ -961,6 +1289,14 @@ class EraporWebSyncService
             $localSubjectsByNorm[$this->normName($sub->name)] = $sub;
         }
 
+        $classIdsNeeded = $localStudentsById->pluck('class_id')->filter()->unique()->values()->all();
+        $existingClassCourses = CourseClass::with('subject')
+            ->whereIn('class_id', $classIdsNeeded)
+            ->orderByRaw('CASE WHEN academic_year_id = ? THEN 0 ELSE 1 END', [$academicYearId])
+            ->orderByDesc('academic_year_id')
+            ->get()
+            ->groupBy('class_id');
+
         $resolveLocalSubject = function (string $remoteMapelId, ?string $inlineName = null) use (
             $mapelNamesById,
             $localSubjectsByNorm,
@@ -986,6 +1322,50 @@ class EraporWebSyncService
                 }
             }
             $summary['unmatched_subjects'][$rawName] = true;
+
+            return null;
+        };
+
+        $resolveExistingClassCourse = function (int $classId, string $remoteMapelId, ?string $inlineName = null) use (
+            $mapelNamesById,
+            $subjectAliases,
+            $existingClassCourses
+        ): ?CourseClass {
+            $rawName = trim((string) ($inlineName ?: ($mapelNamesById[$remoteMapelId] ?? '')));
+            if ($rawName === '') {
+                return null;
+            }
+            $classCourses = $existingClassCourses->get($classId);
+            if (! $classCourses || $classCourses->isEmpty()) {
+                return null;
+            }
+
+            $norm = $this->normName($rawName);
+            $lowerRaw = strtolower($rawName);
+            $aliased = $subjectAliases[$lowerRaw] ?? $subjectAliases[$norm] ?? null;
+
+            foreach ($classCourses as $cc) {
+                $ccSubjNorm = $cc->subject ? $this->normName($cc->subject->name) : '';
+                if ($ccSubjNorm !== '' && $ccSubjNorm === $norm) {
+                    return $cc;
+                }
+            }
+
+            if ($aliased !== null) {
+                foreach ($classCourses as $cc) {
+                    $ccSubjNorm = $cc->subject ? $this->normName($cc->subject->name) : '';
+                    if ($ccSubjNorm !== '' && $ccSubjNorm === $aliased) {
+                        return $cc;
+                    }
+                }
+            }
+
+            foreach ($classCourses as $cc) {
+                $ccSubjNorm = $cc->subject ? $this->normName($cc->subject->name) : '';
+                if ($ccSubjNorm !== '' && (str_contains($ccSubjNorm, $norm) || str_contains($norm, $ccSubjNorm))) {
+                    return $cc;
+                }
+            }
 
             return null;
         };
@@ -1029,39 +1409,49 @@ class EraporWebSyncService
                 continue;
             }
 
-            $subject = $resolveLocalSubject($mapelId, $row['nm_mapel'] ?? null);
-            if (! $subject) {
-                continue;
-            }
-
             $rawScore = $row['nilai_peng'] ?? $row['nilai_ket'] ?? $row['nilai_akhir'] ?? $row['nilai'] ?? null;
             if (! is_numeric($rawScore)) {
                 continue;
             }
             $scoreVal = round((float) $rawScore, 2);
 
-            $ccKey = "{$student->class_id}|{$subject->id}|{$academicYearId}";
-            if (! isset($courseClassCache[$ccKey])) {
-                $cc = CourseClass::where('class_id', $student->class_id)
-                    ->where('subject_id', $subject->id)
-                    ->where('academic_year_id', $academicYearId)
-                    ->first();
+            $inlineName = $row['nm_mapel'] ?? null;
+            $rawName = trim((string) ($inlineName ?: ($mapelNamesById[$mapelId] ?? '')));
+            $ccCacheKey = $student->class_id.'|'.$this->normName($rawName).'|'.$academicYearId;
 
-                if (! $cc && $fallbackTeacherId) {
-                    $cc = CourseClass::create([
-                        'subject_id' => $subject->id,
-                        'class_id' => $student->class_id,
-                        'teacher_id' => $fallbackTeacherId,
-                        'academic_year_id' => $academicYearId,
-                        'kktp' => 75,
-                        'is_active' => true,
-                    ]);
+            if (! array_key_exists($ccCacheKey, $courseClassCache)) {
+                $cc = $resolveExistingClassCourse((int) $student->class_id, $mapelId, $inlineName);
+
+                if (! $cc) {
+                    $subject = $resolveLocalSubject($mapelId, $inlineName);
+                    if ($subject) {
+                        $sissmaTeacherId = CourseClass::where('class_id', $student->class_id)
+                            ->where('subject_id', $subject->id)
+                            ->orderByDesc('academic_year_id')
+                            ->value('teacher_id')
+                            ?? CourseClass::where('subject_id', $subject->id)
+                                ->orderByDesc('academic_year_id')
+                                ->value('teacher_id')
+                            ?? $fallbackTeacherId;
+
+                        if ($sissmaTeacherId) {
+                            $cc = CourseClass::create([
+                                'subject_id' => $subject->id,
+                                'class_id' => $student->class_id,
+                                'teacher_id' => $sissmaTeacherId,
+                                'academic_year_id' => $academicYearId,
+                                'kktp' => 75,
+                                'is_active' => true,
+                            ]);
+                        }
+                    }
                 }
-                $courseClassCache[$ccKey] = $cc;
+
+                $courseClassCache[$ccCacheKey] = $cc;
             }
 
             /** @var CourseClass|null $courseClass */
-            $courseClass = $courseClassCache[$ccKey];
+            $courseClass = $courseClassCache[$ccCacheKey];
             if (! $courseClass) {
                 continue;
             }
@@ -1117,18 +1507,29 @@ class EraporWebSyncService
                 $idAct = (string) ($act['id_kokurikuler'] ?? $act['id'] ?? '');
                 $title = trim((string) ($act['nama_kegiatan'] ?? $act['judul'] ?? 'Kegiatan Kokurikuler'));
                 $theme = trim((string) ($act['tema'] ?? $title));
-                $project = KurnasCocurricularProject::firstOrCreate(
+                $fase = trim((string) ($act['fase'] ?? ''));
+                $grade = trim((string) ($act['grade'] ?? 'Semua'));
+                $dims = ! empty($act['target_dimensions']) && is_array($act['target_dimensions'])
+                    ? $act['target_dimensions']
+                    : array_keys(KurnasCocurricularProject::GRADUATE_DIMENSIONS_2025);
+
+                $matchCriteria = [
+                    'academic_year_id' => $academicYearId,
+                    'semester' => $semester,
+                    'title' => $title,
+                ];
+                if ($fase !== '') {
+                    $matchCriteria['fase'] = $fase;
+                }
+
+                $project = KurnasCocurricularProject::updateOrCreate(
+                    $matchCriteria,
                     [
-                        'academic_year_id' => $academicYearId,
-                        'semester' => $semester,
-                        'title' => $title,
-                    ],
-                    [
-                        'grade' => 'Semua',
-                        'fase' => 'E/F',
+                        'grade' => $grade,
+                        'fase' => $fase !== '' ? $fase : 'E/F',
                         'theme' => $theme,
                         'description' => trim((string) ($act['deskripsi'] ?? '')),
-                        'target_dimensions' => array_keys(KurnasCocurricularProject::GRADUATE_DIMENSIONS_2025),
+                        'target_dimensions' => $dims,
                     ]
                 );
                 if ($idAct !== '') {
