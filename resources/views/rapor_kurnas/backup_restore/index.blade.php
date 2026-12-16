@@ -53,10 +53,10 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-3">
-                <form action="{{ route('rapor_kurnas.backup_restore.direct_sync_from_erapor') }}" method="POST">
+                <form id="erapor-direct-sync-form" action="{{ route('rapor_kurnas.backup_restore.direct_sync_from_erapor') }}" method="POST">
                     @csrf
-                    <button type="submit" onclick="return confirm('Tarik seluruh data Rapor Kurnas & selaraskan nama siswa dari {{ $eraporWebConfig['url'] }} sekarang?')"
-                            class="px-4 py-2.5 rounded-xl text-xs font-black bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition flex items-center gap-2 shadow-lg cursor-pointer">
+                    <button type="submit" data-erapor-sync-btn
+                            class="px-4 py-2.5 rounded-xl text-xs font-black bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 disabled:cursor-not-allowed text-slate-950 transition flex items-center gap-2 shadow-lg cursor-pointer">
                         <span>⚡ Direct Sync Semua Data Sekarang</span>
                     </button>
                 </form>
@@ -67,6 +67,37 @@
                 </a>
             </div>
         </div>
+    </div>
+
+    <!-- Panel Progres Sinkronisasi Bertahap Anti-Timeout -->
+    <div id="erapor-sync-progress-box" class="hidden bg-white dark:bg-slate-900 border-2 border-emerald-400 dark:border-emerald-600 rounded-3xl p-5 sm:p-6 shadow-md space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center animate-pulse shrink-0">
+                    ⏳
+                </div>
+                <div>
+                    <h3 id="erapor-sync-stage-title" class="text-sm font-black text-slate-900 dark:text-white">Menyiapkan sinkronisasi Web e-Rapor...</h3>
+                    <p id="erapor-sync-stage-detail" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Menghubungkan ke server e-Rapor secara bertahap agar bebas timeout.</p>
+                </div>
+            </div>
+            <span id="erapor-sync-pct-badge" class="px-3 py-1 rounded-full text-xs font-black bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">0%</span>
+        </div>
+
+        <div class="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+            <div id="erapor-sync-progress-bar" class="h-3 rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300" style="width: 0%;"></div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-[11px] font-semibold">
+            <div class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">Siswa Cocok: <strong id="erapor-stat-matched">0</strong></div>
+            <div class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">Nilai Mapel: <strong id="erapor-stat-scores">0</strong></div>
+            <div class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">Deskripsi: <strong id="erapor-stat-desc">0</strong></div>
+            <div class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">TP: <strong id="erapor-stat-tp">0</strong></div>
+            <div class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">Kokurikuler: <strong id="erapor-stat-ko">0</strong></div>
+            <div class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">Walas: <strong id="erapor-stat-homeroom">0</strong></div>
+        </div>
+
+        <div id="erapor-sync-error-box" class="hidden p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-200 text-xs font-bold"></div>
     </div>
 
     <!-- Ringkasan Data Aktif di Rapor Kurnas -->
@@ -207,7 +238,7 @@
                 </p>
             </div>
 
-            <form action="{{ route('rapor_kurnas.backup_restore.web_sync') }}" method="POST" class="space-y-3 text-xs">
+            <form id="erapor-selective-sync-form" action="{{ route('rapor_kurnas.backup_restore.web_sync') }}" method="POST" class="space-y-3 text-xs">
                 @csrf
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -254,8 +285,8 @@
                 </div>
 
                 <div class="pt-2">
-                    <button type="submit" onclick="return confirm('Mulai penarikan data dari {{ $eraporWebConfig['url'] }}? Proses ini menyinkronkan data ke semester aktif Rapor Kurnas.')"
-                            class="w-full py-3 px-4 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center justify-center gap-2 shadow-sm cursor-pointer">
+                    <button type="submit" data-erapor-sync-btn
+                            class="w-full py-3 px-4 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed text-white transition flex items-center justify-center gap-2 shadow-sm cursor-pointer">
                         <span>⬇️ Tarik &amp; Selaraskan Data dari {{ $eraporWebConfig['url'] }}</span>
                     </button>
                 </div>
@@ -306,4 +337,180 @@
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const csrfToken = @json(csrf_token());
+    const eraporUrl = @json($eraporWebConfig['url']);
+    const prepareUrl = @json(route('rapor_kurnas.backup_restore.web_sync.prepare'));
+    const chunkUrl = @json(route('rapor_kurnas.backup_restore.web_sync.chunk'));
+    const finalizeUrl = @json(route('rapor_kurnas.backup_restore.web_sync.finalize'));
+
+    const progressBox = document.getElementById('erapor-sync-progress-box');
+    const stageTitle = document.getElementById('erapor-sync-stage-title');
+    const stageDetail = document.getElementById('erapor-sync-stage-detail');
+    const pctBadge = document.getElementById('erapor-sync-pct-badge');
+    const progressBar = document.getElementById('erapor-sync-progress-bar');
+    const errorBox = document.getElementById('erapor-sync-error-box');
+    const syncButtons = () => Array.from(document.querySelectorAll('[data-erapor-sync-btn]'));
+
+    let isSyncRunning = false;
+
+    function setButtonsDisabled(disabled) {
+        syncButtons().forEach((btn) => {
+            btn.disabled = disabled;
+        });
+    }
+
+    function updateProgress(pct, title, detail, summary = null) {
+        const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+        if (progressBar) progressBar.style.width = `${clamped}%`;
+        if (pctBadge) pctBadge.textContent = `${clamped}%`;
+        if (stageTitle && title) stageTitle.textContent = title;
+        if (stageDetail && detail) stageDetail.textContent = detail;
+
+        if (summary) {
+            const setTxt = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = String(val ?? 0);
+            };
+            setTxt('erapor-stat-matched', summary.matched_students ?? 0);
+            setTxt('erapor-stat-scores', summary.scores_synced ?? 0);
+            setTxt('erapor-stat-desc', summary.descriptions_synced ?? 0);
+            setTxt('erapor-stat-tp', summary.learning_goals_synced ?? 0);
+            setTxt('erapor-stat-ko', (summary.cocurricular_projects_synced ?? 0) + (summary.cocurricular_scores_synced ?? 0));
+            setTxt('erapor-stat-homeroom', summary.homeroom_synced ?? 0);
+        }
+    }
+
+    async function postJson(url, payload, retries = 1) {
+        let lastErr = null;
+        for (let attempt = 0; attempt <= retries; attempt++) {
+            try {
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: JSON.stringify(payload),
+                });
+
+                const data = await resp.json().catch(() => ({}));
+                if (!resp.ok || data.ok === false) {
+                    throw new Error(data.message || `Server mengembalikan status HTTP ${resp.status}`);
+                }
+
+                return data;
+            } catch (err) {
+                lastErr = err;
+                if (attempt < retries) {
+                    await new Promise((r) => setTimeout(r, 900));
+                }
+            }
+        }
+        throw lastErr || new Error('Koneksi ke server terputus.');
+    }
+
+    async function runProgressiveSync(payload) {
+        if (isSyncRunning) return;
+        isSyncRunning = true;
+        setButtonsDisabled(true);
+
+        if (errorBox) {
+            errorBox.classList.add('hidden');
+            errorBox.textContent = '';
+        }
+        if (progressBox) {
+            progressBox.classList.remove('hidden');
+            progressBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        try {
+            updateProgress(5, 'Tahap 1/3: Mengautentikasi & menyiapkan daftar rombel...', `Menghubungkan ke ${eraporUrl}...`);
+            const prep = await postJson(prepareUrl, payload, 0);
+
+            if (prep.mode === 'completed') {
+                updateProgress(100, 'Sinkronisasi Selesai!', 'Mengalihkan halaman...', prep.summary);
+                window.location.href = prep.redirect || window.location.href;
+                return;
+            }
+
+            const syncToken = prep.sync_token;
+            const classes = Array.isArray(prep.classes) ? prep.classes : [];
+            updateProgress(15, `Tahap 2/3: Menarik data nilai & TP (${classes.length} kelas aktif)`, 'Sinkronisasi global sekolah & kokurikuler selesai.', prep.summary);
+
+            for (let i = 0; i < classes.length; i++) {
+                const cls = classes[i];
+                const pct = 15 + (((i + 0.3) / Math.max(classes.length, 1)) * 75);
+                updateProgress(pct, `Tahap 2/3: Menyelaraskan kelas ${cls.name} (${i + 1}/${classes.length})`, 'Mengunduh Leger nilai, deskripsi capaian, dan TP...');
+
+                const batchRes = await postJson(chunkUrl, {
+                    sync_token: syncToken,
+                    kelas_uuids: [cls.uuid],
+                }, 1);
+
+                const afterPct = 15 + (((i + 1) / Math.max(classes.length, 1)) * 75);
+                updateProgress(afterPct, `Selesai menyelaraskan ${cls.name} (${i + 1}/${classes.length})`, 'Melanjutkan ke kelas berikutnya...', batchRes.summary);
+            }
+
+            updateProgress(93, 'Tahap 3/3: Menyelesaikan & memfinalisasi Tujuan Pembelajaran...', 'Memperbarui ringkasan dan status sinkronisasi...');
+            const fin = await postJson(finalizeUrl, { sync_token: syncToken }, 1);
+
+            updateProgress(100, 'Sinkronisasi Selesai 100%!', 'Memuat ulang ringkasan hasil sinkronisasi...', fin.summary);
+            window.location.href = fin.redirect || window.location.href;
+        } catch (err) {
+            if (errorBox) {
+                errorBox.textContent = `Sinkronisasi terhenti: ${err.message || err}`;
+                errorBox.classList.remove('hidden');
+            }
+            if (stageTitle) stageTitle.textContent = 'Sinkronisasi Web e-Rapor Gagal';
+            if (stageDetail) stageDetail.textContent = 'Periksa koneksi atau kredensial Web e-Rapor lalu coba lagi.';
+        } finally {
+            isSyncRunning = false;
+            setButtonsDisabled(false);
+        }
+    }
+
+    const directForm = document.getElementById('erapor-direct-sync-form');
+    if (directForm) {
+        directForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (!confirm(`Tarik seluruh data Rapor Kurnas & selaraskan nama siswa dari ${eraporUrl} secara bertahap (anti-timeout) sekarang?`)) {
+                return;
+            }
+            runProgressiveSync({ sync_all: 1 });
+        });
+    }
+
+    const selectiveForm = document.getElementById('erapor-selective-sync-form');
+    if (selectiveForm) {
+        selectiveForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (!confirm(`Mulai penarikan data bertahap dari ${eraporUrl}? Proses ini menyinkronkan data ke semester aktif Rapor Kurnas.`)) {
+                return;
+            }
+            const getChecked = (name) => {
+                const el = selectiveForm.querySelector(`input[name="${name}"]`);
+                return el ? el.checked : true;
+            };
+            const classEl = selectiveForm.querySelector('select[name="school_class_id"]');
+            const semEl = selectiveForm.querySelector('input[name="remote_semester"]');
+
+            runProgressiveSync({
+                school_class_id: classEl && classEl.value ? classEl.value : null,
+                remote_semester: semEl ? semEl.value : '',
+                sync_scores: getChecked('sync_scores'),
+                sync_cocurricular: getChecked('sync_cocurricular'),
+                sync_extracurriculars: getChecked('sync_extracurriculars'),
+                sync_homeroom: getChecked('sync_homeroom'),
+                sync_learning_goals: getChecked('sync_learning_goals'),
+                sync_student_names: getChecked('sync_student_names'),
+            });
+        });
+    }
+});
+</script>
 @endsection

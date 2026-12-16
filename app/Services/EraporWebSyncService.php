@@ -22,6 +22,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -239,6 +240,493 @@ class EraporWebSyncService
             'erapor_web_last_synced_at' => now(),
             'erapor_web_last_summary' => $summary,
         ]);
+
+        return $summary;
+    }
+
+    /**
+     * Tahap 1 Sinkronisasi Bertahap (Anti-504 Timeout):
+     * Autentikasi 1 kali, sinkron data global (siswa, sekolah, tanggal rapor, mapel, kokurikuler),
+     * serta mengembalikan daftar kelas aktif e-Rapor untuk diproses per batch kelas.
+     *
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
+    public function prepareChunkedWebSync(KurnasSetting $setting, array $options = []): array
+    {
+        @set_time_limit(180);
+
+        $baseUrl = $setting->resolvedEraporWebUrl();
+        $username = trim((string) ($setting->erapor_web_username ?: 'administrator'));
+        $password = $setting->getDecryptedEraporWebPassword();
+        $remoteSemester = trim((string) ($options['remote_semester'] ?? $setting->resolvedEraporWebSemester()));
+        $beban = trim((string) ($setting->erapor_web_beban ?: 'SP'));
+
+        if ($baseUrl === '') {
+            throw new RuntimeException('URL Web e-Rapor belum dikonfigurasi.');
+        }
+
+        if ($password === '') {
+            throw new RuntimeException('Password akun sinkronisasi web e-Rapor belum diisi.');
+        }
+
+        $syncScores = (bool) ($options['sync_scores'] ?? true);
+        $syncCocurricular = (bool) ($options['sync_cocurricular'] ?? true);
+        $syncExtracurriculars = (bool) ($options['sync_extracurriculars'] ?? true);
+        $syncHomeroom = (bool) ($options['sync_homeroom'] ?? true);
+        $syncStudentNames = (bool) ($options['sync_student_names'] ?? true);
+        $syncLearningGoals = (bool) ($options['sync_learning_goals'] ?? true);
+        $schoolClassId = ! empty($options['school_class_id']) ? (int) $options['school_class_id'] : null;
+
+        $targetYearId = (int) ($options['target_academic_year_id'] ?? $setting->academic_year_id);
+        $targetSemester = (string) ($options['target_semester'] ?? $setting->semester);
+
+        $session = $this->authenticateSession($baseUrl, $username, $password, $remoteSemester, $beban);
+        $eraporVersion = $session['version'] ?? 'legacy';
+        $cookies = $session['cookies'];
+        $activeRemoteSemester = $session['semester'];
+
+        // Jika bukan e-Rapor v2025.1, periksa apakah menggunakan arsip .fbr tunggal (legacy)
+        if ($eraporVersion !== '2025.1') {
+            $prefillResp = $this->requestWithCookies('POST', "{$baseUrl}/backup_file/backup_prefill", $cookies, [
+                'semester' => $activeRemoteSemester,
+                'nm_semester' => $session['semesters'][$activeRemoteSemester] ?? $activeRemoteSemester,
+            ], ['X-Requested-With' => 'XMLHttpRequest']);
+            $this->mergeCookies($cookies, $prefillResp);
+
+            if ($prefillResp->status() !== 404) {
+                $summary = $this->syncFromWeb($setting, $options);
+
+                return [
+                    'ok' => true,
+                    'mode' => 'completed',
+                    'summary' => $summary,
+                    'classes' => [],
+                ];
+            }
+        }
+
+        $mapelCatalog = $this->fetchV2025MapelCatalog($baseUrl, $cookies);
+        $legerPage = $this->requestWithCookies('GET', "{$baseUrl}/leger_kelas", $cookies);
+        $this->mergeCookies($cookies, $legerPage);
+
+        if (! $legerPage->successful()) {
+            throw new RuntimeException('Halaman Leger Nilai (/leger_kelas) pada e-Rapor v2025.1 tidak dapat diakses.');
+        }
+
+        $kelasOptions = $this->parseSelectOptions($legerPage->body(), 'kelas');
+        if (empty($kelasOptions)) {
+            throw new RuntimeException('Daftar kelas Leger pada web e-Rapor v2025.1 kosong atau tidak ditemukan.');
+        }
+
+        if ($schoolClassId !== null) {
+            $localClass = SchoolClass::find($schoolClassId);
+            if ($localClass) {
+                $targetNorm = $this->normName($localClass->name);
+                $filtered = array_filter(
+                    $kelasOptions,
+                    fn (string $label): bool => $this->normName($label) === $targetNorm
+                );
+                if (! empty($filtered)) {
+                    $kelasOptions = $filtered;
+                }
+            }
+        }
+
+        $globalTables = [
+            'tabel_siswa' => [],
+            'kegiatan_kokurikuler' => [],
+            '_meta' => [],
+            '_subject_mappings' => [],
+        ];
+        $seenStudents = [];
+
+        $this->fetchV2025StudentsIntoTables($baseUrl, $cookies, $globalTables, $seenStudents);
+        $this->fetchV2025SchoolAndReportMeta($baseUrl, $cookies, $activeRemoteSemester, $globalTables);
+        $this->fetchV2025SubjectMapping($baseUrl, $cookies, $globalTables);
+        if ($syncCocurricular) {
+            $this->fetchV2025CocurricularSetup($baseUrl, $cookies, $globalTables);
+        }
+
+        $statusReachable = false;
+        $activeScoreClasses = $this->fetchV2025ActiveClassesStatus(
+            $baseUrl,
+            $cookies,
+            $kelasOptions,
+            $activeRemoteSemester,
+            $statusReachable
+        );
+
+        $targetQueueMap = (! empty($statusReachable) && ! empty($activeScoreClasses))
+            ? $activeScoreClasses
+            : (! empty($statusReachable) ? [] : $kelasOptions);
+
+        $summary = [
+            'remote_url' => $baseUrl,
+            'remote_semester' => $activeRemoteSemester,
+            'erapor_version' => '2025.1',
+            'school_name' => $session['school_name'],
+            'matched_students' => 0,
+            'unmatched_students' => 0,
+            'student_names_updated' => 0,
+            'settings_updated' => false,
+            'subject_groups_updated' => 0,
+            'learning_goals_synced' => 0,
+            'scores_synced' => 0,
+            'descriptions_synced' => 0,
+            'cocurricular_projects_synced' => 0,
+            'cocurricular_scores_synced' => 0,
+            'extracurriculars_synced' => 0,
+            'homeroom_synced' => 0,
+            'unmatched_subjects' => [],
+            'unmatched_extracurriculars' => [],
+        ];
+
+        $studentLookup = $this->buildMasterStudentLookup($schoolClassId);
+        $matchedStudentsAll = [];
+        if (! empty($globalTables['tabel_siswa'])) {
+            $remoteStudentMap = $this->mapRemoteStudentsToLocal($globalTables['tabel_siswa'], $studentLookup);
+            $summary['matched_students'] = count($remoteStudentMap['matched']);
+            $summary['unmatched_students'] = $remoteStudentMap['unmatched_count'];
+            $matchedStudentsAll = $remoteStudentMap['matched'];
+        }
+
+        $localStudentsById = ! empty($matchedStudentsAll)
+            ? Student::with('user')->whereIn('id', array_values($matchedStudentsAll))->get()->keyBy('id')
+            : collect();
+
+        DB::transaction(function () use (
+            $globalTables,
+            $matchedStudentsAll,
+            $localStudentsById,
+            $setting,
+            $targetYearId,
+            $targetSemester,
+            $syncCocurricular,
+            $syncStudentNames,
+            &$summary
+        ): void {
+            if (! empty($globalTables['_meta'])) {
+                $this->applyRemoteSettingsMetadata($setting, $globalTables['_meta'], $summary);
+            }
+            if (! empty($globalTables['_subject_mappings'])) {
+                $this->syncSubjectGroupsFromTables($globalTables['_subject_mappings'], $summary);
+            }
+            if ($syncStudentNames && ! empty($matchedStudentsAll)) {
+                $this->alignMatchedStudentNames($globalTables['tabel_siswa'], $matchedStudentsAll, $localStudentsById, $summary);
+            }
+            if ($syncCocurricular) {
+                $this->importCocurricularData(
+                    $globalTables,
+                    $matchedStudentsAll,
+                    $localStudentsById,
+                    $setting,
+                    $targetYearId,
+                    $targetSemester,
+                    $summary
+                );
+            }
+        });
+
+        $syncToken = bin2hex(random_bytes(16));
+        Cache::put("erapor_sync:{$syncToken}", [
+            'base_url' => $baseUrl,
+            'cookies' => $cookies,
+            'remote_semester' => $activeRemoteSemester,
+            'target_year_id' => $targetYearId,
+            'target_semester' => $targetSemester,
+            'school_class_id' => $schoolClassId,
+            'mapel_catalog' => $mapelCatalog,
+            'kelas_options' => $kelasOptions,
+            'status_penilaian_ok' => $statusReachable,
+            'seen_students' => $seenStudents,
+            'seen_matched_student_ids' => array_fill_keys(array_values($matchedStudentsAll), true),
+            'clauses_by_grade_subject' => [],
+            'touched_goal_ids' => [],
+            'summary' => $summary,
+            'options' => [
+                'sync_scores' => $syncScores,
+                'sync_extracurriculars' => $syncExtracurriculars,
+                'sync_homeroom' => $syncHomeroom,
+                'sync_student_names' => $syncStudentNames,
+                'sync_learning_goals' => $syncLearningGoals,
+            ],
+        ], now()->addMinutes(30));
+
+        $queueList = [];
+        foreach ($targetQueueMap as $uuid => $name) {
+            $queueList[] = ['uuid' => (string) $uuid, 'name' => (string) $name];
+        }
+
+        return [
+            'ok' => true,
+            'mode' => 'chunked',
+            'sync_token' => $syncToken,
+            'remote_url' => $baseUrl,
+            'remote_semester' => $activeRemoteSemester,
+            'school_name' => $session['school_name'],
+            'classes' => $queueList,
+            'summary' => $summary,
+        ];
+    }
+
+    /**
+     * Tahap 2 Sinkronisasi Bertahap:
+     * Proses 1 atau beberapa kelas sekaligus agar setiap permintaan selesai cepat (< 5 detik).
+     *
+     * @param  array<int, string>  $kelasUuids
+     * @return array<string, mixed>
+     */
+    public function processChunkedWebSyncBatch(KurnasSetting $setting, string $syncToken, array $kelasUuids): array
+    {
+        @set_time_limit(120);
+
+        $state = Cache::get("erapor_sync:{$syncToken}");
+        if (! is_array($state)) {
+            throw new RuntimeException('Sesi sinkronisasi bertahap sudah kedaluwarsa. Silakan mulai ulang sinkronisasi.');
+        }
+
+        $baseUrl = (string) $state['base_url'];
+        $cookies = (array) $state['cookies'];
+        $remoteSemester = (string) $state['remote_semester'];
+        $targetYearId = (int) $state['target_year_id'];
+        $targetSemester = (string) $state['target_semester'];
+        $schoolClassId = $state['school_class_id'] !== null ? (int) $state['school_class_id'] : null;
+        $mapelCatalog = (array) $state['mapel_catalog'];
+        $kelasOptions = (array) $state['kelas_options'];
+        $seenStudents = (array) $state['seen_students'];
+        $clausesByGradeSubject = (array) $state['clauses_by_grade_subject'];
+        $touchedGoalIds = (array) $state['touched_goal_ids'];
+        $seenMatchedIds = (array) ($state['seen_matched_student_ids'] ?? []);
+        $summary = (array) $state['summary'];
+        $opts = (array) $state['options'];
+
+        $batchClasses = [];
+        foreach ($kelasUuids as $uuid) {
+            $u = trim((string) $uuid);
+            if ($u !== '' && isset($kelasOptions[$u])) {
+                $batchClasses[$u] = (string) $kelasOptions[$u];
+            }
+        }
+
+        if (empty($batchClasses)) {
+            return ['ok' => true, 'summary' => $summary, 'processed_classes' => []];
+        }
+
+        $tables = [
+            'tabel_siswa' => [],
+            'tabel_mapel' => [],
+            'tabel_nilaiakhir' => [],
+            'tabel_deskripsi' => [],
+            'tabel_tp' => [],
+            'tabel_kehadiran' => [],
+            'kegiatan_kokurikuler' => [],
+            '_status_penilaian_ok' => (bool) ($state['status_penilaian_ok'] ?? false),
+        ];
+        $registeredMapels = [];
+
+        if (! empty($opts['sync_scores']) || ! empty($opts['sync_learning_goals'])) {
+            $this->fetchV2025DescriptionsAndGoalsForClasses(
+                $baseUrl,
+                $cookies,
+                $batchClasses,
+                $remoteSemester,
+                $tables,
+                $seenStudents,
+                $clausesByGradeSubject
+            );
+        }
+
+        $this->fetchV2025LegerXlsxBatch(
+            $baseUrl,
+            $cookies,
+            $batchClasses,
+            $mapelCatalog,
+            $tables,
+            $registeredMapels,
+            $seenStudents
+        );
+
+        $studentLookup = $this->buildMasterStudentLookup($schoolClassId);
+        $remoteStudentMap = $this->mapRemoteStudentsToLocal($tables['tabel_siswa'], $studentLookup);
+        foreach (array_values($remoteStudentMap['matched']) as $localStudentId) {
+            if (! isset($seenMatchedIds[$localStudentId])) {
+                $seenMatchedIds[$localStudentId] = true;
+                $summary['matched_students']++;
+            }
+        }
+
+        $localStudentsById = ! empty($remoteStudentMap['matched'])
+            ? Student::with(['user', 'schoolClass'])->whereIn('id', array_values($remoteStudentMap['matched']))->get()->keyBy('id')
+            : collect();
+
+        DB::transaction(function () use (
+            $tables,
+            $remoteStudentMap,
+            $localStudentsById,
+            $targetYearId,
+            $targetSemester,
+            $opts,
+            &$touchedGoalIds,
+            &$summary
+        ): void {
+            if (! empty($opts['sync_student_names'])) {
+                $this->alignMatchedStudentNames(
+                    $tables['tabel_siswa'],
+                    $remoteStudentMap['matched'],
+                    $localStudentsById,
+                    $summary
+                );
+            }
+
+            if (! empty($opts['sync_learning_goals'])) {
+                $batchGoalIds = [];
+                $batchGoalsCountBefore = $summary['learning_goals_synced'];
+                $this->syncLearningGoalsFromTables(
+                    $tables,
+                    $targetSemester,
+                    $summary,
+                    false,
+                    $batchGoalIds
+                );
+                $touchedGoalIds = array_values(array_unique(array_merge($touchedGoalIds, $batchGoalIds)));
+                $summary['learning_goals_synced'] = count($touchedGoalIds) > 0
+                    ? count($touchedGoalIds)
+                    : $batchGoalsCountBefore;
+            }
+
+            if (! empty($opts['sync_scores'])) {
+                $this->importSubjectScoresAndDescriptions(
+                    $tables,
+                    $remoteStudentMap['matched'],
+                    $localStudentsById,
+                    $targetYearId,
+                    $targetSemester,
+                    $summary
+                );
+            }
+
+            if (! empty($opts['sync_extracurriculars'])) {
+                $this->importExtracurricularScores(
+                    $tables,
+                    $remoteStudentMap['matched'],
+                    $localStudentsById,
+                    $targetYearId,
+                    $targetSemester,
+                    $summary
+                );
+            }
+
+            if (! empty($opts['sync_homeroom'])) {
+                $this->importHomeroomRecords(
+                    $tables,
+                    $remoteStudentMap['matched'],
+                    $localStudentsById,
+                    $targetYearId,
+                    $targetSemester,
+                    $summary
+                );
+            }
+        });
+
+        $state['cookies'] = $cookies;
+        $state['seen_students'] = $seenStudents;
+        $state['seen_matched_student_ids'] = $seenMatchedIds;
+        $state['clauses_by_grade_subject'] = $clausesByGradeSubject;
+        $state['touched_goal_ids'] = $touchedGoalIds;
+        $state['summary'] = $summary;
+        Cache::put("erapor_sync:{$syncToken}", $state, now()->addMinutes(30));
+
+        return [
+            'ok' => true,
+            'processed_classes' => array_values($batchClasses),
+            'summary' => $summary,
+        ];
+    }
+
+    /**
+     * Tahap 3 Sinkronisasi Bertahap:
+     * Pangkas TP lama yang tidak ada di e-Rapor (bila sync penuh), perbarui checklist TP nilai,
+     * simpan waktu sync terakhir, dan bersihkan cache token.
+     *
+     * @return array<string, mixed>
+     */
+    public function finalizeChunkedWebSync(KurnasSetting $setting, string $syncToken): array
+    {
+        $state = Cache::get("erapor_sync:{$syncToken}");
+        if (! is_array($state)) {
+            throw new RuntimeException('Sesi sinkronisasi bertahap sudah kedaluwarsa.');
+        }
+
+        $targetYearId = (int) $state['target_year_id'];
+        $targetSemester = (string) $state['target_semester'];
+        $schoolClassId = $state['school_class_id'] !== null ? (int) $state['school_class_id'] : null;
+        $touchedGoalIds = array_values(array_unique((array) ($state['touched_goal_ids'] ?? [])));
+        $statusReachable = ! empty($state['status_penilaian_ok']);
+        $opts = (array) ($state['options'] ?? []);
+        $summary = (array) ($state['summary'] ?? []);
+
+        if ($schoolClassId === null && ! empty($opts['sync_learning_goals']) && ($statusReachable || ! empty($touchedGoalIds))) {
+            $pruneQuery = KurnasLearningGoal::where('semester', $targetSemester);
+            if (! empty($touchedGoalIds)) {
+                $pruneQuery->whereNotIn('id', $touchedGoalIds);
+            }
+            $pruneQuery->delete();
+        }
+
+        if (! empty($opts['sync_learning_goals']) && ! empty($touchedGoalIds)) {
+            $summary['learning_goals_synced'] = KurnasLearningGoal::where('semester', $targetSemester)
+                ->whereIn('id', $touchedGoalIds)
+                ->count();
+        }
+
+        // Pastikan seluruh skor semester aktif mengikat checklist optimal_tp_ids / improvement_tp_ids terbaru
+        if (! empty($opts['sync_scores']) && ! empty($opts['sync_learning_goals'])) {
+            $goalsBySubjectGrade = KurnasLearningGoal::where('semester', $targetSemester)
+                ->get()
+                ->groupBy(fn (KurnasLearningGoal $g): string => $g->subject_id.'|'.$g->grade);
+
+            $scores = KurnasCourseScore::with(['courseClass.schoolClass'])
+                ->where('academic_year_id', $targetYearId)
+                ->where('semester', $targetSemester)
+                ->whereNotNull('full_description')
+                ->get();
+
+            foreach ($scores as $scoreModel) {
+                $fullDesc = trim((string) $scoreModel->full_description);
+                $subjId = $scoreModel->courseClass?->subject_id;
+                $grade = $scoreModel->courseClass?->schoolClass?->grade;
+                if ($fullDesc === '' || ! $subjId || ! $grade) {
+                    continue;
+                }
+                $parsedDesc = $this->splitDescriptionIntoOptimalAndImprovement($fullDesc);
+                $optimalIds = [];
+                $improvementIds = [];
+                foreach ($goalsBySubjectGrade->get($subjId.'|'.$grade, collect()) as $tpGoal) {
+                    if ($parsedDesc['optimal'] !== '' && str_contains($parsedDesc['optimal'], $tpGoal->description)) {
+                        $optimalIds[] = $tpGoal->id;
+                    }
+                    if ($parsedDesc['improvement'] !== '' && str_contains($parsedDesc['improvement'], $tpGoal->description)) {
+                        $improvementIds[] = $tpGoal->id;
+                    }
+                }
+                $newOpt = ! empty($optimalIds) ? $optimalIds : null;
+                $newImp = ! empty($improvementIds) ? $improvementIds : null;
+                if ($scoreModel->optimal_tp_ids !== $newOpt || $scoreModel->improvement_tp_ids !== $newImp) {
+                    $scoreModel->update([
+                        'optimal_tp_ids' => $newOpt,
+                        'improvement_tp_ids' => $newImp,
+                    ]);
+                }
+            }
+        }
+
+        $setting->update([
+            'erapor_web_last_synced_at' => now(),
+            'erapor_web_last_summary' => $summary,
+        ]);
+
+        Cache::forget("erapor_sync:{$syncToken}");
 
         return $summary;
     }
@@ -625,46 +1113,120 @@ class EraporWebSyncService
             ? $activeScoreClasses
             : (! empty($tables['_status_penilaian_ok']) ? [] : $kelasOptions);
 
-        foreach ($legerTargetClasses as $kelasUuid => $kelasName) {
-            $dlResp = $this->requestWithCookies(
-                'POST',
-                "{$baseUrl}/download_leger",
-                $cookies,
-                ['idkelas' => $kelasUuid],
-                [
-                    'X-Requested-With' => 'XMLHttpRequest',
-                    'Referer' => "{$baseUrl}/leger_kelas",
-                ],
-                60
-            );
-            $this->mergeCookies($cookies, $dlResp);
-
-            $relPath = trim(str_replace('\\/', '/', trim($dlResp->body())), " \t\n\r\0\x0B\"'");
-            if ($relPath === '' || ! str_contains(strtolower($relPath), '.xlsx')) {
-                continue;
-            }
-
-            $encodedSegments = array_map('rawurlencode', explode('/', ltrim($relPath, '/')));
-            $xlsxUrl = "{$baseUrl}/".implode('/', $encodedSegments);
-            $xlsxResp = $this->requestWithCookies('GET', $xlsxUrl, $cookies, [], ['Referer' => "{$baseUrl}/leger_kelas"], 60);
-            if (! $xlsxResp->successful() || ! str_starts_with($xlsxResp->body(), 'PK')) {
-                continue;
-            }
-
-            $this->parse2025LegerXlsxIntoTables(
-                $xlsxResp->body(),
-                $mapelCatalog,
-                $tables,
-                $registeredMapels,
-                $seenStudents
-            );
-        }
+        $this->fetchV2025LegerXlsxBatch(
+            $baseUrl,
+            $cookies,
+            $legerTargetClasses,
+            $mapelCatalog,
+            $tables,
+            $registeredMapels,
+            $seenStudents
+        );
 
         if (empty($tables['tabel_siswa'])) {
             throw new RuntimeException('Tidak ada data siswa atau file Leger (.xlsx) yang dapat dibaca dari web e-Rapor v2025.1.');
         }
 
         return $tables;
+    }
+
+    /**
+     * Unduh dan parsing file Leger .xlsx untuk daftar kelas secara paralel (Http::pool).
+     *
+     * @param  array<string, string>  $cookies
+     * @param  array<string, string>  $targetClasses
+     * @param  array<int, array<string, mixed>>  $mapelCatalog
+     * @param  array<string, mixed>  $tables
+     * @param  array<string, string>  $registeredMapels
+     * @param  array<string, string>  $seenStudents
+     */
+    protected function fetchV2025LegerXlsxBatch(
+        string $baseUrl,
+        array &$cookies,
+        array $targetClasses,
+        array $mapelCatalog,
+        array &$tables,
+        array &$registeredMapels,
+        array &$seenStudents
+    ): void {
+        if (empty($targetClasses)) {
+            return;
+        }
+
+        $cookieHeader = $this->buildCookieHeader($cookies);
+        foreach (array_chunk($targetClasses, 8, true) as $classChunk) {
+            $dlResponses = Http::pool(function ($pool) use ($classChunk, $baseUrl, $cookieHeader): void {
+                foreach ($classChunk as $kelasUuid => $kelasName) {
+                    $pool->as((string) $kelasUuid)
+                        ->timeout(45)
+                        ->withoutVerifying()
+                        ->withHeaders([
+                            'Cookie' => $cookieHeader,
+                            'X-Requested-With' => 'XMLHttpRequest',
+                            'Referer' => "{$baseUrl}/leger_kelas",
+                        ])
+                        ->asForm()
+                        ->post("{$baseUrl}/download_leger", ['idkelas' => $kelasUuid]);
+                }
+            });
+
+            $xlsxUrls = [];
+            foreach ($classChunk as $kelasUuid => $kelasName) {
+                $dlResp = $dlResponses[(string) $kelasUuid] ?? null;
+                if (! ($dlResp instanceof Response) || ! $dlResp->successful()) {
+                    $dlResp = $this->requestWithCookies(
+                        'POST',
+                        "{$baseUrl}/download_leger",
+                        $cookies,
+                        ['idkelas' => $kelasUuid],
+                        ['X-Requested-With' => 'XMLHttpRequest', 'Referer' => "{$baseUrl}/leger_kelas"],
+                        60
+                    );
+                }
+                if ($dlResp instanceof Response) {
+                    $this->mergeCookies($cookies, $dlResp);
+                    $relPath = trim(str_replace('\\/', '/', trim($dlResp->body())), " \t\n\r\0\x0B\"'");
+                    if ($relPath !== '' && str_contains(strtolower($relPath), '.xlsx')) {
+                        $encodedSegments = array_map('rawurlencode', explode('/', ltrim($relPath, '/')));
+                        $xlsxUrls[(string) $kelasUuid] = "{$baseUrl}/".implode('/', $encodedSegments);
+                    }
+                }
+            }
+
+            if (empty($xlsxUrls)) {
+                continue;
+            }
+
+            $cookieHeader = $this->buildCookieHeader($cookies);
+            $xlsxResponses = Http::pool(function ($pool) use ($xlsxUrls, $baseUrl, $cookieHeader): void {
+                foreach ($xlsxUrls as $kelasUuid => $xlsxUrl) {
+                    $pool->as((string) $kelasUuid)
+                        ->timeout(60)
+                        ->withoutVerifying()
+                        ->withHeaders([
+                            'Cookie' => $cookieHeader,
+                            'Referer' => "{$baseUrl}/leger_kelas",
+                        ])
+                        ->get($xlsxUrl);
+                }
+            });
+
+            foreach ($xlsxUrls as $kelasUuid => $xlsxUrl) {
+                $xlsxResp = $xlsxResponses[(string) $kelasUuid] ?? null;
+                if (! ($xlsxResp instanceof Response) || ! $xlsxResp->successful() || ! str_starts_with($xlsxResp->body(), 'PK')) {
+                    $xlsxResp = $this->requestWithCookies('GET', $xlsxUrl, $cookies, [], ['Referer' => "{$baseUrl}/leger_kelas"], 60);
+                }
+                if ($xlsxResp instanceof Response && $xlsxResp->successful() && str_starts_with($xlsxResp->body(), 'PK')) {
+                    $this->parse2025LegerXlsxIntoTables(
+                        $xlsxResp->body(),
+                        $mapelCatalog,
+                        $tables,
+                        $registeredMapels,
+                        $seenStudents
+                    );
+                }
+            }
+        }
     }
 
     /**
@@ -809,29 +1371,68 @@ class EraporWebSyncService
 
         $canonicalDims = array_keys(KurnasCocurricularProject::GRADUATE_DIMENSIONS_2025);
         $addedKeys = [];
+        $cookieHeader = $this->buildCookieHeader($cookies);
 
+        $tasks = [];
         foreach ($themes as $themeUuid => $themeTitle) {
             foreach (array_keys($phases) as $faseCode) {
-                $actResp = $this->requestWithCookies(
-                    'POST',
-                    "{$baseUrl}/buka_kegiatanko",
-                    $cookies,
-                    [
-                        'tema' => $themeUuid,
-                        'fase' => $faseCode,
-                        'texttema' => $themeTitle,
-                    ],
-                    [
-                        'X-Requested-With' => 'XMLHttpRequest',
-                        'Referer' => "{$baseUrl}/data_kokurikuler",
-                    ]
-                );
-                $this->mergeCookies($cookies, $actResp);
+                $tasks[] = [
+                    'key' => $themeUuid.'|'.$faseCode,
+                    'tema' => (string) $themeUuid,
+                    'fase' => (string) $faseCode,
+                    'texttema' => (string) $themeTitle,
+                ];
+            }
+        }
 
-                if (! $actResp->successful() || stripos($actResp->body(), '<tbody') === false) {
+        foreach (array_chunk($tasks, 8) as $taskChunk) {
+            $responses = Http::pool(function ($pool) use ($taskChunk, $baseUrl, $cookieHeader): void {
+                foreach ($taskChunk as $task) {
+                    $pool->as($task['key'])
+                        ->timeout(25)
+                        ->withoutVerifying()
+                        ->withHeaders([
+                            'Cookie' => $cookieHeader,
+                            'X-Requested-With' => 'XMLHttpRequest',
+                            'Referer' => "{$baseUrl}/data_kokurikuler",
+                        ])
+                        ->asForm()
+                        ->post("{$baseUrl}/buka_kegiatanko", [
+                            'tema' => $task['tema'],
+                            'fase' => $task['fase'],
+                            'texttema' => $task['texttema'],
+                        ]);
+                }
+            });
+
+            foreach ($taskChunk as $task) {
+                $actResp = $responses[$task['key']] ?? null;
+                if (! ($actResp instanceof Response) || ! $actResp->successful()) {
+                    $actResp = $this->requestWithCookies(
+                        'POST',
+                        "{$baseUrl}/buka_kegiatanko",
+                        $cookies,
+                        [
+                            'tema' => $task['tema'],
+                            'fase' => $task['fase'],
+                            'texttema' => $task['texttema'],
+                        ],
+                        [
+                            'X-Requested-With' => 'XMLHttpRequest',
+                            'Referer' => "{$baseUrl}/data_kokurikuler",
+                        ]
+                    );
+                }
+                if ($actResp instanceof Response) {
+                    $this->mergeCookies($cookies, $actResp);
+                }
+
+                if (! ($actResp instanceof Response) || ! $actResp->successful() || stripos($actResp->body(), '<tbody') === false) {
                     continue;
                 }
 
+                $faseCode = $task['fase'];
+                $themeTitle = $task['texttema'];
                 $dom = new \DOMDocument;
                 $prevUseErrors = libxml_use_internal_errors(true);
                 @$dom->loadHTML('<?xml encoding="utf-8" ?>'.$actResp->body());
@@ -875,7 +1476,7 @@ class EraporWebSyncService
                         }
                     }
 
-                    $faseUpper = strtoupper((string) $faseCode);
+                    $faseUpper = strtoupper($faseCode);
                     $targetGrades = $faseUpper === 'E' ? ['X'] : ['XI', 'XII'];
                     foreach ($targetGrades as $targetGrade) {
                         $tables['kegiatan_kokurikuler'][] = [
@@ -982,6 +1583,78 @@ class EraporWebSyncService
     }
 
     /**
+     * Ambil daftar kelas aktif (> 0 Data) pada /status_penilaian menggunakan Http::pool.
+     *
+     * @param  array<string, string>  $cookies
+     * @param  array<string, string>  $kelasOptions
+     * @return array<string, string>
+     */
+    protected function fetchV2025ActiveClassesStatus(
+        string $baseUrl,
+        array &$cookies,
+        array $kelasOptions,
+        string $semester,
+        bool &$statusReachable
+    ): array {
+        if (empty($kelasOptions)) {
+            return [];
+        }
+
+        $cookieHeader = $this->buildCookieHeader($cookies);
+        $classesWithDescriptions = [];
+        $targetSmt = $semester !== '' ? $semester : '20261';
+
+        foreach (array_chunk(array_keys($kelasOptions), 12) as $uuidChunk) {
+            $statusResponses = Http::pool(function ($pool) use ($uuidChunk, $baseUrl, $targetSmt, $cookieHeader): void {
+                foreach ($uuidChunk as $uuid) {
+                    $pool->as((string) $uuid)
+                        ->timeout(25)
+                        ->withoutVerifying()
+                        ->withHeaders([
+                            'Cookie' => $cookieHeader,
+                            'X-Requested-With' => 'XMLHttpRequest',
+                            'Referer' => "{$baseUrl}/status_penilaian",
+                        ])
+                        ->asForm()
+                        ->post("{$baseUrl}/liststatusnilai_kelas", [
+                            'kls' => $uuid,
+                            'smtke' => $targetSmt,
+                        ]);
+                }
+            });
+
+            foreach ($uuidChunk as $uuid) {
+                $resp = $statusResponses[(string) $uuid] ?? null;
+                if (! ($resp instanceof Response) || ! $resp->successful()) {
+                    $resp = $this->requestWithCookies(
+                        'POST',
+                        "{$baseUrl}/liststatusnilai_kelas",
+                        $cookies,
+                        ['kls' => $uuid, 'smtke' => $targetSmt],
+                        [
+                            'X-Requested-With' => 'XMLHttpRequest',
+                            'Referer' => "{$baseUrl}/status_penilaian",
+                        ],
+                        25
+                    );
+                }
+                if (! ($resp instanceof Response) || ! $resp->successful()) {
+                    continue;
+                }
+                $body = $resp->body();
+                if (stripos($body, 'Nama Mapel') !== false || stripos($body, 'Data') !== false) {
+                    $statusReachable = true;
+                }
+                if (preg_match('/[1-9]\d*\s+Data/i', $body)) {
+                    $classesWithDescriptions[(string) $uuid] = $kelasOptions[(string) $uuid] ?? (string) $uuid;
+                }
+            }
+        }
+
+        return $classesWithDescriptions;
+    }
+
+    /**
      * Ambil Deskripsi Capaian Kompetensi & ekstrak Tujuan Pembelajaran (TP) resmi per kelas dari
      * /status_penilaian -> /liststatusnilai_kelas -> /list_perkemb_rapor -> /cek_fulldeskripsirapor6smt.
      *
@@ -999,134 +1672,153 @@ class EraporWebSyncService
         array &$tables,
         array &$seenStudents
     ): array {
-        if (empty($kelasOptions)) {
-            return [];
-        }
-
-        $cookieHeader = $this->buildCookieHeader($cookies);
-        $classesWithDescriptions = [];
-        $targetSmt = $semester !== '' ? $semester : '20261';
-
-        foreach (array_chunk(array_keys($kelasOptions), 4) as $uuidChunk) {
-            $statusResponses = Http::pool(function ($pool) use ($uuidChunk, $baseUrl, $targetSmt, $cookieHeader): void {
-                foreach ($uuidChunk as $uuid) {
-                    $pool->as($uuid)
-                        ->timeout(25)
-                        ->withoutVerifying()
-                        ->withHeaders([
-                            'Cookie' => $cookieHeader,
-                            'X-Requested-With' => 'XMLHttpRequest',
-                            'Referer' => "{$baseUrl}/status_penilaian",
-                        ])
-                        ->asForm()
-                        ->post("{$baseUrl}/liststatusnilai_kelas", [
-                            'kls' => $uuid,
-                            'smtke' => $targetSmt,
-                        ]);
-                }
-            });
-
-            foreach ($uuidChunk as $uuid) {
-                $resp = $statusResponses[$uuid] ?? null;
-                if (! ($resp instanceof Response) || ! $resp->successful()) {
-                    $resp = $this->requestWithCookies(
-                        'POST',
-                        "{$baseUrl}/liststatusnilai_kelas",
-                        $cookies,
-                        ['kls' => $uuid, 'smtke' => $targetSmt],
-                        [
-                            'X-Requested-With' => 'XMLHttpRequest',
-                            'Referer' => "{$baseUrl}/status_penilaian",
-                        ],
-                        25
-                    );
-                }
-                if (! $resp->successful()) {
-                    continue;
-                }
-                $body = $resp->body();
-                if (stripos($body, 'Nama Mapel') !== false || stripos($body, 'Data') !== false) {
-                    $tables['_status_penilaian_ok'] = true;
-                }
-                if (preg_match('/[1-9]\d*\s+Data/i', $body)) {
-                    $classesWithDescriptions[(string) $uuid] = $kelasOptions[(string) $uuid] ?? (string) $uuid;
-                }
-            }
-        }
+        $statusReachable = ! empty($tables['_status_penilaian_ok']);
+        $classesWithDescriptions = $this->fetchV2025ActiveClassesStatus(
+            $baseUrl,
+            $cookies,
+            $kelasOptions,
+            $semester,
+            $statusReachable
+        );
+        $tables['_status_penilaian_ok'] = $statusReachable;
 
         if (empty($classesWithDescriptions)) {
             return [];
         }
 
+        $clausesByGradeAndSubject = [];
+        $this->fetchV2025DescriptionsAndGoalsForClasses(
+            $baseUrl,
+            $cookies,
+            $classesWithDescriptions,
+            $semester,
+            $tables,
+            $seenStudents,
+            $clausesByGradeAndSubject
+        );
+
+        return $classesWithDescriptions;
+    }
+
+    /**
+     * Ambil daftar siswa + deskripsi penuh 6-semester secara paralel untuk subset kelas tertentu.
+     *
+     * @param  array<string, string>  $cookies
+     * @param  array<string, string>  $targetClasses
+     * @param  array<string, mixed>  $tables
+     * @param  array<string, string>  $seenStudents
+     * @param  array<string, array<string, mixed>>  $clausesByGradeAndSubject
+     */
+    protected function fetchV2025DescriptionsAndGoalsForClasses(
+        string $baseUrl,
+        array &$cookies,
+        array $targetClasses,
+        string $semester,
+        array &$tables,
+        array &$seenStudents,
+        array &$clausesByGradeAndSubject
+    ): void {
+        if (empty($targetClasses)) {
+            return;
+        }
+
+        $cookieHeader = $this->buildCookieHeader($cookies);
+        $targetSmt = $semester !== '' ? $semester : '20261';
         $descTasks = [];
-        foreach ($classesWithDescriptions as $kelasUuid => $kelasName) {
-            $listResp = $this->requestWithCookies(
-                'POST',
-                "{$baseUrl}/list_perkemb_rapor",
-                $cookies,
-                ['kls' => $kelasUuid, 'smtke' => $targetSmt],
-                [
-                    'X-Requested-With' => 'XMLHttpRequest',
-                    'Referer' => "{$baseUrl}/ketuntasan_rapor",
-                ],
-                30
-            );
-            $this->mergeCookies($cookies, $listResp);
 
-            if (! $listResp->successful() || stripos($listResp->body(), 'cek_riwayatdeskripsi') === false) {
-                continue;
-            }
+        foreach (array_chunk($targetClasses, 8, true) as $classChunk) {
+            $listResponses = Http::pool(function ($pool) use ($classChunk, $baseUrl, $targetSmt, $cookieHeader): void {
+                foreach ($classChunk as $kelasUuid => $kelasName) {
+                    $pool->as((string) $kelasUuid)
+                        ->timeout(30)
+                        ->withoutVerifying()
+                        ->withHeaders([
+                            'Cookie' => $cookieHeader,
+                            'X-Requested-With' => 'XMLHttpRequest',
+                            'Referer' => "{$baseUrl}/ketuntasan_rapor",
+                        ])
+                        ->asForm()
+                        ->post("{$baseUrl}/list_perkemb_rapor", [
+                            'kls' => $kelasUuid,
+                            'smtke' => $targetSmt,
+                        ]);
+                }
+            });
 
-            if (preg_match_all('/<tr[^>]*>(.*?)<\/tr>/is', $listResp->body(), $trMatches)) {
-                foreach ($trMatches[1] as $tr) {
-                    if (! preg_match('/cek_riwayatdeskripsi\(\s*[\'"]([^\'"]+)[\'"]\s*,\s*[\'"]([^\'"]+)[\'"]\s*,\s*[\'"]([^\'"]+)[\'"]\s*\)/i', $tr, $fnMatch)) {
-                        continue;
-                    }
-                    if (! preg_match_all('/<t[dh][^>]*>(.*?)<\/t[dh]>/is', $tr, $tdMatches) || count($tdMatches[1]) < 5) {
-                        continue;
-                    }
+            foreach ($classChunk as $kelasUuid => $kelasName) {
+                $listResp = $listResponses[(string) $kelasUuid] ?? null;
+                if (! ($listResp instanceof Response) || ! $listResp->successful()) {
+                    $listResp = $this->requestWithCookies(
+                        'POST',
+                        "{$baseUrl}/list_perkemb_rapor",
+                        $cookies,
+                        ['kls' => $kelasUuid, 'smtke' => $targetSmt],
+                        [
+                            'X-Requested-With' => 'XMLHttpRequest',
+                            'Referer' => "{$baseUrl}/ketuntasan_rapor",
+                        ],
+                        30
+                    );
+                }
+                if ($listResp instanceof Response) {
+                    $this->mergeCookies($cookies, $listResp);
+                }
 
-                    $name = trim((string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($tdMatches[1][1]), ENT_QUOTES, 'UTF-8')));
-                    $nisn = trim(strip_tags($tdMatches[1][2]));
-                    $nis = trim(strip_tags($tdMatches[1][3]));
-                    $nisn = $nisn === '-' ? '' : $nisn;
-                    $nis = $nis === '-' ? '' : $nis;
+                if (! ($listResp instanceof Response) || ! $listResp->successful() || stripos($listResp->body(), 'cek_riwayatdeskripsi') === false) {
+                    continue;
+                }
 
-                    $studentKey = $nisn !== ''
-                        ? 'nisn:'.$nisn
-                        : ($nis !== '' ? 'nis:'.$nis : 'name:'.$this->normName($name));
+                if (preg_match_all('/<tr[^>]*>(.*?)<\/tr>/is', $listResp->body(), $trMatches)) {
+                    foreach ($trMatches[1] as $tr) {
+                        if (! preg_match('/cek_riwayatdeskripsi\(\s*[\'"]([^\'"]+)[\'"]\s*,\s*[\'"]([^\'"]+)[\'"]\s*,\s*[\'"]([^\'"]+)[\'"]\s*\)/i', $tr, $fnMatch)) {
+                            continue;
+                        }
+                        if (! preg_match_all('/<t[dh][^>]*>(.*?)<\/t[dh]>/is', $tr, $tdMatches) || count($tdMatches[1]) < 5) {
+                            continue;
+                        }
 
-                    if (! isset($seenStudents[$studentKey])) {
-                        $pdId = 'erapor-siswa-'.(count($seenStudents) + 1);
-                        $seenStudents[$studentKey] = $pdId;
+                        $name = trim((string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($tdMatches[1][1]), ENT_QUOTES, 'UTF-8')));
+                        $nisn = trim(strip_tags($tdMatches[1][2]));
+                        $nis = trim(strip_tags($tdMatches[1][3]));
+                        $nisn = $nisn === '-' ? '' : $nisn;
+                        $nis = $nis === '-' ? '' : $nis;
+
+                        $studentKey = $nisn !== ''
+                            ? 'nisn:'.$nisn
+                            : ($nis !== '' ? 'nis:'.$nis : 'name:'.$this->normName($name));
+
+                        if (! isset($seenStudents[$studentKey])) {
+                            $pdId = 'erapor-siswa-'.(count($seenStudents) + 1);
+                            $seenStudents[$studentKey] = $pdId;
+                        }
+                        $pdId = $seenStudents[$studentKey];
                         $tables['tabel_siswa'][] = [
                             'peserta_didik_id' => $pdId,
                             'nisn' => $nisn,
                             'nis' => $nis,
                             'nm_siswa' => $name,
                         ];
-                    }
 
-                    $descTasks[] = [
-                        'local_pd_id' => $seenStudents[$studentKey],
-                        'kelas_name' => $kelasName,
-                        'pdid' => $fnMatch[1],
-                        'tkt' => $fnMatch[2],
-                        'smtke' => $fnMatch[3],
-                    ];
+                        $descTasks[] = [
+                            'local_pd_id' => $pdId,
+                            'kelas_name' => $kelasName,
+                            'pdid' => $fnMatch[1],
+                            'tkt' => $fnMatch[2],
+                            'smtke' => $fnMatch[3],
+                        ];
+                    }
                 }
             }
         }
 
         if (empty($descTasks)) {
-            return $classesWithDescriptions;
+            return;
         }
 
         $cookieHeader = $this->buildCookieHeader($cookies);
-        $clausesByGradeAndSubject = [];
         $semOddEven = ($semester !== '' && str_ends_with($semester, '2')) ? 2 : 1;
 
-        foreach (array_chunk($descTasks, 4) as $chunk) {
+        foreach (array_chunk($descTasks, 12) as $chunk) {
             $modalResponses = Http::pool(function ($pool) use ($chunk, $baseUrl, $cookieHeader): void {
                 foreach ($chunk as $idx => $task) {
                     $pool->as((string) $idx)
@@ -1166,7 +1858,7 @@ class EraporWebSyncService
                     );
                 }
 
-                if (! $resp->successful() || stripos($resp->body(), '<tbody') === false) {
+                if (! ($resp instanceof Response) || ! $resp->successful() || stripos($resp->body(), '<tbody') === false) {
                     continue;
                 }
 
@@ -1238,13 +1930,13 @@ class EraporWebSyncService
                         ];
                     }
                     $clausesByGradeAndSubject[$bucketKey]['kelas_names'][$task['kelas_name']] = true;
-                    $clausesByGradeAndSubject[$bucketKey]['descriptions'][] = $descText;
+                    $clausesByGradeAndSubject[$bucketKey]['descriptions'][$descText] = true;
                 }
             }
         }
 
         foreach ($clausesByGradeAndSubject as $bucket) {
-            $tpList = $this->reconstructLearningGoalsFromDescriptions($bucket['descriptions']);
+            $tpList = $this->reconstructLearningGoalsFromDescriptions(array_keys($bucket['descriptions']));
             foreach ($tpList as $idx => $tpText) {
                 $tables['tabel_tp'][] = [
                     'grade' => $bucket['grade'],
@@ -1256,8 +1948,6 @@ class EraporWebSyncService
                 ];
             }
         }
-
-        return $classesWithDescriptions;
     }
 
     /**
@@ -1464,9 +2154,15 @@ class EraporWebSyncService
      *
      * @param  array<string, mixed>  $tables
      * @param  array<string, mixed>  $summary
+     * @param  array<int, int>  $touchedIdsOut
      */
-    protected function syncLearningGoalsFromTables(array $tables, string $semester, array &$summary): void
-    {
+    protected function syncLearningGoalsFromTables(
+        array $tables,
+        string $semester,
+        array &$summary,
+        bool $prune = true,
+        array &$touchedIdsOut = []
+    ): void {
         $remoteTps = $tables['tabel_tp'] ?? [];
         $statusReachable = ! empty($tables['_status_penilaian_ok']);
 
@@ -1519,7 +2215,9 @@ class EraporWebSyncService
             $summary['learning_goals_synced']++;
         }
 
-        if ($statusReachable || ! empty($remoteTps)) {
+        $touchedIdsOut = $touchedIds;
+
+        if ($prune && ($statusReachable || ! empty($remoteTps))) {
             $pruneQuery = KurnasLearningGoal::where('semester', $semester);
             if (! empty($touchedIds)) {
                 $pruneQuery->whereNotIn('id', $touchedIds);
@@ -2254,6 +2952,9 @@ class EraporWebSyncService
             ->get()
             ->groupBy(fn (KurnasLearningGoal $g): string => $g->subject_id.'|'.$g->grade);
 
+        $upsertRows = [];
+        $nowStr = now()->toDateTimeString();
+
         foreach ($tables['tabel_nilaiakhir'] ?? [] as $row) {
             $pdId = trim((string) ($row['peserta_didik_id'] ?? ''));
             $mapelId = trim((string) ($row['mata_pelajaran_id'] ?? ''));
@@ -2346,7 +3047,7 @@ class EraporWebSyncService
             $optimalTpIds = [];
             $improvementTpIds = [];
             $courseSubjectId = $courseClass->subject_id;
-            $studentGrade = $courseClass->schoolClass?->grade ?? ($student->schoolClass?->grade ?? 'X');
+            $studentGrade = $courseClass->schoolClass?->grade ?? ($student->schoolClass?->grade ?? ($grade !== '' ? $grade : 'X'));
             if ($desc !== '' && $courseSubjectId) {
                 foreach ($goalsBySubjectGrade->get($courseSubjectId.'|'.$studentGrade, collect()) as $tpGoal) {
                     if ($parsedDesc['optimal'] !== '' && str_contains($parsedDesc['optimal'], $tpGoal->description)) {
@@ -2358,29 +3059,51 @@ class EraporWebSyncService
                 }
             }
 
-            KurnasCourseScore::updateOrCreate(
-                [
-                    'course_class_id' => $courseClass->id,
-                    'student_id' => $student->id,
-                    'semester' => $semester,
-                ],
-                [
-                    'academic_year_id' => $academicYearId,
-                    'score' => $scoreVal,
-                    'optimal_tp_ids' => ! empty($optimalTpIds) ? $optimalTpIds : null,
-                    'improvement_tp_ids' => ! empty($improvementTpIds) ? $improvementTpIds : null,
-                    'optimal_description' => $parsedDesc['optimal'] !== '' ? $parsedDesc['optimal'] : null,
-                    'improvement_description' => $parsedDesc['improvement'] !== '' ? $parsedDesc['improvement'] : null,
-                    'full_description' => $desc !== '' ? $desc : null,
-                ]
-            );
-            $summary['scores_synced']++;
-            if ($desc !== '') {
-                $summary['descriptions_synced']++;
+            $rowKey = $courseClass->id.'|'.$student->id.'|'.$semester;
+            $upsertRows[$rowKey] = [
+                'course_class_id' => $courseClass->id,
+                'student_id' => $student->id,
+                'academic_year_id' => $academicYearId,
+                'semester' => $semester,
+                'score' => $scoreVal,
+                'optimal_tp_ids' => ! empty($optimalTpIds) ? json_encode($optimalTpIds) : null,
+                'improvement_tp_ids' => ! empty($improvementTpIds) ? json_encode($improvementTpIds) : null,
+                'optimal_description' => $parsedDesc['optimal'] !== '' ? $parsedDesc['optimal'] : null,
+                'improvement_description' => $parsedDesc['improvement'] !== '' ? $parsedDesc['improvement'] : null,
+                'full_description' => $desc !== '' ? $desc : null,
+                'created_at' => $nowStr,
+                'updated_at' => $nowStr,
+            ];
+        }
+
+        if (! empty($upsertRows)) {
+            $dedupedRows = array_values($upsertRows);
+            foreach (array_chunk($dedupedRows, 500) as $chunk) {
+                KurnasCourseScore::upsert(
+                    $chunk,
+                    ['course_class_id', 'student_id', 'semester'],
+                    [
+                        'academic_year_id',
+                        'score',
+                        'optimal_tp_ids',
+                        'improvement_tp_ids',
+                        'optimal_description',
+                        'improvement_description',
+                        'full_description',
+                        'updated_at',
+                    ]
+                );
+            }
+
+            $summary['scores_synced'] += count($dedupedRows);
+            foreach ($dedupedRows as $r) {
+                if (! empty($r['full_description'])) {
+                    $summary['descriptions_synced']++;
+                }
             }
         }
 
-        $summary['unmatched_subjects'] = array_keys($summary['unmatched_subjects']);
+        $summary['unmatched_subjects'] = $this->normalizeSummaryLabelList($summary['unmatched_subjects'] ?? []);
     }
 
     /**
@@ -2760,7 +3483,26 @@ class EraporWebSyncService
             $summary['extracurriculars_synced']++;
         }
 
-        $summary['unmatched_extracurriculars'] = array_keys($summary['unmatched_extracurriculars']);
+        $summary['unmatched_extracurriculars'] = $this->normalizeSummaryLabelList($summary['unmatched_extracurriculars'] ?? []);
+    }
+
+    /**
+     * Gabungkan daftar label unik secara aman baik dari array asosiatif [label => true] maupun list terindeks.
+     *
+     * @param  array<int|string, mixed>  $items
+     * @return array<int, string>
+     */
+    protected function normalizeSummaryLabelList(array $items): array
+    {
+        $unique = [];
+        foreach ($items as $k => $v) {
+            $label = is_bool($v) ? (string) $k : (string) $v;
+            if ($label !== '') {
+                $unique[$label] = true;
+            }
+        }
+
+        return array_keys($unique);
     }
 
     /**

@@ -2683,3 +2683,139 @@ test('status monitoring menampilkan jumlah rombel pada filter tingkat serta memf
         ->assertViewHas('selectedClassId', 'all')
         ->assertViewHas('totalCourseClasses', CourseClass::whereIn('class_id', $xiClassIds)->where('is_active', true)->count());
 });
+
+test('sinkronisasi bertahap web e-rapor (prepare -> chunk -> finalize) berjalan per kelas tanpa memotong tp kelas lain', function () {
+    $classXi = SchoolClass::create(['name' => 'XI Chunk 1', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $classXii = SchoolClass::create(['name' => 'XII Chunk 2', 'grade' => 'XII', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+
+    $teacher = Teacher::firstOrCreate(['name' => 'Rahmat Hidayat, S.Kom.'], ['gender' => 'L', 'teaching_subject' => 'Informatika', 'is_active' => true]);
+    $subInfl = Subject::firstOrCreate(['name' => 'Informatika Tingkat Lanjut'], ['code' => 'INFL-SMA', 'grade' => 'Fase F (Kelas XI-XII)', 'group' => 'Mata Pelajaran Pilihan', 'kkm' => 75, 'is_active' => true]);
+    $subDummy = Subject::firstOrCreate(['name' => 'Mapel Stale'], ['code' => 'STL-TST', 'grade' => 'XII', 'group' => 'B', 'kkm' => 75, 'is_active' => true]);
+
+    $staleGoal = KurnasLearningGoal::create([
+        'subject_id' => $subDummy->id,
+        'teacher_id' => $teacher->id,
+        'fase' => 'F',
+        'grade' => 'XII',
+        'semester' => '1',
+        'code' => 'TP-STALE',
+        'description' => 'tp usang yang harus dipangkas saat finalize',
+        'is_active' => true,
+    ]);
+
+    $courseXi = CourseClass::create(['subject_id' => $subInfl->id, 'class_id' => $classXi->id, 'teacher_id' => $teacher->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+    $courseXii = CourseClass::create(['subject_id' => $subInfl->id, 'class_id' => $classXii->id, 'teacher_id' => $teacher->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+
+    $studentXi = Student::create(['name' => 'Siswa Chunk XI', 'nisn' => '0093330001', 'nis' => '242510301', 'gender' => 'P', 'class_id' => $classXi->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $studentXii = Student::create(['name' => 'Siswa Chunk XII', 'nisn' => '0093330002', 'nis' => '232410302', 'gender' => 'L', 'class_id' => $classXii->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+
+    $this->setting->update([
+        'erapor_web_url' => 'https://erapor.sman1lengkong.school',
+        'erapor_web_username' => 'administrator',
+    ]);
+    $this->setting->setEncryptedEraporWebPassword('administrator1');
+    $this->setting->save();
+
+    $buildLeger = static function (string $nama, string $nisn, string $nis, int $score): string {
+        $ss = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="9" uniqueCount="9">'
+            .'<si><t>NO</t></si><si><t>NAMA SISWA</t></si><si><t>NISN</t></si><si><t>NIS</t></si>'
+            .'<si><t>MATA PELAJARAN</t></si><si><t>I</t></si>'
+            .'<si><t>'.$nama.'</t></si><si><t>'.$nisn.'</t></si><si><t>'.$nis.'</t></si>'
+            .'</sst>';
+        $sh = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+            .'<row r="4"><c r="A4" t="s"><v>0</v></c><c r="B4" t="s"><v>1</v></c><c r="C4" t="s"><v>2</v></c><c r="D4" t="s"><v>3</v></c><c r="E4" t="s"><v>4</v></c></row>'
+            .'<row r="5"><c r="E5" t="s"><v>5</v></c></row>'
+            .'<row r="8"><c r="A8"><v>1</v></c><c r="B8" t="s"><v>6</v></c><c r="C8" t="s"><v>7</v></c><c r="D8" t="s"><v>8</v></c><c r="E8"><v>'.$score.'</v></c></row>'
+            .'</sheetData></worksheet>';
+
+        return PurePhpZip::buildBinary(['xl/sharedStrings.xml' => $ss, 'xl/worksheets/sheet1.xml' => $sh]);
+    };
+
+    $legerXi = $buildLeger('Siswa Chunk XI', '0093330001', '242510301', 86);
+    $legerXii = $buildLeger('Siswa Chunk XII', '0093330002', '232410302', 93);
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://erapor.sman1lengkong.school/login/login' => Http::response('Not Found', 404),
+        'https://erapor.sman1lengkong.school/' => Http::response('<form action="login/cekuser"><input type="hidden" name="csrf_test_name" value="tc"><select id="semester"><option value="20261">2026/2027</option></select></form>', 200),
+        'https://erapor.sman1lengkong.school/login/cekuser' => Http::response(json_encode(['type' => 'success']), 200),
+        'https://erapor.sman1lengkong.school/dashboard/admin' => Http::response('<a href="logout">Keluar</a>', 200),
+        'https://erapor.sman1lengkong.school/data_siswa' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/data_sekolah' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/tanggal_rapor' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/data_kokurikuler' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/map_mapel' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/data_mapel' => Http::response('<table><tbody><tr><td>1</td><td>Informatika</td><td>I</td></tr></tbody></table>', 200),
+        'https://erapor.sman1lengkong.school/leger_kelas' => Http::response('<select id="kelas"><option value="cxi">XI Chunk 1</option><option value="cxii">XII Chunk 2</option></select>', 200),
+        'https://erapor.sman1lengkong.school/liststatusnilai_kelas' => function (Request $req) {
+            $lbl = ($req->data()['kls'] ?? '') === 'cxi' ? 'XI Chunk 1' : 'XII Chunk 2';
+
+            return Http::response('<table><tr><th>No</th><th>Nama Mapel</th></tr><tr><td>1</td><td>Informatika</td><td>'.$lbl.'</td><td>1 Data</td><td>1 Data</td></tr></table>', 200);
+        },
+        'https://erapor.sman1lengkong.school/list_perkemb_rapor' => function (Request $req) {
+            if (($req->data()['kls'] ?? '') === 'cxi') {
+                return Http::response('<table><tbody><tr><td>1</td><td>Siswa Chunk XI</td><td>0093330001</td><td>242510301</td><td>XI Chunk 1</td><td><button OnClick="cek_riwayatdeskripsi(\'pd-c1\',\'11\',\'20261\')"></button></td></tr></tbody></table>', 200);
+            }
+
+            return Http::response('<table><tbody><tr><td>1</td><td>Siswa Chunk XII</td><td>0093330002</td><td>232410302</td><td>XII Chunk 2</td><td><button OnClick="cek_riwayatdeskripsi(\'pd-c2\',\'12\',\'20261\')"></button></td></tr></tbody></table>', 200);
+        },
+        'https://erapor.sman1lengkong.school/cek_fulldeskripsirapor6smt' => function (Request $req) {
+            if (($req->data()['pdid'] ?? '') === 'pd-c1') {
+                return Http::response('<table><tbody><tr><td>1</td><td>Informatika</td><td></td><td></td><td></td><td></td><td>Mencapai Kompetensi dengan sangat baik dalam hal menyusun algoritma dasar kelas XI.</td><td></td></tr></tbody></table>', 200);
+            }
+
+            return Http::response('<table><tbody><tr><td>1</td><td>Informatika</td><td></td><td></td><td></td><td></td><td>Mencapai Kompetensi dengan sangat baik dalam hal merancang program kompleks kelas XII.</td><td></td></tr></tbody></table>', 200);
+        },
+        'https://erapor.sman1lengkong.school/download_leger' => function (Request $req) {
+            return ($req->data()['idkelas'] ?? '') === 'cxi'
+                ? Http::response('excel/Leger/cxi.xlsx', 200)
+                : Http::response('excel/Leger/cxii.xlsx', 200);
+        },
+        'https://erapor.sman1lengkong.school/excel/Leger/cxi.xlsx' => Http::response($legerXi, 200),
+        'https://erapor.sman1lengkong.school/excel/Leger/cxii.xlsx' => Http::response($legerXii, 200),
+    ]);
+
+    // Tahap 1: Prepare
+    $prepResp = $this->actingAs($this->user)->postJson(route('rapor_kurnas.backup_restore.web_sync.prepare'), [
+        'sync_all' => 1,
+    ]);
+    $prepResp->assertOk()->assertJsonPath('ok', true)->assertJsonPath('mode', 'chunked');
+    $syncToken = $prepResp->json('sync_token');
+    $classesQueue = $prepResp->json('classes');
+    expect($syncToken)->toHaveLength(32);
+    expect(count($classesQueue))->toBe(2);
+
+    // Tahap 2a: Batch Kelas XI Chunk 1 (belum boleh menghapus TP usang atau TP lain)
+    $this->actingAs($this->user)->postJson(route('rapor_kurnas.backup_restore.web_sync.chunk'), [
+        'sync_token' => $syncToken,
+        'kelas_uuids' => ['cxi'],
+    ])->assertOk()->assertJsonPath('ok', true);
+
+    expect(KurnasLearningGoal::where('grade', 'XI')->where('subject_id', $subInfl->id)->exists())->toBeTrue();
+    expect(KurnasLearningGoal::find($staleGoal->id))->not->toBeNull();
+
+    // Tahap 2b: Batch Kelas XII Chunk 2 (TP kelas XI tetap terjaga!)
+    $this->actingAs($this->user)->postJson(route('rapor_kurnas.backup_restore.web_sync.chunk'), [
+        'sync_token' => $syncToken,
+        'kelas_uuids' => ['cxii'],
+    ])->assertOk()->assertJsonPath('ok', true);
+
+    expect(KurnasLearningGoal::where('grade', 'XI')->where('subject_id', $subInfl->id)->exists())->toBeTrue();
+    expect(KurnasLearningGoal::where('grade', 'XII')->where('subject_id', $subInfl->id)->exists())->toBeTrue();
+
+    // Tahap 3: Finalize (baru pangkas TP stale, perbarui checklist TP, flash summary)
+    $finResp = $this->actingAs($this->user)->postJson(route('rapor_kurnas.backup_restore.web_sync.finalize'), [
+        'sync_token' => $syncToken,
+    ]);
+    $finResp->assertOk()
+        ->assertJsonPath('ok', true)
+        ->assertJsonPath('summary.scores_synced', 2)
+        ->assertJsonPath('summary.learning_goals_synced', 2)
+        ->assertSessionHas('success');
+
+    expect(KurnasLearningGoal::find($staleGoal->id))->toBeNull();
+    expect(KurnasCourseScore::where('student_id', $studentXi->id)->where('course_class_id', $courseXi->id)->value('score'))->toEqual('86.00');
+    expect(KurnasCourseScore::where('student_id', $studentXii->id)->where('course_class_id', $courseXii->id)->value('score'))->toEqual('93.00');
+});

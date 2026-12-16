@@ -29,6 +29,7 @@ use App\Services\EraporWebSyncService;
 use App\Services\KurnasScoreExcelService;
 use App\Services\UserRoleSyncService;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -4909,6 +4910,125 @@ class RaporKurnasController extends Controller
             abort(403);
         }
 
+        $setting = $this->getActiveSetting();
+        $syncOptions = $this->resolveWebSyncOptions($request, $setting);
+
+        try {
+            $summary = $webSync->syncFromWeb($setting, $syncOptions);
+
+            return back()
+                ->with('success', $this->formatWebSyncSuccessMessage($summary))
+                ->with('web_sync_summary', $summary);
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Gagal menyinkronkan data dari Web e-Rapor: '.$e->getMessage());
+        }
+    }
+
+    /**
+     * Tahap 1 Sinkronisasi Bertahap AJAX (Anti-504 Gateway Time-out):
+     * Autentikasi, sinkronisasi global, dan mengembalikan daftar kelas e-Rapor.
+     */
+    public function prepareWebSync(Request $request, EraporWebSyncService $webSync): JsonResponse
+    {
+        if (! $this->isCurriculumAdmin(Auth::user())) {
+            abort(403);
+        }
+
+        $setting = $this->getActiveSetting();
+        $syncOptions = $this->resolveWebSyncOptions($request, $setting);
+
+        try {
+            $result = $webSync->prepareChunkedWebSync($setting, $syncOptions);
+
+            if (($result['mode'] ?? '') === 'completed' && ! empty($result['summary'])) {
+                $summary = (array) $result['summary'];
+                session()->flash('success', $this->formatWebSyncSuccessMessage($summary));
+                session()->flash('web_sync_summary', $summary);
+                $result['redirect'] = route('rapor_kurnas.backup_restore');
+            }
+
+            return response()->json($result);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Gagal memulai sinkronisasi Web e-Rapor: '.$e->getMessage(),
+            ], 422);
+        }
+    }
+
+    /**
+     * Tahap 2 Sinkronisasi Bertahap AJAX: proses 1 atau beberapa kelas e-Rapor per permintaan.
+     */
+    public function processWebSyncChunk(Request $request, EraporWebSyncService $webSync): JsonResponse
+    {
+        if (! $this->isCurriculumAdmin(Auth::user())) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'sync_token' => 'required|string|size:32',
+            'kelas_uuids' => 'required|array|min:1|max:5',
+            'kelas_uuids.*' => 'required|string|max:120',
+        ]);
+
+        $setting = $this->getActiveSetting();
+
+        try {
+            $result = $webSync->processChunkedWebSyncBatch(
+                $setting,
+                $validated['sync_token'],
+                $validated['kelas_uuids']
+            );
+
+            return response()->json($result);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Gagal memproses kelas dari Web e-Rapor: '.$e->getMessage(),
+            ], 422);
+        }
+    }
+
+    /**
+     * Tahap 3 Sinkronisasi Bertahap AJAX: selesaikan sinkronisasi, rapikan TP, dan flash ringkasan akhir.
+     */
+    public function finalizeWebSync(Request $request, EraporWebSyncService $webSync): JsonResponse
+    {
+        if (! $this->isCurriculumAdmin(Auth::user())) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'sync_token' => 'required|string|size:32',
+        ]);
+
+        $setting = $this->getActiveSetting();
+
+        try {
+            $summary = $webSync->finalizeChunkedWebSync($setting, $validated['sync_token']);
+            $msg = $this->formatWebSyncSuccessMessage($summary);
+            session()->flash('success', $msg);
+            session()->flash('web_sync_summary', $summary);
+
+            return response()->json([
+                'ok' => true,
+                'message' => $msg,
+                'summary' => $summary,
+                'redirect' => route('rapor_kurnas.backup_restore'),
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Gagal menyelesaikan sinkronisasi Web e-Rapor: '.$e->getMessage(),
+            ], 422);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function resolveWebSyncOptions(Request $request, KurnasSetting $setting): array
+    {
         $validated = $request->validate([
             'remote_semester' => 'nullable|string|max:20',
             'school_class_id' => 'nullable|exists:school_classes,id',
@@ -4920,31 +5040,29 @@ class RaporKurnasController extends Controller
             'sync_student_names' => 'nullable|boolean',
         ]);
 
-        $setting = $this->getActiveSetting();
+        return [
+            'remote_semester' => $validated['remote_semester'] ?? $setting->resolvedEraporWebSemester(),
+            'school_class_id' => $validated['school_class_id'] ?? null,
+            'sync_scores' => $request->has('sync_all') || $request->boolean('sync_scores', true),
+            'sync_learning_goals' => $request->has('sync_all') || $request->boolean('sync_learning_goals', true),
+            'sync_cocurricular' => $request->has('sync_all') || $request->boolean('sync_cocurricular', true),
+            'sync_extracurriculars' => $request->has('sync_all') || $request->boolean('sync_extracurriculars', true),
+            'sync_homeroom' => $request->has('sync_all') || $request->boolean('sync_homeroom', true),
+            'sync_student_names' => $request->has('sync_all') || $request->boolean('sync_student_names', true),
+        ];
+    }
 
-        try {
-            $summary = $webSync->syncFromWeb($setting, [
-                'remote_semester' => $validated['remote_semester'] ?? $setting->resolvedEraporWebSemester(),
-                'school_class_id' => $validated['school_class_id'] ?? null,
-                'sync_scores' => $request->has('sync_all') || $request->boolean('sync_scores', true),
-                'sync_learning_goals' => $request->has('sync_all') || $request->boolean('sync_learning_goals', true),
-                'sync_cocurricular' => $request->has('sync_all') || $request->boolean('sync_cocurricular', true),
-                'sync_extracurriculars' => $request->has('sync_all') || $request->boolean('sync_extracurriculars', true),
-                'sync_homeroom' => $request->has('sync_all') || $request->boolean('sync_homeroom', true),
-                'sync_student_names' => $request->has('sync_all') || $request->boolean('sync_student_names', true),
-            ]);
-
-            $msg = "Sinkronisasi Web e-Rapor ({$summary['remote_url']} | Sem {$summary['remote_semester']}) berhasil! "
-                ."Siswa cocok: {$summary['matched_students']}, Nama Siswa Diperbaiki: {$summary['student_names_updated']}, "
-                ."TP: {$summary['learning_goals_synced']}, Nilai Mapel: {$summary['scores_synced']}, "
-                ."Deskripsi Mapel: {$summary['descriptions_synced']}, Kegiatan Kokurikuler: {$summary['cocurricular_projects_synced']}, "
-                ."Nilai Kokurikuler/P5: {$summary['cocurricular_scores_synced']}, Ekstra: {$summary['extracurriculars_synced']}, "
-                ."Kehadiran & Catatan Wali: {$summary['homeroom_synced']}.";
-
-            return back()->with('success', $msg)->with('web_sync_summary', $summary);
-        } catch (\Throwable $e) {
-            return back()->with('error', 'Gagal menyinkronkan data dari Web e-Rapor: '.$e->getMessage());
-        }
+    /**
+     * @param  array<string, mixed>  $summary
+     */
+    protected function formatWebSyncSuccessMessage(array $summary): string
+    {
+        return "Sinkronisasi Web e-Rapor ({$summary['remote_url']} | Sem {$summary['remote_semester']}) berhasil! "
+            ."Siswa cocok: {$summary['matched_students']}, Nama Siswa Diperbaiki: {$summary['student_names_updated']}, "
+            ."TP: {$summary['learning_goals_synced']}, Nilai Mapel: {$summary['scores_synced']}, "
+            ."Deskripsi Mapel: {$summary['descriptions_synced']}, Kegiatan Kokurikuler: {$summary['cocurricular_projects_synced']}, "
+            ."Nilai Kokurikuler/P5: {$summary['cocurricular_scores_synced']}, Ekstra: {$summary['extracurriculars_synced']}, "
+            ."Kehadiran & Catatan Wali: {$summary['homeroom_synced']}.";
     }
 
     /**

@@ -1289,6 +1289,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/backup-restore/web-config', [RaporKurnasController::class, 'updateEraporWebConfig'])->name('backup_restore.web_config');
         Route::post('/backup-restore/web-test', [RaporKurnasController::class, 'testEraporWebConnection'])->name('backup_restore.web_test');
         Route::post('/backup-restore/web-sync', [RaporKurnasController::class, 'syncFromEraporWeb'])->name('backup_restore.web_sync');
+        Route::post('/backup-restore/web-sync/prepare', [RaporKurnasController::class, 'prepareWebSync'])->name('backup_restore.web_sync.prepare');
+        Route::post('/backup-restore/web-sync/chunk', [RaporKurnasController::class, 'processWebSyncChunk'])->name('backup_restore.web_sync.chunk');
+        Route::post('/backup-restore/web-sync/finalize', [RaporKurnasController::class, 'finalizeWebSync'])->name('backup_restore.web_sync.finalize');
         Route::post('/backup-restore/direct-sync-from-erapor', [RaporKurnasController::class, 'directSyncFromErapor'])->name('backup_restore.direct_sync_from_erapor');
         Route::get('/backup-restore/export-sql', [RaporKurnasController::class, 'exportSqlBackup'])->name('backup_restore.export_sql');
         Route::get('/backup-restore/export-xsp', [RaporKurnasController::class, 'exportXspBackup'])->name('backup_restore.export_xsp');
