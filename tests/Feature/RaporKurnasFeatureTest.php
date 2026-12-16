@@ -2388,4 +2388,15 @@ test('sinkronisasi nilai e-Rapor memakai CourseClass dan guru pengampu asli SISS
     $this->actingAs($this->user)->get(route('rapor_kurnas.learning_goals'))
         ->assertOk()
         ->assertSee('memahami konsep strategi algoritmik');
+
+    // 5. Halaman Input Nilai Guru menampilkan seluruh TP, checkbox optimal/peningkatan tercentang, dan deskripsi
+    //    bahkan bila score lama hanya menyimpan full_description tanpa optimal_tp_ids
+    $savedScore->update(['optimal_tp_ids' => null, 'improvement_tp_ids' => null]);
+
+    $this->actingAs($this->user)->get(route('rapor_kurnas.scores', ['course_class_id' => $realCourse->id]))
+        ->assertOk()
+        ->assertSee('Referensi TP:')
+        ->assertSee('memahami konsep strategi algoritmik')
+        ->assertSee('checked')
+        ->assertSee('Mencapai Kompetensi dengan sangat baik dalam hal memahami konsep strategi algoritmik');
 });

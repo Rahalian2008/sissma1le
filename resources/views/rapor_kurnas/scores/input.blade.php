@@ -126,6 +126,15 @@
                     <span>Belum ada Tujuan Pembelajaran (TP) untuk <strong>{{ $selectedCourse->subject->name }}</strong> semester ini.</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    @if($isCurriculum)
+                        <form method="POST" action="{{ route('rapor_kurnas.backup_restore.direct_sync_from_erapor') }}" class="inline">
+                            @csrf
+                            <button type="submit" onclick="return confirm('Tarik nilai, TP, dan deskripsi terbaru dari {{ $setting->resolvedEraporWebUrl() }}?')"
+                                    class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-[11px] whitespace-nowrap cursor-pointer">
+                                ⚡ Tarik Nilai &amp; TP e-Rapor
+                            </button>
+                        </form>
+                    @endif
                     <a href="{{ route('rapor_kurnas.learning_goals', ['subject_id' => $selectedCourse->subject_id, 'grade' => $selectedCourse->schoolClass->grade ?? 'X', 'semester' => $setting->semester]) }}" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] whitespace-nowrap">
                         + Tambah / Impor TP
                     </a>
@@ -222,8 +231,8 @@
                             @foreach($students as $index => $student)
                                 @php
                                     $scoreData = $existingScores->get($student->id);
-                                    $optimalIds = $scoreData?->optimal_tp_ids ?? [];
-                                    $improvementIds = $scoreData?->improvement_tp_ids ?? [];
+                                    $optimalIds = array_map('intval', (array) ($scoreData?->optimal_tp_ids ?? []));
+                                    $improvementIds = array_map('intval', (array) ($scoreData?->improvement_tp_ids ?? []));
                                 @endphp
                                 <tr class="student-row grid grid-cols-[minmax(0,1fr)_5.25rem] lg:table-row gap-2 px-3 py-2.5 lg:p-0 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition align-middle" data-student-id="{{ $student->id }}">
                                     <td class="hidden lg:table-cell px-2 py-1.5 text-center text-slate-400 font-mono text-[11px]">
@@ -259,7 +268,7 @@
                                                            data-desc="{{ $goal->description }}"
                                                            class="w-3 h-3 rounded border-emerald-400 text-emerald-600 focus:ring-0 tp-optimal-check shrink-0 cursor-pointer accent-emerald-600"
                                                            onchange="updateRowDescription({{ $index }})"
-                                                           {{ in_array($goal->id, $optimalIds) ? 'checked' : '' }}>
+                                                           {{ in_array((int) $goal->id, $optimalIds, true) ? 'checked' : '' }}>
                                                     <span class="font-mono font-bold text-[10px] leading-none whitespace-nowrap">{{ $goal->code }}</span>
                                                 </label>
                                             @empty
@@ -278,7 +287,7 @@
                                                            data-desc="{{ $goal->description }}"
                                                            class="w-3 h-3 rounded border-rose-400 text-rose-600 focus:ring-0 tp-improvement-check shrink-0 cursor-pointer accent-rose-600"
                                                            onchange="updateRowDescription({{ $index }})"
-                                                           {{ in_array($goal->id, $improvementIds) ? 'checked' : '' }}>
+                                                           {{ in_array((int) $goal->id, $improvementIds, true) ? 'checked' : '' }}>
                                                     <span class="font-mono font-bold text-[10px] leading-none whitespace-nowrap">{{ $goal->code }}</span>
                                                 </label>
                                             @empty

@@ -940,6 +940,10 @@ class RaporKurnasController extends Controller
             ->where('is_active', true)
             ->orderBy('class_id');
 
+        if (CourseClass::where('academic_year_id', $setting->academic_year_id)->where('is_active', true)->exists()) {
+            $courseClassesQuery->where('academic_year_id', $setting->academic_year_id);
+        }
+
         if (! $isCurriculum && $user && $user->teacher) {
             $courseClassesQuery->where('teacher_id', $user->teacher->id);
         }
@@ -978,16 +982,63 @@ class RaporKurnasController extends Controller
                 $grade = $selectedCourse->schoolClass->grade ?? 'X';
                 $fase = ($grade === 'X') ? 'E' : 'F';
 
-                $learningGoals = KurnasLearningGoal::where('subject_id', $selectedCourse->subject_id)
+                $learningGoalsQuery = KurnasLearningGoal::where('subject_id', $selectedCourse->subject_id)
                     ->where('fase', $fase)
+                    ->where('semester', $setting->semester);
+
+                if (KurnasLearningGoal::where('subject_id', $selectedCourse->subject_id)
+                    ->where('fase', $fase)
+                    ->where('grade', $grade)
                     ->where('semester', $setting->semester)
-                    ->orderBy('code')
-                    ->get();
+                    ->exists()) {
+                    $learningGoalsQuery->where('grade', $grade);
+                }
+
+                $learningGoals = $learningGoalsQuery->orderBy('code')->get();
 
                 $existingScores = KurnasCourseScore::where('course_class_id', $selectedCourse->id)
                     ->where('semester', $setting->semester)
                     ->get()
                     ->keyBy('student_id');
+
+                if ($learningGoals->isNotEmpty()) {
+                    foreach ($existingScores as $scoreRow) {
+                        $optIds = array_filter(array_map('intval', (array) ($scoreRow->optimal_tp_ids ?? [])));
+                        $impIds = array_filter(array_map('intval', (array) ($scoreRow->improvement_tp_ids ?? [])));
+
+                        if (empty($optIds) && empty($impIds) && filled($scoreRow->full_description)) {
+                            $fullLower = strtolower((string) $scoreRow->full_description);
+                            $optText = strtolower((string) ($scoreRow->optimal_description ?? ''));
+                            $impText = strtolower((string) ($scoreRow->improvement_description ?? ''));
+
+                            if ($optText === '' && $impText === '') {
+                                if (preg_match('/(?:mencapai\s+kompetensi(?:\s+dengan\s+sangat\s+baik)?\s+dalam\s+hal|menunjukkan\s+penguasaan\s+yang\s+baik\s+dalam)\s+(.+?)(?=(?:\.\s*perlu\s+(?:peningkatan|bimbingan|pendampingan|penguatan)|$))/is', $fullLower, $m)) {
+                                    $optText = trim($m[1]);
+                                }
+                                if (preg_match('/perlu\s+(?:peningkatan|bimbingan|pendampingan|penguatan)\s+(?:dalam\s+(?:hal\s+)?)?(.+)$/is', $fullLower, $m)) {
+                                    $impText = trim($m[1]);
+                                }
+                            }
+
+                            foreach ($learningGoals as $goalItem) {
+                                $goalLower = strtolower(trim((string) $goalItem->description));
+                                if ($goalLower === '') {
+                                    continue;
+                                }
+                                if ($impText !== '' && str_contains($impText, $goalLower)) {
+                                    $impIds[] = (int) $goalItem->id;
+                                } elseif ($optText !== '' && str_contains($optText, $goalLower)) {
+                                    $optIds[] = (int) $goalItem->id;
+                                }
+                            }
+
+                            if (! empty($optIds) || ! empty($impIds)) {
+                                $scoreRow->optimal_tp_ids = array_values(array_unique($optIds));
+                                $scoreRow->improvement_tp_ids = array_values(array_unique($impIds));
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -4680,6 +4731,9 @@ class RaporKurnasController extends Controller
      */
     public function syncFromEraporWeb(Request $request, EraporWebSyncService $webSync): RedirectResponse
     {
+        @set_time_limit(300);
+        @ini_set('max_execution_time', '300');
+
         $user = Auth::user();
         if (! $this->isCurriculumAdmin($user)) {
             abort(403);

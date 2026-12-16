@@ -84,6 +84,9 @@ class EraporWebSyncService
      */
     public function syncFromWeb(KurnasSetting $setting, array $options = []): array
     {
+        @set_time_limit(300);
+        @ini_set('max_execution_time', '300');
+
         $baseUrl = $setting->resolvedEraporWebUrl();
         $username = $setting->resolvedEraporWebUsername();
         $password = $setting->getDecryptedEraporWebPassword();
@@ -609,9 +612,20 @@ class EraporWebSyncService
         $this->fetchV2025SchoolAndReportMeta($baseUrl, $cookies, $semester, $tables);
         $this->fetchV2025SubjectMapping($baseUrl, $cookies, $tables);
         $this->fetchV2025CocurricularSetup($baseUrl, $cookies, $tables);
-        $this->fetchV2025DescriptionsAndLearningGoals($baseUrl, $cookies, $kelasOptions, $semester, $tables, $seenStudents);
+        $activeScoreClasses = $this->fetchV2025DescriptionsAndLearningGoals(
+            $baseUrl,
+            $cookies,
+            $kelasOptions,
+            $semester,
+            $tables,
+            $seenStudents
+        );
 
-        foreach ($kelasOptions as $kelasUuid => $kelasName) {
+        $legerTargetClasses = (! empty($tables['_status_penilaian_ok']) && ! empty($activeScoreClasses))
+            ? $activeScoreClasses
+            : (! empty($tables['_status_penilaian_ok']) ? [] : $kelasOptions);
+
+        foreach ($legerTargetClasses as $kelasUuid => $kelasName) {
             $dlResp = $this->requestWithCookies(
                 'POST',
                 "{$baseUrl}/download_leger",
@@ -975,6 +989,7 @@ class EraporWebSyncService
      * @param  array<string, string>  $kelasOptions
      * @param  array<string, mixed>  $tables
      * @param  array<string, string>  $seenStudents
+     * @return array<string, string> Daftar [uuid => nama_kelas] yang memiliki Nilai/Deskripsi > 0 Data
      */
     protected function fetchV2025DescriptionsAndLearningGoals(
         string $baseUrl,
@@ -983,16 +998,17 @@ class EraporWebSyncService
         string $semester,
         array &$tables,
         array &$seenStudents
-    ): void {
+    ): array {
         if (empty($kelasOptions)) {
-            return;
+            return [];
         }
 
         $cookieHeader = $this->buildCookieHeader($cookies);
         $classesWithDescriptions = [];
+        $targetSmt = $semester !== '' ? $semester : '20261';
 
-        foreach (array_chunk(array_keys($kelasOptions), 10) as $uuidChunk) {
-            $statusResponses = Http::pool(function ($pool) use ($uuidChunk, $baseUrl, $semester, $cookieHeader): void {
+        foreach (array_chunk(array_keys($kelasOptions), 4) as $uuidChunk) {
+            $statusResponses = Http::pool(function ($pool) use ($uuidChunk, $baseUrl, $targetSmt, $cookieHeader): void {
                 foreach ($uuidChunk as $uuid) {
                     $pool->as($uuid)
                         ->timeout(25)
@@ -1005,13 +1021,27 @@ class EraporWebSyncService
                         ->asForm()
                         ->post("{$baseUrl}/liststatusnilai_kelas", [
                             'kls' => $uuid,
-                            'smtke' => $semester !== '' ? $semester : '20261',
+                            'smtke' => $targetSmt,
                         ]);
                 }
             });
 
-            foreach ($statusResponses as $uuid => $resp) {
+            foreach ($uuidChunk as $uuid) {
+                $resp = $statusResponses[$uuid] ?? null;
                 if (! ($resp instanceof Response) || ! $resp->successful()) {
+                    $resp = $this->requestWithCookies(
+                        'POST',
+                        "{$baseUrl}/liststatusnilai_kelas",
+                        $cookies,
+                        ['kls' => $uuid, 'smtke' => $targetSmt],
+                        [
+                            'X-Requested-With' => 'XMLHttpRequest',
+                            'Referer' => "{$baseUrl}/status_penilaian",
+                        ],
+                        25
+                    );
+                }
+                if (! $resp->successful()) {
                     continue;
                 }
                 $body = $resp->body();
@@ -1025,7 +1055,7 @@ class EraporWebSyncService
         }
 
         if (empty($classesWithDescriptions)) {
-            return;
+            return [];
         }
 
         $descTasks = [];
@@ -1034,7 +1064,7 @@ class EraporWebSyncService
                 'POST',
                 "{$baseUrl}/list_perkemb_rapor",
                 $cookies,
-                ['kls' => $kelasUuid, 'smtke' => $semester !== '' ? $semester : '20261'],
+                ['kls' => $kelasUuid, 'smtke' => $targetSmt],
                 [
                     'X-Requested-With' => 'XMLHttpRequest',
                     'Referer' => "{$baseUrl}/ketuntasan_rapor",
@@ -1089,14 +1119,14 @@ class EraporWebSyncService
         }
 
         if (empty($descTasks)) {
-            return;
+            return $classesWithDescriptions;
         }
 
         $cookieHeader = $this->buildCookieHeader($cookies);
         $clausesByGradeAndSubject = [];
         $semOddEven = ($semester !== '' && str_ends_with($semester, '2')) ? 2 : 1;
 
-        foreach (array_chunk($descTasks, 12) as $chunk) {
+        foreach (array_chunk($descTasks, 4) as $chunk) {
             $modalResponses = Http::pool(function ($pool) use ($chunk, $baseUrl, $cookieHeader): void {
                 foreach ($chunk as $idx => $task) {
                     $pool->as((string) $idx)
@@ -1116,9 +1146,27 @@ class EraporWebSyncService
                 }
             });
 
-            foreach ($modalResponses as $idx => $resp) {
-                $task = $chunk[(int) $idx] ?? null;
-                if (! $task || ! ($resp instanceof Response) || ! $resp->successful() || stripos($resp->body(), '<tbody') === false) {
+            foreach ($chunk as $idx => $task) {
+                $resp = $modalResponses[(string) $idx] ?? null;
+                if (! ($resp instanceof Response) || ! $resp->successful() || stripos($resp->body(), '<tbody') === false) {
+                    $resp = $this->requestWithCookies(
+                        'POST',
+                        "{$baseUrl}/cek_fulldeskripsirapor6smt",
+                        $cookies,
+                        [
+                            'pdid' => $task['pdid'],
+                            'tkt' => $task['tkt'],
+                            'smtke' => $task['smtke'],
+                        ],
+                        [
+                            'X-Requested-With' => 'XMLHttpRequest',
+                            'Referer' => "{$baseUrl}/ketuntasan_rapor",
+                        ],
+                        25
+                    );
+                }
+
+                if (! $resp->successful() || stripos($resp->body(), '<tbody') === false) {
                     continue;
                 }
 
@@ -1208,6 +1256,8 @@ class EraporWebSyncService
                 ];
             }
         }
+
+        return $classesWithDescriptions;
     }
 
     /**
@@ -1283,7 +1333,7 @@ class EraporWebSyncService
 
         // Pecah sisa klausa gabungan hanya bila diawali koma + kata kerja operasional umum Indonesia (jika tidak ada contoh siswa tunggal)
         $finalAtoms = [];
-        $verbPattern = '/,\s+(?=(?:memahami|mengembangkan|menerapkan|menganalisis|mengevaluasi|menjelaskan|mengidentifikasi|menentukan|menyelesaikan|menggunakan|membuat|merancang|menghitung|membaca|menulis|mengolah|menyajikan|membandingkan|menunjukkan|mendeskripsikan|menelaah|menyimpulkan|melakukan|mempraktikkan)\b)/iu';
+        $verbPattern = '/,\s+(?=(?:memahami|mengembangkan|menerapkan|menganalisis|mengevaluasi|menjelaskan|mengidentifikasi|mengidentifikasikan|menentukan|menyelesaikan|menggunakan|membuat|merancang|menghitung|membaca|menulis|mengolah|menyajikan|membandingkan|mengklasifikasikan|menunjukkan|mendeskripsikan|menelaah|menyimpulkan|melakukan|mempraktikkan|memecahkan|merumuskan|menilai|menciptakan|mengomunikasikan|menguasai|mengetahui|berkomunikasi|mengenal|membedakan|menghubungkan|mengeksplorasi|berperilaku|membiasakan|menghayati|menjalankan|memiliki|menyusun|merangkai|mengaitkan|mengimplementasikan|menginterpretasikan|membuktikan|memeriksa|menguji|mempresentasikan|mengamati|mengukur|menjaga|merawat|mengelola|melafalkan|menghafal|menterjemahkan|mengartikan|menghasilkan|menggambarkan)\b)/iu';
         foreach ($atoms as $atom) {
             if (count($atoms) === 1 && substr_count($atom, ',') >= 1 && preg_match($verbPattern, $atom)) {
                 $parts = preg_split($verbPattern, $atom);
@@ -1324,11 +1374,11 @@ class EraporWebSyncService
         $optimal = '';
         $improvement = '';
 
-        if (preg_match('/(?:Mencapai\s+Kompetensi(?:\s+dengan\s+sangat\s+baik)?\s+dalam\s+hal|Menunjukkan\s+penguasaan\s+yang\s+baik\s+dalam)\s+(.+?)(?=(?:\.\s*Perlu\s+(?:peningkatan|bimbingan)\s+dalam\s+hal|$))/is', $desc, $om)) {
+        if (preg_match('/(?:Mencapai\s+Kompetensi(?:\s+dengan\s+sangat\s+baik)?\s+dalam\s+hal|Menunjukkan\s+penguasaan\s+yang\s+baik\s+dalam)\s+(.+?)(?=(?:\.\s*Perlu\s+(?:peningkatan|bimbingan|pendampingan|penguatan)|$))/is', $desc, $om)) {
             $optimal = trim($om[1], " \t\n\r\0\x0B.");
         }
 
-        if (preg_match('/Perlu\s+(?:peningkatan|bimbingan)\s+dalam\s+hal\s+(.+)$/is', $desc, $im)) {
+        if (preg_match('/Perlu\s+(?:peningkatan|bimbingan|pendampingan|penguatan)\s+(?:dalam\s+(?:hal\s+)?)?(.+)$/is', $desc, $im)) {
             $improvement = trim($im[1], " \t\n\r\0\x0B.");
         }
 
@@ -1494,10 +1544,28 @@ class EraporWebSyncService
             $classIds = SchoolClass::where('grade', $grade)->pluck('id');
         }
 
+        $fallbackTeacherId = Teacher::query()->orderBy('id')->value('id');
         $courses = CourseClass::with('subject')
             ->whereIn('class_id', $classIds)
             ->orderByDesc('academic_year_id')
-            ->get();
+            ->get()
+            ->sortBy(fn (CourseClass $cc): int => ($fallbackTeacherId && $cc->teacher_id === $fallbackTeacherId) ? 1 : 0)
+            ->values();
+
+        foreach ($courses as $cc) {
+            if ($cc->subject && $this->normName($cc->subject->name) === $norm && (! $fallbackTeacherId || $cc->teacher_id !== $fallbackTeacherId)) {
+                return $cc;
+            }
+        }
+
+        foreach ($courses as $cc) {
+            if ($cc->subject) {
+                $subNorm = $this->normName($cc->subject->name);
+                if ($subNorm !== '' && (str_contains($subNorm, $norm) || str_contains($norm, $subNorm)) && (! $fallbackTeacherId || $cc->teacher_id !== $fallbackTeacherId)) {
+                    return $cc;
+                }
+            }
+        }
 
         foreach ($courses as $cc) {
             if ($cc->subject && $this->normName($cc->subject->name) === $norm) {
@@ -2006,10 +2074,13 @@ class EraporWebSyncService
             return null;
         };
 
+        $fallbackTeacherId = Teacher::query()->orderBy('id')->value('id');
+
         $resolveExistingClassCourse = function (int $classId, string $remoteMapelId, ?string $inlineName = null) use (
             $mapelNamesById,
             $subjectAliases,
-            $existingClassCourses
+            $existingClassCourses,
+            $fallbackTeacherId
         ): ?CourseClass {
             $rawName = trim((string) ($inlineName ?: ($mapelNamesById[$remoteMapelId] ?? '')));
             if ($rawName === '') {
@@ -2020,30 +2091,45 @@ class EraporWebSyncService
                 return null;
             }
 
+            $ordered = $classCourses
+                ->sortBy(fn (CourseClass $cc): int => ($fallbackTeacherId && $cc->teacher_id === $fallbackTeacherId) ? 1 : 0)
+                ->values();
+
             $norm = $this->normName($rawName);
             $lowerRaw = strtolower($rawName);
             $aliased = $subjectAliases[$lowerRaw] ?? $subjectAliases[$norm] ?? null;
 
-            foreach ($classCourses as $cc) {
-                $ccSubjNorm = $cc->subject ? $this->normName($cc->subject->name) : '';
-                if ($ccSubjNorm !== '' && $ccSubjNorm === $norm) {
-                    return $cc;
-                }
-            }
-
-            if ($aliased !== null) {
-                foreach ($classCourses as $cc) {
+            foreach ([false, true] as $allowFallbackTeacher) {
+                foreach ($ordered as $cc) {
+                    if (! $allowFallbackTeacher && $fallbackTeacherId && $cc->teacher_id === $fallbackTeacherId) {
+                        continue;
+                    }
                     $ccSubjNorm = $cc->subject ? $this->normName($cc->subject->name) : '';
-                    if ($ccSubjNorm !== '' && $ccSubjNorm === $aliased) {
+                    if ($ccSubjNorm !== '' && $ccSubjNorm === $norm) {
                         return $cc;
                     }
                 }
-            }
 
-            foreach ($classCourses as $cc) {
-                $ccSubjNorm = $cc->subject ? $this->normName($cc->subject->name) : '';
-                if ($ccSubjNorm !== '' && (str_contains($ccSubjNorm, $norm) || str_contains($norm, $ccSubjNorm))) {
-                    return $cc;
+                if ($aliased !== null) {
+                    foreach ($ordered as $cc) {
+                        if (! $allowFallbackTeacher && $fallbackTeacherId && $cc->teacher_id === $fallbackTeacherId) {
+                            continue;
+                        }
+                        $ccSubjNorm = $cc->subject ? $this->normName($cc->subject->name) : '';
+                        if ($ccSubjNorm !== '' && $ccSubjNorm === $aliased) {
+                            return $cc;
+                        }
+                    }
+                }
+
+                foreach ($ordered as $cc) {
+                    if (! $allowFallbackTeacher && $fallbackTeacherId && $cc->teacher_id === $fallbackTeacherId) {
+                        continue;
+                    }
+                    $ccSubjNorm = $cc->subject ? $this->normName($cc->subject->name) : '';
+                    if ($ccSubjNorm !== '' && (str_contains($ccSubjNorm, $norm) || str_contains($norm, $ccSubjNorm))) {
+                        return $cc;
+                    }
                 }
             }
 
@@ -2084,7 +2170,6 @@ class EraporWebSyncService
         }
 
         $courseClassCache = [];
-        $fallbackTeacherId = Teacher::query()->orderBy('id')->value('id');
         $goalsBySubjectGrade = KurnasLearningGoal::where('semester', $semester)
             ->get()
             ->groupBy(fn (KurnasLearningGoal $g): string => $g->subject_id.'|'.$g->grade);
