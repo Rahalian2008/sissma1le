@@ -2454,9 +2454,17 @@ test('sinkronisasi e-rapor memetakan mapel informatika kelas XI dan XII ke infor
     $legerXi = $buildLeger('Siswa Kelas Sebelas', '0091000002', '242510002', 88);
     $legerXii = $buildLeger('Siswa Kelas Duabelas', '0091000003', '232410003', 92);
 
-    $descHtml = '<table><tbody><tr><td>1</td><td>Informatika</td><td></td><td></td><td></td><td></td>'
-        .'<td>Mencapai Kompetensi dengan sangat baik dalam hal menerapkan berpikir komputasional dalam pemecahan masalah.</td>'
-        .'<td></td></tr></tbody></table>';
+    $descHtmlByPd = [
+        'pd-x' => '<table><tbody><tr><td>1</td><td>Informatika</td><td></td><td></td><td></td><td></td>'
+            .'<td>Mencapai Kompetensi dengan sangat baik dalam hal menerapkan berpikir komputasional dasar.</td>'
+            .'<td></td></tr></tbody></table>',
+        'pd-xi' => '<table><tbody><tr><td>1</td><td>Informatika</td><td></td><td></td><td></td><td></td>'
+            .'<td>Mencapai Kompetensi dengan sangat baik dalam hal merancang algoritma tingkat lanjut.</td>'
+            .'<td></td></tr></tbody></table>',
+        'pd-xii' => '<table><tbody><tr><td>1</td><td>Informatika</td><td></td><td></td><td></td><td></td>'
+            .'<td>Mencapai Kompetensi dengan sangat baik dalam hal memelihara struktur data program.</td>'
+            .'<td></td></tr></tbody></table>',
+    ];
 
     Http::preventStrayRequests();
     Http::fake([
@@ -2471,18 +2479,29 @@ test('sinkronisasi e-rapor memetakan mapel informatika kelas XI dan XII ke infor
         'https://erapor.sman1lengkong.school/map_mapel' => Http::response('', 200),
         'https://erapor.sman1lengkong.school/data_mapel' => Http::response('<table><tbody><tr><td>1</td><td>Informatika</td><td>I</td></tr></tbody></table>', 200),
         'https://erapor.sman1lengkong.school/leger_kelas' => Http::response('<select id="kelas"><option value="kx">X Merdeka 1</option><option value="kxi">XI Merdeka 1</option><option value="kxii">XII Merdeka 2</option></select>', 200),
-        'https://erapor.sman1lengkong.school/liststatusnilai_kelas' => Http::response('<table><tr><th>No</th><th>Nama Mapel</th></tr><tr><td>1</td><td>Informatika</td><td>X Merdeka 1, XI Merdeka 1, XII Merdeka 2</td></tr></table>', 200),
-        'https://erapor.sman1lengkong.school/list_perkemb_rapor' => Http::response(
-            '<table><tbody>'
-            .'<tr><td>1</td><td>Siswa Kelas Sepuluh</td><td>0091000001</td><td>252610001</td><td>X Merdeka 1</td><td><button OnClick="cek_riwayatdeskripsi(\'pd-x\',\'10\',\'20261\')"></button></td></tr>'
-            .'<tr><td>2</td><td>Siswa Kelas Sebelas</td><td>0091000002</td><td>242510002</td><td>XI Merdeka 1</td><td><button OnClick="cek_riwayatdeskripsi(\'pd-xi\',\'11\',\'20261\')"></button></td></tr>'
-            .'<tr><td>3</td><td>Siswa Kelas Duabelas</td><td>0091000003</td><td>232410003</td><td>XII Merdeka 2</td><td><button OnClick="cek_riwayatdeskripsi(\'pd-xii\',\'12\',\'20261\')"></button></td></tr>'
-            .'</tbody></table>',
-            200
-        ),
-        'https://erapor.sman1lengkong.school/cek_fulldeskripsirapor6smt' => Http::response($descHtml, 200),
+        'https://erapor.sman1lengkong.school/liststatusnilai_kelas' => function (Request $req) {
+            $label = match ($req->data()['kls'] ?? '') {
+                'kx' => 'X Merdeka 1',
+                'kxi' => 'XI Merdeka 1',
+                default => 'XII Merdeka 2',
+            };
+
+            return Http::response('<table><tr><th>No</th><th>Nama Mapel</th></tr><tr><td>1</td><td>Informatika</td><td>'.$label.'</td><td>1 Data</td><td>1 Data</td></tr></table>', 200);
+        },
+        'https://erapor.sman1lengkong.school/list_perkemb_rapor' => function (Request $req) {
+            return match ($req->data()['kls'] ?? '') {
+                'kx' => Http::response('<table><tbody><tr><td>1</td><td>Siswa Kelas Sepuluh</td><td>0091000001</td><td>252610001</td><td>X Merdeka 1</td><td><button OnClick="cek_riwayatdeskripsi(\'pd-x\',\'10\',\'20261\')"></button></td></tr></tbody></table>', 200),
+                'kxi' => Http::response('<table><tbody><tr><td>1</td><td>Siswa Kelas Sebelas</td><td>0091000002</td><td>242510002</td><td>XI Merdeka 1</td><td><button OnClick="cek_riwayatdeskripsi(\'pd-xi\',\'11\',\'20261\')"></button></td></tr></tbody></table>', 200),
+                default => Http::response('<table><tbody><tr><td>1</td><td>Siswa Kelas Duabelas</td><td>0091000003</td><td>232410003</td><td>XII Merdeka 2</td><td><button OnClick="cek_riwayatdeskripsi(\'pd-xii\',\'12\',\'20261\')"></button></td></tr></tbody></table>', 200),
+            };
+        },
+        'https://erapor.sman1lengkong.school/cek_fulldeskripsirapor6smt' => function (Request $req) use ($descHtmlByPd) {
+            $pd = (string) ($req->data()['pdid'] ?? 'pd-xii');
+
+            return Http::response($descHtmlByPd[$pd] ?? $descHtmlByPd['pd-xii'], 200);
+        },
         'https://erapor.sman1lengkong.school/download_leger' => function (Request $req) {
-            return match ($req->data()['kelas'] ?? '') {
+            return match ($req->data()['idkelas'] ?? '') {
                 'kx' => Http::response('excel/Leger/kx.xlsx', 200),
                 'kxi' => Http::response('excel/Leger/kxi.xlsx', 200),
                 default => Http::response('excel/Leger/kxii.xlsx', 200),
