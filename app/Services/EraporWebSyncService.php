@@ -1493,7 +1493,7 @@ class EraporWebSyncService
             $teacherId = $courseClass?->teacher_id ?? $fallbackTeacherId;
 
             if (! $subject) {
-                $subject = $this->findSubjectByRemoteName($mapelName);
+                $subject = $this->findSubjectByRemoteName($mapelName, $grade);
             }
             if (! $subject) {
                 continue;
@@ -1529,11 +1529,99 @@ class EraporWebSyncService
     }
 
     /**
+     * Alias nama mata pelajaran e-Rapor SMA ke nama baku SISSMA1LE.
+     *
+     * @var array<string, string>
+     */
+    protected const SUBJECT_ALIASES = [
+        'matematika (umum)' => 'matematika',
+        'bahasa sunda' => 'bahasa dan sastra sunda',
+        'muatan lokal bahasa sunda' => 'bahasa dan sastra sunda',
+        'pendidikan jasmani, olahraga, dan kesehatan' => 'pendidikan jasmani olahraga dan kesehatan pjok',
+        'prakarya dan kewirausahaan' => 'prakarya dan kewirausahaan pkwu',
+        'bahasa arab' => 'bahasa asing pilihan arab',
+        'sejarah indonesia' => 'sejarah',
+    ];
+
+    /**
+     * Normalisasikan nama mapel e-Rapor menjadi kunci mapel SISSMA1LE yang tepat
+     * termasuk aturan Kurikulum Merdeka: Informatika pada kelas XI & XII
+     * di e-Rapor dipetakan menjadi Informatika Tingkat Lanjut di Rapor Kurnas.
+     */
+    protected function resolveEffectiveRemoteSubjectNorm(string $rawName, ?string $grade = null): string
+    {
+        $norm = $this->normName($rawName);
+        $lowerRaw = strtolower(trim($rawName));
+        $aliased = self::SUBJECT_ALIASES[$lowerRaw] ?? self::SUBJECT_ALIASES[$norm] ?? null;
+        $effectiveNorm = $aliased !== null ? $this->normName($aliased) : $norm;
+
+        $upperGrade = strtoupper(trim((string) $grade));
+        if ($effectiveNorm === 'informatika' && in_array($upperGrade, ['XI', 'XII'], true)) {
+            return 'informatika tingkat lanjut';
+        }
+
+        return $effectiveNorm;
+    }
+
+    /**
+     * Pencocokan parsial mapel yang aman agar mapel "Tingkat Lanjut" tidak
+     * tertukar dengan mapel reguler (misal Informatika vs Informatika Tingkat Lanjut).
+     */
+    protected function subjectNormsCompatibleRoughMatch(string $candidateNorm, string $targetNorm): bool
+    {
+        if ($candidateNorm === '' || $targetNorm === '') {
+            return false;
+        }
+
+        if ($candidateNorm === $targetNorm) {
+            return true;
+        }
+
+        $candidateAdvanced = str_contains($candidateNorm, 'tingkat lanjut');
+        $targetAdvanced = str_contains($targetNorm, 'tingkat lanjut');
+        if ($candidateAdvanced !== $targetAdvanced) {
+            return false;
+        }
+
+        return str_contains($candidateNorm, $targetNorm) || str_contains($targetNorm, $candidateNorm);
+    }
+
+    /**
+     * Cek apakah keahlian guru (teaching_subject) sesuai dengan mapel yang diajarkan.
+     */
+    protected function teacherMatchesSubject(?Teacher $teacher, ?Subject $subject): bool
+    {
+        if (! $teacher || ! $subject) {
+            return false;
+        }
+
+        $teachingNorm = $this->normName((string) ($teacher->teaching_subject ?? ''));
+        if ($teachingNorm === '') {
+            return false;
+        }
+
+        $subjNorm = $this->normName($subject->name);
+        if ($subjNorm === '') {
+            return false;
+        }
+
+        if ($teachingNorm === $subjNorm || str_contains($subjNorm, $teachingNorm) || str_contains($teachingNorm, $subjNorm)) {
+            return true;
+        }
+
+        if ($subjNorm === 'informatika tingkat lanjut' && $teachingNorm === 'informatika') {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
      * @param  array<int, string>  $kelasNames
      */
     protected function resolveRepresentativeCourseClass(string $remoteMapelName, string $grade, array $kelasNames): ?CourseClass
     {
-        $norm = $this->normName($remoteMapelName);
+        $effectiveNorm = $this->resolveEffectiveRemoteSubjectNorm($remoteMapelName, $grade);
         $classIds = SchoolClass::where('grade', $grade)
             ->when(! empty($kelasNames), function ($q) use ($kelasNames): void {
                 $q->whereIn('name', $kelasNames);
@@ -1545,38 +1633,40 @@ class EraporWebSyncService
         }
 
         $fallbackTeacherId = Teacher::query()->orderBy('id')->value('id');
-        $courses = CourseClass::with('subject')
+        $courses = CourseClass::with(['subject', 'teacher'])
             ->whereIn('class_id', $classIds)
             ->orderByDesc('academic_year_id')
             ->get()
-            ->sortBy(fn (CourseClass $cc): int => ($fallbackTeacherId && $cc->teacher_id === $fallbackTeacherId) ? 1 : 0)
+            ->sortBy(function (CourseClass $cc) use ($fallbackTeacherId): int {
+                if ($this->teacherMatchesSubject($cc->teacher, $cc->subject)) {
+                    return 0;
+                }
+                if ($fallbackTeacherId && $cc->teacher_id === $fallbackTeacherId) {
+                    return 3;
+                }
+                $teaching = trim((string) ($cc->teacher?->teaching_subject ?? ''));
+
+                return $teaching === '' ? 1 : 2;
+            })
             ->values();
 
-        foreach ($courses as $cc) {
-            if ($cc->subject && $this->normName($cc->subject->name) === $norm && (! $fallbackTeacherId || $cc->teacher_id !== $fallbackTeacherId)) {
-                return $cc;
-            }
-        }
-
-        foreach ($courses as $cc) {
-            if ($cc->subject) {
-                $subNorm = $this->normName($cc->subject->name);
-                if ($subNorm !== '' && (str_contains($subNorm, $norm) || str_contains($norm, $subNorm)) && (! $fallbackTeacherId || $cc->teacher_id !== $fallbackTeacherId)) {
+        foreach ([false, true] as $allowFallbackTeacher) {
+            foreach ($courses as $cc) {
+                if (! $allowFallbackTeacher && $fallbackTeacherId && $cc->teacher_id === $fallbackTeacherId) {
+                    continue;
+                }
+                $subNorm = $cc->subject ? $this->normName($cc->subject->name) : '';
+                if ($subNorm !== '' && $subNorm === $effectiveNorm) {
                     return $cc;
                 }
             }
-        }
 
-        foreach ($courses as $cc) {
-            if ($cc->subject && $this->normName($cc->subject->name) === $norm) {
-                return $cc;
-            }
-        }
-
-        foreach ($courses as $cc) {
-            if ($cc->subject) {
-                $subNorm = $this->normName($cc->subject->name);
-                if ($subNorm !== '' && (str_contains($subNorm, $norm) || str_contains($norm, $subNorm))) {
+            foreach ($courses as $cc) {
+                if (! $allowFallbackTeacher && $fallbackTeacherId && $cc->teacher_id === $fallbackTeacherId) {
+                    continue;
+                }
+                $subNorm = $cc->subject ? $this->normName($cc->subject->name) : '';
+                if ($this->subjectNormsCompatibleRoughMatch($subNorm, $effectiveNorm)) {
                     return $cc;
                 }
             }
@@ -1585,12 +1675,20 @@ class EraporWebSyncService
         return null;
     }
 
-    protected function findSubjectByRemoteName(string $rawName): ?Subject
+    protected function findSubjectByRemoteName(string $rawName, ?string $grade = null): ?Subject
     {
-        $norm = $this->normName($rawName);
-        foreach (Subject::all() as $sub) {
+        $effectiveNorm = $this->resolveEffectiveRemoteSubjectNorm($rawName, $grade);
+        $subjects = Subject::all();
+
+        foreach ($subjects as $sub) {
+            if ($this->normName($sub->name) === $effectiveNorm) {
+                return $sub;
+            }
+        }
+
+        foreach ($subjects as $sub) {
             $subNorm = $this->normName($sub->name);
-            if ($subNorm === $norm || ($subNorm !== '' && (str_contains($subNorm, $norm) || str_contains($norm, $subNorm)))) {
+            if ($this->subjectNormsCompatibleRoughMatch($subNorm, $effectiveNorm)) {
                 return $sub;
             }
         }
@@ -2024,48 +2122,35 @@ class EraporWebSyncService
         }
 
         $localSubjects = Subject::all();
-        $subjectAliases = [
-            'matematika (umum)' => 'matematika',
-            'muatan lokal bahasa sunda' => 'bahasa dan sastra sunda',
-            'pendidikan jasmani, olahraga, dan kesehatan' => 'pendidikan jasmani olahraga dan kesehatan pjok',
-            'prakarya dan kewirausahaan' => 'prakarya dan kewirausahaan pkwu',
-            'bahasa arab' => 'bahasa asing pilihan arab',
-            'sejarah indonesia' => 'sejarah',
-        ];
         $localSubjectsByNorm = [];
         foreach ($localSubjects as $sub) {
             $localSubjectsByNorm[$this->normName($sub->name)] = $sub;
         }
 
         $classIdsNeeded = $localStudentsById->pluck('class_id')->filter()->unique()->values()->all();
-        $existingClassCourses = CourseClass::with('subject')
+        $classGradesById = SchoolClass::whereIn('id', $classIdsNeeded)->pluck('grade', 'id')->all();
+        $existingClassCourses = CourseClass::with(['subject', 'teacher'])
             ->whereIn('class_id', $classIdsNeeded)
             ->orderByRaw('CASE WHEN academic_year_id = ? THEN 0 ELSE 1 END', [$academicYearId])
             ->orderByDesc('academic_year_id')
             ->get()
             ->groupBy('class_id');
 
-        $resolveLocalSubject = function (string $remoteMapelId, ?string $inlineName = null) use (
+        $resolveLocalSubject = function (string $remoteMapelId, ?string $inlineName = null, ?string $grade = null) use (
             $mapelNamesById,
             $localSubjectsByNorm,
-            $subjectAliases,
             &$summary
         ): ?Subject {
             $rawName = trim((string) ($inlineName ?: ($mapelNamesById[$remoteMapelId] ?? '')));
             if ($rawName === '') {
                 return null;
             }
-            $norm = $this->normName($rawName);
-            if (isset($localSubjectsByNorm[$norm])) {
-                return $localSubjectsByNorm[$norm];
-            }
-            $lowerRaw = strtolower($rawName);
-            $aliased = $subjectAliases[$lowerRaw] ?? $subjectAliases[$norm] ?? null;
-            if ($aliased !== null && isset($localSubjectsByNorm[$aliased])) {
-                return $localSubjectsByNorm[$aliased];
+            $effectiveNorm = $this->resolveEffectiveRemoteSubjectNorm($rawName, $grade);
+            if (isset($localSubjectsByNorm[$effectiveNorm])) {
+                return $localSubjectsByNorm[$effectiveNorm];
             }
             foreach ($localSubjectsByNorm as $subNorm => $subModel) {
-                if ($subNorm !== '' && (str_contains($subNorm, $norm) || str_contains($norm, $subNorm))) {
+                if ($this->subjectNormsCompatibleRoughMatch($subNorm, $effectiveNorm)) {
                     return $subModel;
                 }
             }
@@ -2076,9 +2161,8 @@ class EraporWebSyncService
 
         $fallbackTeacherId = Teacher::query()->orderBy('id')->value('id');
 
-        $resolveExistingClassCourse = function (int $classId, string $remoteMapelId, ?string $inlineName = null) use (
+        $resolveExistingClassCourse = function (int $classId, string $remoteMapelId, ?string $inlineName = null, ?string $grade = null) use (
             $mapelNamesById,
-            $subjectAliases,
             $existingClassCourses,
             $fallbackTeacherId
         ): ?CourseClass {
@@ -2092,12 +2176,20 @@ class EraporWebSyncService
             }
 
             $ordered = $classCourses
-                ->sortBy(fn (CourseClass $cc): int => ($fallbackTeacherId && $cc->teacher_id === $fallbackTeacherId) ? 1 : 0)
+                ->sortBy(function (CourseClass $cc) use ($fallbackTeacherId): int {
+                    if ($this->teacherMatchesSubject($cc->teacher, $cc->subject)) {
+                        return 0;
+                    }
+                    if ($fallbackTeacherId && $cc->teacher_id === $fallbackTeacherId) {
+                        return 3;
+                    }
+                    $teaching = trim((string) ($cc->teacher?->teaching_subject ?? ''));
+
+                    return $teaching === '' ? 1 : 2;
+                })
                 ->values();
 
-            $norm = $this->normName($rawName);
-            $lowerRaw = strtolower($rawName);
-            $aliased = $subjectAliases[$lowerRaw] ?? $subjectAliases[$norm] ?? null;
+            $effectiveNorm = $this->resolveEffectiveRemoteSubjectNorm($rawName, $grade);
 
             foreach ([false, true] as $allowFallbackTeacher) {
                 foreach ($ordered as $cc) {
@@ -2105,20 +2197,8 @@ class EraporWebSyncService
                         continue;
                     }
                     $ccSubjNorm = $cc->subject ? $this->normName($cc->subject->name) : '';
-                    if ($ccSubjNorm !== '' && $ccSubjNorm === $norm) {
+                    if ($ccSubjNorm !== '' && $ccSubjNorm === $effectiveNorm) {
                         return $cc;
-                    }
-                }
-
-                if ($aliased !== null) {
-                    foreach ($ordered as $cc) {
-                        if (! $allowFallbackTeacher && $fallbackTeacherId && $cc->teacher_id === $fallbackTeacherId) {
-                            continue;
-                        }
-                        $ccSubjNorm = $cc->subject ? $this->normName($cc->subject->name) : '';
-                        if ($ccSubjNorm !== '' && $ccSubjNorm === $aliased) {
-                            return $cc;
-                        }
                     }
                 }
 
@@ -2127,7 +2207,7 @@ class EraporWebSyncService
                         continue;
                     }
                     $ccSubjNorm = $cc->subject ? $this->normName($cc->subject->name) : '';
-                    if ($ccSubjNorm !== '' && (str_contains($ccSubjNorm, $norm) || str_contains($norm, $ccSubjNorm))) {
+                    if ($this->subjectNormsCompatibleRoughMatch($ccSubjNorm, $effectiveNorm)) {
                         return $cc;
                     }
                 }
@@ -2195,32 +2275,57 @@ class EraporWebSyncService
 
             $inlineName = $row['nm_mapel'] ?? null;
             $rawName = trim((string) ($inlineName ?: ($mapelNamesById[$mapelId] ?? '')));
-            $ccCacheKey = $student->class_id.'|'.$this->normName($rawName).'|'.$academicYearId;
+            $grade = (string) ($classGradesById[(int) $student->class_id] ?? '');
+            $ccCacheKey = $student->class_id.'|'.$grade.'|'.$this->normName($rawName).'|'.$academicYearId;
 
             if (! array_key_exists($ccCacheKey, $courseClassCache)) {
-                $cc = $resolveExistingClassCourse((int) $student->class_id, $mapelId, $inlineName);
+                $cc = $resolveExistingClassCourse((int) $student->class_id, $mapelId, $inlineName, $grade);
 
                 if (! $cc) {
-                    $subject = $resolveLocalSubject($mapelId, $inlineName);
+                    $subject = $resolveLocalSubject($mapelId, $inlineName, $grade);
                     if ($subject) {
+                        $sameClassInformatikaTeacherId = null;
+                        if ($this->normName($subject->name) === 'informatika tingkat lanjut') {
+                            $sameClassCandidate = CourseClass::with(['subject', 'teacher'])
+                                ->where('class_id', $student->class_id)
+                                ->whereHas('subject', fn ($q) => $q->whereRaw('LOWER(name) = ?', ['informatika']))
+                                ->orderByDesc('academic_year_id')
+                                ->first();
+
+                            if ($sameClassCandidate && $this->teacherMatchesSubject($sameClassCandidate->teacher, $subject)) {
+                                $sameClassInformatikaTeacherId = $sameClassCandidate->teacher_id;
+                            }
+                        }
+
+                        $sameGradeTeacherId = CourseClass::where('subject_id', $subject->id)
+                            ->whereHas('schoolClass', fn ($q) => $q->where('grade', $grade))
+                            ->orderByDesc('academic_year_id')
+                            ->value('teacher_id');
+
                         $sissmaTeacherId = CourseClass::where('class_id', $student->class_id)
                             ->where('subject_id', $subject->id)
                             ->orderByDesc('academic_year_id')
                             ->value('teacher_id')
+                            ?? $sameClassInformatikaTeacherId
+                            ?? $sameGradeTeacherId
                             ?? CourseClass::where('subject_id', $subject->id)
                                 ->orderByDesc('academic_year_id')
                                 ->value('teacher_id')
                             ?? $fallbackTeacherId;
 
                         if ($sissmaTeacherId) {
-                            $cc = CourseClass::create([
-                                'subject_id' => $subject->id,
-                                'class_id' => $student->class_id,
-                                'teacher_id' => $sissmaTeacherId,
-                                'academic_year_id' => $academicYearId,
-                                'kktp' => 75,
-                                'is_active' => true,
-                            ]);
+                            $cc = CourseClass::firstOrCreate(
+                                [
+                                    'subject_id' => $subject->id,
+                                    'class_id' => $student->class_id,
+                                    'academic_year_id' => $academicYearId,
+                                ],
+                                [
+                                    'teacher_id' => $sissmaTeacherId,
+                                    'kktp' => 75,
+                                    'is_active' => true,
+                                ]
+                            );
                         }
                     }
                 }

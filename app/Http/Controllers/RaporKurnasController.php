@@ -853,28 +853,70 @@ class RaporKurnasController extends Controller
             $subjects = Subject::orderBy('name')->get();
         }
 
-        $teachers = Teacher::where('is_active', true)->get();
+        $teachers = Teacher::where('is_active', true)->orderBy('id')->get();
         if ($teachers->isEmpty()) {
-            $teachers = Teacher::all();
+            $teachers = Teacher::orderBy('id')->get();
         }
 
         if ($schoolClasses->isEmpty() || $subjects->isEmpty() || $teachers->isEmpty()) {
             return 0;
         }
 
+        $existingCourses = CourseClass::with(['schoolClass', 'teacher', 'subject'])
+            ->where('academic_year_id', $academicYearId)
+            ->get();
+
+        $existingByKey = [];
+        $sameGradeTeacherBySubject = [];
+        $globalTeacherBySubject = [];
+        $hasExistingMasterCourses = $existingCourses->where('is_active', true)->isNotEmpty();
+
+        foreach ($existingCourses as $cc) {
+            $existingByKey[$cc->class_id.'|'.$cc->subject_id] = true;
+            if (! $cc->teacher_id || ! $cc->is_active) {
+                continue;
+            }
+            $gradeKey = strtoupper(trim((string) ($cc->schoolClass?->grade ?? ''))).'|'.$cc->subject_id;
+            $isSpecMatch = self::teacherMatchesSubject($cc->teacher, $cc->subject);
+
+            if (! isset($sameGradeTeacherBySubject[$gradeKey]) || $isSpecMatch) {
+                $sameGradeTeacherBySubject[$gradeKey] = $cc->teacher_id;
+            }
+            if (! isset($globalTeacherBySubject[$cc->subject_id]) || $isSpecMatch) {
+                $globalTeacherBySubject[$cc->subject_id] = $cc->teacher_id;
+            }
+        }
+
         $created = 0;
 
         foreach ($schoolClasses as $class) {
-            foreach ($subjects as $idx => $subject) {
-                // Pasangkan guru yang paling sesuai dengan mata pelajaran
-                $subName = strtolower($subject->name);
-                $teacher = $teachers->first(function ($t) use ($subName) {
-                    $tName = strtolower($t->name ?? '');
-                    $tSpec = strtolower($t->specialization ?? ($t->subject ?? ''));
+            $classGrade = strtoupper(trim((string) ($class->grade ?? '')));
 
-                    return (! empty($tSpec) && (str_contains($subName, $tSpec) || str_contains($tSpec, $subName)))
-                        || (! empty($tName) && str_contains($tName, $subName));
-                }) ?: $teachers[$idx % $teachers->count()];
+            foreach ($subjects as $idx => $subject) {
+                if (! self::subjectMatchesClassGrade($subject, $classGrade)) {
+                    continue;
+                }
+
+                if (isset($existingByKey[$class->id.'|'.$subject->id])) {
+                    continue;
+                }
+
+                $matchedTeacher = self::matchTeacherForSubject($teachers, $subject);
+                $gradeSubjectKey = $classGrade.'|'.$subject->id;
+
+                $teacherId = $sameGradeTeacherBySubject[$gradeSubjectKey]
+                    ?? $matchedTeacher?->id
+                    ?? $globalTeacherBySubject[$subject->id]
+                    ?? null;
+
+                // Hanya pakai distribusi merata (fallback) jika DB rombel mapel masih kosong sama sekali (instalasi baru/test).
+                if (! $teacherId && ! $hasExistingMasterCourses) {
+                    $teacherId = $teachers[$idx % $teachers->count()]->id;
+                }
+
+                if (! $teacherId) {
+                    continue;
+                }
 
                 $courseClass = CourseClass::firstOrCreate(
                     [
@@ -883,7 +925,7 @@ class RaporKurnasController extends Controller
                         'academic_year_id' => $academicYearId,
                     ],
                     [
-                        'teacher_id' => $teacher->id,
+                        'teacher_id' => $teacherId,
                         'kktp' => 75,
                         'is_active' => true,
                         'weight_material' => 30.0,
@@ -895,11 +937,83 @@ class RaporKurnasController extends Controller
 
                 if ($courseClass->wasRecentlyCreated) {
                     $created++;
+                    $existingByKey[$class->id.'|'.$subject->id] = true;
                 }
             }
         }
 
         return $created;
+    }
+
+    protected static function subjectMatchesClassGrade(Subject $subject, string $classGrade): bool
+    {
+        $cg = strtoupper(trim($classGrade));
+        if ($cg === '') {
+            return true;
+        }
+
+        $subNorm = trim(preg_replace('/\s+/', ' ', preg_replace('/[^a-z0-9\s]/', ' ', strtolower((string) $subject->name))) ?? '');
+        if ($subNorm === 'informatika' || str_contains($subNorm, 'terintegrasi')) {
+            return $cg === 'X';
+        }
+        if ($subNorm === 'informatika tingkat lanjut') {
+            return in_array($cg, ['XI', 'XII'], true);
+        }
+
+        $subGrade = strtolower(trim((string) ($subject->grade ?? '')));
+        if ($subGrade !== '' && (str_contains($subGrade, 'fase e') || (str_contains($subGrade, 'kelas x') && ! str_contains($subGrade, 'xi')))) {
+            return $cg === 'X';
+        }
+
+        return true;
+    }
+
+    protected static function teacherMatchesSubject(?Teacher $teacher, ?Subject $subject): bool
+    {
+        if (! $teacher || ! $subject) {
+            return false;
+        }
+
+        $specRaw = (string) ($teacher->teaching_subject ?? $teacher->specialization ?? $teacher->subject ?? '');
+        $specNorm = trim(preg_replace('/\s+/', ' ', preg_replace('/[^a-z0-9\s]/', ' ', strtolower($specRaw))) ?? '');
+        $subNorm = trim(preg_replace('/\s+/', ' ', preg_replace('/[^a-z0-9\s]/', ' ', strtolower((string) $subject->name))) ?? '');
+
+        if ($specNorm === '' || $subNorm === '') {
+            return false;
+        }
+
+        if ($specNorm === $subNorm) {
+            return true;
+        }
+
+        if ($subNorm === 'informatika tingkat lanjut' && $specNorm === 'informatika') {
+            return true;
+        }
+
+        $specAdvanced = str_contains($specNorm, 'tingkat lanjut');
+        $subAdvanced = str_contains($subNorm, 'tingkat lanjut');
+        if ($specAdvanced !== $subAdvanced) {
+            return false;
+        }
+
+        return str_contains($subNorm, $specNorm) || str_contains($specNorm, $subNorm);
+    }
+
+    protected static function matchTeacherForSubject(Collection $teachers, Subject $subject): ?Teacher
+    {
+        foreach ($teachers as $teacher) {
+            if (self::teacherMatchesSubject($teacher, $subject)) {
+                return $teacher;
+            }
+        }
+
+        $subName = strtolower((string) $subject->name);
+
+        return $teachers->first(function (Teacher $t) use ($subName): bool {
+            $tName = strtolower((string) ($t->name ?? ''));
+
+            return $tName !== '' && str_contains($tName, $subName);
+        });
     }
 
     /**
