@@ -302,8 +302,16 @@ class EraporWebSyncService
             $resp = $this->requestWithCookies('GET', $candidateUrl, $cookies);
             $this->mergeCookies($cookies, $resp);
             $lastStatus = $resp->status();
+            $body = $resp->body();
 
-            if ($resp->successful() && $this->looksLikeLoginPage($resp->body())) {
+            if ($lastStatus === 502 && (stripos($body, 'no such host') !== false || stripos($body, 'lookup ') !== false)) {
+                $host = (string) (parse_url($baseUrl, PHP_URL_HOST) ?: $baseUrl);
+                throw new RuntimeException(
+                    "Domain web e-Rapor '{$host}' tidak ditemukan di DNS (NXDOMAIN / no such host). Pastikan domain sudah mengarah ke server e-Rapor atau gunakan server aktif."
+                );
+            }
+
+            if ($resp->successful() && $this->looksLikeLoginPage($body)) {
                 return [$resp, $candidateUrl];
             }
         }

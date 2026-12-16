@@ -21,6 +21,8 @@ use App\Models\Teacher;
 use App\Models\User;
 use App\Support\PurePhpZip;
 use Carbon\Carbon;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
@@ -2104,7 +2106,7 @@ test('sinkronisasi web e-Rapor v2025.1 mendukung CSRF, cekuser, normalisasi URL,
     Http::preventStrayRequests();
     Http::fake([
         'https://erapor.sissma1le.school/*' => function () {
-            throw new \Illuminate\Http\Client\ConnectionException('cURL error 6: Could not resolve host: erapor.sissma1le.school');
+            throw new ConnectionException('cURL error 6: Could not resolve host: erapor.sissma1le.school');
         },
     ]);
 
@@ -2143,7 +2145,7 @@ test('sinkronisasi web e-Rapor v2025.1 mendukung CSRF, cekuser, normalisasi URL,
     Http::fake([
         'https://erapor.sman1lengkong.school/login/login' => Http::response('Not Found', 404),
         'https://erapor.sman1lengkong.school/' => Http::response($loginHtmlV2025, 200, ['Set-Cookie' => 'csrf_cookie_name=tok_csrf_2025; path=/']),
-        'https://erapor.sman1lengkong.school/login/cekuser' => function (\Illuminate\Http\Client\Request $request) {
+        'https://erapor.sman1lengkong.school/login/cekuser' => function (Request $request) {
             expect($request->data()['csrf_test_name'] ?? null)->toBe('tok_csrf_2025');
             expect($request->data()['sekolahid'] ?? null)->toBe('sek-uuid');
             expect($request->data()['password'] ?? null)->toBe(hash('sha512', 'administrator1'));
