@@ -3089,23 +3089,59 @@ class RaporKurnasController extends Controller
         }
 
         $setting = $this->getActiveSetting();
-        $selectedGrade = $request->query('grade', 'all');
+        $selectedGrade = (string) $request->query('grade', 'all');
+        $selectedClassIdRaw = $request->query('class_id', 'all');
         $academicYearId = $request->query('academic_year_id', $setting->academic_year_id);
         $semester = $request->query('semester', $setting->semester);
 
-        $classesQuery = SchoolClass::with(['homeroomTeacher'])->orderBy('name');
+        $gradeClassCounts = SchoolClass::query()
+            ->selectRaw('grade, COUNT(*) as total')
+            ->groupBy('grade')
+            ->pluck('total', 'grade');
+        $totalAllClasses = (int) $gradeClassCounts->sum();
+
+        $availableClassesQuery = SchoolClass::query();
+        if ($selectedGrade !== 'all') {
+            $availableClassesQuery->where('grade', $selectedGrade);
+        }
+        $availableClasses = $availableClassesQuery->get()
+            ->sortBy(fn (SchoolClass $c): string => ($c->grade ?? '').'|'.$c->name, SORT_NATURAL)
+            ->values();
+
+        $selectedClassId = 'all';
+        $matchedClass = null;
+        if ($selectedClassIdRaw !== 'all' && is_numeric($selectedClassIdRaw)) {
+            $matchedClass = $availableClasses->firstWhere('id', (int) $selectedClassIdRaw);
+            if ($matchedClass) {
+                $selectedClassId = (int) $matchedClass->id;
+            }
+        }
+
+        $studentCountsByClass = Student::whereIn('class_id', $availableClasses->pluck('id'))
+            ->where('is_active', true)
+            ->selectRaw('class_id, COUNT(*) as total')
+            ->groupBy('class_id')
+            ->pluck('total', 'class_id');
+
+        $classesQuery = SchoolClass::with(['homeroomTeacher']);
         if ($selectedGrade !== 'all') {
             $classesQuery->where('grade', $selectedGrade);
         }
-        $classes = $classesQuery->get();
+        if ($selectedClassId !== 'all') {
+            $classesQuery->where('id', $selectedClassId);
+        }
+        $classes = $classesQuery->get()
+            ->sortBy(fn (SchoolClass $c): string => ($c->grade ?? '').'|'.$c->name, SORT_NATURAL)
+            ->values();
         $classIds = $classes->pluck('id');
 
         // Ambil Course Classes
         $courseClasses = CourseClass::with(['subject', 'teacher', 'schoolClass'])
             ->whereIn('class_id', $classIds)
             ->where('is_active', true)
-            ->orderBy('class_id')
-            ->get();
+            ->get()
+            ->sortBy(fn (CourseClass $cc): string => ($cc->schoolClass?->name ?? '').'|'.($cc->subject?->name ?? ''), SORT_NATURAL)
+            ->values();
 
         $monitoringData = [];
         $totalCourseClasses = count($courseClasses);
@@ -3176,18 +3212,33 @@ class RaporKurnasController extends Controller
         }
 
         // Monitoring Kokurikuler P5
+        $effectiveProjectGrade = $matchedClass
+            ? $matchedClass->grade
+            : ($selectedGrade !== 'all' ? $selectedGrade : null);
+
         $projects = KurnasCocurricularProject::where('academic_year_id', $academicYearId)
             ->where('semester', $semester)
+            ->when($effectiveProjectGrade !== null, function ($q) use ($effectiveProjectGrade): void {
+                $q->where('grade', $effectiveProjectGrade);
+            })
             ->with('coordinator')
             ->get();
 
         $projectMonitoring = [];
         foreach ($projects as $proj) {
-            $totalTargetStudents = Student::whereHas('schoolClass', function ($q) use ($proj) {
+            $targetQuery = Student::whereHas('schoolClass', function ($q) use ($proj): void {
                 $q->where('grade', $proj->grade);
-            })->where('is_active', true)->count();
+            })->where('is_active', true);
+
+            if ($selectedClassId !== 'all') {
+                $targetQuery->where('class_id', $selectedClassId);
+            }
+            $totalTargetStudents = $targetQuery->count();
 
             $scoredStudents = KurnasCocurricularScore::where('project_id', $proj->id)
+                ->when($selectedClassId !== 'all', function ($q) use ($selectedClassId): void {
+                    $q->whereHas('student', fn ($sq) => $sq->where('class_id', $selectedClassId));
+                })
                 ->distinct('student_id')
                 ->count('student_id');
 
@@ -3204,7 +3255,12 @@ class RaporKurnasController extends Controller
         return view('rapor_kurnas.monitoring.index', compact(
             'setting',
             'classes',
+            'availableClasses',
             'selectedGrade',
+            'selectedClassId',
+            'gradeClassCounts',
+            'totalAllClasses',
+            'studentCountsByClass',
             'monitoringData',
             'homeroomMonitoring',
             'projectMonitoring',

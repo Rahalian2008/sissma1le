@@ -2628,3 +2628,53 @@ test('migrasi pembersihan fase f menggabungkan nilai duplikat dari course nyasar
     expect($realXiAsInf->fresh()->subject_id)->toBe($subInfl->id);
     expect(KurnasCourseScore::where('course_class_id', $realXiAsInf->id)->where('student_id', $studentXi->id)->value('score'))->toEqual('90.00');
 });
+
+test('status monitoring menampilkan jumlah rombel pada filter tingkat serta memfilter data per kelas rombel tertentu', function () {
+    $classXi = SchoolClass::create(['name' => 'XI Merdeka 1', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $classXii1 = SchoolClass::create(['name' => 'XII Merdeka 1', 'grade' => 'XII', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $classXii2 = SchoolClass::create(['name' => 'XII Merdeka 2', 'grade' => 'XII', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+
+    $teacher = Teacher::firstOrCreate(['name' => 'Rahmat Hidayat, S.Kom.'], ['gender' => 'L', 'teaching_subject' => 'Informatika', 'is_active' => true]);
+    $subject = Subject::firstOrCreate(['name' => 'Informatika Tingkat Lanjut'], ['code' => 'INFL-SMA', 'grade' => 'Fase F (Kelas XI-XII)', 'group' => 'Mata Pelajaran Pilihan', 'kkm' => 75, 'is_active' => true]);
+
+    CourseClass::create(['subject_id' => $subject->id, 'class_id' => $classXi->id, 'teacher_id' => $teacher->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+    CourseClass::create(['subject_id' => $subject->id, 'class_id' => $classXii1->id, 'teacher_id' => $teacher->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+    CourseClass::create(['subject_id' => $subject->id, 'class_id' => $classXii2->id, 'teacher_id' => $teacher->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+
+    Student::create(['name' => 'Siswa XII Satu', 'nisn' => '0082220001', 'nis' => '232410201', 'gender' => 'L', 'class_id' => $classXii1->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    Student::create(['name' => 'Siswa XII Dua A', 'nisn' => '0082220002', 'nis' => '232410202', 'gender' => 'P', 'class_id' => $classXii2->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    Student::create(['name' => 'Siswa XII Dua B', 'nisn' => '0082220003', 'nis' => '232410203', 'gender' => 'L', 'class_id' => $classXii2->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+
+    // 1. Default semua tingkat: menampilkan jumlah rombel per tingkat & opsi semua rombel
+    $allResp = $this->actingAs($this->user)->get(route('rapor_kurnas.monitoring'));
+    $allResp->assertOk()
+        ->assertSee('Semua Tingkat (3 Rombel)', false)
+        ->assertSee('Tingkat XI (Fase F) — 1 Rombel', false)
+        ->assertSee('Tingkat XII (Fase F) — 2 Rombel', false)
+        ->assertSee('Semua Rombel (3 Kelas)', false)
+        ->assertSee('XII Merdeka 2 (2 Siswa)', false);
+
+    // 2. Filter tingkat XII + rombel XII Merdeka 2: hanya 1 rombel & 1 kelas ajar yang dipantau
+    $filteredResp = $this->actingAs($this->user)->get(route('rapor_kurnas.monitoring', [
+        'grade' => 'XII',
+        'class_id' => $classXii2->id,
+    ]));
+    $filteredResp->assertOk()
+        ->assertSee('Semua Rombel (2 Kelas)', false)
+        ->assertViewHas('selectedClassId', $classXii2->id)
+        ->assertViewHas('totalCourseClasses', 1);
+
+    $homeroomRows = $filteredResp->viewData('homeroomMonitoring');
+    expect(count($homeroomRows))->toBe(1);
+    expect($homeroomRows[0]['class']->id)->toBe($classXii2->id);
+    expect($homeroomRows[0]['total_students'])->toBe(2);
+
+    // 3. Jika pindah ke tingkat XI sambil membawa class_id milik XII, filter rombel otomatis reset ke all
+    $switchGradeResp = $this->actingAs($this->user)->get(route('rapor_kurnas.monitoring', [
+        'grade' => 'XI',
+        'class_id' => $classXii2->id,
+    ]));
+    $switchGradeResp->assertOk()
+        ->assertViewHas('selectedClassId', 'all')
+        ->assertViewHas('totalCourseClasses', 1);
+});
