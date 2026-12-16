@@ -243,9 +243,13 @@
                         <input type="checkbox" name="sync_homeroom" value="1" checked class="rounded text-emerald-600">
                         <span class="font-bold text-slate-700 dark:text-slate-200">Kehadiran, Catatan Walas &amp; Kenaikan</span>
                     </label>
-                    <label class="sm:col-span-2 flex items-center gap-2 p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 cursor-pointer">
+                    <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                        <input type="checkbox" name="sync_learning_goals" value="1" checked class="rounded text-emerald-600">
+                        <span class="font-bold text-slate-700 dark:text-slate-200">Tujuan Pembelajaran (TP) &amp; Mapping Mapel</span>
+                    </label>
+                    <label class="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 cursor-pointer">
                         <input type="checkbox" name="sync_student_names" value="1" checked class="rounded text-emerald-600">
-                        <span class="font-bold text-slate-700 dark:text-slate-200">Perbaiki Nama Siswa Sesuai Web e-Rapor (Siswa, Guru &amp; Pengampu Mapel Tetap dari SIS-SMA1LE)</span>
+                        <span class="font-bold text-slate-700 dark:text-slate-200">Perbaiki Nama Siswa Sesuai Web e-Rapor</span>
                     </label>
                 </div>
 

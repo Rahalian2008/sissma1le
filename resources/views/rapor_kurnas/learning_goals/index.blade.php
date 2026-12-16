@@ -20,6 +20,16 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
+            @if($isCurriculum)
+                <form action="{{ route('rapor_kurnas.backup_restore.direct_sync_from_erapor') }}" method="POST" class="inline">
+                    @csrf
+                    <button type="submit" onclick="return confirm('Tarik TP & seluruh data Rapor dari {{ $setting->resolvedEraporWebUrl() }} sekarang? Data TP lama yang tidak ada di e-Rapor akan diselaraskan.')"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                        <span>⚡</span>
+                        <span>Tarik TP dari e-Rapor</span>
+                    </button>
+                </form>
+            @endif
             @if($selectedSubjectId)
                 <a href="{{ route('rapor_kurnas.learning_goals.template', ['subject_id' => $selectedSubjectId, 'fase' => $selectedFase, 'grade' => $selectedGrade, 'semester' => $selectedSemester]) }}"
                    class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
@@ -87,11 +97,25 @@
     <!-- Alert Pedoman Kurnas 2025 -->
     <div class="bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl p-4 text-xs text-indigo-900 dark:text-indigo-300 leading-relaxed flex items-start gap-3">
         <span class="text-lg">💡</span>
-        <div>
-            <strong class="font-bold">Ketentuan Standar e-Rapor SMA 2025:</strong>
-            <p class="mt-0.5 text-indigo-800 dark:text-indigo-400">
-                Deskripsi Tujuan Pembelajaran (TP) harus diawali dengan <strong>huruf kecil</strong> dan <strong>tanpa mencantumkan frasa</strong> <em>"peserta didik dapat..."</em> atau <em>"siswa mampu..."</em>. Contoh: <em>"memahami hukum Newton dalam gerak benda"</em>.
-            </p>
+        <div class="space-y-2 flex-1">
+            <div>
+                <strong class="font-bold">Ketentuan Standar e-Rapor SMA 2025:</strong>
+                <p class="mt-0.5 text-indigo-800 dark:text-indigo-400">
+                    Deskripsi Tujuan Pembelajaran (TP) harus diawali dengan <strong>huruf kecil</strong> dan <strong>tanpa mencantumkan frasa</strong> <em>"peserta didik dapat..."</em> atau <em>"siswa mampu..."</em>. Contoh: <em>"memahami hukum Newton dalam gerak benda"</em>.
+                </p>
+            </div>
+            @if(isset($tpDistribution) && $tpDistribution->isNotEmpty())
+                <div class="pt-1 flex flex-wrap items-center gap-1.5">
+                    <span class="font-bold text-indigo-900 dark:text-indigo-200">TP aktif tersinkron dari e-Rapor (Semester {{ $selectedSemester }}):</span>
+                    @foreach($tpDistribution as $item)
+                        <a href="{{ route('rapor_kurnas.learning_goals', ['subject_id' => $item['subject_id'], 'fase' => $item['fase'], 'grade' => $item['grade'], 'semester' => $selectedSemester]) }}"
+                           class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold {{ (int) $selectedSubjectId === (int) $item['subject_id'] && $selectedGrade === $item['grade'] ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700 hover:bg-indigo-100' }} transition">
+                            <span>{{ $item['subject_name'] }} ({{ $item['grade'] }})</span>
+                            <span class="px-1.5 py-0.2 rounded-full bg-indigo-500/20 text-[10px]">{{ $item['count'] }} TP</span>
+                        </a>
+                    @endforeach
+                </div>
+            @endif
         </div>
     </div>
 

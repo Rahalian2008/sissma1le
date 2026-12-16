@@ -2227,11 +2227,29 @@ test('sinkronisasi web e-Rapor v2025.1 mendukung CSRF, cekuser, normalisasi URL,
     expect($homeroom?->absent)->toBe(0);
 });
 
-test('sinkronisasi nilai e-Rapor memakai CourseClass dan guru pengampu asli SISSMA1LE termasuk mapel sejenis per kelas', function () {
+test('sinkronisasi nilai e-Rapor memakai CourseClass dan guru pengampu asli SISSMA1LE, menyinkronkan TP & deskripsi penuh, dan memangkas TP dummy', function () {
     $class = SchoolClass::create(['name' => 'XII Merdeka 2', 'grade' => 'XII', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
     $teacherReal = Teacher::firstOrCreate(['name' => 'Rahmat Hidayat, S.Kom.'], ['gender' => 'L', 'is_active' => true]);
     $subjectInfUmum = Subject::firstOrCreate(['code' => 'INF-TST'], ['name' => 'Informatika', 'group' => 'B', 'kkm' => 75, 'is_active' => true]);
     $subjectInfLanjut = Subject::firstOrCreate(['code' => 'IFL-TST'], ['name' => 'Informatika Tingkat Lanjut', 'group' => 'C', 'kkm' => 75, 'is_active' => true]);
+    $subjectDummy = Subject::firstOrCreate(['code' => 'SEJ-TST-D'], ['name' => 'Sejarah Dummy', 'group' => 'A', 'kkm' => 75, 'is_active' => true]);
+
+    KurnasLearningGoal::create([
+        'subject_id' => $subjectDummy->id,
+        'teacher_id' => $teacherReal->id,
+        'fase' => 'E',
+        'grade' => 'X',
+        'semester' => '1',
+        'code' => 'TP-DUMMY',
+        'description' => 'tujuan pembelajaran dummy yang bukan dari erapor',
+        'is_active' => true,
+    ]);
+
+    KurnasSubjectGroup::updateOrCreate(
+        ['subject_id' => $subjectInfUmum->id],
+        ['group_type' => 'A', 'display_name' => 'Informatika', 'short_name' => 'INF', 'order_number' => 99, 'is_active' => false]
+    );
+
     $realCourse = CourseClass::create([
         'subject_id' => $subjectInfLanjut->id,
         'class_id' => $class->id,
@@ -2240,11 +2258,20 @@ test('sinkronisasi nilai e-Rapor memakai CourseClass dan guru pengampu asli SISS
         'kktp' => 75,
         'is_active' => true,
     ]);
-    $student = Student::create([
-        'name' => 'Siswa XII',
+    $student1 = Student::create([
+        'name' => 'Siswa XII Satu',
         'nisn' => '0089990001',
         'nis' => '242510999',
         'gender' => 'L',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+    $student2 = Student::create([
+        'name' => 'Siswa XII Dua',
+        'nisn' => '0089990002',
+        'nis' => '242510998',
+        'gender' => 'P',
         'class_id' => $class->id,
         'academic_year_id' => $this->academicYear->id,
         'is_active' => true,
@@ -2258,21 +2285,30 @@ test('sinkronisasi nilai e-Rapor memakai CourseClass dan guru pengampu asli SISS
     $this->setting->save();
 
     $sharedStringsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        .'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="9" uniqueCount="9">'
+        .'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="12" uniqueCount="12">'
         .'<si><t>NO</t></si><si><t>NAMA SISWA</t></si><si><t>NISN</t></si><si><t>NIS</t></si>'
         .'<si><t>MATA PELAJARAN</t></si><si><t>I</t></si>'
-        .'<si><t>Siswa XII</t></si><si><t>0089990001</t></si><si><t>242510999</t></si>'
+        .'<si><t>Siswa XII Satu</t></si><si><t>0089990001</t></si><si><t>242510999</t></si>'
+        .'<si><t>Siswa XII Dua</t></si><si><t>0089990002</t></si><si><t>242510998</t></si>'
         .'</sst>';
     $sheet1Xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
         .'<row r="4"><c r="A4" t="s"><v>0</v></c><c r="B4" t="s"><v>1</v></c><c r="C4" t="s"><v>2</v></c><c r="D4" t="s"><v>3</v></c><c r="E4" t="s"><v>4</v></c></row>'
         .'<row r="5"><c r="E5" t="s"><v>5</v></c></row>'
         .'<row r="8"><c r="A8"><v>1</v></c><c r="B8" t="s"><v>6</v></c><c r="C8" t="s"><v>7</v></c><c r="D8" t="s"><v>8</v></c><c r="E8"><v>87</v></c></row>'
+        .'<row r="9"><c r="A9"><v>2</v></c><c r="B9" t="s"><v>9</v></c><c r="C9" t="s"><v>10</v></c><c r="D9" t="s"><v>11</v></c><c r="E9"><v>91</v></c></row>'
         .'</sheetData></worksheet>';
     $legerXlsx = PurePhpZip::buildBinary([
         'xl/sharedStrings.xml' => $sharedStringsXml,
         'xl/worksheets/sheet1.xml' => $sheet1Xml,
     ]);
+
+    $descHtml1 = '<table><tbody><tr><td>1</td><td>Informatika</td><td></td><td></td><td></td><td></td>'
+        .'<td>Mencapai Kompetensi dengan sangat baik dalam hal memahami konsep strategi algoritmik. Perlu peningkatan dalam hal mengembangkan program komputer terstruktur, mengembangkan, melakukan pemeliharaan dan penyempurnaan algoritma standar ke dalam kode sumber program.</td>'
+        .'<td></td></tr></tbody></table>';
+    $descHtml2 = '<table><tbody><tr><td>1</td><td>Informatika</td><td></td><td></td><td></td><td></td>'
+        .'<td>Mencapai Kompetensi dengan sangat baik dalam hal memahami konsep strategi algoritmik, mengembangkan program komputer terstruktur. Perlu peningkatan dalam hal mengembangkan, melakukan pemeliharaan dan penyempurnaan algoritma standar ke dalam kode sumber program.</td>'
+        .'<td></td></tr></tbody></table>';
 
     Http::preventStrayRequests();
     Http::fake([
@@ -2283,9 +2319,35 @@ test('sinkronisasi nilai e-Rapor memakai CourseClass dan guru pengampu asli SISS
         'https://erapor.sman1lengkong.school/data_siswa' => Http::response('', 200),
         'https://erapor.sman1lengkong.school/data_sekolah' => Http::response('', 200),
         'https://erapor.sman1lengkong.school/tanggal_rapor' => Http::response('', 200),
-        'https://erapor.sman1lengkong.school/data_kokurikuler' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/data_kokurikuler' => Http::response(
+            '<select id="tema"><option value="tm-1">Hafalan Juz 30</option></select><select id="fase"><option value="F">F</option></select>',
+            200
+        ),
+        'https://erapor.sman1lengkong.school/buka_kegiatanko' => Http::response(
+            '<table><tbody><tr><td>1</td><td>Hafalan Juz 30</td><td>Menumbuhkan kebiasaan murojaah.</td><td>komunikasi : Berbicara</td><td>Opsi</td></tr></tbody></table>',
+            200
+        ),
+        'https://erapor.sman1lengkong.school/map_mapel' => Http::response('<select id="kurikulum"><option value="10311">Merdeka</option></select>', 200),
+        'https://erapor.sman1lengkong.school/listmapping' => Http::response(
+            '<table><tr><th>No</th><th>Mapel</th><th>Lokal</th><th>Kel</th><th>Urut</th></tr>'
+            .'<tr><td>1</td><td>Informatika</td><td>Informatika</td><td><select><option selected>Mata Pelajaran Pilihan</option></select></td><td><input value="8"></td></tr></table>',
+            200
+        ),
         'https://erapor.sman1lengkong.school/data_mapel' => Http::response('<table><tbody><tr><td>1</td><td>Informatika</td><td>I</td></tr></tbody></table>', 200),
         'https://erapor.sman1lengkong.school/leger_kelas' => Http::response('<select id="kelas"><option value="k2">XII Merdeka 2</option></select>', 200),
+        'https://erapor.sman1lengkong.school/liststatusnilai_kelas' => Http::response('<table><tr><th>No</th><th>Nama Mapel</th></tr><tr><td>1</td><td>Informatika</td><td>XII Merdeka 2</td><td>2 Data</td><td>2 Data</td></tr></table>', 200),
+        'https://erapor.sman1lengkong.school/list_perkemb_rapor' => Http::response(
+            '<table><tbody>'
+            .'<tr><td>1</td><td>Siswa XII Satu</td><td>0089990001</td><td>242510999</td><td>XII Merdeka 2</td><td><button OnClick="cek_riwayatdeskripsi(\'pd-1\',\'12\',\'20261\')"></button></td></tr>'
+            .'<tr><td>2</td><td>Siswa XII Dua</td><td>0089990002</td><td>242510998</td><td>XII Merdeka 2</td><td><button OnClick="cek_riwayatdeskripsi(\'pd-2\',\'12\',\'20261\')"></button></td></tr>'
+            .'</tbody></table>',
+            200
+        ),
+        'https://erapor.sman1lengkong.school/cek_fulldeskripsirapor6smt' => function (Request $req) use ($descHtml1, $descHtml2) {
+            return ($req->data()['pdid'] ?? '') === 'pd-1'
+                ? Http::response($descHtml1, 200)
+                : Http::response($descHtml2, 200);
+        },
         'https://erapor.sman1lengkong.school/download_leger' => Http::response('excel/Leger/f_leger_XII Merdeka 2.xlsx', 200),
         'https://erapor.sman1lengkong.school/excel/Leger/f_leger_XII%20Merdeka%202.xlsx' => Http::response($legerXlsx, 200),
     ]);
@@ -2297,7 +2359,31 @@ test('sinkronisasi nilai e-Rapor memakai CourseClass dan guru pengampu asli SISS
         ->assertSessionHas('success');
 
     expect(CourseClass::count())->toBe($courseCountBeforeSync);
-    $savedScore = KurnasCourseScore::where('student_id', $student->id)->first();
+
+    // 1. TP dummy dipangkas & hanya tersisa 3 TP resmi Informatika Tingkat Lanjut (XII, Rahmat Hidayat)
+    expect(KurnasLearningGoal::where('code', 'TP-DUMMY')->exists())->toBeFalse();
+    $syncedGoals = KurnasLearningGoal::orderBy('code')->get();
+    expect($syncedGoals->count())->toBe(3);
+    expect($syncedGoals->every(fn ($g) => $g->subject_id === $subjectInfLanjut->id && $g->teacher_id === $teacherReal->id))->toBeTrue();
+    expect($syncedGoals->pluck('description')->all())->toContain(
+        'mengembangkan, melakukan pemeliharaan dan penyempurnaan algoritma standar ke dalam kode sumber program'
+    );
+
+    // 2. Skor & full_description + optimal_tp_ids terisi tepat pada CourseClass asli
+    $savedScore = KurnasCourseScore::where('student_id', $student1->id)->first();
     expect($savedScore?->course_class_id)->toBe($realCourse->id);
     expect((float) ($savedScore?->score ?? 0))->toBe(87.0);
+    expect($savedScore?->full_description)->toContain('memahami konsep strategi algoritmik');
+    expect($savedScore?->optimal_tp_ids)->not->toBeEmpty();
+    expect($savedScore?->improvement_tp_ids)->not->toBeEmpty();
+
+    // 3. Mapping kelompok mapel & proyek Kokurikuler Fase F (XI & XII) tersinkron
+    expect(KurnasSubjectGroup::where('subject_id', $subjectInfUmum->id)->value('is_active'))->toBeTruthy();
+    expect(KurnasCocurricularProject::where('title', 'Hafalan Juz 30')->where('grade', 'XI')->exists())->toBeTrue();
+    expect(KurnasCocurricularProject::where('title', 'Hafalan Juz 30')->where('grade', 'XII')->exists())->toBeTrue();
+
+    // 4. Halaman TP otomatis menampilkan mapel yang memiliki TP tersinkron dari e-Rapor
+    $this->actingAs($this->user)->get(route('rapor_kurnas.learning_goals'))
+        ->assertOk()
+        ->assertSee('memahami konsep strategi algoritmik');
 });

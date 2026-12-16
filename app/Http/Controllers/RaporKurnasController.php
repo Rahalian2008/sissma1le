@@ -561,10 +561,23 @@ class RaporKurnasController extends Controller
             $subjects = Subject::orderBy('name')->get();
         }
 
-        $selectedSubjectId = $request->query('subject_id', $subjects->first()?->id);
-        $selectedFase = $request->query('fase', 'E');
-        $selectedGrade = $request->query('grade', 'X');
+        $selectedSubjectId = $request->query('subject_id');
+        $selectedFase = $request->query('fase');
+        $selectedGrade = $request->query('grade');
         $selectedSemester = $request->query('semester', $setting->semester);
+
+        if (! $request->hasAny(['subject_id', 'fase', 'grade'])) {
+            $firstWithGoal = KurnasLearningGoal::where('semester', $selectedSemester)
+                ->orderBy('subject_id')
+                ->first();
+            $selectedSubjectId = $firstWithGoal?->subject_id ?? $subjects->first()?->id;
+            $selectedFase = $firstWithGoal?->fase ?? 'E';
+            $selectedGrade = $firstWithGoal?->grade ?? 'X';
+        } else {
+            $selectedSubjectId = $selectedSubjectId ?: $subjects->first()?->id;
+            $selectedFase = $selectedFase ?: 'E';
+            $selectedGrade = $selectedGrade ?: 'X';
+        }
 
         $query = KurnasLearningGoal::with(['subject', 'teacher']);
 
@@ -582,6 +595,22 @@ class RaporKurnasController extends Controller
         }
 
         $learningGoals = $query->orderBy('code')->get();
+        $tpDistribution = KurnasLearningGoal::with('subject')
+            ->where('semester', $selectedSemester)
+            ->get()
+            ->groupBy(fn (KurnasLearningGoal $g): string => $g->subject_id.'|'.$g->fase.'|'.$g->grade)
+            ->map(function ($rows) {
+                $first = $rows->first();
+
+                return [
+                    'subject_id' => $first->subject_id,
+                    'subject_name' => $first->subject?->name ?? 'Mapel',
+                    'fase' => $first->fase,
+                    'grade' => $first->grade,
+                    'count' => $rows->count(),
+                ];
+            })
+            ->values();
 
         return view('rapor_kurnas.learning_goals.index', compact(
             'setting',
@@ -591,6 +620,7 @@ class RaporKurnasController extends Controller
             'selectedGrade',
             'selectedSemester',
             'learningGoals',
+            'tpDistribution',
             'isCurriculum'
         ));
     }
@@ -4659,6 +4689,7 @@ class RaporKurnasController extends Controller
             'remote_semester' => 'nullable|string|max:20',
             'school_class_id' => 'nullable|exists:school_classes,id',
             'sync_scores' => 'nullable|boolean',
+            'sync_learning_goals' => 'nullable|boolean',
             'sync_cocurricular' => 'nullable|boolean',
             'sync_extracurriculars' => 'nullable|boolean',
             'sync_homeroom' => 'nullable|boolean',
@@ -4672,6 +4703,7 @@ class RaporKurnasController extends Controller
                 'remote_semester' => $validated['remote_semester'] ?? $setting->resolvedEraporWebSemester(),
                 'school_class_id' => $validated['school_class_id'] ?? null,
                 'sync_scores' => $request->has('sync_all') || $request->boolean('sync_scores', true),
+                'sync_learning_goals' => $request->has('sync_all') || $request->boolean('sync_learning_goals', true),
                 'sync_cocurricular' => $request->has('sync_all') || $request->boolean('sync_cocurricular', true),
                 'sync_extracurriculars' => $request->has('sync_all') || $request->boolean('sync_extracurriculars', true),
                 'sync_homeroom' => $request->has('sync_all') || $request->boolean('sync_homeroom', true),
@@ -4680,7 +4712,8 @@ class RaporKurnasController extends Controller
 
             $msg = "Sinkronisasi Web e-Rapor ({$summary['remote_url']} | Sem {$summary['remote_semester']}) berhasil! "
                 ."Siswa cocok: {$summary['matched_students']}, Nama Siswa Diperbaiki: {$summary['student_names_updated']}, "
-                ."Nilai Mapel: {$summary['scores_synced']}, Kegiatan Kokurikuler: {$summary['cocurricular_projects_synced']}, "
+                ."TP: {$summary['learning_goals_synced']}, Nilai Mapel: {$summary['scores_synced']}, "
+                ."Deskripsi Mapel: {$summary['descriptions_synced']}, Kegiatan Kokurikuler: {$summary['cocurricular_projects_synced']}, "
                 ."Nilai Kokurikuler/P5: {$summary['cocurricular_scores_synced']}, Ekstra: {$summary['extracurriculars_synced']}, "
                 ."Kehadiran & Catatan Wali: {$summary['homeroom_synced']}.";
 
