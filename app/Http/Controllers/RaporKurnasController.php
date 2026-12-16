@@ -4592,6 +4592,11 @@ class RaporKurnasController extends Controller
             abort(403);
         }
 
+        $rawUrl = trim((string) $request->input('erapor_web_url', ''));
+        if ($rawUrl !== '' && ! preg_match('/^https?:\/\//i', $rawUrl)) {
+            $request->merge(['erapor_web_url' => 'https://'.$rawUrl]);
+        }
+
         $validated = $request->validate([
             'erapor_web_url' => 'required|url|max:255',
             'erapor_web_username' => 'required|string|max:120',
@@ -4630,9 +4635,10 @@ class RaporKurnasController extends Controller
 
         if ($result['ok']) {
             $semList = ! empty($result['semesters']) ? ' Semester tersedia: '.implode(', ', array_keys($result['semesters'])).'.' : '';
+            $verTag = ! empty($result['erapor_version']) ? " [e-Rapor {$result['erapor_version']}]" : '';
 
             return back()
-                ->with('success', $result['message']." ({$result['school_name']}, Semester {$result['selected_semester']}).{$semList}")
+                ->with('success', $result['message']." ({$result['school_name']}, Semester {$result['selected_semester']}){$verTag}.{$semList}")
                 ->with('remote_semesters', $result['semesters'] ?? []);
         }
 

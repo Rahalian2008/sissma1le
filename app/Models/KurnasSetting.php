@@ -303,7 +303,7 @@ class KurnasSetting extends Model
     {
         $stored = (string) ($this->erapor_web_password ?? '');
         if ($stored === '') {
-            return 'administrator';
+            return 'administrator1';
         }
 
         try {

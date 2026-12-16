@@ -15,6 +15,7 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Support\PurePhpZip;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Collection;
@@ -33,7 +34,8 @@ class EraporWebSyncService
      *   message: string,
      *   school_name?: string,
      *   selected_semester?: string,
-     *   semesters?: array<string, string>
+     *   semesters?: array<string, string>,
+     *   erapor_version?: string
      * }
      */
     public function testConnection(KurnasSetting $setting): array
@@ -60,6 +62,7 @@ class EraporWebSyncService
                 'school_name' => $session['school_name'],
                 'selected_semester' => $session['semester'],
                 'semesters' => $session['semesters'],
+                'erapor_version' => $session['version'] ?? 'legacy',
             ];
         } catch (Throwable $e) {
             return [
@@ -102,12 +105,15 @@ class EraporWebSyncService
             $baseUrl,
             $session['cookies'],
             $session['semester'],
-            $session['semesters'][$session['semester']] ?? $session['semester']
+            $session['semesters'][$session['semester']] ?? $session['semester'],
+            $session['version'] ?? 'legacy',
+            $schoolClassId
         );
 
         $summary = [
             'remote_url' => $baseUrl,
             'remote_semester' => $session['semester'],
+            'erapor_version' => $session['version'] ?? 'legacy',
             'school_name' => $session['school_name'],
             'matched_students' => 0,
             'unmatched_students' => 0,
@@ -197,13 +203,14 @@ class EraporWebSyncService
     }
 
     /**
-     * Autentikasi multi-langkah ke web e-Rapor SMA (GET login/login -> POST login/process -> GET home/pilih_sekolah -> home/akses).
+     * Autentikasi multi-langkah ke web e-Rapor SMA (mendukung e-Rapor SMA v2025.1 & versi legacy v23).
      *
      * @return array{
      *   cookies: array<string, string>,
      *   semester: string,
      *   semesters: array<string, string>,
-     *   school_name: string
+     *   school_name: string,
+     *   version: string
      * }
      */
     protected function authenticateSession(
@@ -214,14 +221,27 @@ class EraporWebSyncService
         string $beban
     ): array {
         $cookies = [];
-        $loginPage = $this->requestWithCookies('GET', "{$baseUrl}/login/login", $cookies);
-        $this->mergeCookies($cookies, $loginPage);
+        [$loginPage, $loginUrl] = $this->resolveLoginPage($baseUrl, $cookies);
+        $loginHtml = $loginPage->body();
 
-        $semesters = $this->parseSelectOptions($loginPage->body(), 'semester');
+        $semesters = $this->parseSelectOptions($loginHtml, 'semester');
         $effectiveSemester = $requestedSemester;
         if (! empty($semesters) && ! isset($semesters[$effectiveSemester])) {
             $keys = array_keys($semesters);
             $effectiveSemester = (string) ($keys[0] ?? $requestedSemester);
+        }
+
+        if ($this->isV2025LoginPage($loginHtml)) {
+            return $this->authenticateV2025Session(
+                $baseUrl,
+                $loginUrl,
+                $loginHtml,
+                $cookies,
+                $username,
+                $password,
+                $effectiveSemester,
+                $semesters
+            );
         }
 
         $loginResp = $this->requestWithCookies('POST', "{$baseUrl}/login/process", $cookies, [
@@ -263,11 +283,165 @@ class EraporWebSyncService
             'semester' => $effectiveSemester,
             'semesters' => $semesters,
             'school_name' => $schoolName,
+            'version' => 'legacy',
         ];
     }
 
     /**
-     * Unduh & ekstrak seluruh tabel JSON dari endpoint backup_prefill (.fbr bersarang ZIP).
+     * Resolusi halaman login yang valid antara endpoint legacy (/login/login) dan e-Rapor v2025.1 (/ atau /login).
+     *
+     * @param  array<string, string>  $cookies
+     * @return array{0: Response, 1: string}
+     */
+    protected function resolveLoginPage(string $baseUrl, array &$cookies): array
+    {
+        $candidates = ["{$baseUrl}/login/login", "{$baseUrl}/", "{$baseUrl}/login"];
+        $lastStatus = 0;
+
+        foreach ($candidates as $candidateUrl) {
+            $resp = $this->requestWithCookies('GET', $candidateUrl, $cookies);
+            $this->mergeCookies($cookies, $resp);
+            $lastStatus = $resp->status();
+
+            if ($resp->successful() && $this->looksLikeLoginPage($resp->body())) {
+                return [$resp, $candidateUrl];
+            }
+        }
+
+        throw new RuntimeException(
+            "Halaman login web e-Rapor di {$baseUrl} tidak ditemukan atau tidak sesuai format e-Rapor SMA (HTTP {$lastStatus})."
+        );
+    }
+
+    protected function looksLikeLoginPage(string $html): bool
+    {
+        if (trim($html) === '') {
+            return false;
+        }
+
+        return preg_match('/<select[^>]*id=["\']semester["\']/i', $html) === 1
+            || stripos($html, 'login/cekuser') !== false
+            || stripos($html, 'login/process') !== false
+            || preg_match('/name=["\']username["\']/i', $html) === 1;
+    }
+
+    protected function isV2025LoginPage(string $html): bool
+    {
+        return stripos($html, 'login/cekuser') !== false
+            || stripos($html, 'csrf_test_name') !== false
+            || preg_match('/<select[^>]*id=["\']sekolahid["\']/i', $html) === 1;
+    }
+
+    /**
+     * @param  array<string, string>  $cookies
+     * @param  array<string, string>  $semesters
+     * @return array{
+     *   cookies: array<string, string>,
+     *   semester: string,
+     *   semesters: array<string, string>,
+     *   school_name: string,
+     *   version: string
+     * }
+     */
+    protected function authenticateV2025Session(
+        string $baseUrl,
+        string $loginUrl,
+        string $loginHtml,
+        array &$cookies,
+        string $username,
+        string $password,
+        string $effectiveSemester,
+        array $semesters
+    ): array {
+        $csrfToken = $this->extractCsrfToken($loginHtml, $cookies);
+        $schools = $this->parseSelectOptions($loginHtml, 'sekolahid');
+        $schoolId = (string) (array_key_first($schools) ?? '');
+        $schoolLabel = $schoolId !== '' ? trim((string) ($schools[$schoolId] ?? '')) : '';
+
+        $form = [
+            'username' => $username,
+            'pass' => $password,
+            'semester' => $effectiveSemester,
+            'password' => hash('sha512', $password),
+        ];
+
+        if ($csrfToken !== '') {
+            $form['csrf_test_name'] = $csrfToken;
+        }
+        if ($schoolId !== '') {
+            $form['sekolahid'] = $schoolId;
+            $form['nm_sek'] = ' '.$schoolLabel;
+        }
+
+        $loginResp = $this->requestWithCookies(
+            'POST',
+            "{$baseUrl}/login/cekuser",
+            $cookies,
+            $form,
+            [
+                'X-Requested-With' => 'XMLHttpRequest',
+                'Referer' => $loginUrl,
+            ]
+        );
+        $this->mergeCookies($cookies, $loginResp);
+
+        $json = $loginResp->json();
+        if (! is_array($json) || ($json['type'] ?? null) !== 'success') {
+            $rawMsg = is_array($json) ? (string) ($json['message'] ?? $json['title'] ?? '') : '';
+            $cleanMsg = trim(strip_tags($rawMsg));
+            $status = $loginResp->status();
+            throw new RuntimeException(
+                $cleanMsg !== ''
+                    ? "Login e-Rapor gagal: {$cleanMsg}"
+                    : "Login ke web e-Rapor v2025 gagal (HTTP {$status}). Periksa URL, username, password, atau semester."
+            );
+        }
+
+        $dashResp = $this->requestWithCookies('GET', "{$baseUrl}/dashboard/admin", $cookies, [], ['Referer' => $loginUrl]);
+        $this->mergeCookies($cookies, $dashResp);
+        if (! $dashResp->successful()) {
+            $dashResp = $this->requestWithCookies('GET', "{$baseUrl}/dashboard", $cookies, [], ['Referer' => $loginUrl]);
+            $this->mergeCookies($cookies, $dashResp);
+        }
+
+        $dashBody = $dashResp->body();
+        if (stripos($dashBody, 'login/cekuser') !== false && stripos($dashBody, 'logout') === false) {
+            throw new RuntimeException('Autentikasi berhasil di tahap awal, namun sesi dashboard e-Rapor tidak aktif (cek cookie / CSRF server).');
+        }
+
+        $schoolName = $schoolLabel !== '' ? $schoolLabel : 'SMA Terhubung';
+        if ($schoolLabel === '' && preg_match('/<title[^>]*>([^<]+)<\/title>/i', $dashBody, $titleMatch)) {
+            $candidateTitle = trim(html_entity_decode(strip_tags($titleMatch[1]), ENT_QUOTES, 'UTF-8'));
+            if ($candidateTitle !== '') {
+                $schoolName = $candidateTitle;
+            }
+        }
+
+        return [
+            'cookies' => $cookies,
+            'semester' => $effectiveSemester,
+            'semesters' => $semesters,
+            'school_name' => $schoolName,
+            'version' => '2025.1',
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $cookies
+     */
+    protected function extractCsrfToken(string $html, array $cookies): string
+    {
+        if (preg_match('/<input[^>]*name=["\']csrf_test_name["\'][^>]*value=["\']([^"\']+)["\']/i', $html, $m)
+            || preg_match('/<input[^>]*value=["\']([^"\']+)["\'][^>]*name=["\']csrf_test_name["\']/i', $html, $m)) {
+            return trim($m[1]);
+        }
+
+        return trim((string) ($cookies['csrf_cookie_name'] ?? ''));
+    }
+
+    /**
+     * Unduh & ekstrak seluruh tabel JSON dari endpoint backup_prefill (.fbr bersarang ZIP)
+     * atau fallback Leger Excel (.xlsx) untuk e-Rapor SMA v2025.1.
      *
      * @param  array<string, string>  $cookies
      * @return array<string, array<int, array<string, mixed>>>
@@ -276,8 +450,14 @@ class EraporWebSyncService
         string $baseUrl,
         array &$cookies,
         string $semester,
-        string $semesterLabel
+        string $semesterLabel,
+        string $eraporVersion = 'legacy',
+        ?int $schoolClassId = null
     ): array {
+        if ($eraporVersion === '2025.1') {
+            return $this->extractTablesFrom2025Leger($baseUrl, $cookies, $schoolClassId);
+        }
+
         $prefillResp = $this->requestWithCookies('POST', "{$baseUrl}/backup_file/backup_prefill", $cookies, [
             'semester' => $semester,
             'nm_semester' => $semesterLabel,
@@ -286,6 +466,10 @@ class EraporWebSyncService
 
         $body = $prefillResp->body();
         if (! preg_match('/backup\/[^\s"\'<>]+\.fbr/i', $body, $match)) {
+            if ($prefillResp->status() === 404) {
+                return $this->extractTablesFrom2025Leger($baseUrl, $cookies, $schoolClassId);
+            }
+
             throw new RuntimeException('Web e-Rapor tidak mengembalikan tautan berkas backup (.fbr). Pastikan role akun di e-Rapor memiliki hak Admin / Backup.');
         }
 
@@ -302,7 +486,7 @@ class EraporWebSyncService
             $lowerName = strtolower($entryName);
             if (str_ends_with($lowerName, '.json')) {
                 $this->mergeDecodedJsonTables($entryBinary, $allTables);
-            } elseif (str_ends_with($lowerName, '.fbr') || str_ends_with($lowerName, '.zip')) {
+            } elseif (str_ends_with($lowerName, '.fbr') || str_ends_with($lowerName, '.zip') || str_ends_with($lowerName, '.xsp')) {
                 $innerEntries = PurePhpZip::readEntriesFromBinary($entryBinary);
                 foreach ($innerEntries as $innerName => $innerContent) {
                     if (str_ends_with(strtolower($innerName), '.json')) {
@@ -317,6 +501,353 @@ class EraporWebSyncService
         }
 
         return $allTables;
+    }
+
+    /**
+     * Ekstrak siswa, nilai mapel, dan ketidakhadiran dari Leger Excel e-Rapor SMA v2025.1
+     * (/data_mapel + /leger_kelas + POST /download_leger -> .xlsx).
+     *
+     * @param  array<string, string>  $cookies
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    protected function extractTablesFrom2025Leger(
+        string $baseUrl,
+        array &$cookies,
+        ?int $schoolClassId = null
+    ): array {
+        $mapelCatalog = $this->fetchV2025MapelCatalog($baseUrl, $cookies);
+        $legerPage = $this->requestWithCookies('GET', "{$baseUrl}/leger_kelas", $cookies);
+        $this->mergeCookies($cookies, $legerPage);
+
+        if (! $legerPage->successful()) {
+            throw new RuntimeException('Halaman Leger Nilai (/leger_kelas) pada e-Rapor v2025.1 tidak dapat diakses.');
+        }
+
+        $kelasOptions = $this->parseSelectOptions($legerPage->body(), 'kelas');
+        if (empty($kelasOptions)) {
+            throw new RuntimeException('Daftar kelas Leger pada web e-Rapor v2025.1 kosong atau tidak ditemukan.');
+        }
+
+        if ($schoolClassId !== null) {
+            $localClass = SchoolClass::find($schoolClassId);
+            if ($localClass) {
+                $targetNorm = $this->normName($localClass->name);
+                $filtered = array_filter(
+                    $kelasOptions,
+                    fn (string $label): bool => $this->normName($label) === $targetNorm
+                );
+                if (! empty($filtered)) {
+                    $kelasOptions = $filtered;
+                }
+            }
+        }
+
+        $tables = [
+            'tabel_siswa' => [],
+            'tabel_mapel' => [],
+            'tabel_nilaiakhir' => [],
+            'tabel_kehadiran' => [],
+        ];
+
+        $registeredMapels = [];
+        $seenStudents = [];
+
+        foreach ($kelasOptions as $kelasUuid => $kelasName) {
+            $dlResp = $this->requestWithCookies(
+                'POST',
+                "{$baseUrl}/download_leger",
+                $cookies,
+                ['idkelas' => $kelasUuid],
+                [
+                    'X-Requested-With' => 'XMLHttpRequest',
+                    'Referer' => "{$baseUrl}/leger_kelas",
+                ],
+                60
+            );
+            $this->mergeCookies($cookies, $dlResp);
+
+            $relPath = trim(str_replace('\\/', '/', trim($dlResp->body())), " \t\n\r\0\x0B\"'");
+            if ($relPath === '' || ! str_contains(strtolower($relPath), '.xlsx')) {
+                continue;
+            }
+
+            $encodedSegments = array_map('rawurlencode', explode('/', ltrim($relPath, '/')));
+            $xlsxUrl = "{$baseUrl}/".implode('/', $encodedSegments);
+            $xlsxResp = $this->requestWithCookies('GET', $xlsxUrl, $cookies, [], ['Referer' => "{$baseUrl}/leger_kelas"], 60);
+            if (! $xlsxResp->successful() || ! str_starts_with($xlsxResp->body(), 'PK')) {
+                continue;
+            }
+
+            $this->parse2025LegerXlsxIntoTables(
+                $xlsxResp->body(),
+                $mapelCatalog,
+                $tables,
+                $registeredMapels,
+                $seenStudents
+            );
+        }
+
+        if (empty($tables['tabel_siswa'])) {
+            throw new RuntimeException('Tidak ada data siswa atau file Leger (.xlsx) yang dapat dibaca dari web e-Rapor v2025.1.');
+        }
+
+        return $tables;
+    }
+
+    /**
+     * Ambil daftar nama lengkap mata pelajaran dan kode ringkasnya dari /data_mapel e-Rapor v2025.1.
+     *
+     * @param  array<string, string>  $cookies
+     * @return array<int, array{name: string, code: string}>
+     */
+    protected function fetchV2025MapelCatalog(string $baseUrl, array &$cookies): array
+    {
+        $resp = $this->requestWithCookies('GET', "{$baseUrl}/data_mapel", $cookies);
+        $this->mergeCookies($cookies, $resp);
+
+        if (! $resp->successful()) {
+            return [];
+        }
+
+        $catalog = [];
+        if (preg_match('/<tbody[^>]*>(.*?)<\/tbody>/is', $resp->body(), $tbMatch)
+            && preg_match_all('/<tr[^>]*>(.*?)<\/tr>/is', $tbMatch[1], $rowMatches)) {
+            foreach ($rowMatches[1] as $tr) {
+                if (! preg_match_all('/<t[dh][^>]*>(.*?)<\/t[dh]>/is', $tr, $cellMatches) || count($cellMatches[1]) < 3) {
+                    continue;
+                }
+                $name = trim(html_entity_decode(preg_replace('/\s+/', ' ', strip_tags($cellMatches[1][1])), ENT_QUOTES, 'UTF-8'));
+                $code = strtoupper(trim(html_entity_decode(preg_replace('/\s+/', ' ', strip_tags($cellMatches[1][2])), ENT_QUOTES, 'UTF-8')));
+                if ($name !== '' && $code !== '') {
+                    $catalog[] = ['name' => $name, 'code' => $code];
+                }
+            }
+        }
+
+        return $catalog;
+    }
+
+    /**
+     * @param  array<int, array{name: string, code: string}>  $mapelCatalog
+     * @param  array<string, array<int, array<string, mixed>>>  $tables
+     * @param  array<string, string>  $registeredMapels
+     * @param  array<string, string>  $seenStudents
+     */
+    protected function parse2025LegerXlsxIntoTables(
+        string $xlsxBinary,
+        array $mapelCatalog,
+        array &$tables,
+        array &$registeredMapels,
+        array &$seenStudents
+    ): void {
+        $entries = PurePhpZip::readEntriesFromBinary($xlsxBinary);
+        $sheetXmlRaw = $entries['xl/worksheets/sheet1.xml'] ?? null;
+        if ($sheetXmlRaw === null) {
+            return;
+        }
+
+        $sharedStrings = [];
+        if (isset($entries['xl/sharedStrings.xml'])) {
+            $ssXml = @simplexml_load_string($entries['xl/sharedStrings.xml']);
+            if ($ssXml !== false) {
+                foreach ($ssXml->si as $si) {
+                    if (isset($si->t)) {
+                        $sharedStrings[] = (string) $si->t;
+                    } else {
+                        $combined = '';
+                        foreach ($si->r as $run) {
+                            $combined .= (string) $run->t;
+                        }
+                        $sharedStrings[] = $combined;
+                    }
+                }
+            }
+        }
+
+        $sheetXml = @simplexml_load_string($sheetXmlRaw);
+        if ($sheetXml === false || ! isset($sheetXml->sheetData->row)) {
+            return;
+        }
+
+        $rowsByNum = [];
+        foreach ($sheetXml->sheetData->row as $rowNode) {
+            $rowNumber = (int) ($rowNode['r'] ?? 0);
+            if ($rowNumber <= 0) {
+                continue;
+            }
+            $cells = [];
+            foreach ($rowNode->c as $cellNode) {
+                $ref = (string) ($cellNode['r'] ?? '');
+                $colIdx = $this->xlsxColumnIndex($ref);
+                if ($colIdx <= 0) {
+                    continue;
+                }
+                $val = (string) ($cellNode->v ?? '');
+                if ((string) ($cellNode['t'] ?? '') === 's' && isset($sharedStrings[(int) $val])) {
+                    $val = $sharedStrings[(int) $val];
+                }
+                $cells[$colIdx] = trim($val);
+            }
+            $rowsByNum[$rowNumber] = $cells;
+        }
+
+        $absentStartCol = null;
+        foreach ($rowsByNum[4] ?? [] as $colIdx => $headerVal) {
+            if (stripos($headerVal, 'ketidakhadiran') !== false) {
+                $absentStartCol = (int) $colIdx;
+                break;
+            }
+        }
+
+        $subjectCodesRow = $rowsByNum[5] ?? [];
+        $colSubjectIdMap = $this->mapLegerColumnsToSubjects($subjectCodesRow, $mapelCatalog, $absentStartCol, $tables, $registeredMapels);
+
+        foreach ($rowsByNum as $rowNum => $cells) {
+            if ($rowNum < 8) {
+                continue;
+            }
+            $name = trim((string) ($cells[2] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $rawNisn = trim((string) ($cells[3] ?? ''));
+            $rawNis = trim((string) ($cells[4] ?? ''));
+            $nisn = $rawNisn === '-' ? '' : $rawNisn;
+            $nis = $rawNis === '-' ? '' : $rawNis;
+
+            $studentKey = $nisn !== '' ? 'nisn:'.$nisn : ($nis !== '' ? 'nis:'.$nis : 'name:'.$this->normName($name));
+            if (! isset($seenStudents[$studentKey])) {
+                $pdId = 'leger-'.(count($seenStudents) + 1);
+                $seenStudents[$studentKey] = $pdId;
+                $tables['tabel_siswa'][] = [
+                    'peserta_didik_id' => $pdId,
+                    'nisn' => $nisn,
+                    'nis' => $nis,
+                    'nm_siswa' => $name,
+                ];
+            }
+            $pdId = $seenStudents[$studentKey];
+
+            foreach ($colSubjectIdMap as $colIdx => $mapelId) {
+                $rawScore = str_replace(',', '.', trim((string) ($cells[$colIdx] ?? '')));
+                if ($rawScore !== '' && is_numeric($rawScore) && (float) $rawScore > 0) {
+                    $tables['tabel_nilaiakhir'][] = [
+                        'peserta_didik_id' => $pdId,
+                        'mata_pelajaran_id' => $mapelId,
+                        'nilai_peng' => (float) $rawScore,
+                    ];
+                }
+            }
+
+            if ($absentStartCol !== null) {
+                $sakitRaw = trim((string) ($cells[$absentStartCol] ?? ''));
+                $izinRaw = trim((string) ($cells[$absentStartCol + 1] ?? ''));
+                $alpaRaw = trim((string) ($cells[$absentStartCol + 2] ?? ''));
+                if (is_numeric($sakitRaw) || is_numeric($izinRaw) || is_numeric($alpaRaw)) {
+                    $tables['tabel_kehadiran'][] = [
+                        'peserta_didik_id' => $pdId,
+                        'sakit' => is_numeric($sakitRaw) ? (int) $sakitRaw : 0,
+                        'izin' => is_numeric($izinRaw) ? (int) $izinRaw : 0,
+                        'alpa' => is_numeric($alpaRaw) ? (int) $alpaRaw : 0,
+                    ];
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $subjectCodesRow
+     * @param  array<int, array{name: string, code: string}>  $mapelCatalog
+     * @param  array<string, array<int, array<string, mixed>>>  $tables
+     * @param  array<string, string>  $registeredMapels
+     * @return array<int, string>
+     */
+    protected function mapLegerColumnsToSubjects(
+        array $subjectCodesRow,
+        array $mapelCatalog,
+        ?int $absentStartCol,
+        array &$tables,
+        array &$registeredMapels
+    ): array {
+        $catalogQueues = [];
+        foreach ($mapelCatalog as $entry) {
+            $catalogQueues[$entry['code']][] = $entry['name'];
+        }
+
+        $fallbackByCode = [
+            'PAIDBP' => 'Pendidikan Agama Islam dan Budi Pekerti',
+            'PP' => 'Pendidikan Pancasila',
+            'BI' => 'Bahasa Indonesia',
+            'MU' => 'Matematika (Umum)',
+            'MTL' => 'Matematika Tingkat Lanjut',
+            'B' => 'Biologi',
+            'F' => 'Fisika',
+            'K' => 'Kimia',
+            'G' => 'Geografi',
+            'S' => 'Sejarah',
+            'E' => 'Ekonomi',
+            'PJODK' => 'Pendidikan Jasmani, Olahraga, dan Kesehatan',
+            'SDB' => 'Seni dan Budaya',
+            'PDK' => 'Prakarya dan Kewirausahaan',
+            'I' => 'Informatika',
+            'MLBS' => 'Bahasa Sunda',
+            'BA' => 'Bahasa Arab',
+        ];
+
+        $colMap = [];
+        $usedByCode = [];
+        ksort($subjectCodesRow);
+
+        foreach ($subjectCodesRow as $colIdx => $rawCode) {
+            if ($colIdx < 5 || ($absentStartCol !== null && $colIdx >= $absentStartCol)) {
+                continue;
+            }
+            $code = strtoupper(trim($rawCode));
+            if ($code === '') {
+                continue;
+            }
+
+            $occIdx = $usedByCode[$code] ?? 0;
+            $usedByCode[$code] = $occIdx + 1;
+
+            $resolvedName = $catalogQueues[$code][$occIdx] ?? ($fallbackByCode[$code] ?? $code);
+            if ($code === 'BI' && $occIdx === 1 && ! isset($catalogQueues[$code][1])) {
+                $resolvedName = 'Bahasa Inggris';
+            }
+            if ($code === 'S' && $occIdx === 1 && ! isset($catalogQueues[$code][1])) {
+                $resolvedName = 'Sosiologi';
+            }
+
+            if (! isset($registeredMapels[$resolvedName])) {
+                $mapelId = 'leger-mapel-'.(count($registeredMapels) + 1);
+                $registeredMapels[$resolvedName] = $mapelId;
+                $tables['tabel_mapel'][] = [
+                    'mata_pelajaran_id' => $mapelId,
+                    'nm_mapel' => $resolvedName,
+                    'nm_ringkas' => $code,
+                ];
+            }
+
+            $colMap[$colIdx] = $registeredMapels[$resolvedName];
+        }
+
+        return $colMap;
+    }
+
+    protected function xlsxColumnIndex(string $cellRef): int
+    {
+        $letters = strtoupper((string) preg_replace('/[^A-Za-z]/', '', $cellRef));
+        if ($letters === '') {
+            return 0;
+        }
+
+        $index = 0;
+        $length = strlen($letters);
+        for ($i = 0; $i < $length; $i++) {
+            $index = ($index * 26) + (ord($letters[$i]) - 64);
+        }
+
+        return $index;
     }
 
     /**
@@ -1030,26 +1561,59 @@ class EraporWebSyncService
         array $extraHeaders = [],
         int $timeout = 45
     ): Response {
-        $client = $this->makeClient($cookies, $extraHeaders, $timeout);
-
-        $response = match (strtoupper($method)) {
-            'POST' => $client->asForm()->post($url, $form),
-            default => $client->get($url),
-        };
-
+        $response = $this->dispatchHttpRequest($method, $url, $cookies, $form, $extraHeaders, $timeout);
         $this->mergeCookies($cookies, $response);
 
         // Tangani header Refresh: 0;url=... khas CodeIgniter e-Rapor
         $refreshHeader = $response->header('Refresh');
         if ($refreshHeader !== '' && preg_match('/url=(.+)$/i', $refreshHeader, $match)) {
             $nextUrl = trim($match[1]);
-            $followResp = $this->makeClient($cookies, $extraHeaders, $timeout)->get($nextUrl);
+            $followResp = $this->dispatchHttpRequest('GET', $nextUrl, $cookies, [], $extraHeaders, $timeout);
             $this->mergeCookies($cookies, $followResp);
 
             return $followResp;
         }
 
         return $response;
+    }
+
+    /**
+     * @param  array<string, string>  $cookies
+     * @param  array<string, mixed>  $form
+     * @param  array<string, string>  $extraHeaders
+     */
+    protected function dispatchHttpRequest(
+        string $method,
+        string $url,
+        array $cookies,
+        array $form,
+        array $extraHeaders,
+        int $timeout
+    ): Response {
+        $client = $this->makeClient($cookies, $extraHeaders, $timeout);
+
+        try {
+            return match (strtoupper($method)) {
+                'POST' => $client->asForm()->post($url, $form),
+                default => $client->get($url),
+            };
+        } catch (ConnectionException $e) {
+            throw $this->wrapConnectionException($e, $url);
+        }
+    }
+
+    protected function wrapConnectionException(ConnectionException $e, string $url): RuntimeException
+    {
+        $raw = $e->getMessage();
+        $host = (string) (parse_url($url, PHP_URL_HOST) ?: $url);
+
+        if (stripos($raw, 'Could not resolve host') !== false || stripos($raw, 'getaddrinfo') !== false) {
+            return new RuntimeException(
+                "Domain web e-Rapor '{$host}' tidak ditemukan di DNS (NXDOMAIN). Pastikan domain sudah mengarah ke server e-Rapor atau gunakan server aktif."
+            );
+        }
+
+        return new RuntimeException("Gagal terhubung ke server e-Rapor ({$host}): {$raw}", 0, $e);
     }
 
     /**

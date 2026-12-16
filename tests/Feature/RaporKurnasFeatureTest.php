@@ -2072,3 +2072,110 @@ test('konfigurasi kredensial terenkripsi dan sinkronisasi web erapor menarik sel
 
     expect(Student::where('nisn', '0084440001')->count())->toBe(1);
 });
+
+test('sinkronisasi web e-Rapor v2025.1 mendukung CSRF, cekuser, normalisasi URL, Leger XLSX, dan pesan NXDOMAIN', function () {
+    $class = SchoolClass::create(['name' => 'X Merdeka 1', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $subjectPai = Subject::firstOrCreate(['code' => 'PAI-2025'], ['name' => 'Pendidikan Agama Islam dan Budi Pekerti', 'group' => 'A', 'kkm' => 75, 'is_active' => true]);
+    $subjectEng = Subject::firstOrCreate(['code' => 'BING-2025'], ['name' => 'Bahasa Inggris', 'group' => 'A', 'kkm' => 75, 'is_active' => true]);
+    $student = Student::create([
+        'name' => 'Raka Pratama',
+        'nisn' => '0109998877',
+        'nis' => '252610001',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    // 1. Uji normalisasi URL tanpa skema https:// -> https://erapor.sissma1le.school + password administrator1
+    $this->actingAs($this->user)->post(route('rapor_kurnas.backup_restore.web_config'), [
+        'erapor_web_url' => 'erapor.sissma1le.school',
+        'erapor_web_username' => 'administrator',
+        'erapor_web_password' => 'administrator1',
+        'erapor_web_semester' => '20261',
+        'erapor_web_beban' => 'SP',
+    ])->assertRedirect()->assertSessionHas('success');
+
+    $fresh = $this->setting->fresh();
+    expect($fresh->erapor_web_url)->toBe('https://erapor.sissma1le.school');
+    expect($fresh->getDecryptedEraporWebPassword())->toBe('administrator1');
+
+    // 2. Uji pesan error DNS / NXDOMAIN yang jelas saat host tidak terselesaikan
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://erapor.sissma1le.school/*' => function () {
+            throw new \Illuminate\Http\Client\ConnectionException('cURL error 6: Could not resolve host: erapor.sissma1le.school');
+        },
+    ]);
+
+    $this->actingAs($this->user)->post(route('rapor_kurnas.backup_restore.web_test'))
+        ->assertRedirect()
+        ->assertSessionHas('error', fn (string $msg): bool => str_contains($msg, 'NXDOMAIN'));
+
+    // 3. Uji login & tarik Leger XLSX e-Rapor SMA v2025.1
+    $fresh->update(['erapor_web_url' => 'https://erapor.sman1lengkong.school']);
+
+    $sharedStringsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        .'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="12" uniqueCount="12">'
+        .'<si><t>NO</t></si><si><t>NAMA SISWA</t></si><si><t>NISN</t></si><si><t>NIS</t></si>'
+        .'<si><t>MATA PELAJARAN</t></si><si><t>Ketidakhadiran</t></si>'
+        .'<si><t>PAIDBP</t></si><si><t>BI</t></si>'
+        .'<si><t>Raka Pratama</t></si><si><t>0109998877</t></si><si><t>252610001</t></si><si><t>1</t></si>'
+        .'</sst>';
+    $sheet1Xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+        .'<row r="4"><c r="A4" t="s"><v>0</v></c><c r="B4" t="s"><v>1</v></c><c r="C4" t="s"><v>2</v></c><c r="D4" t="s"><v>3</v></c><c r="E4" t="s"><v>4</v></c><c r="H4" t="s"><v>5</v></c></row>'
+        .'<row r="5"><c r="E5" t="s"><v>6</v></c><c r="F5" t="s"><v>7</v></c><c r="G5" t="s"><v>7</v></c></row>'
+        .'<row r="8"><c r="A8" t="s"><v>11</v></c><c r="B8" t="s"><v>8</v></c><c r="C8" t="s"><v>9</v></c><c r="D8" t="s"><v>10</v></c>'
+        .'<c r="E8"><v>88</v></c><c r="G8"><v>93</v></c><c r="H8"><v>1</v></c><c r="I8"><v>2</v></c><c r="J8"><v>0</v></c></row>'
+        .'</sheetData></worksheet>';
+    $legerXlsx = PurePhpZip::buildBinary([
+        'xl/sharedStrings.xml' => $sharedStringsXml,
+        'xl/worksheets/sheet1.xml' => $sheet1Xml,
+    ]);
+
+    $loginHtmlV2025 = '<form action="login/cekuser">'
+        .'<input type="hidden" name="csrf_test_name" value="tok_csrf_2025">'
+        .'<select id="sekolahid"><option value="sek-uuid"> SMAN 1 LENGKONG </option></select>'
+        .'<select id="semester"><option value="20261">2026/2027 Ganjil</option></select>'
+        .'</form>';
+
+    Http::fake([
+        'https://erapor.sman1lengkong.school/login/login' => Http::response('Not Found', 404),
+        'https://erapor.sman1lengkong.school/' => Http::response($loginHtmlV2025, 200, ['Set-Cookie' => 'csrf_cookie_name=tok_csrf_2025; path=/']),
+        'https://erapor.sman1lengkong.school/login/cekuser' => function (\Illuminate\Http\Client\Request $request) {
+            expect($request->data()['csrf_test_name'] ?? null)->toBe('tok_csrf_2025');
+            expect($request->data()['sekolahid'] ?? null)->toBe('sek-uuid');
+            expect($request->data()['password'] ?? null)->toBe(hash('sha512', 'administrator1'));
+
+            return Http::response(json_encode(['type' => 'success', 'title' => 'Sukses', 'message' => 'Login Sukses']), 200, ['Set-Cookie' => 'ci_session=ses_v2025; path=/']);
+        },
+        'https://erapor.sman1lengkong.school/dashboard/admin' => Http::response('<a href="logout">Keluar</a><title>e-Rapor SMA 2025.1</title>', 200),
+        'https://erapor.sman1lengkong.school/data_mapel' => Http::response('<table><tbody>'
+            .'<tr><td>1</td><td>Pendidikan Agama Islam dan Budi Pekerti</td><td>PAIDBP</td></tr>'
+            .'<tr><td>2</td><td>Bahasa Indonesia</td><td>BI</td></tr>'
+            .'<tr><td>3</td><td>Bahasa Inggris</td><td>BI</td></tr>'
+            .'</tbody></table>', 200),
+        'https://erapor.sman1lengkong.school/leger_kelas' => Http::response('<select id="kelas"><option value="kls-uuid-1"> X Merdeka 1 </option></select>', 200),
+        'https://erapor.sman1lengkong.school/download_leger' => Http::response('excel/Leger/f_leger_X Merdeka 1.xlsx', 200),
+        'https://erapor.sman1lengkong.school/excel/Leger/f_leger_X%20Merdeka%201.xlsx' => Http::response($legerXlsx, 200),
+    ]);
+
+    $this->actingAs($this->user)->post(route('rapor_kurnas.backup_restore.web_test'))
+        ->assertRedirect()
+        ->assertSessionHas('success', fn (string $msg): bool => str_contains($msg, '2025.1'));
+
+    $this->actingAs($this->user)->post(route('rapor_kurnas.backup_restore.direct_sync_from_erapor'))
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    $paiScore = KurnasCourseScore::where('student_id', $student->id)->whereHas('courseClass', fn ($q) => $q->where('subject_id', $subjectPai->id))->first();
+    $engScore = KurnasCourseScore::where('student_id', $student->id)->whereHas('courseClass', fn ($q) => $q->where('subject_id', $subjectEng->id))->first();
+    expect((float) ($paiScore?->score ?? 0))->toBe(88.0);
+    expect((float) ($engScore?->score ?? 0))->toBe(93.0);
+
+    $homeroom = KurnasHomeroomRecord::where('student_id', $student->id)->first();
+    expect($homeroom?->sick)->toBe(1);
+    expect($homeroom?->permission)->toBe(2);
+    expect($homeroom?->absent)->toBe(0);
+});
