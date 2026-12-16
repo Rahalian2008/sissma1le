@@ -2564,3 +2564,67 @@ test('sinkron mapel membaca teaching_subject, memisahkan Informatika X vs XI/XII
     // Mapel yang tidak punya guru pengampu di SISSMA1LE (Antropologi) tidak boleh asal diisi guru round-robin
     expect(CourseClass::where('subject_id', $subAntrop->id)->where('teacher_id', $teacherInggris->id)->exists())->toBeFalse();
 });
+
+test('migrasi pembersihan fase f menggabungkan nilai duplikat dari course nyasar ke informatika tingkat lanjut tanpa galat kolom', function () {
+    $classXi = SchoolClass::create(['name' => 'XI Merdeka 2', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $classXii = SchoolClass::create(['name' => 'XII Merdeka 2', 'grade' => 'XII', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+
+    $teacherStray = Teacher::firstOrCreate(['name' => 'Rani Ramayanti, S.Pd.'], ['gender' => 'P', 'teaching_subject' => 'Bahasa Inggris', 'is_active' => true]);
+    $teacherXi = Teacher::firstOrCreate(['name' => 'Din Puji Abdu Jihad, S.Kom.'], ['gender' => 'L', 'teaching_subject' => 'Informatika', 'is_active' => true]);
+    $teacherXii = Teacher::firstOrCreate(['name' => 'Rahmat Hidayat, S.Kom.'], ['gender' => 'L', 'teaching_subject' => 'Informatika', 'is_active' => true]);
+
+    $subInf = Subject::firstOrCreate(['name' => 'Informatika'], ['code' => 'INF-SMA', 'grade' => 'Fase E (Kelas X)', 'group' => 'Mata Pelajaran Wajib', 'kkm' => 75, 'is_active' => true]);
+    $subInfl = Subject::firstOrCreate(['name' => 'Informatika Tingkat Lanjut'], ['code' => 'INFL-SMA', 'grade' => 'Fase F (Kelas XI-XII)', 'group' => 'Mata Pelajaran Pilihan', 'kkm' => 75, 'is_active' => true]);
+
+    $realXii = CourseClass::create(['subject_id' => $subInfl->id, 'class_id' => $classXii->id, 'teacher_id' => $teacherXii->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+    $strayXii = CourseClass::create(['subject_id' => $subInf->id, 'class_id' => $classXii->id, 'teacher_id' => $teacherStray->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+
+    $realXiAsInf = CourseClass::create(['subject_id' => $subInf->id, 'class_id' => $classXi->id, 'teacher_id' => $teacherXi->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+    $strayXiInfl = CourseClass::create(['subject_id' => $subInfl->id, 'class_id' => $classXi->id, 'teacher_id' => $teacherStray->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+
+    $studentXii = Student::create(['name' => 'Siswa XII Duplikat', 'nisn' => '0081110001', 'nis' => '232410101', 'gender' => 'L', 'class_id' => $classXii->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $studentXi = Student::create(['name' => 'Siswa XI Pindah', 'nisn' => '0081110002', 'nis' => '242510102', 'gender' => 'P', 'class_id' => $classXi->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+
+    // Simulasikan kondisi Hostinger: score placeholder/parsial sudah ada pada realXii sekaligus pada strayXii
+    KurnasCourseScore::create([
+        'course_class_id' => $realXii->id,
+        'student_id' => $studentXii->id,
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'score' => 0,
+        'full_description' => null,
+    ]);
+    KurnasCourseScore::create([
+        'course_class_id' => $strayXii->id,
+        'student_id' => $studentXii->id,
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'score' => 89,
+        'full_description' => 'Mencapai Kompetensi dengan sangat baik dalam hal analisis data.',
+        'optimal_tp_ids' => [1],
+        'improvement_tp_ids' => [2],
+    ]);
+    KurnasCourseScore::create([
+        'course_class_id' => $strayXiInfl->id,
+        'student_id' => $studentXi->id,
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'score' => 90,
+        'full_description' => 'Mencapai Kompetensi dalam pemrograman.',
+    ]);
+
+    $migration = require database_path('migrations/2026_12_16_173713_cleanup_stray_informatika_course_classes_in_fase_f.php');
+    $migration->up();
+
+    expect(CourseClass::find($strayXii->id))->toBeNull();
+    expect(CourseClass::find($strayXiInfl->id))->toBeNull();
+
+    $mergedXii = KurnasCourseScore::where('course_class_id', $realXii->id)->where('student_id', $studentXii->id)->first();
+    expect((float) ($mergedXii?->score ?? 0))->toBe(89.0);
+    expect($mergedXii?->full_description)->toContain('analisis data');
+    expect($mergedXii?->optimal_tp_ids)->toBe([1]);
+    expect($mergedXii?->improvement_tp_ids)->toBe([2]);
+
+    expect($realXiAsInf->fresh()->subject_id)->toBe($subInfl->id);
+    expect(KurnasCourseScore::where('course_class_id', $realXiAsInf->id)->where('student_id', $studentXi->id)->value('score'))->toEqual('90.00');
+});

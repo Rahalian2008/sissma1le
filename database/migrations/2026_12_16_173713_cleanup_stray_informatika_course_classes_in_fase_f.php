@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -199,8 +200,8 @@ return new class extends Migration
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, object>  $group
-     * @param  \Illuminate\Support\Collection<int|string, object>  $teachersById
+     * @param  Collection<int, object>  $group
+     * @param  Collection<int|string, object>  $teachersById
      * @param  array<int, string>  $childTables
      */
     private function pickFaseFInformatikaWinner(
@@ -258,17 +259,21 @@ return new class extends Migration
 
                 if ($existing) {
                     $updates = [];
-                    if ($existing->final_score === null && $src->final_score !== null) {
-                        $updates['final_score'] = $src->final_score;
+                    if (($existing->score === null || (float) $existing->score <= 0.0) && $src->score !== null && (float) $src->score > 0.0) {
+                        $updates['score'] = $src->score;
                     }
-                    if (trim((string) ($existing->achievement_description ?? '')) === '' && trim((string) ($src->achievement_description ?? '')) !== '') {
-                        $updates['achievement_description'] = $src->achievement_description;
+                    if ($existing->mid_term_score === null && $src->mid_term_score !== null) {
+                        $updates['mid_term_score'] = $src->mid_term_score;
                     }
-                    if ((empty($existing->achieved_tp_ids) || $existing->achieved_tp_ids === '[]') && ! empty($src->achieved_tp_ids) && $src->achieved_tp_ids !== '[]') {
-                        $updates['achieved_tp_ids'] = $src->achieved_tp_ids;
+                    foreach (['optimal_description', 'improvement_description', 'full_description', 'mid_term_description'] as $textCol) {
+                        if (trim((string) ($existing->{$textCol} ?? '')) === '' && trim((string) ($src->{$textCol} ?? '')) !== '') {
+                            $updates[$textCol] = $src->{$textCol};
+                        }
                     }
-                    if ((empty($existing->improvement_tp_ids) || $existing->improvement_tp_ids === '[]') && ! empty($src->improvement_tp_ids) && $src->improvement_tp_ids !== '[]') {
-                        $updates['improvement_tp_ids'] = $src->improvement_tp_ids;
+                    foreach (['optimal_tp_ids', 'improvement_tp_ids'] as $jsonCol) {
+                        if ((empty($existing->{$jsonCol}) || $existing->{$jsonCol} === '[]') && ! empty($src->{$jsonCol}) && $src->{$jsonCol} !== '[]') {
+                            $updates[$jsonCol] = $src->{$jsonCol};
+                        }
                     }
                     if (! empty($updates)) {
                         $updates['updated_at'] = now();
@@ -298,7 +303,7 @@ return new class extends Migration
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int|string, object>  $teachersById
+     * @param  Collection<int|string, object>  $teachersById
      */
     private function migrateFaseFLearningGoals(int $informatikaId, int $inflId, $teachersById): void
     {
