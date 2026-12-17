@@ -212,7 +212,7 @@
     <!-- Modul Layanan BK Shortcut Grid -->
     <div>
         <h2 class="text-sm font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-3">Instrumen & Fasilitas Layanan BK</h2>
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
             <a href="{{ route('bk.counseling.index') }}" class="group p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-500 hover:shadow-md transition-all text-center flex flex-col items-center">
                 <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
@@ -255,6 +255,15 @@
                 <span class="text-xs font-bold text-slate-800 dark:text-white">Peta Gaya Belajar</span>
                 <span class="text-[10px] text-slate-400 mt-0.5">Rekap Kelas VAK</span>
             </a>
+            @if(auth()->user()?->hasAnyRole(['super_admin', 'admin', 'kepala_sekolah', 'koordinator_bk', 'guru_bk', 'bk', 'ta_kesiswaan', 'wakasek_kesiswaan', 'kesiswaan', 'kepala_administrasi']) || auth()->user()?->canAccessTuSubmodule('kesiswaan'))
+            <a href="{{ route('bk.mutations.index') }}" class="group p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-rose-500 hover:shadow-md transition-all text-center flex flex-col items-center">
+                <div class="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                </div>
+                <span class="text-xs font-bold text-slate-800 dark:text-white">Buku Mutasi Siswa</span>
+                <span class="text-[10px] text-slate-400 mt-0.5">{{ $mutationsCount ?? 0 }} Tercatat</span>
+            </a>
+            @endif
         </div>
     </div>
 

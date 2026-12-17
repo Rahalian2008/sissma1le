@@ -14,6 +14,7 @@ use App\Models\BkReferral;
 use App\Models\BkRpl;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\StudentMutation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
@@ -69,6 +70,7 @@ class BkDashboardController extends Controller
         $totalRpl = $isHomeroomOnly ? 0 : BkRpl::count();
         $totalCaseConferences = $isHomeroomOnly ? 0 : BkCaseConference::count();
         $totalReferrals = $isHomeroomOnly ? 0 : BkReferral::count();
+        $mutationsCount = Schema::hasTable('student_mutations') ? StudentMutation::count() : 0;
 
         // 3. Distribusi Gaya Belajar VAK
         $vakDistribution = [
@@ -140,6 +142,7 @@ class BkDashboardController extends Controller
             'totalRpl',
             'totalCaseConferences',
             'totalReferrals',
+            'mutationsCount',
             'vakDistribution',
             'riasecDistribution',
             'priorityStudents',

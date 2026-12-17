@@ -10,13 +10,43 @@ use App\Services\AuditTrailService;
 use App\Services\QrCodeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class StudentMutationController extends Controller
 {
+    private function authorizeMutationAccess(): void
+    {
+        $user = Auth::user();
+        if (! $user) {
+            abort(403, 'Silakan masuk terlebih dahulu.');
+        }
+
+        $activeRole = session('active_role') ?? $user->active_role;
+        if ($activeRole === 'pengawas_pembina') {
+            abort(403, 'Akses Ditolak: Pengawas Pembina bersifat baca-saja pada pusat monitoring.');
+        }
+
+        if ($user->hasAnyRole(['super_admin', 'admin', 'kepala_sekolah']) || in_array($user->role, ['super_admin', 'admin', 'kepala_sekolah'], true)) {
+            return;
+        }
+
+        $isBkTeam = $user->isBkAdmin()
+            || $user->hasAnyRole(['koordinator_bk', 'guru_bk', 'bk'])
+            || in_array($activeRole, ['koordinator_bk', 'guru_bk', 'bk'], true);
+
+        $isTuKesiswaanTeam = $user->canAccessTuSubmodule('kesiswaan');
+
+        if (! $isBkTeam && ! $isTuKesiswaanTeam) {
+            abort(403, 'Akses Ditolak: Buku Mutasi Siswa hanya dapat dikelola oleh Koordinator BK, Guru BK, dan Administrasi Kesiswaan (TU).');
+        }
+    }
+
     public function index(Request $request): View
     {
-        $query = StudentMutation::with(['student', 'approver']);
+        $this->authorizeMutationAccess();
+
+        $query = StudentMutation::with(['student.schoolClass', 'approver']);
 
         if ($type = $request->query('type')) {
             $query->where('mutation_type', $type);
@@ -35,8 +65,8 @@ class StudentMutationController extends Controller
             });
         }
 
-        $mutations = $query->latest('mutation_date')->paginate(15)->withQueryString();
-        $students = Student::active()->orderBy('name')->get();
+        $mutations = $query->latest('mutation_date')->latest('id')->paginate(15)->withQueryString();
+        $students = Student::active()->with('schoolClass')->orderBy('name')->get();
 
         $stats = [
             'total' => StudentMutation::count(),
@@ -45,11 +75,16 @@ class StudentMutationController extends Controller
             'lulus' => StudentMutation::where('mutation_type', 'like', '%Lulus%')->count(),
         ];
 
-        return view('mutations.index', compact('mutations', 'students', 'stats'));
+        $isBkContext = $request->routeIs('bk.*') || (! Auth::user()?->canAccessTuModule() && Auth::user()?->hasAnyRole(['koordinator_bk', 'guru_bk', 'bk']));
+        $routePrefix = $request->routeIs('bk.*') ? 'bk.mutations.' : 'mutations.';
+
+        return view('mutations.index', compact('mutations', 'students', 'stats', 'isBkContext', 'routePrefix'));
     }
 
     public function store(Request $request): RedirectResponse
     {
+        $this->authorizeMutationAccess();
+
         $validated = $request->validate([
             'student_id' => ['required', 'exists:students,id'],
             'mutation_type' => ['required', 'string'],
@@ -89,13 +124,14 @@ class StudentMutationController extends Controller
 
     public function update(Request $request, StudentMutation $mutation): RedirectResponse
     {
+        $this->authorizeMutationAccess();
+
         $validated = $request->validate([
             'mutation_type' => ['required', 'string'],
             'mutation_date' => ['required', 'date'],
             'document_number' => ['nullable', 'string', 'max:100'],
             'school_target_or_origin' => ['nullable', 'string', 'max:150'],
             'reason' => ['nullable', 'string'],
-            'notes' => ['nullable', 'string'],
         ]);
 
         $mutation->update($validated);
@@ -122,6 +158,8 @@ class StudentMutationController extends Controller
 
     public function destroy(StudentMutation $mutation): RedirectResponse
     {
+        $this->authorizeMutationAccess();
+
         $studentName = $mutation->student?->name ?? 'Siswa';
         $mutation->delete();
 
@@ -135,6 +173,8 @@ class StudentMutationController extends Controller
      */
     public function printBook(Request $request): View
     {
+        $this->authorizeMutationAccess();
+
         $school = SchoolIdentity::current();
         $query = StudentMutation::with(['student', 'approver']);
 
@@ -142,7 +182,7 @@ class StudentMutationController extends Controller
             $query->where('mutation_type', $type);
         }
 
-        $mutations = $query->latest('mutation_date')->get();
+        $mutations = $query->latest('mutation_date')->latest('id')->get();
 
         AuditTrailService::log('print', 'mutasi_siswa', 'Mencetak Buku Catatan Mutasi Peserta Didik');
 
@@ -154,6 +194,7 @@ class StudentMutationController extends Controller
      */
     public function printLetter(StudentMutation $mutation): View
     {
+        $this->authorizeMutationAccess();
         $school = SchoolIdentity::current();
         $mutation->load(['student.family', 'approver']);
 

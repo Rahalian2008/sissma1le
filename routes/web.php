@@ -55,6 +55,7 @@ use App\Http\Controllers\SchoolBellController;
 use App\Http\Controllers\SchoolExitPermitController;
 use App\Http\Controllers\SchoolWebsiteController;
 use App\Http\Controllers\Student\SpmbController;
+use App\Http\Controllers\Student\StudentMutationController;
 use App\Http\Controllers\SupervisionController;
 use App\Http\Controllers\TeachingJournalController;
 use App\Http\Controllers\TwoFactorController;
@@ -378,6 +379,19 @@ Route::middleware('auth')->group(function () {
         Route::get('/siswa/{student}/buku-induk', [BkStudentController::class, 'showBukuInduk'])->name('students.buku-induk.show');
         Route::get('/siswa/{student}/buku-induk/cetak', [BkStudentController::class, 'printBukuInduk'])->name('students.buku-induk.print');
         Route::get('/siswa/{student}/cetak-buku-induk', [BkStudentController::class, 'printBukuInduk'])->name('student.buku-induk.print');
+
+        // Buku Mutasi Siswa (Terintegrasi Penuh dengan Adm. Kesiswaan TU: Koordinator BK, Guru BK, dan TU Kesiswaan)
+        Route::middleware('role:super_admin,admin,kepala_sekolah,koordinator_bk,guru_bk,bk,wakasek_kesiswaan,kesiswaan,ta_kesiswaan,kepala_administrasi,tu,staff,tenaga_administrasi,operator_dapodik,operator')
+            ->prefix('mutasi')
+            ->name('mutations.')
+            ->group(function () {
+                Route::get('/', [StudentMutationController::class, 'index'])->name('index');
+                Route::post('/', [StudentMutationController::class, 'store'])->name('store');
+                Route::put('/{mutation}', [StudentMutationController::class, 'update'])->name('update');
+                Route::delete('/{mutation}', [StudentMutationController::class, 'destroy'])->name('destroy');
+                Route::get('/print-book', [StudentMutationController::class, 'printBook'])->name('print-book');
+                Route::get('/{mutation}/print-letter', [StudentMutationController::class, 'printLetter'])->name('print-letter');
+            });
 
         // Ruang Curhat & Konseling Online Siswa (Interaktif Chat Gaya WhatsApp)
         Route::get('/curhat', [BkCurhatController::class, 'index'])->name('curhat.index');

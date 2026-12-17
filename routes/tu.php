@@ -479,13 +479,6 @@ Route::middleware([
     Route::get('/klaper/print', [KlaperController::class, 'print'])->name('klaper.print');
     Route::get('/klaper/export-csv', [KlaperController::class, 'exportCsv'])->name('klaper.export-csv');
 
-    Route::get('/mutations', [StudentMutationController::class, 'index'])->name('mutations.index');
-    Route::post('/mutations', [StudentMutationController::class, 'store'])->name('mutations.store');
-    Route::put('/mutations/{mutation}', [StudentMutationController::class, 'update'])->name('mutations.update');
-    Route::delete('/mutations/{mutation}', [StudentMutationController::class, 'destroy'])->name('mutations.destroy');
-    Route::get('/mutations/print-book', [StudentMutationController::class, 'printBook'])->name('mutations.print-book');
-    Route::get('/mutations/{mutation}/print-letter', [StudentMutationController::class, 'printLetter'])->name('mutations.print-letter');
-
     Route::get('/students/diplomas', [StudentDiplomaController::class, 'index'])->name('students.diplomas.index');
     Route::post('/students/diplomas', [StudentDiplomaController::class, 'store'])->name('students.diplomas.store');
     Route::put('/students/diplomas/{diploma}', [StudentDiplomaController::class, 'update'])->name('students.diplomas.update');
@@ -585,4 +578,21 @@ Route::middleware([
     Route::post('/tu-import/{type}', [DataImportController::class, 'import'])->name('tu.import.process');
     Route::get('/import/template/{type}', [DataImportController::class, 'downloadTemplate'])->name('import.template');
     Route::post('/import/{type}', [DataImportController::class, 'import'])->name('import.process');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Buku Mutasi Peserta Didik Terpadu (TU Kesiswaan + Koordinator BK + Guru BK)
+|--------------------------------------------------------------------------
+*/
+Route::middleware([
+    'auth',
+    'role:super_admin,admin,kepala_sekolah,koordinator_bk,guru_bk,bk,wakasek_kesiswaan,kesiswaan,ta_kesiswaan,kepala_administrasi,tu,staff,tenaga_administrasi,operator_dapodik,operator',
+])->group(function () {
+    Route::get('/mutations', [StudentMutationController::class, 'index'])->name('mutations.index');
+    Route::post('/mutations', [StudentMutationController::class, 'store'])->name('mutations.store');
+    Route::put('/mutations/{mutation}', [StudentMutationController::class, 'update'])->name('mutations.update');
+    Route::delete('/mutations/{mutation}', [StudentMutationController::class, 'destroy'])->name('mutations.destroy');
+    Route::get('/mutations/print-book', [StudentMutationController::class, 'printBook'])->name('mutations.print-book');
+    Route::get('/mutations/{mutation}/print-letter', [StudentMutationController::class, 'printLetter'])->name('mutations.print-letter');
 });
