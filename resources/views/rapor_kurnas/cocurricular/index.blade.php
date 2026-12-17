@@ -4,14 +4,22 @@
 
 @section('content')
 @php
+    $u = auth()->user();
     $canManageSetup = $canManageSetup ?? ($isCurriculum ?? false);
     $canManage = $canManageSetup;
     $canAssess = $canAssess ?? false;
+    $isPeriodLocked = (bool) ($setting->is_locked ?? false) && ! $canManageSetup;
+    $isHomeroomUser = $u ? ($u->isHomeroom() || (bool) $u->teacher?->homeroomClass) : false;
     $defaultTab = $defaultTab ?? ($canAssess ? 'scores' : ($canManageSetup ? 'themes' : 'scores'));
-    $u = auth()->user();
+    if (! in_array($defaultTab, ['scores', 'themes', 'groups'], true)) {
+        $defaultTab = $canAssess ? 'scores' : ($canManageSetup ? 'themes' : 'scores');
+    }
+    if ($defaultTab === 'scores' && ! $canAssess && ! ($selectedProject && $selectedClass)) {
+        $defaultTab = $canManageSetup ? 'themes' : 'groups';
+    }
     $dimsList = array_keys($graduateDimensions);
 @endphp
-<div class="space-y-6" x-data="{ activeTab: @json($defaultTab) }">
+<div id="cocurricularPageRoot" class="space-y-6" x-data="{ activeTab: '{{ $defaultTab }}' }">
     @include('rapor_kurnas.partials.nav')
 
     <!-- Header Section -->
@@ -45,25 +53,40 @@
 
     <!-- Tab Bar Standar e-Rapor SMA 2025.1 (Kokurikuler) -->
     <div class="flex flex-wrap items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-2 shadow-xs">
-        @if($canAssess || ($selectedProject && $selectedClass && request()->filled('project_id')))
-            <button type="button" @click="activeTab = 'scores'" :class="activeTab === 'scores' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer">
+        @if($canAssess || ($selectedProject && $selectedClass))
+            <button type="button"
+                    data-koku-tab="scores"
+                    onclick="window.switchCocurricularTab('scores')"
+                    @click="activeTab = 'scores'"
+                    :class="activeTab === 'scores' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'"
+                    class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer {{ $defaultTab === 'scores' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
                 <span>📝</span>
                 <span>{{ $canAssess ? 'Input Nilai Kokurikuler' : 'Pantau Nilai Kokurikuler (Read-Only)' }}</span>
             </button>
         @endif
-        <button type="button" @click="activeTab = 'themes'" :class="activeTab === 'themes' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer">
+        <button type="button"
+                data-koku-tab="themes"
+                onclick="window.switchCocurricularTab('themes')"
+                @click="activeTab = 'themes'"
+                :class="activeTab === 'themes' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'"
+                class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer {{ $defaultTab === 'themes' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
             <span>🏷️</span>
             <span>Daftar Tema ({{ count($cocurricularThemeRows ?? []) }})</span>
         </button>
-        <button type="button" @click="activeTab = 'groups'" :class="activeTab === 'groups' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer">
+        <button type="button"
+                data-koku-tab="groups"
+                onclick="window.switchCocurricularTab('groups')"
+                @click="activeTab = 'groups'"
+                :class="activeTab === 'groups' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'"
+                class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer {{ $defaultTab === 'groups' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
             <span>👥</span>
             <span>Kegiatan &amp; Kelompok Kokurikuler ({{ ($allProjectsInSemester ?? collect())->count() }})</span>
         </button>
     </div>
 
-    @if($setting->is_locked && $canAssess)
+    @if($isPeriodLocked && $canAssess)
         <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-bold">
-            🔒 Periode input nilai saat ini sedang dikunci oleh Administrator Kurikulum.
+            🔒 Periode input nilai saat ini sedang dikunci oleh Administrator Kurikulum. Hubungi Admin/Wakasek Kurikulum untuk membuka kembali kunci input nilai di Dashboard Rapor Kurnas.
         </div>
     @endif
 
@@ -75,13 +98,14 @@
     @endif
 
     <!-- TAB 1: Input Nilai Kokurikuler -->
-    <div x-show="activeTab === 'scores'" class="space-y-6">
+    <div id="panel-cocurricular-scores" :class="{ 'hidden': activeTab !== 'scores' }" class="space-y-6 {{ $defaultTab === 'scores' ? '' : 'hidden' }}">
     <!-- Selector Bar (Kelas / Kelompok & Kegiatan) -->
     <form method="GET" action="{{ route('rapor_kurnas.cocurricular') }}" class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+        <input type="hidden" name="tab" value="scores">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div>
                 <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Kelas / Kelompok Kokurikuler</label>
-                <select name="class_id" onchange="this.form.submit()" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2 font-semibold">
+                <select name="class_id" onchange="const ps = this.form.querySelector('select[name=project_id]'); if (ps) { ps.disabled = true; } this.form.submit();" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2 font-semibold">
                     @foreach($classes as $cls)
                         <option value="{{ $cls->id }}" {{ $selectedClassId == $cls->id ? 'selected' : '' }}>
                             {{ $cls->name }} (Tingkat {{ $cls->grade }} / Fase {{ $cls->grade === 'X' ? 'E' : 'F' }})
@@ -186,7 +210,7 @@
                         <span>⬇️</span>
                         <span>Template Excel Kokurikuler</span>
                     </a>
-                    @if(! $setting->is_locked)
+                    @if(! $isPeriodLocked)
                         <button type="button" onclick="document.getElementById('modalImportCocurricular').classList.remove('hidden')"
                                 class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
                             <span>📤</span>
@@ -222,7 +246,7 @@
                     </div>
                 </div>
 
-                @if($canAssess && ! $setting->is_locked)
+                @if($canAssess && ! $isPeriodLocked)
                     <div class="px-4 py-2.5 bg-indigo-50/70 dark:bg-indigo-950/30 border-b border-indigo-100 dark:border-indigo-900/50 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span class="font-bold text-indigo-800 dark:text-indigo-200">⚡ Terapkan nilai ke semua siswa &raquo;</span>
                         <div class="flex flex-wrap items-center gap-2">
@@ -273,7 +297,7 @@
                                             $subList = $targetSubMap[$dim] ?? [];
                                         @endphp
                                         <td class="p-3 text-center space-y-1.5">
-                                            <select name="scores[{{ $index }}][dimensions][{{ $dim }}]" @disabled(! $canAssess || $setting->is_locked) class="cocurricular-predicate-select w-full text-center rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] py-1.5 font-bold {{ in_array($val, ['Mahir', 'SAB'], true) ? 'text-emerald-600' : (in_array($val, ['Cakap', 'BSH'], true) ? 'text-indigo-600' : 'text-amber-600') }}">
+                                            <select name="scores[{{ $index }}][dimensions][{{ $dim }}]" @disabled(! $canAssess || $isPeriodLocked) class="cocurricular-predicate-select w-full text-center rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] py-1.5 font-bold {{ in_array($val, ['Mahir', 'SAB'], true) ? 'text-emerald-600' : (in_array($val, ['Cakap', 'BSH'], true) ? 'text-indigo-600' : 'text-amber-600') }}">
                                                 @foreach($predicateLabels as $code => $label)
                                                     <option value="{{ $code }}" {{ $val == $code ? 'selected' : '' }}>{{ $label }}</option>
                                                 @endforeach
@@ -287,7 +311,7 @@
                                                         @endphp
                                                         <div class="flex items-center justify-between gap-1 text-[10px]">
                                                             <span class="text-slate-500 dark:text-slate-400 truncate max-w-[100px]" title="{{ $subName }}">{{ $subName }}</span>
-                                                            <select name="scores[{{ $index }}][subdimensions][{{ $dim }}][{{ $subName }}]" @disabled(! $canAssess || $setting->is_locked) class="cocurricular-predicate-select rounded border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[10px] px-1 py-0.5 font-bold">
+                                                            <select name="scores[{{ $index }}][subdimensions][{{ $dim }}][{{ $subName }}]" @disabled(! $canAssess || $isPeriodLocked) class="cocurricular-predicate-select rounded border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[10px] px-1 py-0.5 font-bold">
                                                                 @foreach($predicateLabels as $code => $label)
                                                                     <option value="{{ $code }}" {{ $subVal == $code ? 'selected' : '' }}>{{ $label }}</option>
                                                                 @endforeach
@@ -301,7 +325,7 @@
                                     <td class="p-3">
                                         <textarea name="scores[{{ $index }}][generated_description]"
                                                   rows="2"
-                                                  @readonly(! $canAssess || $setting->is_locked)
+                                                  @readonly(! $canAssess || $isPeriodLocked)
                                                   placeholder="Biarkan kosong untuk terisi otomatis sesuai narasi e-Rapor 2025 saat disimpan..."
                                                   class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-1.5 focus:border-indigo-500">{{ $scoreData?->generated_description ?: ($scoreData?->process_notes ?: '') }}</textarea>
                                     </td>
@@ -311,7 +335,7 @@
                     </table>
                 </div>
 
-                @if($canAssess && ! $setting->is_locked)
+                @if($canAssess && ! $isPeriodLocked)
                     <div class="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end">
                         <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center gap-2">
                             <span>💾</span>
@@ -334,7 +358,7 @@
     </div>
 
     <!-- TAB 2: Daftar Tema Kokurikuler (e-Rapor /tema_kokurikuler) -->
-    <div x-show="activeTab === 'themes'" x-cloak class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
+    <div id="panel-cocurricular-themes" :class="{ 'hidden': activeTab !== 'themes' }" class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden {{ $defaultTab === 'themes' ? '' : 'hidden' }}">
         <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-sm font-bold text-slate-800 dark:text-white">Master Tema Kokurikuler &amp; Status Aktif</h2>
@@ -386,20 +410,22 @@
             </form>
         @else
             <div class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-                @foreach(($cocurricularThemeRows ?? []) as $tRow)
-                    <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                @forelse(($cocurricularThemeRows ?? []) as $tRow)
+                    <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                         <span class="font-bold text-slate-700 dark:text-slate-200">{{ $tRow['name'] }}</span>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ ($tRow['active'] ?? true) ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500' }}">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {{ ($tRow['active'] ?? true) ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500' }}">
                             {{ ($tRow['active'] ?? true) ? 'Aktif' : 'Nonaktif' }}
                         </span>
                     </div>
-                @endforeach
+                @empty
+                    <div class="col-span-full p-6 text-center text-slate-400">Belum ada daftar tema kokurikuler yang ditetapkan Admin / Wakasek Kurikulum.</div>
+                @endforelse
             </div>
         @endif
     </div>
 
     <!-- TAB 3: Daftar Kelompok & Kegiatan Kokurikuler Semester Ini -->
-    <div x-show="activeTab === 'groups'" x-cloak class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
+    <div id="panel-cocurricular-groups" :class="{ 'hidden': activeTab !== 'groups' }" class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden {{ $defaultTab === 'groups' ? '' : 'hidden' }}">
         <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-sm font-bold text-slate-800 dark:text-white">Daftar Kelompok &amp; Kegiatan Kokurikuler (Semester {{ $setting->semester }})</h2>
@@ -435,6 +461,9 @@
                             <td class="p-3">
                                 <span class="text-[10px] font-extrabold text-indigo-600 uppercase block">{{ $proj->theme }}</span>
                                 <span class="font-bold text-slate-800 dark:text-white">{{ $proj->title }}</span>
+                                @if($proj->description)
+                                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">{{ $proj->description }}</p>
+                                @endif
                             </td>
                             <td class="p-3 text-slate-600 dark:text-slate-300">{{ $proj->coordinator?->name ?? ($proj->schoolClass?->homeroomTeacher?->name ?? 'Wali Kelas') }}</td>
                             <td class="p-3">
@@ -445,9 +474,12 @@
                                 </div>
                             </td>
                             <td class="p-3 text-center">
+                                @php
+                                    $canAssessRow = $canAssess || ($isHomeroomUser && ! $canManageSetup) || ((int) ($proj->coordinator_teacher_id ?? 0) === (int) ($u?->teacher?->id ?? 0) && (int) ($u?->teacher?->id ?? 0) > 0);
+                                @endphp
                                 <div class="inline-flex items-center gap-1.5">
-                                    <a href="{{ route('rapor_kurnas.cocurricular', ['class_id' => $proj->school_class_id ?: $selectedClassId, 'project_id' => $proj->id]) }}" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold text-[11px]">
-                                        {{ $canAssess ? 'Input Nilai' : 'Pantau Nilai' }}
+                                    <a href="{{ route('rapor_kurnas.cocurricular', ['class_id' => $proj->school_class_id ?: $selectedClassId, 'project_id' => $proj->id, 'tab' => 'scores']) }}" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] hover:bg-indigo-100 transition">
+                                        {{ $canAssessRow ? 'Input Nilai' : 'Pantau Nilai' }}
                                     </a>
                                     @if($canManageSetup)
                                         <button type="button" onclick='openEditProjectModal(@json($proj))' class="px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-bold text-[11px] cursor-pointer">Edit</button>
@@ -718,6 +750,41 @@ function addCocurricularThemeRow() {
         <td class="p-3 text-center"><input type="hidden" name="themes[${idx}][active]" value="0"><label class="inline-flex items-center gap-2 font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer"><input type="checkbox" name="themes[${idx}][active]" value="1" checked class="rounded text-indigo-600"><span>Aktif</span></label></td>`;
     tbody.appendChild(tr);
 }
+
+function switchCocurricularTab(tabName) {
+    const allowed = ['scores', 'themes', 'groups'];
+    const target = allowed.includes(tabName) ? tabName : 'themes';
+
+    allowed.forEach(t => {
+        const panel = document.getElementById('panel-cocurricular-' + t);
+        if (panel) {
+            panel.classList.toggle('hidden', t !== target);
+        }
+        const btn = document.querySelector('[data-koku-tab="' + t + '"]');
+        if (btn) {
+            if (t === target) {
+                btn.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+                btn.classList.remove('text-slate-600', 'dark:text-slate-300', 'hover:bg-slate-100', 'dark:hover:bg-slate-800');
+            } else {
+                btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
+                btn.classList.add('text-slate-600', 'dark:text-slate-300', 'hover:bg-slate-100', 'dark:hover:bg-slate-800');
+            }
+        }
+    });
+
+    const root = document.getElementById('cocurricularPageRoot');
+    if (root && root.__x && root.__x.$data) {
+        root.__x.$data.activeTab = target;
+    }
+
+    try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', target);
+        window.history.replaceState({}, '', url.toString());
+    } catch (e) {}
+}
+
+window.switchCocurricularTab = switchCocurricularTab;
 
 function applyBulkCocurricularPredicate(value) {
     if (!value) return;

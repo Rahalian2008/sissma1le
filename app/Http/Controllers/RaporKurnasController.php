@@ -2072,7 +2072,7 @@ class RaporKurnasController extends Controller
         }
 
         $setting = $this->getActiveSetting();
-        if ($setting->is_locked) {
+        if ($setting->is_locked && ! $this->canManageCocurricularSetup($user)) {
             return back()->with('error', 'Periode input nilai rapor sedang dikunci oleh Administrator/Kurikulum.');
         }
 
@@ -2200,7 +2200,7 @@ class RaporKurnasController extends Controller
         }
 
         $setting = $this->getActiveSetting();
-        if ($setting->is_locked) {
+        if ($setting->is_locked && ! $this->canManageCocurricularSetup($user)) {
             return back()->with('error', 'Periode input nilai rapor sedang dikunci oleh Administrator/Kurikulum.');
         }
 
@@ -2236,7 +2236,7 @@ class RaporKurnasController extends Controller
         }
 
         $setting = $this->getActiveSetting();
-        if ($setting->is_locked) {
+        if ($setting->is_locked && ! $this->canManageCocurricularSetup($user)) {
             return back()->with('error', 'Periode input nilai rapor sedang dikunci oleh Administrator/Kurikulum.');
         }
 

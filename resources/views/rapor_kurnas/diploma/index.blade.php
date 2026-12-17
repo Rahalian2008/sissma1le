@@ -6,6 +6,13 @@
 @php
     $u = auth()->user();
     $canEditSklTemplate = $u && ($u->can('manage-users') || in_array(strtolower((string) $u->role), ['admin', 'superadmin', 'super_admin', 'kurikulum', 'wakasek_kurikulum', 'waka_kurikulum'], true));
+    $diplomaTab = request()->query('tab', 'numbers');
+    if (! in_array($diplomaTab, ['numbers', 'exam_scores', 'skl_settings'], true)) {
+        $diplomaTab = 'numbers';
+    }
+    if ($diplomaTab === 'skl_settings' && ! $canEditSklTemplate) {
+        $diplomaTab = 'numbers';
+    }
     $orderedSubjects = ($subjectGroups ?? collect())->map(fn ($sg) => $sg->subject)->filter();
     if ($orderedSubjects->isEmpty()) {
         $orderedSubjects = $subjects ?? collect();
@@ -17,7 +24,7 @@
             ->pluck('avg_score', 'student_id')
         : collect();
 @endphp
-<div class="space-y-6" x-data="{ activeTab: @json(request()->query('tab', 'numbers')) }">
+<div class="space-y-6" x-data="{ activeTab: '{{ $diplomaTab }}' }">
     <!-- Sub-Navigasi Horizontal Rapor Kurnas -->
     @include('rapor_kurnas.partials.nav')
 
