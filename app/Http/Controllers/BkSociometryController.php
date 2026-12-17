@@ -16,7 +16,7 @@ class BkSociometryController extends Controller
     public function index(): View
     {
         $user = Auth::user();
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
 
         $query = BkSociometry::with(['schoolClass', 'counselor'])
             ->withCount('responses')
@@ -36,6 +36,7 @@ class BkSociometryController extends Controller
 
     public function create(): View
     {
+        $this->authorizeBkWrite();
         $classes = SchoolClass::orderBy('name')->get();
 
         return view('bk.sociometry.create', compact('classes'));
@@ -43,6 +44,7 @@ class BkSociometryController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $validated = $request->validate([
             'class_id' => ['required', 'exists:school_classes,id'],
             'title' => ['required', 'string', 'max:255'],
@@ -64,7 +66,7 @@ class BkSociometryController extends Controller
     public function show(BkSociometry $sociometry): View
     {
         $user = Auth::user();
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
         if ($isHomeroomOnly) {
             $homeroomClass = $user->teacher?->homeroomClass ?? $user->getHomeroomClasses()->first();
             if ($homeroomClass && $sociometry->class_id !== $homeroomClass->id) {
@@ -147,6 +149,7 @@ class BkSociometryController extends Controller
 
     public function storeResponse(Request $request, BkSociometry $sociometry): RedirectResponse
     {
+        $this->authorizeBkParticipantInteraction();
         $validated = $request->validate([
             'student_id' => ['required', 'exists:students,id'],
             'first_choice_id' => ['nullable', 'exists:students,id', 'different:student_id'],
@@ -166,6 +169,7 @@ class BkSociometryController extends Controller
 
     public function destroy(BkSociometry $sociometry): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $sociometry->delete();
 
         return redirect()->route('bk.sociometry.index')

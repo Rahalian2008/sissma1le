@@ -17,7 +17,7 @@ class BkParentCallController extends Controller
     public function index(Request $request): View
     {
         $user = Auth::user();
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
 
         $query = BkParentCall::with(['student.schoolClass', 'counselor'])
             ->latest('call_date');
@@ -50,6 +50,7 @@ class BkParentCallController extends Controller
 
     public function create(Request $request): View
     {
+        $this->authorizeBkWrite();
         $selectedStudent = $request->filled('student_id') ? Student::with(['schoolClass', 'violations'])->find($request->student_id) : null;
         $students = Student::where('is_active', true)->orderBy('name')->get();
 
@@ -67,6 +68,7 @@ class BkParentCallController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $validated = $request->validate([
             'student_id' => ['required', 'exists:students,id'],
             'letter_number' => ['nullable', 'string', 'max:100'],
@@ -98,7 +100,7 @@ class BkParentCallController extends Controller
     public function show(BkParentCall $parentCall): View
     {
         $user = Auth::user();
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
         if ($isHomeroomOnly) {
             $homeroomClass = $user->teacher?->homeroomClass ?? $user->getHomeroomClasses()->first();
             if ($homeroomClass && $parentCall->student && $parentCall->student->class_id !== $homeroomClass->id) {
@@ -113,6 +115,7 @@ class BkParentCallController extends Controller
 
     public function edit(BkParentCall $parentCall): View
     {
+        $this->authorizeBkWrite();
         $parentCall->load(['student.schoolClass']);
         $students = Student::where('is_active', true)->orderBy('name')->get();
 
@@ -121,6 +124,7 @@ class BkParentCallController extends Controller
 
     public function update(Request $request, BkParentCall $parentCall): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $validated = $request->validate([
             'letter_number' => ['nullable', 'string', 'max:100'],
             'call_date' => ['required', 'date'],
@@ -140,6 +144,7 @@ class BkParentCallController extends Controller
 
     public function destroy(BkParentCall $parentCall): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $parentCall->delete();
 
         return redirect()->route('bk.parent-call.index')
@@ -149,7 +154,7 @@ class BkParentCallController extends Controller
     public function printLetter(BkParentCall $parentCall): View
     {
         $user = Auth::user();
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
         if ($isHomeroomOnly) {
             $homeroomClass = $user->teacher?->homeroomClass ?? $user->getHomeroomClasses()->first();
             if ($homeroomClass && $parentCall->student && $parentCall->student->class_id !== $homeroomClass->id) {

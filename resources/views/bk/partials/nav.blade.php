@@ -2,7 +2,8 @@
     $navUser = Auth::user();
     $roles = $navUser ? $navUser->all_roles : [];
     $isStudent = $navUser && ($navUser->role === 'siswa' || in_array('siswa', $roles)) && ! $navUser->hasAnyRole(['admin', 'super_admin', 'guru', 'wali_kelas', 'kesiswaan', 'wakasek_kesiswaan', 'wakasek_kurikulum', 'wakasek_humas', 'wakasek_sarpras', 'kepala_sekolah', 'koordinator_bk', 'guru_bk', 'bk']);
-    $isWaliKelas = $navUser && ($navUser->role === 'wali_kelas' || in_array('wali_kelas', $roles)) && ! $navUser->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+    $isWaliKelas = $navUser ? $navUser->isBkHomeroomScoped() : false;
+    $isBkReadOnly = $navUser && $navUser->isBkReadOnlyViewer() && ! $isWaliKelas;
     $canSeeBkMutations = $navUser && ! $isStudent && ! $isWaliKelas && (
         $navUser->hasAnyRole(['super_admin', 'admin', 'kepala_sekolah', 'koordinator_bk', 'guru_bk', 'bk', 'ta_kesiswaan', 'wakasek_kesiswaan', 'kesiswaan', 'kepala_administrasi'])
         || $navUser->canAccessTuSubmodule('kesiswaan')
@@ -129,6 +130,12 @@
                 <span>Buku Mutasi Siswa</span>
             </a>
             @endif
+        @endif
+
+        @if($isBkReadOnly)
+            <span class="ml-auto px-3 py-1.5 rounded-xl text-[11px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 whitespace-nowrap">
+                👁️ Mode Pantau (Baca-Saja)
+            </span>
         @endif
     </div>
 </nav>

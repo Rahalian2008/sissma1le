@@ -831,6 +831,62 @@ class User extends Authenticatable
         return $this->hasFullBkAccess();
     }
 
+    /**
+     * Hak menghapus / mereset rekaman BK sensitif (khusus Tim BK & Administrator).
+     */
+    public function canDeleteBkRecords(): bool
+    {
+        $active = $this->active_role;
+        $allowedRoles = ['koordinator_bk', 'guru_bk', 'bk', 'admin', 'super_admin'];
+
+        if (in_array($active, $allowedRoles, true)) {
+            return true;
+        }
+
+        if ($active === 'all_roles') {
+            return $this->hasAnyRole($allowedRoles);
+        }
+
+        return $this->hasAnyRole(['super_admin', 'admin'])
+            && in_array($active, ['super_admin', 'admin'], true);
+    }
+
+    /**
+     * Memeriksa apakah pengguna mengakses modul BK dalam mode pemantau baca-saja (mis. Wakasek Kesiswaan / Wali Kelas).
+     */
+    public function isBkReadOnlyViewer(): bool
+    {
+        return ! $this->canManageBk()
+            && ! $this->isStudent()
+            && $this->canAccessInActiveRole('bk');
+    }
+
+    /**
+     * Menentukan apakah tampilan BK pengguna dibatasi khusus pada kelas perwaliannya.
+     */
+    public function isBkHomeroomScoped(): bool
+    {
+        $active = $this->active_role;
+        $fullViewRoles = [
+            'admin', 'super_admin', 'koordinator_bk', 'guru_bk',
+            'bk', 'kepala_sekolah', 'wakasek_kesiswaan', 'kesiswaan',
+        ];
+
+        if (in_array($active, $fullViewRoles, true)) {
+            return false;
+        }
+
+        if ($active === 'wali_kelas') {
+            return true;
+        }
+
+        if ($active === 'all_roles' && $this->hasAnyRole($fullViewRoles)) {
+            return false;
+        }
+
+        return $this->hasRole('wali_kelas') && ! $this->hasAnyRole($fullViewRoles);
+    }
+
     public function isLibraryAdmin(): bool
     {
         $active = $this->active_role;

@@ -165,7 +165,7 @@
                     {{ $student ? 'Daftar hasil tes yang pernah Anda kerjakan beserta laporan analisis psikologisnya' : 'Daftar asesmen yang telah diselesaikan oleh peserta didik untuk dianalisis oleh Guru BK' }}
                 </p>
             </div>
-            @if(! $student && (auth()->user()->isCounselor() || auth()->user()->hasRole('admin') || auth()->user()->hasRole('super_admin')))
+            @if(! $student && auth()->user()?->canManageBk())
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="text-[11px] font-bold text-slate-500">Coba Fitur AI:</span>
                     <form action="{{ route('bk.psychological.demo-seed') }}" method="POST" class="inline">
@@ -301,13 +301,15 @@
                                         <a href="{{ route('bk.psychological.holistic.print', $res->student_id) }}" target="_blank" class="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 transition" title="Cetak Resmi Laporan Terpadu 3-in-1 (A4)">
                                             <span class="text-[11px] font-black">A4</span>
                                         </a>
-                                        @if(auth()->user()->isCounselor() || auth()->user()->hasRole('admin') || auth()->user()->hasRole('super_admin'))
+                                        @if(auth()->user()?->canManageBk())
                                             <form action="{{ url('/bk/psikotes/hasil/' . $res->id . '/ai-analysis') }}" method="POST" class="inline">
                                                 @csrf
                                                 <button type="submit" class="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 transition cursor-pointer" title="Generate Ulang Analisis AI">
                                                     <span class="text-xs font-bold leading-none">⚡</span>
                                                 </button>
                                             </form>
+                                        @endif
+                                        @if(auth()->user()?->canDeleteBkRecords())
                                             <form action="{{ url('/bk/psikotes/hasil/' . $res->id) }}" method="POST" class="inline" onsubmit="return confirm('Peringatan: Reset hasil asesmen {{ addslashes($res->student->name ?? 'siswa ini') }}? Data asesmen akan dihapus dan siswa bersangkutan dapat mengerjakan kembali tes ini.');">
                                                 @csrf
                                                 @method('DELETE')
@@ -332,7 +334,7 @@
                                         </div>
                                         @if(auth()->user()->isStudent() || auth()->user()->student)
                                             <p class="text-[11px] text-slate-500">Silakan klik tombol <b>"Mulai Mengerjakan Tes"</b> pada salah satu instrumen di atas.</p>
-                                        @elseif(auth()->user()->isCounselor() || auth()->user()->hasRole('admin') || auth()->user()->hasRole('super_admin'))
+                                        @elseif(auth()->user()?->canManageBk())
                                             <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
                                                 <form action="{{ url('/bk/psikotes/demo-seed') }}" method="POST" class="inline">
                                                     @csrf

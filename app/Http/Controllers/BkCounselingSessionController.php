@@ -23,7 +23,7 @@ class BkCounselingSessionController extends Controller
     public function index(Request $request): View
     {
         $user = Auth::user();
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
 
         $hasCareerPath = Schema::hasColumn('bk_counseling_sessions', 'career_path');
         $hasFollowUpDate = Schema::hasColumn('bk_counseling_sessions', 'follow_up_date');
@@ -99,6 +99,7 @@ class BkCounselingSessionController extends Controller
 
     public function create(Request $request): View
     {
+        $this->authorizeBkWrite();
         $selectedStudent = $request->filled('student_id') ? Student::with('schoolClass')->find($request->student_id) : null;
         $classes = SchoolClass::with('students')->orderBy('name')->get();
         $students = Student::where('is_active', true)->orderBy('name')->get();
@@ -110,6 +111,7 @@ class BkCounselingSessionController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $validated = $request->validate([
             'student_id' => ['required', 'exists:students,id'],
             'session_type' => ['required', 'in:INDIVIDUAL,KELOMPOK,KLASIKAL,MEDIASI,KONFERENSI_KASUS,KOLABORASI,REFERRAL'],
@@ -219,7 +221,7 @@ class BkCounselingSessionController extends Controller
     public function show(BkCounselingSession $session): View
     {
         $user = Auth::user();
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
         if ($isHomeroomOnly) {
             $homeroomClass = $user->teacher?->homeroomClass ?? $user->getHomeroomClasses()->first();
             if ($homeroomClass && $session->student && $session->student->class_id !== $homeroomClass->id) {
@@ -234,6 +236,7 @@ class BkCounselingSessionController extends Controller
 
     public function edit(BkCounselingSession $session): View
     {
+        $this->authorizeBkWrite();
         $session->load(['student.schoolClass']);
         $classes = SchoolClass::with('students')->orderBy('name')->get();
         $students = Student::where('is_active', true)->orderBy('name')->get();
@@ -245,6 +248,7 @@ class BkCounselingSessionController extends Controller
 
     public function update(Request $request, BkCounselingSession $session): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $validated = $request->validate([
             'student_id' => ['sometimes', 'exists:students,id'],
             'session_type' => ['required', 'in:INDIVIDUAL,KELOMPOK,KLASIKAL,MEDIASI,KONFERENSI_KASUS,KOLABORASI,REFERRAL'],
@@ -343,6 +347,7 @@ class BkCounselingSessionController extends Controller
 
     public function destroy(BkCounselingSession $session): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $session->delete();
 
         return redirect()->route('bk.counseling.index')
@@ -365,7 +370,7 @@ class BkCounselingSessionController extends Controller
     public function printRecap(Request $request): View
     {
         $user = Auth::user();
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
 
         $query = BkCounselingSession::with(['student.schoolClass', 'counselor'])
             ->orderBy('date', $request->query('sort', 'asc'));

@@ -24,11 +24,13 @@
                 <span>Cetak Rekapitulasi</span>
             </button>
 
+            @if(auth()->user()?->canManageBk())
             <!-- Tombol Catat Sesi Baru -->
             <a href="{{ route('bk.counseling.create') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 <span>+ Catat Sesi Konseling</span>
             </a>
+            @endif
         </div>
     </div>
 
@@ -218,9 +220,11 @@
                             <a href="{{ route('bk.counseling.show', $s) }}" class="inline-flex items-center px-2 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 font-bold hover:bg-teal-100 transition text-[11px]">
                                 Detail
                             </a>
+                            @if(auth()->user()?->canManageBk())
                             <a href="{{ route('bk.counseling.edit', $s) }}" class="inline-flex items-center px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 font-bold hover:bg-indigo-100 transition text-[11px]">
                                 Edit
                             </a>
+                            @endif
                             <a href="{{ route('bk.counseling.print', $s) }}" target="_blank" class="inline-flex items-center px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold hover:bg-slate-200 transition text-[11px]" title="Cetak Berita Acara Resmi">
                                 Cetak
                             </a>

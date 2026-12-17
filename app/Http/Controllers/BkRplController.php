@@ -48,11 +48,14 @@ class BkRplController extends Controller
 
     public function create(): View
     {
+        $this->authorizeBkWrite();
+
         return view('bk.rpl.create');
     }
 
     public function store(Request $request): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $validated = $request->validate([
             'topic' => ['required', 'string', 'max:255'],
             'service_component' => ['required', 'in:LAYANAN_DASAR,LAYANAN_RESPONSIF,PERENCANAAN_INDIVIDUAL,DUKUNGAN_SISTEM'],
@@ -94,11 +97,14 @@ class BkRplController extends Controller
 
     public function edit(BkRpl $rpl): View
     {
+        $this->authorizeBkWrite();
+
         return view('bk.rpl.edit', compact('rpl'));
     }
 
     public function update(Request $request, BkRpl $rpl): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $validated = $request->validate([
             'topic' => ['required', 'string', 'max:255'],
             'service_component' => ['required', 'in:LAYANAN_DASAR,LAYANAN_RESPONSIF,PERENCANAAN_INDIVIDUAL,DUKUNGAN_SISTEM'],
@@ -127,6 +133,7 @@ class BkRplController extends Controller
 
     public function destroy(BkRpl $rpl): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $topic = $rpl->topic;
         $rpl->delete();
 

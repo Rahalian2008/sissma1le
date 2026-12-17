@@ -21,12 +21,14 @@
             <a href="{{ route('bk.psychological.holistic', $student->id) }}" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700 transition flex items-center gap-1.5 shadow-sm shadow-indigo-600/20" title="Buka Grand Laporan Asesmen Psikologis 360° AI">
                 <span>🧠 Grand Asesmen 360° AI</span>
             </a>
+            @if(auth()->user()?->canManageBk())
             <a href="{{ route('bk.counseling.create', ['student_id' => $student->id]) }}" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700 transition">
                 + Tambah Sesi Konseling
             </a>
             <a href="{{ route('bk.parent-call.create', ['student_id' => $student->id]) }}" class="px-3 py-1.5 rounded-xl bg-amber-600 text-white font-bold text-xs hover:bg-amber-700 transition">
                 + Panggil Orang Tua
             </a>
+            @endif
         </div>
     </div>
 
@@ -102,7 +104,9 @@
                     </div>
                 @else
                     <p class="text-xs text-slate-400 py-4">Siswa belum mengerjakan Tes Gaya Belajar VAK.</p>
+                    @if(auth()->user()?->canManageBk() || auth()->user()?->isStudent())
                     <a href="{{ route('bk.psychological.take', 'vak') }}" class="text-xs font-bold text-sky-400 hover:underline">Kerjakan Tes Gaya Belajar &rarr;</a>
+                    @endif
                 @endif
             </div>
 
@@ -128,7 +132,9 @@
                     @endif
                 @else
                     <p class="text-xs text-slate-400 py-4">Siswa belum mengerjakan Tes Minat Bakat Karier Holland RIASEC.</p>
+                    @if(auth()->user()?->canManageBk() || auth()->user()?->isStudent())
                     <a href="{{ route('bk.psychological.take', 'riasec') }}" class="text-xs font-bold text-emerald-400 hover:underline">Kerjakan Tes Minat Bakat &rarr;</a>
+                    @endif
                 @endif
             </div>
         </div>
@@ -140,7 +146,9 @@
         <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs p-5">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="font-bold text-slate-800 dark:text-white">Riwayat Sesi Konseling</h3>
+                @if(auth()->user()?->canManageBk())
                 <a href="{{ route('bk.counseling.create', ['student_id' => $student->id]) }}" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline">+ Catat Baru</a>
+                @endif
             </div>
             <div class="space-y-3">
                 @forelse($student->counselingSessions as $cs)
@@ -172,9 +180,11 @@
         <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs p-5">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="font-bold text-slate-800 dark:text-white">Kunjungan Rumah & Panggilan Ortu</h3>
+                @if(auth()->user()?->canManageBk())
                 <div class="flex gap-2">
                     <a href="{{ route('bk.home-visit.create', ['student_id' => $student->id]) }}" class="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">+ Home Visit</a>
                 </div>
+                @endif
             </div>
             <div class="space-y-3">
                 @foreach($student->homeVisits as $hv)

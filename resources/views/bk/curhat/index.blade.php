@@ -28,10 +28,16 @@
             </div>
         </div>
         <div class="flex items-center gap-2 self-start md:self-center shrink-0">
+            @if($canParticipateChat ?? true)
             <button type="button" onclick="openNewChatModal()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-md shadow-emerald-700/40 cursor-pointer">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 <span>Mulai Topik Curhat Baru</span>
             </button>
+            @else
+            <span class="px-3.5 py-2 bg-amber-500/20 text-amber-200 border border-amber-400/30 rounded-xl text-xs font-bold">
+                👁️ Mode Pantau (Baca-Saja)
+            </span>
+            @endif
         </div>
     </div>
 
@@ -52,13 +58,15 @@
                         </h3>
                         <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                            {{ $isCounselor ? 'Ruang Guru BK' : 'Akun Peserta Didik' }}
+                            {{ $isCounselor ? (($canParticipateChat ?? true) ? 'Ruang Guru BK' : 'Mode Pantau Kesiswaan') : 'Akun Peserta Didik' }}
                         </span>
                     </div>
                 </div>
+                @if($canParticipateChat ?? true)
                 <button type="button" onclick="openNewChatModal()" title="Mulai Percakapan Baru" class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                     <svg class="w-5 h-5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                 </button>
+                @endif
             </div>
 
             <!-- Search & Filter Bar -->
@@ -215,12 +223,18 @@
                         @endif
 
                         @if($activeConsultation->status !== 'RESOLVED')
+                            @if($canParticipateChat ?? true)
                             <form action="{{ route('bk.curhat.resolve', $activeConsultation) }}" method="POST" onsubmit="return confirm('Tandai sesi curhat ini sebagai selesai? Siswa tetap dapat membaca riwayat konsultasi.')">
                                 @csrf
                                 <button type="submit" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-1 shadow-xs cursor-pointer">
                                     <span>✓ Selesai</span>
                                 </button>
                             </form>
+                            @else
+                            <span class="px-2.5 py-1 rounded-xl text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
+                                Sesi Aktif
+                            </span>
+                            @endif
                         @else
                             <span class="px-2.5 py-1 rounded-xl text-[10px] font-black bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                                 Sesi Telah Ditutup
@@ -345,6 +359,7 @@
                     @endforeach
                 </div>
 
+                @if($canParticipateChat ?? true)
                 <!-- Attachment Preview Tag (Sebelum Dikirim) -->
                 <div id="attachment-preview-bar" class="hidden px-4 py-2 bg-slate-100 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2 min-w-0">
@@ -460,6 +475,12 @@
                         <svg class="w-5 h-5 rotate-45 -mr-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
                     </button>
                 </form>
+                @else
+                <div class="px-4 py-3 bg-amber-50 dark:bg-amber-950/40 border-t border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-300 font-semibold flex items-center gap-2">
+                    <span>🔒</span>
+                    <span>Mode Pantau Baca-Saja: Anda dapat memantau seluruh percakapan curhat secara lengkap tanpa dapat mengirim, menutup, atau menghapus pesan.</span>
+                </div>
+                @endif
             @else
                 <!-- Empty State (Belum Pilih Percakapan) -->
                 <div class="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-50 dark:bg-slate-950">
@@ -468,18 +489,21 @@
                     </div>
                     <h3 class="text-base sm:text-lg font-black text-slate-800 dark:text-white">Ruang Curhat Siswa &amp; Konseling Online BK</h3>
                     <p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm mt-1 leading-relaxed">
-                        Pilih percakapan dari daftar di sebelah kiri untuk melihat pesan atau klik tombol di bawah untuk memulai sesi curhat baru.
+                        Pilih percakapan dari daftar di sebelah kiri untuk melihat pesan{{ ($canParticipateChat ?? true) ? ' atau klik tombol di bawah untuk memulai sesi curhat baru.' : '.' }}
                     </p>
+                    @if($canParticipateChat ?? true)
                     <button type="button" onclick="openNewChatModal()" class="mt-4 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition flex items-center gap-2 shadow-lg shadow-emerald-600/30 cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                         <span>Mulai Topik Curhat Baru</span>
                     </button>
+                    @endif
                 </div>
             @endif
         </div>
     </div>
 </div>
 
+@if($canParticipateChat ?? true)
 <!-- ================= MODAL MULAI CURHAT BARU ================= -->
 <div id="modal-new-chat" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
     <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-xl w-full max-h-[92vh] flex flex-col shadow-2xl relative animate-scale-up overflow-hidden my-auto">
@@ -626,6 +650,7 @@
         </form>
     </div>
 </div>
+@endif
 
 <!-- ================= LIGHTBOX MODAL UNTUK PREVIEW GAMBAR ================= -->
 <div id="lightbox-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 cursor-pointer" onclick="closeLightbox()">

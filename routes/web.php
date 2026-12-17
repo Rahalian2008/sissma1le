@@ -399,86 +399,97 @@ Route::middleware('auth')->group(function () {
         Route::post('/curhat/{consultation}/message', [BkCurhatController::class, 'sendMessage'])->name('curhat.message');
         Route::get('/curhat/{consultation}/messages', [BkCurhatController::class, 'fetchMessages'])->name('curhat.fetch-messages');
         Route::post('/curhat/{consultation}/resolve', [BkCurhatController::class, 'resolve'])->name('curhat.resolve');
-        Route::delete('/curhat/{consultation}', [BkCurhatController::class, 'destroy'])->name('curhat.destroy');
+        Route::delete('/curhat/{consultation}', [BkCurhatController::class, 'destroy'])
+            ->middleware('role:super_admin,admin,koordinator_bk,guru_bk,bk')
+            ->name('curhat.destroy');
 
-        // Fitur Lengkap / Operasional Manajemen BK (Admin BK: Koordinator BK, Kepala Sekolah, Wakasek Kesiswaan, Guru BK, serta Super Admin/Admin)
+        // Operasional Input, Edit & Hapus BK (Khusus Koordinator BK, Guru BK, Kepala Sekolah, Admin & Super Admin)
         // Didefinisikan SEBELUM rute parameter wildcard {session}, {visit}, {parentCall}, dll. agar tidak bentrok dengan /create
-        Route::middleware('role:super_admin,admin,koordinator_bk,kepala_sekolah,wakasek_kesiswaan,guru_bk,bk')->group(function () {
-            // Sesi Konseling
+        Route::middleware('role:super_admin,admin,koordinator_bk,kepala_sekolah,guru_bk,bk')->group(function () {
+            // Sesi Konseling (Write)
             Route::get('/konseling/create', [BkCounselingSessionController::class, 'create'])->name('counseling.create');
-            Route::get('/konseling/recap/print', [BkCounselingSessionController::class, 'printRecap'])->name('counseling.recap.print');
             Route::post('/konseling', [BkCounselingSessionController::class, 'store'])->name('counseling.store');
             Route::get('/konseling/{session}/edit', [BkCounselingSessionController::class, 'edit'])->name('counseling.edit');
             Route::put('/konseling/{session}', [BkCounselingSessionController::class, 'update'])->name('counseling.update');
             Route::delete('/konseling/{session}', [BkCounselingSessionController::class, 'destroy'])->name('counseling.destroy');
-            Route::get('/konseling/{session}/print', [BkCounselingSessionController::class, 'printOfficial'])->name('counseling.print');
 
-            // Kunjungan Rumah (Home Visit)
+            // Kunjungan Rumah / Home Visit (Write)
             Route::get('/home-visit/create', [BkHomeVisitController::class, 'create'])->name('home-visit.create');
             Route::post('/home-visit', [BkHomeVisitController::class, 'store'])->name('home-visit.store');
             Route::get('/home-visit/{visit}/edit', [BkHomeVisitController::class, 'edit'])->name('home-visit.edit');
             Route::put('/home-visit/{visit}', [BkHomeVisitController::class, 'update'])->name('home-visit.update');
             Route::delete('/home-visit/{visit}', [BkHomeVisitController::class, 'destroy'])->name('home-visit.destroy');
-            Route::get('/home-visit/{visit}/print', [BkHomeVisitController::class, 'printOfficial'])->name('home-visit.print');
 
-            // Pemanggilan Orang Tua
+            // Pemanggilan Orang Tua (Write)
             Route::get('/parent-call/create', [BkParentCallController::class, 'create'])->name('parent-call.create');
             Route::post('/parent-call', [BkParentCallController::class, 'store'])->name('parent-call.store');
             Route::get('/parent-call/{parentCall}/edit', [BkParentCallController::class, 'edit'])->name('parent-call.edit');
             Route::put('/parent-call/{parentCall}', [BkParentCallController::class, 'update'])->name('parent-call.update');
             Route::delete('/parent-call/{parentCall}', [BkParentCallController::class, 'destroy'])->name('parent-call.destroy');
-            Route::get('/parent-call/{parentCall}/print-letter', [BkParentCallController::class, 'printLetter'])->name('parent-call.print-letter');
-            Route::get('/parent-call/{parentCall}/print-berita-acara', [BkParentCallController::class, 'printBeritaAcara'])->name('parent-call.print-berita-acara');
 
-            // Sosiometri
+            // Sosiometri (Write)
             Route::get('/sociometry/create', [BkSociometryController::class, 'create'])->name('sociometry.create');
             Route::post('/sociometry', [BkSociometryController::class, 'store'])->name('sociometry.store');
             Route::delete('/sociometry/{sociometry}', [BkSociometryController::class, 'destroy'])->name('sociometry.destroy');
-            Route::get('/sociometry/{sociometry}/print', [BkSociometryController::class, 'print'])->name('sociometry.print');
 
-            // Psikotes & Profil Kelas
-            Route::get('/psikotes/rekap-kelas', [BkPsychologicalTestController::class, 'classReport'])->name('psychological.class-report');
+            // Psikotes (Generate AI & Demo Seed)
+            Route::post('/psikotes/hasil/{result}/ai-analysis', [BkPsychologicalTestController::class, 'generateAi'])->name('psychological.generate-ai');
+            Route::post('/psikotes/demo-seed', [BkPsychologicalTestController::class, 'demoSeed'])->name('psychological.demo-seed');
 
-            // AKPD Analisis & Reset Response
-            Route::get('/akpd/{akpd}/cetak-analisis', [BkAkpdController::class, 'printAnalysis'])->name('akpd.print-analysis');
-            Route::get('/akpd/{akpd}/rekap-kelas', [BkAkpdController::class, 'classReport'])->name('akpd.class-report');
-            Route::get('/akpd/{akpd}/cetak-kelas', [BkAkpdController::class, 'printClassReport'])->name('akpd.print-class');
-            Route::delete('/akpd/{akpd}/response/{response}', [BkAkpdController::class, 'destroyResponse'])->name('akpd.response.destroy');
+            // Penghapusan Sensitif AKPD & Psikotes (Hanya Tim BK & Administrator)
+            Route::middleware('role:super_admin,admin,koordinator_bk,guru_bk,bk')->group(function () {
+                Route::delete('/akpd/{akpd}/response/{response}', [BkAkpdController::class, 'destroyResponse'])->name('akpd.response.destroy');
+                Route::delete('/psikotes/hasil/{result}', [BkPsychologicalTestController::class, 'destroyResult'])->name('psychological.destroy');
+            });
 
-            // RPL BK
+            // RPL BK (Write)
             Route::get('/rpl/create', [BkRplController::class, 'create'])->name('rpl.create');
             Route::post('/rpl', [BkRplController::class, 'store'])->name('rpl.store');
             Route::get('/rpl/{rpl}/edit', [BkRplController::class, 'edit'])->name('rpl.edit');
             Route::put('/rpl/{rpl}', [BkRplController::class, 'update'])->name('rpl.update');
             Route::delete('/rpl/{rpl}', [BkRplController::class, 'destroy'])->name('rpl.destroy');
-            Route::get('/rpl/{rpl}/print', [BkRplController::class, 'print'])->name('rpl.print');
 
-            // Konferensi Kasus (Case Conference)
+            // Konferensi Kasus (Write)
             Route::get('/case-conference/create', [BkCaseConferenceController::class, 'create'])->name('case-conference.create');
             Route::post('/case-conference', [BkCaseConferenceController::class, 'store'])->name('case-conference.store');
             Route::get('/case-conference/{caseConference}/edit', [BkCaseConferenceController::class, 'edit'])->name('case-conference.edit');
             Route::put('/case-conference/{caseConference}', [BkCaseConferenceController::class, 'update'])->name('case-conference.update');
             Route::delete('/case-conference/{caseConference}', [BkCaseConferenceController::class, 'destroy'])->name('case-conference.destroy');
-            Route::get('/case-conference/{caseConference}/print', [BkCaseConferenceController::class, 'print'])->name('case-conference.print');
 
-            // Alih Tangan Kasus (Referral)
+            // Alih Tangan Kasus (Write)
             Route::get('/referral/create', [BkReferralController::class, 'create'])->name('referral.create');
             Route::post('/referral', [BkReferralController::class, 'store'])->name('referral.store');
             Route::get('/referral/{referral}/edit', [BkReferralController::class, 'edit'])->name('referral.edit');
             Route::put('/referral/{referral}', [BkReferralController::class, 'update'])->name('referral.update');
             Route::delete('/referral/{referral}', [BkReferralController::class, 'destroy'])->name('referral.destroy');
-            Route::get('/referral/{referral}/print', [BkReferralController::class, 'print'])->name('referral.print');
 
-            // Tracer Alumni (Penelusuran Tamatan & Rekapitulasi Resmi)
-            Route::get('/tracer-alumni', [BkTracerAlumniController::class, 'index'])->name('tracer.index');
-            Route::get('/tracer-alumni/cetak', [BkTracerAlumniController::class, 'printReport'])->name('tracer.print');
-            Route::get('/tracer-alumni/{tracer}', [BkTracerAlumniController::class, 'show'])->name('tracer.show');
+            // Tracer Alumni (Edit & Delete)
             Route::get('/tracer-alumni/{tracer}/edit', [BkTracerAlumniController::class, 'edit'])->name('tracer.edit');
             Route::put('/tracer-alumni/{tracer}', [BkTracerAlumniController::class, 'update'])->name('tracer.update');
             Route::delete('/tracer-alumni/{tracer}', [BkTracerAlumniController::class, 'destroy'])->name('tracer.destroy');
         });
 
-        // Akses Terbuka / Khusus Peserta Didik & Guru Bina (Index, Detail & Submisi)
+        // Akses Monitoring, Rekapitulasi & Cetak Dokumen BK (Termasuk Wakasek Kesiswaan dalam mode baca-saja)
+        Route::middleware('role:super_admin,admin,koordinator_bk,kepala_sekolah,wakasek_kesiswaan,kesiswaan,guru_bk,bk')->group(function () {
+            Route::get('/konseling/recap/print', [BkCounselingSessionController::class, 'printRecap'])->name('counseling.recap.print');
+            Route::get('/konseling/{session}/print', [BkCounselingSessionController::class, 'printOfficial'])->name('counseling.print');
+            Route::get('/home-visit/{visit}/print', [BkHomeVisitController::class, 'printOfficial'])->name('home-visit.print');
+            Route::get('/parent-call/{parentCall}/print-letter', [BkParentCallController::class, 'printLetter'])->name('parent-call.print-letter');
+            Route::get('/parent-call/{parentCall}/print-berita-acara', [BkParentCallController::class, 'printBeritaAcara'])->name('parent-call.print-berita-acara');
+            Route::get('/sociometry/{sociometry}/print', [BkSociometryController::class, 'print'])->name('sociometry.print');
+            Route::get('/psikotes/rekap-kelas', [BkPsychologicalTestController::class, 'classReport'])->name('psychological.class-report');
+            Route::get('/akpd/{akpd}/cetak-analisis', [BkAkpdController::class, 'printAnalysis'])->name('akpd.print-analysis');
+            Route::get('/akpd/{akpd}/rekap-kelas', [BkAkpdController::class, 'classReport'])->name('akpd.class-report');
+            Route::get('/akpd/{akpd}/cetak-kelas', [BkAkpdController::class, 'printClassReport'])->name('akpd.print-class');
+            Route::get('/rpl/{rpl}/print', [BkRplController::class, 'print'])->name('rpl.print');
+            Route::get('/case-conference/{caseConference}/print', [BkCaseConferenceController::class, 'print'])->name('case-conference.print');
+            Route::get('/referral/{referral}/print', [BkReferralController::class, 'print'])->name('referral.print');
+            Route::get('/tracer-alumni', [BkTracerAlumniController::class, 'index'])->name('tracer.index');
+            Route::get('/tracer-alumni/cetak', [BkTracerAlumniController::class, 'printReport'])->name('tracer.print');
+            Route::get('/tracer-alumni/{tracer}', [BkTracerAlumniController::class, 'show'])->name('tracer.show');
+        });
+
+        // Akses Terbuka / Khusus Peserta Didik & Guru Bina (Index, Detail & Submisi Siswa)
         Route::get('/konseling', [BkCounselingSessionController::class, 'index'])->name('counseling.index');
         Route::get('/konseling/{session}', [BkCounselingSessionController::class, 'show'])->name('counseling.show');
         Route::get('/home-visit', [BkHomeVisitController::class, 'index'])->name('home-visit.index');
@@ -496,9 +507,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/psikotes/hasil/{result}/print', [BkPsychologicalTestController::class, 'printResult'])->name('psychological.print');
         Route::get('/psikotes/holistik/{student}', [BkPsychologicalTestController::class, 'holistic360'])->name('psychological.holistic');
         Route::get('/psikotes/holistik/{student}/print', [BkPsychologicalTestController::class, 'holisticPrint'])->name('psychological.holistic.print');
-        Route::post('/psikotes/hasil/{result}/ai-analysis', [BkPsychologicalTestController::class, 'generateAi'])->name('psychological.generate-ai');
-        Route::delete('/psikotes/hasil/{result}', [BkPsychologicalTestController::class, 'destroyResult'])->name('psychological.destroy');
-        Route::post('/psikotes/demo-seed', [BkPsychologicalTestController::class, 'demoSeed'])->name('psychological.demo-seed');
 
         Route::get('/akpd', [BkAkpdController::class, 'index'])->name('akpd.index');
         Route::get('/akpd/{akpd}', [BkAkpdController::class, 'show'])->name('akpd.show');

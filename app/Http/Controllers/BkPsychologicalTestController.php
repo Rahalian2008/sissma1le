@@ -49,7 +49,7 @@ class BkPsychologicalTestController extends Controller
             $student = $user->student;
         }
 
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
         $homeroomClass = $isHomeroomOnly ? ($user->teacher?->homeroomClass ?? $user->getHomeroomClasses()->first()) : null;
 
         $query = BkPsychologicalTestResult::with(['student.schoolClass', 'test'])
@@ -91,13 +91,10 @@ class BkPsychologicalTestController extends Controller
     public function takeTest(Request $request, string $slug): View|RedirectResponse
     {
         self::ensureDefaultTests();
-        $user = Auth::user();
+        $user = $this->authorizeBkParticipantInteraction();
         $student = $user->student;
 
-        $isAdminOrCounselor = $user->hasRole('admin')
-            || $user->hasRole('super_admin')
-            || (method_exists($user, 'isCounselor') && $user->isCounselor())
-            || (method_exists($user, 'canManageBk') && $user->canManageBk());
+        $isAdminOrCounselor = $user->canManageBk();
 
         if (! $student && $isAdminOrCounselor) {
             if ($request->filled('student_id')) {
@@ -138,13 +135,10 @@ class BkPsychologicalTestController extends Controller
     public function submitTest(Request $request, string $slug): RedirectResponse
     {
         self::ensureDefaultTests();
-        $user = Auth::user();
+        $user = $this->authorizeBkParticipantInteraction();
         $student = $user->student;
 
-        $isAdminOrCounselor = $user->hasRole('admin')
-            || $user->hasRole('super_admin')
-            || (method_exists($user, 'isCounselor') && $user->isCounselor())
-            || (method_exists($user, 'canManageBk') && $user->canManageBk());
+        $isAdminOrCounselor = $user->canManageBk();
 
         if (! $student && $isAdminOrCounselor) {
             if ($request->filled('student_id')) {
@@ -191,7 +185,7 @@ class BkPsychologicalTestController extends Controller
     public function result(BkPsychologicalTestResult $result): View
     {
         $user = Auth::user();
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
         if ($isHomeroomOnly) {
             $homeroomClass = $user->teacher?->homeroomClass ?? $user->getHomeroomClasses()->first();
             if ($homeroomClass && $result->student && $result->student->class_id !== $homeroomClass->id) {
@@ -220,7 +214,7 @@ class BkPsychologicalTestController extends Controller
             abort(403, 'Akses terbatas untuk profil diri ananda sendiri.');
         }
 
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
         if ($isHomeroomOnly) {
             $homeroomClass = $user->teacher?->homeroomClass ?? $user->getHomeroomClasses()->first();
             if ($homeroomClass && $student->class_id !== $homeroomClass->id) {
@@ -255,7 +249,7 @@ class BkPsychologicalTestController extends Controller
             abort(403, 'Akses terbatas untuk profil diri ananda sendiri.');
         }
 
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
         if ($isHomeroomOnly) {
             $homeroomClass = $user->teacher?->homeroomClass ?? $user->getHomeroomClasses()->first();
             if ($homeroomClass && $student->class_id !== $homeroomClass->id) {
@@ -285,6 +279,7 @@ class BkPsychologicalTestController extends Controller
      */
     public function generateAi(BkPsychologicalTestResult $result): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $this->testService->generateAiAnalysisForResult($result);
 
         return redirect()->route('bk.psychological.result', $result)
@@ -296,6 +291,7 @@ class BkPsychologicalTestController extends Controller
      */
     public function demoSeed(Request $request): RedirectResponse
     {
+        $this->authorizeBkWrite();
         self::ensureDefaultTests();
         $student = Student::where('is_active', true)->first();
         if (! $student) {
@@ -333,7 +329,7 @@ class BkPsychologicalTestController extends Controller
             abort(403, 'Anda tidak berhak mengakses atau mencetak hasil asesmen siswa lain.');
         }
 
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
         if ($isHomeroomOnly) {
             $homeroomClass = $user->teacher?->homeroomClass ?? $user->getHomeroomClasses()->first();
             if ($homeroomClass && $result->student && $result->student->class_id !== $homeroomClass->id) {
@@ -360,16 +356,7 @@ class BkPsychologicalTestController extends Controller
      */
     public function destroyResult(BkPsychologicalTestResult $result): RedirectResponse
     {
-        $user = Auth::user();
-        $canReset = $user && (
-            $user->hasAnyRole(['super_admin', 'admin', 'koordinator_bk', 'guru_bk', 'bk'])
-            || in_array($user->role, ['super_admin', 'admin', 'koordinator_bk', 'guru_bk', 'bk'], true)
-            || (method_exists($user, 'isCounselor') && $user->isCounselor())
-        );
-
-        if (! $canReset) {
-            abort(403, 'Hanya Super Admin, Admin, Koordinator BK, atau Guru BK yang berhak mereset hasil asesmen psikotes.');
-        }
+        $this->authorizeBkDelete('Hanya Super Admin, Admin, Koordinator BK, atau Guru BK yang berhak mereset hasil asesmen psikotes.');
 
         $studentName = $result->student?->name ?? 'Siswa';
         $testName = $result->test?->name ?? 'Asesmen Psikotes';
@@ -386,7 +373,7 @@ class BkPsychologicalTestController extends Controller
     public function classReport(Request $request): View
     {
         $user = Auth::user();
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
         $homeroomClass = $isHomeroomOnly ? ($user->teacher?->homeroomClass ?? $user->getHomeroomClasses()->first()) : null;
 
         if ($isHomeroomOnly && $homeroomClass) {

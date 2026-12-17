@@ -175,6 +175,8 @@ class BkAkpdController extends Controller
 
     public function take(BkAkpd $akpd): View|RedirectResponse
     {
+        $this->authorizeBkParticipantInteraction();
+
         $redirect = $this->authorizeStudentGradeX();
         if ($redirect) {
             return $redirect;
@@ -198,12 +200,7 @@ class BkAkpdController extends Controller
             ->first();
 
         // Batasi siswa hanya dapat mengisi 1 kali
-        $isAdminOrCounselor = $user && (
-            $user->hasRole('admin')
-            || $user->hasRole('super_admin')
-            || (method_exists($user, 'isCounselor') && $user->isCounselor())
-            || (method_exists($user, 'canManageBk') && $user->canManageBk())
-        );
+        $isAdminOrCounselor = $user && $user->canManageBk();
 
         if ($existing && ($user?->isStudent() || $user?->role === 'siswa') && ! $isAdminOrCounselor) {
             return redirect()->route('bk.akpd.individual', [$akpd, $student])
@@ -215,6 +212,8 @@ class BkAkpdController extends Controller
 
     public function submit(Request $request, BkAkpd $akpd): RedirectResponse
     {
+        $this->authorizeBkParticipantInteraction();
+
         $redirect = $this->authorizeStudentGradeX();
         if ($redirect) {
             return $redirect;
@@ -227,12 +226,7 @@ class BkAkpdController extends Controller
         ]);
 
         $user = Auth::user();
-        $isAdminOrCounselor = $user && (
-            $user->hasRole('admin')
-            || $user->hasRole('super_admin')
-            || (method_exists($user, 'isCounselor') && $user->isCounselor())
-            || (method_exists($user, 'canManageBk') && $user->canManageBk())
-        );
+        $isAdminOrCounselor = $user && $user->canManageBk();
 
         // Cek jika siswa sudah mengisi dan bukan admin/guru BK
         if (($user?->isStudent() || $user?->role === 'siswa') && ! $isAdminOrCounselor) {
@@ -486,16 +480,7 @@ class BkAkpdController extends Controller
      */
     public function destroyResponse(BkAkpd $akpd, BkAkpdResponse $response): RedirectResponse
     {
-        $user = Auth::user();
-        $canReset = $user && (
-            $user->hasAnyRole(['super_admin', 'admin', 'koordinator_bk', 'guru_bk', 'bk'])
-            || in_array($user->role, ['super_admin', 'admin', 'koordinator_bk', 'guru_bk', 'bk'], true)
-            || (method_exists($user, 'isCounselor') && $user->isCounselor())
-        );
-
-        if (! $canReset) {
-            abort(403, 'Hanya Super Admin, Admin, Koordinator BK, atau Guru BK yang berhak mereset respons AKPD siswa.');
-        }
+        $this->authorizeBkDelete('Hanya Super Admin, Admin, Koordinator BK, atau Guru BK yang berhak mereset respons AKPD siswa.');
 
         $studentName = $response->student?->name ?? 'Siswa';
         $response->delete();

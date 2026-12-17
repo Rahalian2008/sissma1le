@@ -175,6 +175,7 @@ class RolePermissionMatrix
             'bk' => [
                 'super_admin', 'admin', 'kepala_sekolah',
                 'koordinator_bk', 'guru_bk', 'bk',
+                'wakasek_kesiswaan', 'kesiswaan',
                 'wali_kelas', 'siswa',
             ],
 

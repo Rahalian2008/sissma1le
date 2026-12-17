@@ -42,6 +42,43 @@ class StudentMutationController extends Controller
         }
     }
 
+    /**
+     * Menentukan apakah pengguna berhak input/edit/hapus Buku Mutasi pada konteks rute saat ini.
+     */
+    private function canWriteMutations(Request $request): bool
+    {
+        if (! $request->routeIs('bk.*')) {
+            return true;
+        }
+
+        $user = Auth::user();
+        if (! $user) {
+            return false;
+        }
+
+        if ($user->canManageBk()) {
+            return true;
+        }
+
+        $activeRole = session('active_role') ?? $user->active_role;
+        $monitoringOnlyRoles = ['wakasek_kesiswaan', 'kesiswaan'];
+
+        if (in_array($activeRole, $monitoringOnlyRoles, true)) {
+            return false;
+        }
+
+        $tuWriteRoles = [
+            'ta_kesiswaan', 'kepala_administrasi', 'tu', 'staff',
+            'tenaga_administrasi', 'operator_dapodik', 'operator',
+        ];
+
+        if ($user->hasAnyRole($monitoringOnlyRoles) && ! $user->hasAnyRole($tuWriteRoles)) {
+            return false;
+        }
+
+        return $user->canAccessTuSubmodule('kesiswaan');
+    }
+
     public function index(Request $request): View
     {
         $this->authorizeMutationAccess();
@@ -77,13 +114,15 @@ class StudentMutationController extends Controller
 
         $isBkContext = $request->routeIs('bk.*') || (! Auth::user()?->canAccessTuModule() && Auth::user()?->hasAnyRole(['koordinator_bk', 'guru_bk', 'bk']));
         $routePrefix = $request->routeIs('bk.*') ? 'bk.mutations.' : 'mutations.';
+        $canManageMutations = $this->canWriteMutations($request);
 
-        return view('mutations.index', compact('mutations', 'students', 'stats', 'isBkContext', 'routePrefix'));
+        return view('mutations.index', compact('mutations', 'students', 'stats', 'isBkContext', 'routePrefix', 'canManageMutations'));
     }
 
     public function store(Request $request): RedirectResponse
     {
         $this->authorizeMutationAccess();
+        abort_unless($this->canWriteMutations($request), 403, 'Akses Ditolak: Pada modul Bimbingan Konseling, peran Anda hanya dapat melihat/mencetak Buku Mutasi Siswa (mode baca-saja).');
 
         $validated = $request->validate([
             'student_id' => ['required', 'exists:students,id'],
@@ -125,6 +164,7 @@ class StudentMutationController extends Controller
     public function update(Request $request, StudentMutation $mutation): RedirectResponse
     {
         $this->authorizeMutationAccess();
+        abort_unless($this->canWriteMutations($request), 403, 'Akses Ditolak: Pada modul Bimbingan Konseling, peran Anda hanya dapat melihat/mencetak Buku Mutasi Siswa (mode baca-saja).');
 
         $validated = $request->validate([
             'mutation_type' => ['required', 'string'],
@@ -156,9 +196,10 @@ class StudentMutationController extends Controller
         return back()->with('success', 'Catatan mutasi berhasil diperbarui.');
     }
 
-    public function destroy(StudentMutation $mutation): RedirectResponse
+    public function destroy(Request $request, StudentMutation $mutation): RedirectResponse
     {
         $this->authorizeMutationAccess();
+        abort_unless($this->canWriteMutations($request), 403, 'Akses Ditolak: Pada modul Bimbingan Konseling, peran Anda hanya dapat melihat/mencetak Buku Mutasi Siswa (mode baca-saja).');
 
         $studentName = $mutation->student?->name ?? 'Siswa';
         $mutation->delete();

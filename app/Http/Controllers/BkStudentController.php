@@ -21,7 +21,7 @@ class BkStudentController extends Controller
     public function index(Request $request): View
     {
         $user = Auth::user();
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
         $homeroomClass = $isHomeroomOnly ? ($user->teacher?->homeroomClass ?? $user->getHomeroomClasses()->first()) : null;
         $classId = $homeroomClass?->id;
 
@@ -202,7 +202,7 @@ class BkStudentController extends Controller
     protected function authorizeStudentAccess(Student $student): void
     {
         $user = Auth::user();
-        if ($user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah'])) {
+        if ($user && $user->isBkHomeroomScoped()) {
             $homeroomClass = $user->teacher?->homeroomClass ?? $user->getHomeroomClasses()->first();
             if ($homeroomClass && $student->class_id !== $homeroomClass->id) {
                 abort(403, 'Akses Buku Induk terbatas untuk peserta didik di kelas binaan Anda.');

@@ -17,9 +17,11 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 🖨️ Cetak Dokumen
             </a>
+            @if(auth()->user()?->canManageBk())
             <button onclick="document.getElementById('form-input-respon').classList.toggle('hidden')" class="px-3 py-1.5 rounded-xl bg-purple-600 text-white font-bold text-xs hover:bg-purple-700 transition">
                 + Input Respon Siswa
             </button>
+            @endif
         </div>
     </div>
 
@@ -41,6 +43,7 @@
         </div>
     </div>
 
+    @if(auth()->user()?->canManageBk())
     <!-- Form Input Respon Siswa (Toggleable) -->
     <div id="form-input-respon" class="hidden p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-md">
         <h3 class="text-sm font-bold text-slate-800 dark:text-white mb-3">Catat Pilihan Sosiometri Peserta Didik</h3>
@@ -100,6 +103,7 @@
             </div>
         </form>
     </div>
+    @endif
 
     <!-- Analisis Sosiometrik: Ranking Popularitas & Siswa Terisolir -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">

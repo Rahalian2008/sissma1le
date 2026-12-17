@@ -16,10 +16,12 @@
             <h1 class="text-2xl font-black text-slate-900 dark:text-white">Kunjungan Rumah (Home Visit)</h1>
             <p class="text-xs text-slate-400 mt-0.5">Instrumen pendukung BK untuk konfirmasi langsung kondisi lingkungan keluarga dan komitmen orang tua</p>
         </div>
+        @if(auth()->user()?->canManageBk())
         <a href="{{ route('bk.home-visit.create') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs shadow-md shadow-blue-600/20 hover:bg-blue-700 transition">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
             <span>+ Rencana Kunjungan Baru</span>
         </a>
+        @endif
     </div>
 
     <!-- Tabel Home Visit -->

@@ -17,7 +17,7 @@ class BkHomeVisitController extends Controller
     public function index(Request $request): View
     {
         $user = Auth::user();
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
 
         $query = BkHomeVisit::with(['student.schoolClass', 'counselor', 'homeroom'])
             ->latest('visit_date');
@@ -50,6 +50,7 @@ class BkHomeVisitController extends Controller
 
     public function create(Request $request): View
     {
+        $this->authorizeBkWrite();
         $selectedStudent = $request->filled('student_id') ? Student::with('schoolClass')->find($request->student_id) : null;
         $students = Student::where('is_active', true)->orderBy('name')->get();
         $homerooms = User::where('role', 'wali_kelas')->orWhereJsonContains('roles', 'wali_kelas')->get();
@@ -59,6 +60,7 @@ class BkHomeVisitController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $validated = $request->validate([
             'student_id' => ['required', 'exists:students,id'],
             'homeroom_id' => ['nullable', 'exists:users,id'],
@@ -91,7 +93,7 @@ class BkHomeVisitController extends Controller
     public function show(BkHomeVisit $visit): View
     {
         $user = Auth::user();
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
         if ($isHomeroomOnly) {
             $homeroomClass = $user->teacher?->homeroomClass ?? $user->getHomeroomClasses()->first();
             if ($homeroomClass && $visit->student && $visit->student->class_id !== $homeroomClass->id) {
@@ -106,6 +108,7 @@ class BkHomeVisitController extends Controller
 
     public function edit(BkHomeVisit $visit): View
     {
+        $this->authorizeBkWrite();
         $visit->load(['student.schoolClass']);
         $students = Student::where('is_active', true)->orderBy('name')->get();
         $homerooms = User::where('role', 'wali_kelas')->orWhereJsonContains('roles', 'wali_kelas')->get();
@@ -115,6 +118,7 @@ class BkHomeVisitController extends Controller
 
     public function update(Request $request, BkHomeVisit $visit): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $validated = $request->validate([
             'homeroom_id' => ['nullable', 'exists:users,id'],
             'letter_number' => ['nullable', 'string', 'max:100'],
@@ -136,6 +140,7 @@ class BkHomeVisitController extends Controller
 
     public function destroy(BkHomeVisit $visit): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $visit->delete();
 
         return redirect()->route('bk.home-visit.index')

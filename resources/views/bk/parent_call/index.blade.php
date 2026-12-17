@@ -16,10 +16,12 @@
             <h1 class="text-2xl font-black text-slate-900 dark:text-white">Pemanggilan Orang Tua / Wali</h1>
             <p class="text-xs text-slate-400 mt-0.5">Penerbitan surat pemanggilan resmi dan berita acara musyawarah pembinaan peserta didik</p>
         </div>
+        @if(auth()->user()?->canManageBk())
         <a href="{{ route('bk.parent-call.create') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 text-white font-bold text-xs shadow-md shadow-amber-600/20 hover:bg-amber-700 transition">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
             <span>+ Buat Surat Panggilan</span>
         </a>
+        @endif
     </div>
 
     <!-- Tabel Panggilan Ortu -->
@@ -66,6 +68,7 @@
                             <a href="{{ route('bk.parent-call.show', $c) }}" class="inline-flex items-center px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold hover:bg-slate-200 transition text-[11px]" title="Lihat Berita Acara Musyawarah">
                                 Berita Acara
                             </a>
+                            @if(auth()->user()?->canManageBk())
                             <a href="{{ route('bk.parent-call.edit', $c) }}" class="inline-flex items-center px-2 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-bold hover:bg-blue-100 transition text-[11px]" title="Edit Surat Panggilan">
                                 Edit
                             </a>
@@ -76,6 +79,7 @@
                                     Hapus
                                 </button>
                             </form>
+                            @endif
                         </td>
                     </tr>
                     @empty

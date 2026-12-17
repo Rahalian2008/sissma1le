@@ -210,6 +210,7 @@ class BkTracerAlumniController extends Controller
      */
     public function edit(BkTracerAlumnus $tracer): View
     {
+        $this->authorizeBkWrite();
         $universities = HigherEducationService::getJavaUniversities();
         $standardMajors = HigherEducationService::getAllStandardMajors();
 
@@ -221,6 +222,7 @@ class BkTracerAlumniController extends Controller
      */
     public function update(Request $request, BkTracerAlumnus $tracer): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:150'],
             'nisn' => ['nullable', 'string', 'max:30'],
@@ -302,6 +304,7 @@ class BkTracerAlumniController extends Controller
      */
     public function destroy(BkTracerAlumnus $tracer): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $name = $tracer->full_name;
         $tracer->delete();
 

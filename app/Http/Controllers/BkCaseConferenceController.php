@@ -44,6 +44,7 @@ class BkCaseConferenceController extends Controller
 
     public function create(): View
     {
+        $this->authorizeBkWrite();
         $students = Student::active()->with('schoolClass')->orderBy('name')->get();
         if ($students->isEmpty()) {
             $students = Student::with('schoolClass')->take(50)->get();
@@ -54,6 +55,7 @@ class BkCaseConferenceController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $validated = $request->validate([
             'student_id' => ['required', 'exists:students,id'],
             'case_title' => ['required', 'string', 'max:255'],
@@ -122,6 +124,7 @@ class BkCaseConferenceController extends Controller
 
     public function edit(BkCaseConference $caseConference): View
     {
+        $this->authorizeBkWrite();
         $caseConference->load(['student.schoolClass']);
         $students = Student::active()->with('schoolClass')->orderBy('name')->get();
 
@@ -130,6 +133,7 @@ class BkCaseConferenceController extends Controller
 
     public function update(Request $request, BkCaseConference $caseConference): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $validated = $request->validate([
             'case_title' => ['required', 'string', 'max:255'],
             'conference_date' => ['required', 'date'],
@@ -153,6 +157,7 @@ class BkCaseConferenceController extends Controller
 
     public function destroy(BkCaseConference $caseConference): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $title = $caseConference->case_title;
         $caseConference->delete();
 

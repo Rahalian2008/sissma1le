@@ -50,6 +50,7 @@ class BkReferralController extends Controller
 
     public function create(): View
     {
+        $this->authorizeBkWrite();
         $students = Student::active()->with('schoolClass')->orderBy('name')->get();
         if ($students->isEmpty()) {
             $students = Student::with('schoolClass')->take(50)->get();
@@ -60,6 +61,7 @@ class BkReferralController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $validated = $request->validate([
             'student_id' => ['required', 'exists:students,id'],
             'referral_date' => ['required', 'date'],
@@ -97,6 +99,7 @@ class BkReferralController extends Controller
 
     public function edit(BkReferral $referral): View
     {
+        $this->authorizeBkWrite();
         $referral->load(['student.schoolClass']);
         $students = Student::active()->with('schoolClass')->orderBy('name')->get();
 
@@ -105,6 +108,7 @@ class BkReferralController extends Controller
 
     public function update(Request $request, BkReferral $referral): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $validated = $request->validate([
             'referral_date' => ['required', 'date'],
             'target_expert_name' => ['required', 'string', 'max:255'],
@@ -128,6 +132,7 @@ class BkReferralController extends Controller
 
     public function destroy(BkReferral $referral): RedirectResponse
     {
+        $this->authorizeBkWrite();
         $code = $referral->referral_code;
         $referral->delete();
 

@@ -6,6 +6,7 @@
 @php
     $isBkContext = $isBkContext ?? request()->routeIs('bk.*');
     $routePrefix = $routePrefix ?? (request()->routeIs('bk.*') ? 'bk.mutations.' : 'mutations.');
+    $canWriteMutations = $canManageMutations ?? true;
 @endphp
 
 <div class="space-y-6">
@@ -35,10 +36,16 @@
                 <svg class="w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
                 Cetak Buku Mutasi
             </a>
+            @if($canWriteMutations)
             <button type="button" onclick="document.getElementById('modal-mutation').classList.remove('hidden')" class="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                 Catat Mutasi Siswa
             </button>
+            @else
+            <span class="inline-flex items-center px-3 py-2 bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-bold text-xs rounded-xl">
+                👁️ Mode Pantau (Baca-Saja)
+            </span>
+            @endif
         </div>
     </div>
 
@@ -131,6 +138,7 @@
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
                                         Surat Pindah
                                     </a>
+                                    @if($canWriteMutations)
                                     <button type="button" onclick="openEditMutation({{ json_encode([
                                         'update_url' => route($routePrefix.'update', $m),
                                         'student_name' => $m->student?->name,
@@ -149,6 +157,7 @@
                                             <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                                         </button>
                                     </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
@@ -170,6 +179,7 @@
     </div>
 </div>
 
+@if($canWriteMutations)
 <!-- Modal Catat Mutasi -->
 <div id="modal-mutation" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-xl">
@@ -280,4 +290,5 @@ function openEditMutation(data) {
     document.getElementById('modal-edit-mutation').classList.remove('hidden');
 }
 </script>
+@endif
 @endsection

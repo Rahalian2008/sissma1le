@@ -26,17 +26,17 @@ class BkDashboardController extends Controller
     {
         $user = Auth::user();
         $activeRole = session('active_role') ?? $user?->active_role;
-        $allowedBkRoles = ['koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah', 'admin', 'super_admin', 'wali_kelas'];
+        $allowedBkRoles = ['koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah', 'wakasek_kesiswaan', 'kesiswaan', 'admin', 'super_admin', 'wali_kelas'];
 
         $canAccessBk = in_array($activeRole, $allowedBkRoles, true)
             || ($activeRole === 'all_roles' && $user?->hasAnyRole($allowedBkRoles))
             || ($user?->hasAnyRole(['super_admin', 'admin', 'kepala_sekolah']) && in_array($activeRole, array_merge($allowedBkRoles, ['all_roles']), true));
 
         if (! $canAccessBk) {
-            abort(403, 'Akses Bimbingan Konseling hanya diperbolehkan untuk Koordinator BK, Guru BK, Kepala Sekolah, Administrator, dan Wali Kelas.');
+            abort(403, 'Akses Bimbingan Konseling hanya diperbolehkan untuk Koordinator BK, Guru BK, Kepala Sekolah, Wakasek Kesiswaan, Administrator, dan Wali Kelas.');
         }
 
-        $isHomeroomOnly = $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
         $homeroomClass = $isHomeroomOnly ? ($user->teacher?->homeroomClass ?? $user->getHomeroomClasses()->first()) : null;
         $classId = $homeroomClass?->id;
 
@@ -160,7 +160,7 @@ class BkDashboardController extends Controller
     public function studentProfile360(Student $student): View
     {
         $user = Auth::user();
-        $isHomeroomOnly = $user && $user->hasRole('wali_kelas') && ! $user->hasAnyRole(['admin', 'super_admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah']);
+        $isHomeroomOnly = $user ? $user->isBkHomeroomScoped() : false;
         if ($isHomeroomOnly) {
             $homeroomClass = $user->teacher?->homeroomClass ?? $user->getHomeroomClasses()->first();
             if ($homeroomClass && $student->class_id !== $homeroomClass->id) {

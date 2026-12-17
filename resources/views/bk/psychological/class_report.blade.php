@@ -259,9 +259,11 @@
                                             <a href="{{ route('bk.student.profile360', $st->id) }}" class="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 hover:bg-teal-100 transition text-[11px] font-semibold" title="Buka Rekam Jejak 360">
                                                 Profil 360
                                             </a>
+                                            @if(auth()->user()?->canManageBk())
                                             <a href="{{ route('bk.counseling.create', ['student_id' => $st->id]) }}" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition text-[11px] font-semibold" title="Konseling Siswa">
                                                 + Konseling
                                             </a>
+                                            @endif
                                         </div>
                                     </td>
                                 </tr>

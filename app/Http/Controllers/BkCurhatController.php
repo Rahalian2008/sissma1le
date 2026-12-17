@@ -26,11 +26,12 @@ class BkCurhatController extends Controller
         /** @var User $user */
         $user = Auth::user();
         $isCounselor = $this->isCounselor($user);
+        $isReadOnlyMonitor = $this->isReadOnlyBkMonitor($user);
         $school = SchoolIdentity::first();
         $bkCoordinator = Teacher::getBkCoordinator();
         $bkCounselors = Teacher::getBkCounselors();
 
-        if (! $isCounselor) {
+        if (! $isCounselor && ! $isReadOnlyMonitor) {
             // Mode Siswa: Dapatkan profil siswa
             $student = $user->student ?? Student::where('user_id', $user->id)->first();
             if (! $student && $user->username) {
@@ -72,6 +73,8 @@ class BkCurhatController extends Controller
                 'bkCoordinator' => $bkCoordinator,
                 'bkCounselors' => $bkCounselors,
                 'isCounselor' => false,
+                'canParticipateChat' => true,
+                'isReadOnlyMonitor' => false,
                 'canDeleteChat' => $this->canDeleteConsultation($user),
             ]);
         }
@@ -125,7 +128,7 @@ class BkCurhatController extends Controller
             }
         }
 
-        if ($activeConsultation) {
+        if ($activeConsultation && $isCounselor) {
             $activeConsultation->markAsReadFor($user, true);
         }
 
@@ -140,6 +143,8 @@ class BkCurhatController extends Controller
             'bkCounselors' => $bkCounselors,
             'unreadTotal' => $unreadTotal,
             'isCounselor' => true,
+            'canParticipateChat' => $isCounselor,
+            'isReadOnlyMonitor' => $isReadOnlyMonitor,
             'canDeleteChat' => $this->canDeleteConsultation($user),
         ]);
     }
@@ -150,7 +155,7 @@ class BkCurhatController extends Controller
     public function store(Request $request): RedirectResponse
     {
         /** @var User $user */
-        $user = Auth::user();
+        $user = $this->authorizeBkParticipantInteraction();
         $isCounselor = $this->isCounselor($user);
 
         if ($isCounselor) {
@@ -221,8 +226,16 @@ class BkCurhatController extends Controller
      */
     public function sendMessage(Request $request, BkConsultation $consultation): JsonResponse|RedirectResponse
     {
-        /** @var User $user */
+        /** @var User|null $user */
         $user = Auth::user();
+        if (! $user || (! $user->canManageBk() && ! $user->isStudent())) {
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => 'Akses ditolak: Mode pemantau hanya dapat melihat percakapan.'], 403);
+            }
+
+            abort(403, 'Akses ditolak: Mode pemantau hanya dapat melihat percakapan.');
+        }
+
         $isCounselor = $this->isCounselor($user);
 
         // Verifikasi kepemilikan sesi jika siswa
@@ -310,9 +323,10 @@ class BkCurhatController extends Controller
         /** @var User $user */
         $user = Auth::user();
         $isCounselor = $this->isCounselor($user);
+        $isReadOnlyMonitor = $this->isReadOnlyBkMonitor($user);
 
         // Validasi akses
-        if (! $isCounselor) {
+        if (! $isCounselor && ! $isReadOnlyMonitor) {
             $student = $user->student ?? Student::where('user_id', $user->id)->first();
             if (! $student || $consultation->student_id !== $student->id) {
                 return response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403);
@@ -327,8 +341,10 @@ class BkCurhatController extends Controller
 
         $messages = $query->get();
 
-        // Tandai pesan sebagai telah dibaca
-        $consultation->markAsReadFor($user, $isCounselor);
+        // Tandai pesan sebagai telah dibaca hanya jika pengakses bukan pemantau baca-saja
+        if (! $isReadOnlyMonitor) {
+            $consultation->markAsReadFor($user, $isCounselor);
+        }
 
         $payload = $messages->map(function (BkConsultationMessage $msg) use ($user, $consultation) {
             $isMine = (int) $msg->sender_id === (int) $user->id;
@@ -373,8 +389,16 @@ class BkCurhatController extends Controller
      */
     public function resolve(Request $request, BkConsultation $consultation): RedirectResponse|JsonResponse
     {
-        /** @var User $user */
+        /** @var User|null $user */
         $user = Auth::user();
+        if (! $user || (! $user->canManageBk() && ! $user->isStudent())) {
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => 'Akses ditolak: Mode pemantau hanya dapat melihat percakapan.'], 403);
+            }
+
+            abort(403, 'Akses ditolak: Mode pemantau hanya dapat melihat percakapan.');
+        }
+
         $isCounselor = $this->isCounselor($user);
 
         if (! $isCounselor && $consultation->student_id !== ($user->student?->id ?? null)) {
@@ -504,17 +528,27 @@ class BkCurhatController extends Controller
     }
 
     /**
-     * Cek apakah user adalah Staf BK (Koordinator BK, Guru BK, Kepala Sekolah, atau Admin)
+     * Cek apakah user adalah Staf Pengelola BK aktif (Koordinator BK, Guru BK, Kepala Sekolah, atau Admin).
      */
     private function isCounselor(?User $user): bool
     {
-        if (! $user) {
+        return $user !== null && $user->canManageBk();
+    }
+
+    /**
+     * Cek apakah user adalah pemantau BK baca-saja (Wakasek Kesiswaan / Bidang Kesiswaan).
+     */
+    private function isReadOnlyBkMonitor(?User $user): bool
+    {
+        if (! $user || $user->canManageBk() || $user->isStudent()) {
             return false;
         }
 
-        return $user->hasAnyRole(['super_admin', 'admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah'])
-            || in_array($user->role, ['super_admin', 'admin', 'koordinator_bk', 'guru_bk', 'bk', 'kepala_sekolah'], true)
-            || ! $user->isStudent();
+        $active = $user->active_role;
+        $monitorRoles = ['wakasek_kesiswaan', 'kesiswaan'];
+
+        return in_array($active, $monitorRoles, true)
+            || ($active === 'all_roles' && $user->hasAnyRole($monitorRoles));
     }
 
     /**
@@ -523,14 +557,6 @@ class BkCurhatController extends Controller
      */
     private function canDeleteConsultation(?User $user): bool
     {
-        if (! $user) {
-            return false;
-        }
-
-        $allowedRoles = ['koordinator_bk', 'guru_bk', 'bk', 'admin', 'super_admin'];
-
-        return $user->hasAnyRole($allowedRoles)
-            || in_array($user->role, $allowedRoles, true)
-            || in_array(session('active_role'), $allowedRoles, true);
+        return $user !== null && $user->canDeleteBkRecords();
     }
 }
