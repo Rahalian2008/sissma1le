@@ -4,12 +4,14 @@
 
 @section('content')
 @php
-    $canManage = $isCurriculum ?? false;
+    $canManageSetup = $canManageSetup ?? ($isCurriculum ?? false);
+    $canManage = $canManageSetup;
+    $canAssess = $canAssess ?? false;
+    $defaultTab = $defaultTab ?? ($canAssess ? 'scores' : ($canManageSetup ? 'themes' : 'scores'));
     $u = auth()->user();
-    $isOwnerOrAdmin = $selectedProject && ($canManage || ! $selectedProject->coordinator_teacher_id || $selectedProject->coordinator_teacher_id === $u?->teacher?->id);
     $dimsList = array_keys($graduateDimensions);
 @endphp
-<div class="space-y-6" x-data="{ activeTab: @json(request()->query('tab', 'scores')) }">
+<div class="space-y-6" x-data="{ activeTab: @json($defaultTab) }">
     @include('rapor_kurnas.partials.nav')
 
     <!-- Header Section -->
@@ -17,37 +19,58 @@
         <div>
             <h1 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-white flex items-center gap-2.5">
                 <span>💡</span>
-                <span>Penilaian Kokurikuler ({{ $setting->usesKokurikuler2025() ? '8 Dimensi Profil Lulusan — PPA 2025' : 'Projek P5' }})</span>
+                @if($canManageSetup && ! $canAssess)
+                    <span>Data Kokurikuler ({{ $setting->usesKokurikuler2025() ? '8 Dimensi Profil Lulusan — PPA 2025' : 'Projek P5' }})</span>
+                @else
+                    <span>Penilaian Kokurikuler ({{ $setting->usesKokurikuler2025() ? '8 Dimensi Profil Lulusan — PPA 2025' : 'Projek P5' }})</span>
+                @endif
             </h1>
             <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Kelola Tema, Kegiatan &amp; Tujuan Akhir Kokurikuler, Kelompok Kokurikuler per Kelas, serta Capaian 8 Dimensi Profil Lulusan ({{ $setting->usesKokurikuler2025() ? '1 = Berkembang, 2 = Cakap, 3 = Mahir' : 'MB, SB, BSH, SAB' }}). Khusukan pengisian oleh Wakasek Kurikulum &amp; Admin.
+                @if($canManageSetup && ! $canAssess)
+                    Kelola Daftar Tema, Kegiatan &amp; Tujuan Akhir Kokurikuler, serta Kelompok &amp; Koordinator (Admin &amp; Wakasek Kurikulum). Penilaian capaian peserta didik dilakukan oleh <strong>Wali Kelas</strong>.
+                @elseif($canAssess && ! $canManageSetup)
+                    Input capaian Dimensi &amp; Subdimensi Profil Lulusan ({{ $setting->usesKokurikuler2025() ? 'Berkembang, Cakap, Mahir' : 'MB, SB, BSH, SAB' }}) dan deskripsi kokurikuler siswa kelas binaan oleh <strong>Wali Kelas</strong>. Tema &amp; Kegiatan ditetapkan oleh Admin &amp; Wakasek Kurikulum.
+                @else
+                    Kelola Tema, Kegiatan &amp; Kelompok Kokurikuler (Admin/Wakasek Kurikulum) serta Penilaian Capaian 8 Dimensi Profil Lulusan oleh Wali Kelas ({{ $setting->usesKokurikuler2025() ? 'Berkembang, Cakap, Mahir' : 'MB, SB, BSH, SAB' }}).
+                @endif
             </p>
         </div>
 
-        <button type="button" onclick="document.getElementById('modalAddProject').classList.remove('hidden')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition cursor-pointer shrink-0">
-            <span>+ Tambah Tema &amp; Kegiatan Kokurikuler</span>
-        </button>
+        @if($canManageSetup)
+            <button type="button" onclick="document.getElementById('modalAddProject').classList.remove('hidden')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition cursor-pointer shrink-0">
+                <span>+ Tambah Kegiatan Kokurikuler</span>
+            </button>
+        @endif
     </div>
 
     <!-- Tab Bar Standar e-Rapor SMA 2025.1 (Kokurikuler) -->
     <div class="flex flex-wrap items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-2 shadow-xs">
-        <button type="button" @click="activeTab = 'scores'" :class="activeTab === 'scores' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer">
-            <span>📝</span>
-            <span>Input Nilai Kokurikuler</span>
-        </button>
+        @if($canAssess || ($selectedProject && $selectedClass && request()->filled('project_id')))
+            <button type="button" @click="activeTab = 'scores'" :class="activeTab === 'scores' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer">
+                <span>📝</span>
+                <span>{{ $canAssess ? 'Input Nilai Kokurikuler' : 'Pantau Nilai Kokurikuler (Read-Only)' }}</span>
+            </button>
+        @endif
         <button type="button" @click="activeTab = 'themes'" :class="activeTab === 'themes' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer">
             <span>🏷️</span>
             <span>Daftar Tema ({{ count($cocurricularThemeRows ?? []) }})</span>
         </button>
         <button type="button" @click="activeTab = 'groups'" :class="activeTab === 'groups' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer">
             <span>👥</span>
-            <span>Daftar Kelompok &amp; Kegiatan ({{ ($allProjectsInSemester ?? collect())->count() }})</span>
+            <span>Kegiatan &amp; Kelompok Kokurikuler ({{ ($allProjectsInSemester ?? collect())->count() }})</span>
         </button>
     </div>
 
-    @if($setting->is_locked && ! $canManage)
+    @if($setting->is_locked && $canAssess)
         <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-bold">
             🔒 Periode input nilai saat ini sedang dikunci oleh Administrator Kurikulum.
+        </div>
+    @endif
+
+    @if($canManageSetup && ! $canAssess)
+        <div class="p-3.5 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200 text-xs flex items-center gap-2.5">
+            <span>ℹ️</span>
+            <span>Sesuai aturan <strong>e-Rapor SMA 2025.1</strong>, Administrator &amp; Wakasek Kurikulum hanya mengelola <strong>Daftar Tema</strong>, <strong>Kegiatan &amp; 8 Dimensi Profil Lulusan</strong>, dan <strong>Kelompok Kokurikuler</strong>. Pengisian nilai serta deskripsi capaian siswa dilakukan oleh <strong>Wali Kelas</strong> pada kelas binaannya.</span>
         </div>
     @endif
 
@@ -121,7 +144,7 @@
                         </span>
                     @endforeach
                 </div>
-                @if($isOwnerOrAdmin)
+                @if($canManageSetup)
                     <div class="flex items-center gap-2">
                         <button type="button"
                                 onclick='openEditProjectModal(@json($selectedProject))'
@@ -140,35 +163,52 @@
             </div>
         </div>
 
-        <!-- Toolbar Aksi Kokurikuler (Template Excel, Impor, Generate Deskripsi Otomatis) -->
+        @if(! $canAssess)
+            <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs font-bold">
+                👁️ Mode Pantau (Read-Only): Penilaian dan deskripsi Kokurikuler hanya dapat diisi oleh Wali Kelas / Koordinator kelas bersangkutan.
+            </div>
+        @endif
+
+        <!-- Toolbar Aksi Kokurikuler (Alur Perkembangan, Template Excel, Impor, Generate Deskripsi Otomatis) -->
         <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
             <div class="text-xs text-slate-600 dark:text-slate-300">
-                <strong>Alat Bantu Penilaian Kokurikuler:</strong> Unduh template Excel, impor nilai, atau buat narasi rapor otomatis sesuai capaian dimensi.
+                <strong>Alat Bantu Penilaian Kokurikuler:</strong> Lihat rubrik Alur Perkembangan, unduh/impor Excel, atau buat deskripsi otomatis sesuai capaian dimensi.
             </div>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <a href="{{ route('rapor_kurnas.cocurricular.template', ['project' => $selectedProject->id, 'class_id' => $selectedClass->id]) }}"
-                   class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition inline-flex items-center gap-1.5">
-                    <span>⬇️</span>
-                    <span>Template Excel Kokurikuler</span>
-                </a>
-                <button type="button" onclick="document.getElementById('modalImportCocurricular').classList.remove('hidden')"
-                        class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
-                    <span>📤</span>
-                    <span>Import Excel</span>
+                <button type="button" onclick="document.getElementById('modalAlurPerkembangan').classList.remove('hidden')"
+                        class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 text-xs font-bold shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
+                    <span>📖</span>
+                    <span>Alur Perkembangan</span>
                 </button>
-                <form action="{{ route('rapor_kurnas.cocurricular.generate_descriptions', $selectedProject->id) }}" method="POST" class="inline">
-                    @csrf
-                    <button type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
-                        <span>⚡</span>
-                        <span>Generate Deskripsi Otomatis</span>
-                    </button>
-                </form>
+                @if($canAssess)
+                    <a href="{{ route('rapor_kurnas.cocurricular.template', ['project' => $selectedProject->id, 'class_id' => $selectedClass->id]) }}"
+                       class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition inline-flex items-center gap-1.5">
+                        <span>⬇️</span>
+                        <span>Template Excel Kokurikuler</span>
+                    </a>
+                    @if(! $setting->is_locked)
+                        <button type="button" onclick="document.getElementById('modalImportCocurricular').classList.remove('hidden')"
+                                class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
+                            <span>📤</span>
+                            <span>Import Excel</span>
+                        </button>
+                        <form action="{{ route('rapor_kurnas.cocurricular.generate_descriptions', $selectedProject->id) }}" method="POST" class="inline">
+                            @csrf
+                            <input type="hidden" name="class_id" value="{{ $selectedClass->id }}">
+                            <button type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
+                                <span>⚡</span>
+                                <span>Generate Otomatis dari Nilai Kokurikuler</span>
+                            </button>
+                        </form>
+                    @endif
+                @endif
             </div>
         </div>
 
         <!-- Form Penilaian Kokurikuler Siswa -->
         <form action="{{ route('rapor_kurnas.cocurricular.store_scores', $selectedProject->id) }}" method="POST">
             @csrf
+            <input type="hidden" name="class_id" value="{{ $selectedClass->id }}">
 
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
                 <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
@@ -181,6 +221,20 @@
                         @endforeach
                     </div>
                 </div>
+
+                @if($canAssess && ! $setting->is_locked)
+                    <div class="px-4 py-2.5 bg-indigo-50/70 dark:bg-indigo-950/30 border-b border-indigo-100 dark:border-indigo-900/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span class="font-bold text-indigo-800 dark:text-indigo-200">⚡ Terapkan nilai ke semua siswa &raquo;</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="bulkCocurricularPredicate" onchange="applyBulkCocurricularPredicate(this.value)" class="rounded-xl border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-800 text-xs font-bold px-3 py-1.5 text-slate-700 dark:text-slate-200">
+                                <option value="">-- Pilih Nilai Untuk Semua Siswa --</option>
+                                @foreach($predicateLabels as $code => $label)
+                                    <option value="{{ $code }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                @endif
 
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
@@ -219,7 +273,7 @@
                                             $subList = $targetSubMap[$dim] ?? [];
                                         @endphp
                                         <td class="p-3 text-center space-y-1.5">
-                                            <select name="scores[{{ $index }}][dimensions][{{ $dim }}]" class="w-full text-center rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] py-1.5 font-bold {{ in_array($val, ['Mahir', 'SAB'], true) ? 'text-emerald-600' : (in_array($val, ['Cakap', 'BSH'], true) ? 'text-indigo-600' : 'text-amber-600') }}">
+                                            <select name="scores[{{ $index }}][dimensions][{{ $dim }}]" @disabled(! $canAssess || $setting->is_locked) class="cocurricular-predicate-select w-full text-center rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] py-1.5 font-bold {{ in_array($val, ['Mahir', 'SAB'], true) ? 'text-emerald-600' : (in_array($val, ['Cakap', 'BSH'], true) ? 'text-indigo-600' : 'text-amber-600') }}">
                                                 @foreach($predicateLabels as $code => $label)
                                                     <option value="{{ $code }}" {{ $val == $code ? 'selected' : '' }}>{{ $label }}</option>
                                                 @endforeach
@@ -233,7 +287,7 @@
                                                         @endphp
                                                         <div class="flex items-center justify-between gap-1 text-[10px]">
                                                             <span class="text-slate-500 dark:text-slate-400 truncate max-w-[100px]" title="{{ $subName }}">{{ $subName }}</span>
-                                                            <select name="scores[{{ $index }}][subdimensions][{{ $dim }}][{{ $subName }}]" class="rounded border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[10px] px-1 py-0.5 font-bold">
+                                                            <select name="scores[{{ $index }}][subdimensions][{{ $dim }}][{{ $subName }}]" @disabled(! $canAssess || $setting->is_locked) class="cocurricular-predicate-select rounded border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[10px] px-1 py-0.5 font-bold">
                                                                 @foreach($predicateLabels as $code => $label)
                                                                     <option value="{{ $code }}" {{ $subVal == $code ? 'selected' : '' }}>{{ $label }}</option>
                                                                 @endforeach
@@ -247,6 +301,7 @@
                                     <td class="p-3">
                                         <textarea name="scores[{{ $index }}][generated_description]"
                                                   rows="2"
+                                                  @readonly(! $canAssess || $setting->is_locked)
                                                   placeholder="Biarkan kosong untuk terisi otomatis sesuai narasi e-Rapor 2025 saat disimpan..."
                                                   class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-1.5 focus:border-indigo-500">{{ $scoreData?->generated_description ?: ($scoreData?->process_notes ?: '') }}</textarea>
                                     </td>
@@ -256,18 +311,24 @@
                     </table>
                 </div>
 
-                <div class="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end">
-                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center gap-2">
-                        <span>💾</span>
-                        <span>Simpan Capaian Kokurikuler</span>
-                    </button>
-                </div>
+                @if($canAssess && ! $setting->is_locked)
+                    <div class="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end">
+                        <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center gap-2">
+                            <span>💾</span>
+                            <span>Simpan Capaian Kokurikuler</span>
+                        </button>
+                    </div>
+                @endif
             </div>
         </form>
     @else
         <div class="p-12 text-center bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl text-slate-400">
             <span class="text-4xl block mb-3">💡</span>
-            <p>Silakan buat tema dan kegiatan kokurikuler terlebih dahulu dengan menekan tombol <strong>+ Tambah Tema &amp; Kegiatan Kokurikuler</strong> di atas.</p>
+            @if($canManageSetup)
+                <p>Silakan buat tema dan kegiatan kokurikuler terlebih dahulu dengan menekan tombol <strong>+ Tambah Kegiatan Kokurikuler</strong> di atas atau pada tab <strong>Daftar Tema</strong>.</p>
+            @else
+                <p>Belum ada kegiatan kokurikuler aktif untuk kelas binaan Anda. Silakan hubungi Administrator / Wakasek Kurikulum untuk menambahkan Tema &amp; Kegiatan Kokurikuler.</p>
+            @endif
         </div>
     @endif
     </div>
@@ -277,16 +338,16 @@
         <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-sm font-bold text-slate-800 dark:text-white">Master Tema Kokurikuler &amp; Status Aktif</h2>
-                <p class="text-xs text-slate-400">Sesuai menu Tema Kokurikuler pada e-Rapor SMA Versi 2025.1.</p>
+                <p class="text-xs text-slate-400">Sesuai menu Daftar Tema Kokurikuler pada e-Rapor SMA Versi 2025.1 (diisi oleh Admin &amp; Wakasek Kurikulum).</p>
             </div>
-            @if($canManage)
+            @if($canManageSetup)
                 <button type="button" onclick="addCocurricularThemeRow()" class="px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 font-bold text-xs border border-indigo-200 dark:border-indigo-800 transition cursor-pointer">
                     + Tambah Baris Tema
                 </button>
             @endif
         </div>
 
-        @if($canManage)
+        @if($canManageSetup)
             <form action="{{ route('rapor_kurnas.cocurricular.themes.store') }}" method="POST">
                 @csrf
                 <div class="overflow-x-auto">
@@ -344,9 +405,11 @@
                 <h2 class="text-sm font-bold text-slate-800 dark:text-white">Daftar Kelompok &amp; Kegiatan Kokurikuler (Semester {{ $setting->semester }})</h2>
                 <p class="text-xs text-slate-400">Seluruh kegiatan, tema, tujuan akhir, kelompok rombel, dan koordinator pelaksana pada semester berjalan.</p>
             </div>
-            <button type="button" onclick="document.getElementById('modalAddProject').classList.remove('hidden')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition cursor-pointer">
-                + Tambah Kegiatan / Kelompok
-            </button>
+            @if($canManageSetup)
+                <button type="button" onclick="document.getElementById('modalAddProject').classList.remove('hidden')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition cursor-pointer">
+                    + Tambah Kegiatan / Kelompok
+                </button>
+            @endif
         </div>
 
         <div class="overflow-x-auto">
@@ -363,9 +426,6 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                     @forelse(($allProjectsInSemester ?? collect()) as $pIdx => $proj)
-                        @php
-                            $projCanManage = $canManage || !$proj->coordinator_teacher_id || $proj->coordinator_teacher_id === $u?->teacher?->id;
-                        @endphp
                         <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition">
                             <td class="p-3 text-center font-mono text-slate-400">{{ $pIdx + 1 }}</td>
                             <td class="p-3">
@@ -376,7 +436,7 @@
                                 <span class="text-[10px] font-extrabold text-indigo-600 uppercase block">{{ $proj->theme }}</span>
                                 <span class="font-bold text-slate-800 dark:text-white">{{ $proj->title }}</span>
                             </td>
-                            <td class="p-3 text-slate-600 dark:text-slate-300">{{ $proj->coordinator?->name ?? 'Tim Koordinator' }}</td>
+                            <td class="p-3 text-slate-600 dark:text-slate-300">{{ $proj->coordinator?->name ?? ($proj->schoolClass?->homeroomTeacher?->name ?? 'Wali Kelas') }}</td>
                             <td class="p-3">
                                 <div class="flex flex-wrap gap-1">
                                     @foreach($proj->target_dimensions ?? [] as $d)
@@ -387,9 +447,9 @@
                             <td class="p-3 text-center">
                                 <div class="inline-flex items-center gap-1.5">
                                     <a href="{{ route('rapor_kurnas.cocurricular', ['class_id' => $proj->school_class_id ?: $selectedClassId, 'project_id' => $proj->id]) }}" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold text-[11px]">
-                                        Input Nilai
+                                        {{ $canAssess ? 'Input Nilai' : 'Pantau Nilai' }}
                                     </a>
-                                    @if($projCanManage)
+                                    @if($canManageSetup)
                                         <button type="button" onclick='openEditProjectModal(@json($proj))' class="px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-bold text-[11px] cursor-pointer">Edit</button>
                                     @endif
                                 </div>
@@ -658,7 +718,65 @@ function addCocurricularThemeRow() {
         <td class="p-3 text-center"><input type="hidden" name="themes[${idx}][active]" value="0"><label class="inline-flex items-center gap-2 font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer"><input type="checkbox" name="themes[${idx}][active]" value="1" checked class="rounded text-indigo-600"><span>Aktif</span></label></td>`;
     tbody.appendChild(tr);
 }
+
+function applyBulkCocurricularPredicate(value) {
+    if (!value) return;
+    document.querySelectorAll('.cocurricular-predicate-select').forEach(sel => {
+        if (!sel.disabled) {
+            sel.value = value;
+        }
+    });
+}
 </script>
+
+<!-- Modal Alur Perkembangan Profil Lulusan Jenjang SMA (e-Rapor SMA 2025.1) -->
+<div id="modalAlurPerkembangan" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-3xl w-full max-h-[90dvh] my-auto flex flex-col overflow-hidden shadow-2xl text-slate-800 dark:text-white">
+        <div class="flex items-center justify-between p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 shrink-0">
+            <div>
+                <h3 class="text-base font-black">Alur Perkembangan Profil Lulusan Jenjang SMA</h3>
+                <p class="text-[11px] text-slate-500">Acuan rubrik capaian 8 Dimensi &amp; 25 Subdimensi e-Rapor SMA 2025.1 (Berkembang, Cakap, Mahir)</p>
+            </div>
+            <button type="button" onclick="document.getElementById('modalAlurPerkembangan').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 font-bold text-lg cursor-pointer">&times;</button>
+        </div>
+        <div class="p-4 sm:p-5 overflow-y-auto space-y-3 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
+                    <div class="font-black text-amber-700 dark:text-amber-300">1. Berkembang</div>
+                    <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-1">Peserta didik mulai menunjukkan kesadaran dan membiasakan perilaku sesuai subdimensi dengan pendampingan.</p>
+                </div>
+                <div class="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800">
+                    <div class="font-black text-indigo-700 dark:text-indigo-300">2. Cakap</div>
+                    <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-1">Peserta didik konsisten menerapkan kemampuan subdimensi secara mandiri dalam konteks kegiatan sekolah dan sosial.</p>
+                </div>
+                <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">
+                    <div class="font-black text-emerald-700 dark:text-emerald-300">3. Mahir</div>
+                    <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-1">Peserta didik melampaui capaian standar, menjadi teladan, serta menginspirasi lingkungan sekitar secara berkelanjutan.</p>
+                </div>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-50 dark:bg-slate-800 font-bold text-[11px] uppercase text-slate-500">
+                        <tr>
+                            <th class="p-2.5 w-10 text-center">No</th>
+                            <th class="p-2.5 w-1/3">Dimensi Profil Lulusan</th>
+                            <th class="p-2.5">Subdimensi Resmi (PPA 2025)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @foreach($graduateDimensions as $dimTitle => $subItems)
+                            <tr>
+                                <td class="p-2.5 text-center font-mono text-slate-400">{{ $loop->iteration }}</td>
+                                <td class="p-2.5 font-bold text-slate-800 dark:text-white">{{ $dimTitle }}</td>
+                                <td class="p-2.5 text-slate-600 dark:text-slate-300">{{ implode(', ', $subItems) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
 
 @if($selectedProject && $selectedClass)
 <div id="modalImportCocurricular" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto hidden">

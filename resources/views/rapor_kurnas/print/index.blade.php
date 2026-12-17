@@ -47,6 +47,15 @@
                     <span>Leger Semua Semester</span>
                 </a>
             @endif
+
+            @if($isCurriculum ?? false)
+                <form action="{{ route('rapor_kurnas.toggle_publish') }}" method="POST" class="inline">
+                    @csrf
+                    <button type="submit" class="px-3.5 py-2 rounded-xl font-bold text-xs shadow-md transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer {{ $setting->is_published_to_students ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-100' : 'bg-indigo-600 hover:bg-indigo-700 text-white' }}">
+                        <span>{{ $setting->is_published_to_students ? '🙈 Sembunyikan dari Siswa' : '👁️ Tampilkan Semua ke Siswa' }}</span>
+                    </button>
+                </form>
+            @endif
         </div>
     </div>
 

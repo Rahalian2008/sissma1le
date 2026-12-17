@@ -160,13 +160,26 @@
                             <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Ekstrakurikuler</div>
                             <div class="text-lg font-black text-slate-800 dark:text-white">{{ number_format($totalExtracurriculars) }}</div>
                         </a>
-                        <a href="{{ route('rapor_kurnas.cocurricular') }}" class="p-3 rounded-xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/60 dark:border-purple-800/40 hover:border-purple-400 transition col-span-2 flex items-center justify-between">
+                        <a href="{{ route('rapor_kurnas.cocurricular', ['tab' => 'themes']) }}" class="p-3 rounded-xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/60 dark:border-purple-800/40 hover:border-purple-400 transition col-span-2 flex items-center justify-between">
                             <div>
-                                <div class="text-[10px] text-purple-700 dark:text-purple-300 font-semibold">Kokurikuler ({{ $setting->usesKokurikuler2025() ? 'PPA 2025' : 'P5' }}) &bull; Kelengkapan Walas {{ $completedHomeroomsCount }}/{{ $totalClasses }}</div>
+                                <div class="text-[10px] text-purple-700 dark:text-purple-300 font-semibold">Data Kokurikuler (Tema &amp; Kelompok) &bull; Walas {{ $completedHomeroomsCount }}/{{ $totalClasses }}</div>
                                 <div class="text-base font-black text-purple-900 dark:text-white">{{ number_format($totalCocurricularProjects) }} Kegiatan Aktif</div>
                             </div>
                             <span class="text-xl">🌟</span>
                         </a>
+                    </div>
+
+                    <div class="p-3 rounded-xl {{ $setting->is_published_to_students ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800' : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200/60 dark:border-slate-700/60' }} border flex items-center justify-between gap-2">
+                        <div class="text-[11px]">
+                            <div class="font-bold text-slate-800 dark:text-white">Visibilitas Rapor Siswa</div>
+                            <div class="text-slate-500 dark:text-slate-400">{{ $setting->is_published_to_students ? 'Ditampilkan Semua ke Siswa' : 'Disembunyikan dari Siswa' }}</div>
+                        </div>
+                        <form action="{{ route('rapor_kurnas.toggle_publish') }}" method="POST">
+                            @csrf
+                            <button type="submit" class="px-2.5 py-1.5 rounded-lg text-[10px] font-black transition cursor-pointer {{ $setting->is_published_to_students ? 'bg-amber-500 hover:bg-amber-600 text-slate-950' : 'bg-emerald-600 hover:bg-emerald-500 text-white' }}">
+                                {{ $setting->is_published_to_students ? 'Sembunyikan' : 'Tampilkan Semua' }}
+                            </button>
+                        </form>
                     </div>
                 </div>
 
@@ -351,6 +364,56 @@
                 </p>
             </div>
         </div>
+
+        @if(! empty($teacherWorkflowSteps))
+            <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-sm font-black uppercase tracking-wider text-slate-800 dark:text-white flex items-center gap-2">
+                            <span>✅</span>
+                            <span>Status Kerja Guru &amp; Wali Kelas (Standar e-Rapor SMA 2025.1)</span>
+                        </h2>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Checklist tugas penilaian yang disesuaikan dengan peran mengajar dan kelas binaan Anda.</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-indigo-600 text-white font-bold text-[11px] uppercase tracking-wider">
+                            <tr>
+                                <th class="py-2 px-3 w-12 text-center">No</th>
+                                <th class="py-2 px-3">Jenis Kegiatan</th>
+                                <th class="py-2 px-3 w-40 text-center">Status</th>
+                                <th class="py-2 px-3 w-40">Progress</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                            @foreach($teacherWorkflowSteps as $idxStep => $tStep)
+                                <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
+                                    <td class="py-2 px-3 text-center font-mono text-slate-500">{{ $idxStep + 1 }}</td>
+                                    <td class="py-2 px-3">
+                                        <a href="{{ $tStep['route'] }}" class="font-semibold text-slate-800 dark:text-slate-200 hover:text-indigo-600 transition">{{ $tStep['title'] }}</a>
+                                    </td>
+                                    <td class="py-2 px-3 text-center">
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md {{ $tStep['done'] ? 'bg-emerald-600' : 'bg-amber-500' }} text-white font-bold text-[10px]">
+                                            {{ $tStep['done'] ? '✓ Sudah dikerjakan' : '⏳ Belum selesai' }}
+                                        </span>
+                                    </td>
+                                    <td class="py-2 px-3">
+                                        <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-4 overflow-hidden border border-slate-200/60 dark:border-slate-700">
+                                            @if($tStep['progress'] > 0)
+                                                <div class="h-full rounded-full flex items-center justify-center text-[10px] font-black text-white {{ $tStep['progress'] >= 100 ? 'bg-emerald-600' : 'bg-indigo-500' }}" style="width: {{ max(18, $tStep['progress']) }}%">
+                                                    {{ $tStep['progress'] }}%
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
     @endif
 
     <!-- Quick Access Hub Disesuaikan Kapasitas Peran -->
@@ -501,11 +564,18 @@
                         </div>
                         <h2 class="text-lg font-bold text-slate-800 dark:text-white">Pusat Cetak & Leger Nilai</h2>
                         <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                            Cetak Sampul, Data Peserta Didik, Rapor Akademik, Rapor Kokurikuler (P5), serta Unduh Leger Nilai Kelas format standar dinas Kemendikbudristek.
+                            Cetak Sampul, Data Peserta Didik, Rapor Akademik &amp; Kokurikuler, serta Unduh Leger Nilai Kelas format standar dinas Kemendikdasmen.
                         </p>
-                        <div class="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-700">
-                            Format dinas: Tanda tangan Kepala Sekolah di posisi <strong>KIRI</strong>, Wali Kelas di posisi <strong>KANAN</strong>.
-                        </div>
+                        @if($canAssessCocurricular ?? false)
+                            <div class="text-[11px] text-purple-800 dark:text-purple-200 bg-purple-50 dark:bg-purple-950/40 p-2.5 rounded-xl border border-purple-200/70 dark:border-purple-800 flex items-center justify-between gap-2">
+                                <span>🌟 Penilaian Kokurikuler ({{ $myCocurricularProjectsCount ?? 0 }} kegiatan)</span>
+                                <a href="{{ route('rapor_kurnas.cocurricular') }}" class="font-bold text-purple-700 dark:text-purple-300 underline shrink-0">Isi Nilai →</a>
+                            </div>
+                        @else
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-700">
+                                Format dinas: Tanda tangan Kepala Sekolah di posisi <strong>KIRI</strong>, Wali Kelas di posisi <strong>KANAN</strong>.
+                            </div>
+                        @endif
                     </div>
                     <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
                         <a href="{{ route('rapor_kurnas.print_hub') }}" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition">
@@ -514,8 +584,8 @@
                         </a>
                     </div>
                 </div>
-            @elseif(auth()->user()?->isWakasekKurikulum() || auth()->user()?->isAdmin())
-                <!-- Kartu 3: Projek P5 / Kokurikuler (Khusus Wakasek Kurikulum & Admin) -->
+            @elseif($canAssessCocurricular ?? false)
+                <!-- Kartu 3: Penilaian Kokurikuler (Wali Kelas / Koordinator) -->
                 <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
                     <div class="space-y-3">
                         <div class="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center text-xl">
@@ -523,12 +593,31 @@
                         </div>
                         <h2 class="text-lg font-bold text-slate-800 dark:text-white">Penilaian Kokurikuler ({{ $setting->usesKokurikuler2025() ? 'PPA 2025' : 'P5' }})</h2>
                         <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                            Input capaian 8 Dimensi Profil Lulusan (PPA 2025) &amp; kegiatan kokurikuler khusus oleh Wakasek Kurikulum dan Admin.
+                            Input capaian 8 Dimensi Profil Lulusan (Berkembang / Cakap / Mahir) &amp; deskripsi kegiatan kokurikuler siswa kelas binaan oleh Wali Kelas / Koordinator.
                         </p>
                     </div>
                     <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
                         <a href="{{ route('rapor_kurnas.cocurricular') }}" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition">
-                            <span>Buka Kokurikuler</span>
+                            <span>Buka Penilaian Kokurikuler</span>
+                            <span>→</span>
+                        </a>
+                    </div>
+                </div>
+            @elseif($coachesExtracurricular ?? false)
+                <!-- Kartu 3 untuk Guru Pembina Ekstrakurikuler -->
+                <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
+                    <div class="space-y-3">
+                        <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl">
+                            🏆
+                        </div>
+                        <h2 class="text-lg font-bold text-slate-800 dark:text-white">Penilaian Ekstrakurikuler</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                            Input predikat dan deskripsi keaktifan anggota pada {{ $myExtraCount ?? 0 }} ekstrakurikuler yang Anda bina ({{ $myExtraMembersCount ?? 0 }} anggota).
+                        </p>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
+                        <a href="{{ route('rapor_kurnas.extracurriculars') }}" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition">
+                            <span>Isi Nilai Ekstrakurikuler</span>
                             <span>→</span>
                         </a>
                     </div>
@@ -587,7 +676,7 @@
                 <div class="w-6 h-6 rounded-full bg-indigo-600 text-white font-black flex items-center justify-center text-[11px]">3</div>
                 <p class="font-bold text-slate-800 dark:text-white">Ekskul & Kokurikuler</p>
                 <p class="text-slate-500 dark:text-slate-400 text-[11px]">
-                    Pembina ekstra terkait input nilai Ekskul; Wakasek Kurikulum &amp; Admin menilai Kokurikuler.
+                    Admin &amp; Wakasek Kurikulum mengatur Tema/Kegiatan Kokurikuler; Wali Kelas menilai Kokurikuler; Pembina Ekskul menilai Ekskul.
                 </p>
             </div>
 

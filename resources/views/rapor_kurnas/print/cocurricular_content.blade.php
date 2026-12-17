@@ -62,36 +62,54 @@
         <table style="width: 100%; border-collapse: collapse; margin-top: 6px; margin-bottom: 8px; font-size: 9pt;">
             <thead>
                 <tr style="background-color: #f2f2f2;">
-                    <th style="border: 1px solid #000; padding: 5px; width: 52%; text-align: left;">
+                    <th style="border: 1px solid #000; padding: 5px; width: {{ $is2025 ? '58%' : '52%' }}; text-align: left;">
                         {{ $is2025 ? 'Dimensi / Subdimensi Profil Lulusan' : 'Dimensi Profil Pelajar Pancasila' }}
                     </th>
-                    <th style="border: 1px solid #000; padding: 5px; width: 12%; text-align: center;">MB</th>
-                    <th style="border: 1px solid #000; padding: 5px; width: 12%; text-align: center;">SB</th>
-                    <th style="border: 1px solid #000; padding: 5px; width: 12%; text-align: center;">BSH</th>
-                    <th style="border: 1px solid #000; padding: 5px; width: 12%; text-align: center;">SAB</th>
+                    @if($is2025)
+                        <th style="border: 1px solid #000; padding: 5px; width: 14%; text-align: center;">Berkembang</th>
+                        <th style="border: 1px solid #000; padding: 5px; width: 14%; text-align: center;">Cakap</th>
+                        <th style="border: 1px solid #000; padding: 5px; width: 14%; text-align: center;">Mahir</th>
+                    @else
+                        <th style="border: 1px solid #000; padding: 5px; width: 12%; text-align: center;">MB</th>
+                        <th style="border: 1px solid #000; padding: 5px; width: 12%; text-align: center;">SB</th>
+                        <th style="border: 1px solid #000; padding: 5px; width: 12%; text-align: center;">BSH</th>
+                        <th style="border: 1px solid #000; padding: 5px; width: 12%; text-align: center;">SAB</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
                 @foreach($project->target_dimensions ?? [] as $dim)
                     @php
-                        $val = $dimScores[$dim] ?? 'BSH';
+                        $val = \App\Models\KurnasCocurricularProject::normalizePredicate((string) ($dimScores[$dim] ?? ($is2025 ? 'Cakap' : 'BSH')), $is2025);
                         $subs = $targetSubMap[$dim] ?? [];
                     @endphp
                     <tr>
                         <td style="border: 1px solid #000; padding: 5px; font-weight: bold;">{{ $dim }}</td>
-                        <td style="border: 1px solid #000; text-align: center; font-weight: bold;">{{ $val === 'MB' ? '✓' : '' }}</td>
-                        <td style="border: 1px solid #000; text-align: center; font-weight: bold;">{{ $val === 'SB' ? '✓' : '' }}</td>
-                        <td style="border: 1px solid #000; text-align: center; font-weight: bold;">{{ $val === 'BSH' ? '✓' : '' }}</td>
-                        <td style="border: 1px solid #000; text-align: center; font-weight: bold;">{{ $val === 'SAB' ? '✓' : '' }}</td>
+                        @if($is2025)
+                            <td style="border: 1px solid #000; text-align: center; font-weight: bold;">{{ $val === 'Berkembang' ? '✓' : '' }}</td>
+                            <td style="border: 1px solid #000; text-align: center; font-weight: bold;">{{ $val === 'Cakap' ? '✓' : '' }}</td>
+                            <td style="border: 1px solid #000; text-align: center; font-weight: bold;">{{ $val === 'Mahir' ? '✓' : '' }}</td>
+                        @else
+                            <td style="border: 1px solid #000; text-align: center; font-weight: bold;">{{ $val === 'MB' ? '✓' : '' }}</td>
+                            <td style="border: 1px solid #000; text-align: center; font-weight: bold;">{{ $val === 'SB' ? '✓' : '' }}</td>
+                            <td style="border: 1px solid #000; text-align: center; font-weight: bold;">{{ $val === 'BSH' ? '✓' : '' }}</td>
+                            <td style="border: 1px solid #000; text-align: center; font-weight: bold;">{{ $val === 'SAB' ? '✓' : '' }}</td>
+                        @endif
                     </tr>
                     @foreach($subs as $subName)
-                        @php $subVal = $subScores[$dim][$subName] ?? $val; @endphp
+                        @php $subVal = \App\Models\KurnasCocurricularProject::normalizePredicate((string) ($subScores[$dim][$subName] ?? $val), $is2025); @endphp
                         <tr>
                             <td style="border: 1px solid #000; padding: 4px 5px 4px 16px; font-size: 8.5pt;">- {{ $subName }}</td>
-                            <td style="border: 1px solid #000; text-align: center;">{{ $subVal === 'MB' ? '✓' : '' }}</td>
-                            <td style="border: 1px solid #000; text-align: center;">{{ $subVal === 'SB' ? '✓' : '' }}</td>
-                            <td style="border: 1px solid #000; text-align: center;">{{ $subVal === 'BSH' ? '✓' : '' }}</td>
-                            <td style="border: 1px solid #000; text-align: center;">{{ $subVal === 'SAB' ? '✓' : '' }}</td>
+                            @if($is2025)
+                                <td style="border: 1px solid #000; text-align: center;">{{ $subVal === 'Berkembang' ? '✓' : '' }}</td>
+                                <td style="border: 1px solid #000; text-align: center;">{{ $subVal === 'Cakap' ? '✓' : '' }}</td>
+                                <td style="border: 1px solid #000; text-align: center;">{{ $subVal === 'Mahir' ? '✓' : '' }}</td>
+                            @else
+                                <td style="border: 1px solid #000; text-align: center;">{{ $subVal === 'MB' ? '✓' : '' }}</td>
+                                <td style="border: 1px solid #000; text-align: center;">{{ $subVal === 'SB' ? '✓' : '' }}</td>
+                                <td style="border: 1px solid #000; text-align: center;">{{ $subVal === 'BSH' ? '✓' : '' }}</td>
+                                <td style="border: 1px solid #000; text-align: center;">{{ $subVal === 'SAB' ? '✓' : '' }}</td>
+                            @endif
                         </tr>
                     @endforeach
                 @endforeach
@@ -99,9 +117,9 @@
         </table>
 
         <div style="font-size: 8.5pt; margin-top: 4px;">
-            <strong>Catatan Capaian / Proses:</strong>
+            <strong>{{ $is2025 ? 'Deskripsi Ketercapaian Profil Lulusan:' : 'Catatan Capaian / Proses:' }}</strong>
             <p style="margin: 2px 0 0 0; font-style: italic;">
-                {{ $pScore?->process_notes ?? 'Peserta didik aktif bergotong royong, menunjukkan kemandirian, bernalar kritis, dan mencapai tujuan kokurikuler dengan baik.' }}
+                {{ $pScore?->generated_description ?: ($pScore?->process_notes ?: ($pScore ? $pScore->buildAutoNarrative($project) : 'Peserta didik aktif mengikuti kegiatan kokurikuler sesuai tema dan tujuan akhir yang ditetapkan.')) }}
             </p>
         </div>
     </div>
@@ -112,7 +130,11 @@
 @endforelse
 
 <div style="font-size: 8pt; color: #555; margin-top: 5px;">
-    <em>Keterangan: MB = Mulai Berkembang | SB = Sedang Berkembang | BSH = Berkembang Sesuai Harapan | SAB = Sangat Berkembang</em>
+    @if($is2025)
+        <em>Keterangan Predikat: Berkembang = Perlu penguatan bertahap | Cakap = Memenuhi capaian standar | Mahir = Melampaui ekspektasi dan konsisten (e-Rapor SMA 2025.1)</em>
+    @else
+        <em>Keterangan: MB = Mulai Berkembang | SB = Sedang Berkembang | BSH = Berkembang Sesuai Harapan | SAB = Sangat Berkembang</em>
+    @endif
 </div>
 
 <!-- TANDA TANGAN (KEPALA SEKOLAH DI KIRI!) -->
@@ -135,15 +157,18 @@
             <p style="margin: 0; font-weight: bold; text-decoration: underline;">{{ $hmName }}</p>
             <p style="margin: 2px 0 0 0;">{{ $nipPrefix }} {{ $hmNip }}</p>
         </td>
-        <!-- KANAN: KOORDINATOR -->
+        <!-- KANAN: WALI KELAS / KOORDINATOR -->
+        @php
+            $signer = $projects->first()?->coordinator ?? $schoolClass?->homeroomTeacher;
+        @endphp
         <td style="width: 50%; vertical-align: top;">
             <p style="margin: 0;">{{ $setting->report_place ?? 'Lengkong' }}, {{ Carbon\Carbon::parse($setting->report_date)->translatedFormat('d F Y') }}</p>
-            <p style="margin: 2px 0 55px 0;">Koordinator Kokurikuler,</p>
+            <p style="margin: 2px 0 55px 0;">{{ $projects->first()?->coordinator ? 'Koordinator Kokurikuler,' : 'Wali Kelas / Koordinator Kokurikuler,' }}</p>
             <p style="margin: 0; font-weight: bold; text-decoration: underline;">
-                {{ $projects->first()?->coordinator->formatted_name ?? $projects->first()?->coordinator->name ?? 'Tim Koordinator Kokurikuler' }}
+                {{ $signer?->formatted_name ?? $signer?->name ?? 'Wali Kelas / Koordinator Kokurikuler' }}
             </p>
             <p style="margin: 2px 0 0 0;">
-                {{ $nipPrefix }} {{ $projects->first()?->coordinator->nip ?? '-' }}
+                {{ $nipPrefix }} {{ $signer?->nip ?? '-' }}
             </p>
         </td>
     </tr>

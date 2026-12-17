@@ -89,7 +89,12 @@
                                 </th>
                                 <th class="p-3 min-w-[260px]">Catatan Wali Kelas</th>
                                 <th class="p-3 min-w-[220px]">Tanggapan Orang Tua / Wali</th>
-                                <th class="p-3 w-48 text-center">Kenaikan / Kelulusan</th>
+                                <th class="p-3 w-48 text-center">
+                                    Kenaikan / Kelulusan
+                                    @if((int) ($setting->semester ?? 1) === 1)
+                                        <span class="block text-[9px] font-semibold normal-case text-slate-400">(Dicetak saat Smt Genap)</span>
+                                    @endif
+                                </th>
                                 <th class="p-3 w-24 text-center">Cetak</th>
                             </tr>
                         </thead>
@@ -164,10 +169,16 @@
                     <p class="text-xs text-slate-500">
                         Data kehadiran dan catatan akan langsung muncul di lembar cetak rapor resmi.
                     </p>
-                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center gap-2">
-                        <span>💾</span>
-                        <span>Simpan Kelengkapan Rapor</span>
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <a href="{{ route('rapor_kurnas.cocurricular', ['class_id' => $selectedClass->id]) }}" class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-xs transition inline-flex items-center gap-1.5">
+                            <span>🌟</span>
+                            <span>Penilaian Kokurikuler Kelas</span>
+                        </a>
+                        <button type="submit" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center gap-2">
+                            <span>💾</span>
+                            <span>Simpan Kelengkapan Rapor</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </form>

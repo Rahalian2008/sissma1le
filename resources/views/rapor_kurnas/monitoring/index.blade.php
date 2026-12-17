@@ -19,30 +19,36 @@
             </p>
         </div>
 
-        <!-- Filter Tingkat & Rombel Kelas -->
-        <form method="GET" action="{{ route('rapor_kurnas.monitoring') }}" class="flex flex-wrap items-center gap-2.5">
-            <div class="flex items-center gap-2">
-                <label for="monitoring-grade-filter" class="text-xs font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Filter Tingkat:</label>
-                <select id="monitoring-grade-filter" name="grade" onchange="if (this.form.elements.class_id) { this.form.elements.class_id.value = 'all'; } this.form.submit();" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2 font-bold focus:ring-indigo-500">
-                    <option value="all" {{ $selectedGrade === 'all' ? 'selected' : '' }}>Semua Tingkat ({{ $totalAllClasses }} Rombel)</option>
-                    <option value="X" {{ $selectedGrade === 'X' ? 'selected' : '' }}>Tingkat X (Fase E) — {{ $gradeClassCounts['X'] ?? 0 }} Rombel</option>
-                    <option value="XI" {{ $selectedGrade === 'XI' ? 'selected' : '' }}>Tingkat XI (Fase F) — {{ $gradeClassCounts['XI'] ?? 0 }} Rombel</option>
-                    <option value="XII" {{ $selectedGrade === 'XII' ? 'selected' : '' }}>Tingkat XII (Fase F) — {{ $gradeClassCounts['XII'] ?? 0 }} Rombel</option>
-                </select>
-            </div>
+        @if(! ($isRestrictedToWalas ?? false))
+            <!-- Filter Tingkat & Rombel Kelas -->
+            <form method="GET" action="{{ route('rapor_kurnas.monitoring') }}" class="flex flex-wrap items-center gap-2.5">
+                <div class="flex items-center gap-2">
+                    <label for="monitoring-grade-filter" class="text-xs font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Filter Tingkat:</label>
+                    <select id="monitoring-grade-filter" name="grade" onchange="if (this.form.elements.class_id) { this.form.elements.class_id.value = 'all'; } this.form.submit();" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2 font-bold focus:ring-indigo-500">
+                        <option value="all" {{ $selectedGrade === 'all' ? 'selected' : '' }}>Semua Tingkat ({{ $totalAllClasses }} Rombel)</option>
+                        <option value="X" {{ $selectedGrade === 'X' ? 'selected' : '' }}>Tingkat X (Fase E) — {{ $gradeClassCounts['X'] ?? 0 }} Rombel</option>
+                        <option value="XI" {{ $selectedGrade === 'XI' ? 'selected' : '' }}>Tingkat XI (Fase F) — {{ $gradeClassCounts['XI'] ?? 0 }} Rombel</option>
+                        <option value="XII" {{ $selectedGrade === 'XII' ? 'selected' : '' }}>Tingkat XII (Fase F) — {{ $gradeClassCounts['XII'] ?? 0 }} Rombel</option>
+                    </select>
+                </div>
 
-            <div class="flex items-center gap-2">
-                <label for="monitoring-class-filter" class="text-xs font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Kelas / Rombel:</label>
-                <select id="monitoring-class-filter" name="class_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2 font-bold focus:ring-indigo-500">
-                    <option value="all" {{ $selectedClassId === 'all' ? 'selected' : '' }}>Semua Rombel ({{ $availableClasses->count() }} Kelas)</option>
-                    @foreach($availableClasses as $availClass)
-                        <option value="{{ $availClass->id }}" {{ (string) $selectedClassId === (string) $availClass->id ? 'selected' : '' }}>
-                            {{ $availClass->name }} ({{ $studentCountsByClass[$availClass->id] ?? 0 }} Siswa)
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-        </form>
+                <div class="flex items-center gap-2">
+                    <label for="monitoring-class-filter" class="text-xs font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Kelas / Rombel:</label>
+                    <select id="monitoring-class-filter" name="class_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-2 font-bold focus:ring-indigo-500">
+                        <option value="all" {{ $selectedClassId === 'all' ? 'selected' : '' }}>Semua Rombel ({{ $availableClasses->count() }} Kelas)</option>
+                        @foreach($availableClasses as $availClass)
+                            <option value="{{ $availClass->id }}" {{ (string) $selectedClassId === (string) $availClass->id ? 'selected' : '' }}>
+                                {{ $availClass->name }} ({{ $studentCountsByClass[$availClass->id] ?? 0 }} Siswa)
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+            </form>
+        @else
+            <span class="px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                🌟 Kelas Binaan Wali Kelas: {{ $availableClasses->first()?->name ?? '-' }}
+            </span>
+        @endif
     </div>
 
     <!-- Summary KPI Cards -->
@@ -112,17 +118,19 @@
                 <span>📊 Statistik Nilai Rapor</span>
                 <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-white/20">{{ count($monitoringData) }}</span>
             </button>
-            <button @click="activeTab = 'homeroom'" :class="activeTab === 'homeroom' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-indigo-600'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2">
-                <span>📋 Status Wali Kelas</span>
-                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-white/20">{{ count($homeroomMonitoring) }}</span>
-            </button>
-            <button @click="activeTab = 'projects'" :class="activeTab === 'projects' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-indigo-600'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2">
-                <span>💡 Status Kokurikuler (P5)</span>
-                @if($setting->usesKokurikuler2025())
-                    <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-400/20 text-amber-300 font-black">PPA 2025</span>
-                @endif
-                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-white/20">{{ count($projectMonitoring) }}</span>
-            </button>
+            @if(! ($isPureTeacher ?? false))
+                <button @click="activeTab = 'homeroom'" :class="activeTab === 'homeroom' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-indigo-600'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2">
+                    <span>📋 Status Wali Kelas</span>
+                    <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-white/20">{{ count($homeroomMonitoring) }}</span>
+                </button>
+                <button @click="activeTab = 'projects'" :class="activeTab === 'projects' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-indigo-600'" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2">
+                    <span>💡 Status Kokurikuler (P5)</span>
+                    @if($setting->usesKokurikuler2025())
+                        <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-400/20 text-amber-300 font-black">PPA 2025</span>
+                    @endif
+                    <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-white/20">{{ count($projectMonitoring) }}</span>
+                </button>
+            @endif
         </div>
 
         <!-- 1. TAB GURU MAPEL -->

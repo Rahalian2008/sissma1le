@@ -1285,6 +1285,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/settings', [RaporKurnasController::class, 'settings'])->name('settings');
         Route::post('/settings', [RaporKurnasController::class, 'updateSettings'])->name('settings.update');
         Route::post('/settings/toggle-lock', [RaporKurnasController::class, 'toggleLock'])->name('toggle_lock');
+        Route::post('/settings/toggle-publish', [RaporKurnasController::class, 'togglePublish'])->name('toggle_publish');
         Route::post('/settings/groups', [RaporKurnasController::class, 'updateSubjectGroups'])->name('settings.update_groups');
         Route::post('/settings/group-labels', [RaporKurnasController::class, 'updateSubjectGroupLabels'])->name('settings.update_group_labels');
         Route::post('/settings/skl-template', [RaporKurnasController::class, 'updateSklTemplateSettings'])->name('settings.update_skl_template');
