@@ -3075,3 +3075,63 @@ test('paritas e-rapor sma 2025.1: tp optimal dan peningkatan saling eksklusif pa
     expect($saved->optimal_tp_ids)->toBe([$tp1->id]);
     expect($saved->improvement_tp_ids)->toBe([$tp2->id]);
 });
+
+test('tab kokurikuler dan diploma merender x-data valid serta panel daftar tema, kelompok, dan input nilai wali kelas berfungsi normal', function () {
+    $class = SchoolClass::create(['name' => 'X Koku UI', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $classXii = SchoolClass::create(['name' => 'XII Koku UI', 'grade' => 'XII', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $walasUser = User::factory()->create(['role' => 'guru', 'roles' => ['guru', 'wali_kelas']]);
+    $walasTeacher = Teacher::create(['user_id' => $walasUser->id, 'name' => 'Walas X Koku UI', 'is_active' => true]);
+    $class->update(['homeroom_teacher_id' => $walasTeacher->id]);
+
+    Student::create([
+        'name' => 'Raka Kokurikuler',
+        'nisn' => '0089112201',
+        'nis' => '2425112201',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $this->setting->update([
+        'is_locked' => false,
+        'cocurricular_themes' => [['name' => 'Selasa Bersih UI', 'active' => true]],
+    ]);
+
+    KurnasCocurricularProject::create([
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => 1,
+        'grade' => 'X',
+        'fase' => 'E',
+        'theme' => 'Selasa Bersih UI',
+        'title' => 'Gerakan Selasa Bersih',
+        'description' => 'Membiasakan kebersihan lingkungan.',
+        'target_dimensions' => ['Kemandirian'],
+    ]);
+
+    // 1. Admin membuka tab themes: tidak boleh ada broken x-data="{ activeTab: "themes" }" maupun x-cloak yang mengunci panel
+    $adminResp = $this->actingAs($this->user)->get(route('rapor_kurnas.cocurricular', ['tab' => 'themes']));
+    $adminResp->assertOk()
+        ->assertSee("x-data=\"{ activeTab: 'themes' }\"", false)
+        ->assertDontSee('x-data="{ activeTab: "', false)
+        ->assertDontSee('id="panel-cocurricular-themes" :class="{ \'hidden\': activeTab !== \'themes\' }" class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden hidden"', false)
+        ->assertSee('window.switchCocurricularTab', false)
+        ->assertSee('Selasa Bersih UI', false)
+        ->assertSee('Gerakan Selasa Bersih', false);
+
+    // 2. Wali Kelas dapat melihat Daftar Tema, Kegiatan & Kelompok Kokurikuler, serta tombol Simpan Capaian Kokurikuler
+    $walasResp = $this->actingAs($walasUser)->get(route('rapor_kurnas.cocurricular'));
+    $walasResp->assertOk()
+        ->assertSee("x-data=\"{ activeTab: 'scores' }\"", false)
+        ->assertDontSee('x-data="{ activeTab: "', false)
+        ->assertSee('window.switchCocurricularTab', false)
+        ->assertSee('Selasa Bersih UI', false)
+        ->assertSee('Gerakan Selasa Bersih', false)
+        ->assertSee('Simpan Capaian Kokurikuler', false);
+
+    // 3. Halaman SKL & Ijazah juga merender x-data valid single-quoted
+    $this->actingAs($this->user)->get(route('rapor_kurnas.diploma', ['class_id' => $classXii->id]))
+        ->assertOk()
+        ->assertSee("x-data=\"{ activeTab: 'numbers' }\"", false)
+        ->assertDontSee('x-data="{ activeTab: "', false);
+});

@@ -773,7 +773,11 @@ function switchCocurricularTab(tabName) {
     });
 
     const root = document.getElementById('cocurricularPageRoot');
-    if (root && root.__x && root.__x.$data) {
+    if (root && window.Alpine && typeof window.Alpine.$data === 'function') {
+        try {
+            window.Alpine.$data(root).activeTab = target;
+        } catch (e) {}
+    } else if (root && root.__x && root.__x.$data) {
         root.__x.$data.activeTab = target;
     }
 
