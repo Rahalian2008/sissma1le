@@ -267,7 +267,7 @@
                                                            value="{{ $goal->id }}"
                                                            data-desc="{{ $goal->description }}"
                                                            class="w-3 h-3 rounded border-emerald-400 text-emerald-600 focus:ring-0 tp-optimal-check shrink-0 cursor-pointer accent-emerald-600"
-                                                           onchange="updateRowDescription({{ $index }})"
+                                                           onchange="handleTpCheckboxToggle({{ $index }}, this)"
                                                            {{ in_array((int) $goal->id, $optimalIds, true) ? 'checked' : '' }}>
                                                     <span class="font-mono font-bold text-[10px] leading-none whitespace-nowrap">{{ $goal->code }}</span>
                                                 </label>
@@ -286,7 +286,7 @@
                                                            value="{{ $goal->id }}"
                                                            data-desc="{{ $goal->description }}"
                                                            class="w-3 h-3 rounded border-rose-400 text-rose-600 focus:ring-0 tp-improvement-check shrink-0 cursor-pointer accent-rose-600"
-                                                           onchange="updateRowDescription({{ $index }})"
+                                                           onchange="handleTpCheckboxToggle({{ $index }}, this)"
                                                            {{ in_array((int) $goal->id, $improvementIds, true) ? 'checked' : '' }}>
                                                     <span class="font-mono font-bold text-[10px] leading-none whitespace-nowrap">{{ $goal->code }}</span>
                                                 </label>
@@ -376,6 +376,45 @@
 @endif
 
 <script>
+function syncTpMutualExclusion(rowIndex) {
+    const row = document.querySelectorAll('.student-row')[rowIndex];
+    if (!row) return;
+
+    row.querySelectorAll('.tp-optimal-check').forEach(opt => {
+        const pair = row.querySelector(`.tp-improvement-check[value="${opt.value}"]`);
+        if (pair) {
+            pair.disabled = opt.checked;
+            if (opt.checked) pair.checked = false;
+        }
+    });
+
+    row.querySelectorAll('.tp-improvement-check').forEach(imp => {
+        const pair = row.querySelector(`.tp-optimal-check[value="${imp.value}"]`);
+        if (pair) {
+            pair.disabled = imp.checked;
+            if (imp.checked) pair.checked = false;
+        }
+    });
+}
+
+function handleTpCheckboxToggle(rowIndex, changedEl) {
+    const row = document.querySelectorAll('.student-row')[rowIndex];
+    if (row && changedEl) {
+        const isOptimal = changedEl.classList.contains('tp-optimal-check');
+        const targetClass = isOptimal ? '.tp-improvement-check' : '.tp-optimal-check';
+        const counterpart = row.querySelector(`${targetClass}[value="${changedEl.value}"]`);
+        if (counterpart) {
+            if (changedEl.checked) {
+                counterpart.checked = false;
+                counterpart.disabled = true;
+            } else {
+                counterpart.disabled = false;
+            }
+        }
+    }
+    updateRowDescription(rowIndex);
+}
+
 function updateRowDescription(rowIndex) {
     const row = document.querySelectorAll('.student-row')[rowIndex];
     if (!row) return;
@@ -541,6 +580,7 @@ function toggleScoreViewportMode(forceExpanded = null) {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.student-row').forEach((_, idx) => syncTpMutualExclusion(idx));
     if (localStorage.getItem('kurnas_score_fit_screen') === 'expanded') {
         toggleScoreViewportMode(true);
     }

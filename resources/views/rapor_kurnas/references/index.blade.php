@@ -29,36 +29,44 @@
                     <svg class="w-4 h-4 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
                     <span>Pusat Data Referensi e-Rapor SMA 2025</span>
                 </div>
-                <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">Data Referensi Terpadu</h1>
+                <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
+                    {{ ($isHomeroom ?? false) && ! ($isCurriculum ?? true) ? 'Update Data Siswa Binaan (Wali Kelas)' : 'Data Referensi Terpadu' }}
+                </h1>
                 <p class="text-sm text-slate-300 mt-1 max-w-2xl leading-relaxed">
-                    Sinkronisasi data sekolah, guru, siswa, kelas, mapel, dan pembelajaran langsung dari <strong>Master Data SIS-SMA1LE</strong> atau input manual (mandiri tanpa ketergantungan Dapodik).
+                    @if(($isHomeroom ?? false) && ! ($isCurriculum ?? true))
+                        Kelola kelengkapan identitas rapor dan foto peserta didik kelas <strong>{{ $myHomeroomClass?->name ?? '-' }}</strong> sesuai kewenangan Wali Kelas pada e-Rapor SMA 2025.
+                    @else
+                        Sinkronisasi data sekolah, guru, siswa, kelas, mapel, dan pembelajaran langsung dari <strong>Master Data SIS-SMA1LE</strong> atau input manual (mandiri tanpa ketergantungan Dapodik).
+                    @endif
                 </p>
             </div>
 
-            <div class="flex items-center gap-2.5 flex-wrap">
-                <form action="{{ route('rapor_kurnas.references.sync_master') }}" method="POST">
-                    @csrf
-                    <input type="hidden" name="target" value="all">
-                    <button type="submit" onclick="return confirm('Tarik dan perbarui semua data referensi dari Master Data SIS-SMA1LE?')"
-                            class="px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-2 shadow-xs">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                        <span>Tarik Semua dari Master Data</span>
-                    </button>
-                </form>
+            @if($isCurriculum ?? true)
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <form action="{{ route('rapor_kurnas.references.sync_master') }}" method="POST">
+                        @csrf
+                        <input type="hidden" name="target" value="all">
+                        <button type="submit" onclick="return confirm('Tarik dan perbarui semua data referensi dari Master Data SIS-SMA1LE?')"
+                                class="px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-2 shadow-xs">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            <span>Tarik Semua dari Master Data</span>
+                        </button>
+                    </form>
 
-                <a href="{{ route('rapor_kurnas.backup_restore') }}" 
-                   class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 border border-white/20 text-white transition flex items-center gap-2 shadow-xs">
-                    <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
-                    <span>e-Rapor Sync</span>
-                </a>
-            </div>
+                    <a href="{{ route('rapor_kurnas.backup_restore') }}" 
+                       class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 border border-white/20 text-white transition flex items-center gap-2 shadow-xs">
+                        <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
+                        <span>e-Rapor Sync</span>
+                    </a>
+                </div>
+            @endif
         </div>
     </div>
 
     <!-- Tab Navigasi Referensi (1:1 dengan Sidebar e-Rapor SMA) -->
     <div class="flex flex-wrap items-center gap-2 p-2 rounded-2xl bg-white/70 dark:bg-slate-900/70 backdrop-blur-md border border-slate-200/80 dark:border-slate-800 shadow-xs">
         @php
-            $refTabs = [
+            $refTabs = ($isCurriculum ?? true) ? [
                 'sekolah' => ['label' => 'Data Sekolah', 'icon' => '🏫'],
                 'guru' => ['label' => 'Data Guru', 'icon' => '👨‍🏫'],
                 'siswa' => ['label' => 'Data Siswa', 'icon' => '👨‍🎓'],
@@ -71,6 +79,9 @@
                 'logottd' => ['label' => 'Data Logo & TTD', 'icon' => '🖨️'],
                 'titimangsa' => ['label' => 'Data Tanggal Rapor', 'icon' => '📅'],
                 'fotosiswa' => ['label' => 'Foto Siswa', 'icon' => '🖼️'],
+            ] : [
+                'siswa' => ['label' => 'Update Data Siswa', 'icon' => '👨‍🎓'],
+                'fotosiswa' => ['label' => 'Foto Siswa', 'icon' => '🖼️'],
             ];
         @endphp
         @foreach($refTabs as $key => $meta)
@@ -80,11 +91,13 @@
                 <span>{{ $meta['label'] }}</span>
             </a>
         @endforeach
-        <a href="{{ route('rapor_kurnas.combined_subjects') }}"
-           class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 whitespace-nowrap flex items-center gap-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/60 text-slate-700 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-slate-800 hover:text-indigo-600 dark:hover:text-indigo-300">
-            <span>🧬</span>
-            <span>Gabung Mapel</span>
-        </a>
+        @if($isCurriculum ?? true)
+            <a href="{{ route('rapor_kurnas.combined_subjects') }}"
+               class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 whitespace-nowrap flex items-center gap-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/60 text-slate-700 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-slate-800 hover:text-indigo-600 dark:hover:text-indigo-300">
+                <span>🧬</span>
+                <span>Gabung Mapel</span>
+            </a>
+        @endif
     </div>
 
     <!-- KONTEN TAB REFERENSI -->
@@ -481,23 +494,27 @@
                             class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center gap-1.5 shadow-xs cursor-pointer">
                         <span>📤 Import Pelengkap Siswa</span>
                     </button>
-                    <button onclick="document.getElementById('modalTambahSiswa').classList.remove('hidden')" 
-                            class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1.5 shadow-xs">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                        <span>Tambah Siswa Manual</span>
-                    </button>
+                    @if($isCurriculum ?? true)
+                        <button onclick="document.getElementById('modalTambahSiswa').classList.remove('hidden')" 
+                                class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1.5 shadow-xs">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                            <span>Tambah Siswa Manual</span>
+                        </button>
+                    @endif
                 </div>
             </div>
 
             <!-- Filter & Search -->
             <form action="{{ route('rapor_kurnas.references') }}" method="GET" class="flex flex-wrap items-center gap-2">
                 <input type="hidden" name="tab" value="siswa">
-                <select name="class_id" class="text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                    <option value="">Semua Rombel / Kelas</option>
-                    @foreach($allClasses as $c)
-                        <option value="{{ $c->id }}" {{ request('class_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
-                    @endforeach
-                </select>
+                @if($isCurriculum ?? true)
+                    <select name="class_id" class="text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        <option value="">Semua Rombel / Kelas</option>
+                        @foreach($allClasses as $c)
+                            <option value="{{ $c->id }}" {{ request('class_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
+                        @endforeach
+                    </select>
+                @endif
                 <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama, NIS, atau NISN..." 
                        class="text-xs px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 w-full sm:w-64">
                 <button type="submit" class="px-3 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold">Filter</button>
@@ -571,18 +588,20 @@
                                                 class="px-2.5 py-1 rounded-lg text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 font-bold text-[11px] border border-indigo-200 dark:border-indigo-800 transition cursor-pointer">
                                             Pelengkap
                                         </button>
-                                        <button type="button" 
-                                                onclick="openEditSiswaModal({{ $s->id }}, '{{ addslashes($s->name) }}', '{{ addslashes($s->nisn ?? '') }}', '{{ addslashes($s->nis ?? '') }}', '{{ $s->gender }}', '{{ $s->class_id }}')" 
-                                                class="px-2.5 py-1 rounded-lg text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 font-bold text-[11px] border border-amber-200 dark:border-amber-800 transition cursor-pointer">
-                                            Edit
-                                        </button>
-                                        <form action="{{ route('rapor_kurnas.references.destroy_manual', ['type' => 'student', 'id' => $s->id]) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data siswa {{ addslashes($s->name) }}?')" class="inline">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="px-2.5 py-1 rounded-lg text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 font-bold text-[11px] border border-rose-200 dark:border-rose-800 transition cursor-pointer">
-                                                Hapus
+                                        @if($isCurriculum ?? true)
+                                            <button type="button" 
+                                                    onclick="openEditSiswaModal({{ $s->id }}, '{{ addslashes($s->name) }}', '{{ addslashes($s->nisn ?? '') }}', '{{ addslashes($s->nis ?? '') }}', '{{ $s->gender }}', '{{ $s->class_id }}')" 
+                                                    class="px-2.5 py-1 rounded-lg text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 font-bold text-[11px] border border-amber-200 dark:border-amber-800 transition cursor-pointer">
+                                                Edit
                                             </button>
-                                        </form>
+                                            <form action="{{ route('rapor_kurnas.references.destroy_manual', ['type' => 'student', 'id' => $s->id]) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data siswa {{ addslashes($s->name) }}?')" class="inline">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="px-2.5 py-1 rounded-lg text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 font-bold text-[11px] border border-rose-200 dark:border-rose-800 transition cursor-pointer">
+                                                    Hapus
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>
@@ -1327,9 +1346,9 @@
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                         <span>+ Tambah Ekskul Manual</span>
                     </button>
-                    <a href="{{ route('rapor_kurnas.extracurriculars') }}" class="px-4 py-2 bg-emerald-600 text-white font-bold rounded-xl text-xs hover:bg-emerald-700 transition">
-                        Input Nilai Ekskul &rarr;
-                    </a>
+                    <span class="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 font-bold text-[11px]">
+                        ℹ️ Penilaian Ekskul dilakukan oleh Guru Pembina terkait
+                    </span>
                 </div>
             </div>
 
@@ -1788,15 +1807,17 @@
                     <h2 class="text-lg font-black text-slate-900 dark:text-white">Foto Resmi Peserta Didik (Pas Foto 3&times;4)</h2>
                     <p class="text-xs text-slate-500 mt-0.5">Foto siswa ditampilkan pada Halaman Identitas Siswa, SKL, Transkrip Nilai, dan Buku Induk.</p>
                 </div>
-                <form action="{{ route('rapor_kurnas.references') }}" method="GET" class="flex items-center gap-2">
-                    <input type="hidden" name="tab" value="fotosiswa">
-                    <select name="class_id" onchange="this.form.submit()" class="text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                        <option value="">Semua Rombel</option>
-                        @foreach($allClasses as $c)
-                            <option value="{{ $c->id }}" {{ request('class_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
-                        @endforeach
-                    </select>
-                </form>
+                @if($isCurriculum ?? true)
+                    <form action="{{ route('rapor_kurnas.references') }}" method="GET" class="flex items-center gap-2">
+                        <input type="hidden" name="tab" value="fotosiswa">
+                        <select name="class_id" onchange="this.form.submit()" class="text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            <option value="">Semua Rombel</option>
+                            @foreach($allClasses as $c)
+                                <option value="{{ $c->id }}" {{ request('class_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
+                            @endforeach
+                        </select>
+                    </form>
+                @endif
             </div>
             <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
                 <table class="w-full text-left text-xs">
