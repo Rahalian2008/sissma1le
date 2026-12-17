@@ -152,12 +152,15 @@ beforeEach(function () {
         'submitted_at' => now(),
     ]);
 
+    \App\Http\Controllers\BkPsychologicalTestController::ensureDefaultTests();
+
     $this->psychTest = BkPsychologicalTest::where('slug', 'vak')->first()
         ?? BkPsychologicalTest::create([
             'slug' => 'vak',
             'name' => 'Gaya Belajar VAK',
             'category' => 'Gaya Belajar',
             'short_desc' => 'Asesmen VAK',
+            'instructions' => 'Pilih opsi jawaban yang paling sesuai dengan kebiasaan belajar Anda.',
             'duration_minutes' => 15,
             'total_questions' => 30,
             'is_active' => true,
@@ -183,7 +186,7 @@ beforeEach(function () {
                 'alasan' => 'Skor visual konsisten tinggi.',
             ],
         ],
-        'status' => 'SELESAI',
+        'status' => 'SUBMITTED',
     ]);
 
     $this->rpl = BkRpl::first() ?? BkRpl::create([
@@ -397,7 +400,8 @@ test('wakasek kesiswaan can access and view every bk page, detail, report, and p
         ->assertOk()
         ->assertDontSee(route('bk.parent-call.create'), false)
         ->assertDontSee(route('bk.parent-call.edit', $this->parentCall), false)
-        ->assertDontSee(route('bk.parent-call.destroy', $this->parentCall), false);
+        ->assertDontSee('action="'.route('bk.parent-call.destroy', $this->parentCall).'"', false)
+        ->assertDontSee('title="Hapus Data"', false);
 
     $this->actingAs($this->wakasek)->withSession($sessionActing)
         ->get(route('bk.parent-call.show', $this->parentCall))
@@ -539,7 +543,8 @@ test('wakasek kesiswaan can access and view every bk page, detail, report, and p
         ->assertOk()
         ->assertSee($this->tracer->full_name, false)
         ->assertDontSee(route('bk.tracer.edit', $this->tracer), false)
-        ->assertDontSee(route('bk.tracer.destroy', $this->tracer), false);
+        ->assertDontSee('action="'.route('bk.tracer.destroy', $this->tracer).'"', false)
+        ->assertDontSee('title="Hapus Data"', false);
 
     $this->actingAs($this->wakasek)->withSession($sessionActing)
         ->get(route('bk.tracer.show', $this->tracer))
@@ -558,7 +563,8 @@ test('wakasek kesiswaan can access and view every bk page, detail, report, and p
         ->assertSee($this->mutation->document_number, false)
         ->assertDontSee('Catat Mutasi Siswa', false)
         ->assertDontSee('id="modal-mutation"', false)
-        ->assertDontSee(route('bk.mutations.destroy', $this->mutation), false);
+        ->assertDontSee('action="'.route('bk.mutations.destroy', $this->mutation).'"', false)
+        ->assertDontSee('title="Hapus Mutasi"', false);
 
     $this->actingAs($this->wakasek)->withSession($sessionActing)
         ->get(route('bk.mutations.print-book'))
