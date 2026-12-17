@@ -776,7 +776,24 @@ test('kokurikuler 2025 menyimpan 8 dimensi subdimensi fase otomatis dan dapat di
     expect($project->group_name)->toBe('Kelompok XI Merdeka 2');
     expect($project->dimension_subdimensions[$dim1])->toContain('Hubungan dengan Tuhan Yang Maha Esa');
 
-    $storeScoreResp = $this->actingAs($this->user)->post(route('rapor_kurnas.cocurricular.store_scores', $project->id), [
+    $walasUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher', 'wali_kelas']]);
+    $walasTeacher = Teacher::create(['user_id' => $walasUser->id, 'name' => 'Walas XI Merdeka 2', 'is_active' => true]);
+    $class->update(['homeroom_teacher_id' => $walasTeacher->id]);
+
+    // Admin murni hanya mengelola Tema/Kegiatan/Kelompok, tidak mengisi nilai kokurikuler siswa
+    $this->actingAs($this->user)->post(route('rapor_kurnas.cocurricular.store_scores', $project->id), [
+        'scores' => [
+            [
+                'student_id' => $student->id,
+                'dimensions' => [
+                    $dim1 => 'SAB',
+                    $dim2 => 'BSH',
+                ],
+            ],
+        ],
+    ])->assertForbidden();
+
+    $storeScoreResp = $this->actingAs($walasUser)->post(route('rapor_kurnas.cocurricular.store_scores', $project->id), [
         'scores' => [
             [
                 'student_id' => $student->id,
@@ -805,6 +822,9 @@ test('kokurikuler 2025 menyimpan 8 dimensi subdimensi fase otomatis dan dapat di
     $printResp->assertSee('Program Unggulan Keagamaan', false);
     $printResp->assertSee('Tujuan Akhir:', false);
     $printResp->assertSee('Hubungan dengan Tuhan Yang Maha Esa', false);
+    $printResp->assertSee('Berkembang', false);
+    $printResp->assertSee('Cakap', false);
+    $printResp->assertSee('Mahir', false);
 });
 
 test('input tp batch dan penyimpanan nilai menghasilkan format deskripsi resmi erapor 2025', function () {
@@ -1128,8 +1148,10 @@ test('semua tab data referensi dan halaman menu rapor kurnas merender dengan sta
     foreach ($tabs as $tab) {
         $resp = $this->actingAs($this->user)->get(route('rapor_kurnas.references', ['tab' => $tab]));
         $resp->assertStatus(200);
-        $resp->assertSee('Rapor &amp; Nilai', false);
-        $resp->assertSee('Referensi &amp; Admin', false);
+        $resp->assertSee('Admin Kurikulum', false);
+        $resp->assertSee('Data Kokurikuler (Tema)', false);
+        $resp->assertSee('Data Referensi', false);
+        $resp->assertDontSee('Input Nilai Rapor', false);
     }
 
     $pages = [
@@ -1834,8 +1856,9 @@ test('penilaian ekstrakurikuler hanya boleh diisi oleh guru pembina ekstra terka
     expect(KurnasExtracurricularScore::where('extracurricular_id', $extraB->id)->where('student_id', $student->id)->value('predicate'))->toBe('Baik');
 });
 
-test('pengisian nilai kokurikuler hanya diizinkan untuk wakasek kurikulum dan admin serta memakai predikat berkembang cakap mahir', function () {
+test('pemisahan peran kokurikuler e-rapor sma: admin & wakasek mengelola tema/kegiatan, wali kelas & koordinator menilai predikat berkembang cakap mahir', function () {
     $class = SchoolClass::create(['name' => 'X-Koku', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $otherClass = SchoolClass::create(['name' => 'X-Koku-2', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
     $student = Student::create([
         'name' => 'Sari Kokurikuler',
         'nisn' => '0082220001',
@@ -1845,21 +1868,45 @@ test('pengisian nilai kokurikuler hanya diizinkan untuk wakasek kurikulum dan ad
         'academic_year_id' => $this->academicYear->id,
         'is_active' => true,
     ]);
+    $otherStudent = Student::create([
+        'name' => 'Rudi Kelas Sebelah',
+        'nisn' => '0082220099',
+        'nis' => '242520099',
+        'gender' => 'L',
+        'class_id' => $otherClass->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
 
     $wakasekUser = User::factory()->create(['role' => 'wakasek_kurikulum', 'roles' => ['wakasek_kurikulum']]);
     $kepsekUser = User::factory()->create(['role' => 'kepala_sekolah', 'roles' => ['kepala_sekolah']]);
     $operatorUser = User::factory()->create(['role' => 'operator', 'roles' => ['operator']]);
-    $guruUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher']]);
-    $guruTeacher = Teacher::create(['user_id' => $guruUser->id, 'name' => 'Guru Walas', 'is_active' => true]);
-    $class->update(['homeroom_teacher_id' => $guruTeacher->id]);
 
-    $this->actingAs($guruUser)->get(route('rapor_kurnas.cocurricular'))->assertForbidden();
+    $regularGuruUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher']]);
+    Teacher::create(['user_id' => $regularGuruUser->id, 'name' => 'Guru Biasa Non Walas', 'is_active' => true]);
+
+    $walasUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher', 'wali_kelas']]);
+    $walasTeacher = Teacher::create(['user_id' => $walasUser->id, 'name' => 'Guru Walas X-Koku', 'is_active' => true]);
+    $class->update(['homeroom_teacher_id' => $walasTeacher->id]);
+
+    $coordUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher']]);
+    $coordTeacher = Teacher::create(['user_id' => $coordUser->id, 'name' => 'Koordinator Proyek X', 'is_active' => true]);
+
+    // Guru non-walas/non-koordinator, Kepala Sekolah, dan Operator tidak memiliki akses modul Kokurikuler
+    $this->actingAs($regularGuruUser)->get(route('rapor_kurnas.cocurricular'))->assertForbidden();
     $this->actingAs($kepsekUser)->get(route('rapor_kurnas.cocurricular'))->assertForbidden();
     $this->actingAs($operatorUser)->get(route('rapor_kurnas.cocurricular'))->assertForbidden();
+
+    // Wakasek Kurikulum & Admin mengelola Tema & Kegiatan/Kelompok Kokurikuler
+    $this->actingAs($wakasekUser)->post(route('rapor_kurnas.cocurricular.themes.store'), [
+        'title' => 'Hidup Sehat & Berkelanjutan',
+        'description' => 'Tema kokurikuler baru',
+    ])->assertRedirect();
 
     $this->actingAs($wakasekUser)->post(route('rapor_kurnas.cocurricular.store_project'), [
         'grade' => 'X',
         'school_class_id' => $class->id,
+        'coordinator_teacher_id' => $coordTeacher->id,
         'theme' => 'Gaya Hidup Berkelanjutan',
         'title' => 'Pengelolaan Sampah Organik',
         'description' => 'Mengolah kompos sekolah.',
@@ -1869,17 +1916,59 @@ test('pengisian nilai kokurikuler hanya diizinkan untuk wakasek kurikulum dan ad
 
     $project = KurnasCocurricularProject::where('title', 'Pengelolaan Sampah Organik')->firstOrFail();
 
-    $this->actingAs($guruUser)->post(route('rapor_kurnas.cocurricular.store_scores', $project->id), [
-        'scores' => [['student_id' => $student->id, 'dimensions' => ['Penalaran Kritis' => 'Mahir']]],
-    ])->assertForbidden();
+    // Wakasek Kurikulum murni & Admin murni DILARANG menginput nilai/import/generate deskripsi siswa (mode pantau read-only)
+    $this->actingAs($wakasekUser)->get(route('rapor_kurnas.cocurricular', ['tab' => 'scores']))
+        ->assertOk()
+        ->assertSee('Mode Pantau (Read-Only)', false);
 
     $this->actingAs($wakasekUser)->post(route('rapor_kurnas.cocurricular.store_scores', $project->id), [
+        'scores' => [['student_id' => $student->id, 'dimensions' => ['Penalaran Kritis' => 'Mahir']]],
+    ])->assertForbidden();
+    $this->actingAs($wakasekUser)->post(route('rapor_kurnas.cocurricular.generate_descriptions', $project->id))
+        ->assertForbidden();
+    $this->actingAs($wakasekUser)->get(route('rapor_kurnas.cocurricular.template', $project->id))
+        ->assertForbidden();
+
+    // Wali Kelas melihat menu Nilai Kokurikuler dan mendapat akses penuh penilaian kelasnya, namun dilarang ubah Tema/Kegiatan
+    $this->actingAs($walasUser)->get(route('rapor_kurnas.cocurricular'))
+        ->assertOk()
+        ->assertSee('Nilai Kokurikuler', false);
+
+    $this->actingAs($walasUser)->post(route('rapor_kurnas.cocurricular.themes.store'), [
+        'title' => 'Tema Ilegal Walas',
+    ])->assertForbidden();
+
+    $this->actingAs($walasUser)->post(route('rapor_kurnas.cocurricular.store_project'), [
+        'grade' => 'X',
+        'theme' => 'Gaya Hidup Berkelanjutan',
+        'title' => 'Proyek Ilegal Walas',
+        'target_dimensions' => ['Penalaran Kritis'],
+    ])->assertForbidden();
+
+    // Wali Kelas dilarang menilai siswa kelas lain yang bukan binaannya
+    $this->actingAs($walasUser)->post(route('rapor_kurnas.cocurricular.store_scores', $project->id), [
+        'scores' => [['student_id' => $otherStudent->id, 'dimensions' => ['Penalaran Kritis' => 'Cakap']]],
+    ])->assertForbidden();
+
+    // Wali Kelas berhasil menginput & menyimpan penilaian Kokurikuler kelasnya + generate deskripsi otomatis
+    $this->actingAs($walasUser)->post(route('rapor_kurnas.cocurricular.store_scores', $project->id), [
         'scores' => [[
             'student_id' => $student->id,
             'dimensions' => ['Penalaran Kritis' => 'Mahir'],
             'subdimensions' => ['Penalaran Kritis' => ['Penyelesaian Masalah' => 'Mahir']],
         ]],
     ])->assertRedirect();
+
+    $this->actingAs($walasUser)->post(route('rapor_kurnas.cocurricular.generate_descriptions', $project->id), [
+        'class_id' => $class->id,
+    ])->assertRedirect();
+
+    $this->actingAs($walasUser)->get(route('rapor_kurnas.cocurricular.template', $project->id))
+        ->assertOk();
+
+    // Koordinator Kelompok Kokurikuler yang ditunjuk Admin/Wakasek juga dapat mengakses penilaian proyeknya
+    $this->actingAs($coordUser)->get(route('rapor_kurnas.cocurricular', ['project_id' => $project->id]))
+        ->assertOk();
 
     $saved = KurnasCocurricularScore::where('project_id', $project->id)->where('student_id', $student->id)->firstOrFail();
     expect($saved->generated_description)->toContain('penguatan profil lulusan')
@@ -2818,4 +2907,171 @@ test('sinkronisasi bertahap web e-rapor (prepare -> chunk -> finalize) berjalan 
     expect(KurnasLearningGoal::find($staleGoal->id))->toBeNull();
     expect(KurnasCourseScore::where('student_id', $studentXi->id)->where('course_class_id', $courseXi->id)->value('score'))->toEqual('86.00');
     expect(KurnasCourseScore::where('student_id', $studentXii->id)->where('course_class_id', $courseXii->id)->value('score'))->toEqual('93.00');
+});
+
+test('paritas e-rapor sma 2025.1: toggle publikasi rapor siswa hanya untuk admin dan wakasek kurikulum', function () {
+    $guruUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher']]);
+
+    $this->actingAs($guruUser)
+        ->post(route('rapor_kurnas.toggle_publish'))
+        ->assertForbidden();
+
+    expect((bool) KurnasSetting::firstOrFail()->is_published_to_students)->toBeTrue();
+
+    $this->actingAs($this->user)
+        ->post(route('rapor_kurnas.toggle_publish'))
+        ->assertRedirect();
+
+    expect((bool) KurnasSetting::firstOrFail()->is_published_to_students)->toBeFalse();
+
+    $this->actingAs($this->user)
+        ->post(route('rapor_kurnas.toggle_publish'))
+        ->assertRedirect();
+
+    expect((bool) KurnasSetting::firstOrFail()->is_published_to_students)->toBeTrue();
+});
+
+test('paritas e-rapor sma 2025.1: wali kelas mengakses update data siswa dan foto siswa kelas binaannya saja', function () {
+    $classA = SchoolClass::create(['name' => 'XI Merdeka A', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $classB = SchoolClass::create(['name' => 'XI Merdeka B', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+
+    $walasUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher', 'wali_kelas']]);
+    $walasTeacher = Teacher::create(['user_id' => $walasUser->id, 'name' => 'Walas Kelas A', 'is_active' => true]);
+    $classA->update(['homeroom_teacher_id' => $walasTeacher->id]);
+
+    $studentA = Student::create([
+        'name' => 'Siswa Binaan Kelas A',
+        'nisn' => '0089000001',
+        'nis' => '242590001',
+        'gender' => 'P',
+        'class_id' => $classA->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+    $studentB = Student::create([
+        'name' => 'Siswa Kelas B Lainnya',
+        'nisn' => '0089000002',
+        'nis' => '242590002',
+        'gender' => 'L',
+        'class_id' => $classB->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($walasUser)->get(route('rapor_kurnas.references', ['tab' => 'siswa']))
+        ->assertOk()
+        ->assertSee('Update Data Siswa', false)
+        ->assertSee($studentA->name, false)
+        ->assertDontSee($studentB->name, false);
+
+    $this->actingAs($walasUser)->get(route('rapor_kurnas.references', ['tab' => 'fotosiswa']))
+        ->assertOk()
+        ->assertSee($studentA->name, false)
+        ->assertDontSee($studentB->name, false);
+
+    $this->actingAs($walasUser)->get(route('rapor_kurnas.references.student_complement.template'))
+        ->assertOk();
+
+    // Tab master Admin tetap diblokir untuk Wali Kelas
+    $this->actingAs($walasUser)->get(route('rapor_kurnas.references', ['tab' => 'sekolah']))->assertForbidden();
+    $this->actingAs($walasUser)->get(route('rapor_kurnas.references', ['tab' => 'guru']))->assertForbidden();
+});
+
+test('paritas e-rapor sma 2025.1: status penilaian menyaring data sesuai peran guru mapel dan wali kelas', function () {
+    $classA = SchoolClass::create(['name' => 'X Status A', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $classB = SchoolClass::create(['name' => 'X Status B', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $subject = Subject::create(['name' => 'Kimia Status', 'code' => 'KIMST', 'category' => 'umum', 'is_active' => true]);
+
+    $pureGuruUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher']]);
+    $pureTeacher = Teacher::create(['user_id' => $pureGuruUser->id, 'name' => 'Guru Kimia Murni', 'is_active' => true]);
+
+    $walasUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher', 'wali_kelas']]);
+    $walasTeacher = Teacher::create(['user_id' => $walasUser->id, 'name' => 'Walas Status A', 'is_active' => true]);
+    $classA->update(['homeroom_teacher_id' => $walasTeacher->id]);
+
+    CourseClass::create([
+        'subject_id' => $subject->id,
+        'class_id' => $classA->id,
+        'teacher_id' => $pureTeacher->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    // Guru mapel murni hanya melihat tab guru mapel tanpa tab walas/kokurikuler
+    $this->actingAs($pureGuruUser)->get(route('rapor_kurnas.monitoring'))
+        ->assertOk()
+        ->assertSee('Status Guru Mata Pelajaran', false)
+        ->assertDontSee('Status Wali Kelas', false)
+        ->assertDontSee('Status Kokurikuler', false);
+
+    // Wali kelas melihat monitoring kelas binaannya saja (tab walas & kokurikuler kelas tampil, filter tingkat disembunyikan)
+    $this->actingAs($walasUser)->get(route('rapor_kurnas.monitoring'))
+        ->assertOk()
+        ->assertSee('Status Wali Kelas', false)
+        ->assertSee('X Status A', false)
+        ->assertDontSee('Filter Tingkat:', false);
+});
+
+test('paritas e-rapor sma 2025.1: tp optimal dan peningkatan saling eksklusif pada satu tp yang sama', function () {
+    $class = SchoolClass::create(['name' => 'XI Eksklusif', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $subject = Subject::create(['name' => 'Fisika Eksklusif', 'code' => 'FISEK', 'category' => 'pilihan', 'is_active' => true]);
+    $teacherUser = User::factory()->create(['role' => 'teacher', 'roles' => ['teacher']]);
+    $teacher = Teacher::create(['user_id' => $teacherUser->id, 'name' => 'Guru Fisika', 'is_active' => true]);
+
+    $student = Student::create([
+        'name' => 'Bima Fisika',
+        'nisn' => '0085550001',
+        'nis' => '242555001',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $course = CourseClass::create([
+        'subject_id' => $subject->id,
+        'class_id' => $class->id,
+        'teacher_id' => $teacher->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $tp1 = KurnasLearningGoal::create([
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => 1,
+        'subject_id' => $subject->id,
+        'grade' => 'XI',
+        'description' => 'Menganalisis kinematika gerak lurus.',
+        'order' => 1,
+        'is_active' => true,
+    ]);
+    $tp2 = KurnasLearningGoal::create([
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => 1,
+        'subject_id' => $subject->id,
+        'grade' => 'XI',
+        'description' => 'Menerapkan hukum dinamika Newton.',
+        'order' => 2,
+        'is_active' => true,
+    ]);
+
+    // Kirim TP1 secara bersamaan di optimal_tp dan improvement_tp; server harus menjadikannya eksklusif (TP1 hanya di optimal)
+    $this->actingAs($teacherUser)->post(route('rapor_kurnas.scores.store'), [
+        'course_class_id' => $course->id,
+        'scores' => [
+            [
+                'student_id' => $student->id,
+                'score' => 88,
+                'optimal_tp' => [$tp1->id],
+                'improvement_tp' => [$tp1->id, $tp2->id],
+            ],
+        ],
+    ])->assertRedirect();
+
+    $saved = KurnasCourseScore::where('course_class_id', $course->id)
+        ->where('student_id', $student->id)
+        ->firstOrFail();
+
+    expect($saved->optimal_tp_ids)->toBe([$tp1->id]);
+    expect($saved->improvement_tp_ids)->toBe([$tp2->id]);
 });
