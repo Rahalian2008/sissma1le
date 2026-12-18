@@ -3234,7 +3234,8 @@ test('admin dapat memilih tampilkan atau jangan tampilkan rapor kurnas bagi akun
     $this->get(route('parent.portal', ['nisn' => $student->nisn, 'tab' => 'kurnas']))
         ->assertOk()
         ->assertSee('Rapor Kurnas Belum Ditampilkan', false)
-        ->assertDontSee('Matematika Lanjut Pub', false)
+        ->assertDontSee('Sangat menguasai kalkulus diferensial rahasia.', false)
+        ->assertDontSee('91.0', false)
         ->assertDontSee('Catatan rahasia wali kelas sebelum publikasi.', false)
         ->assertDontSee('ELIGIBLE SNBP', false)
         ->assertDontSee('data-portal-tab-btn="kurnas"', false);
