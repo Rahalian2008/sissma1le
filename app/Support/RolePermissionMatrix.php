@@ -135,6 +135,19 @@ class RolePermissionMatrix
                 'wakasek_kurikulum', 'kurikulum', 'guru', 'wali_kelas',
             ],
 
+            'perangkat_ajar' => [
+                'super_admin', 'admin', 'kepala_sekolah',
+                'wakasek_kurikulum', 'kurikulum', 'guru', 'wali_kelas',
+            ],
+
+            'kokurikuler_kesiswaan' => [
+                'super_admin', 'admin', 'kepala_sekolah',
+                'wakasek_kesiswaan', 'kesiswaan', 'ta_kesiswaan',
+                'wakasek_kurikulum', 'kurikulum',
+                'koordinator_keagamaan', 'pembina_ekstra',
+                'wali_kelas', 'guru',
+            ],
+
             'cbt' => [
                 'super_admin', 'admin', 'kepala_sekolah',
                 'wakasek_kurikulum', 'kurikulum', 'guru', 'wali_kelas', 'siswa',
