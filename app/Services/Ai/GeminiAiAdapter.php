@@ -37,7 +37,13 @@ class GeminiAiAdapter implements AiAdapterInterface
         }
 
         $configuredModel = trim((string) (SchoolSetting::get('gemini_model') ?: config('services.gemini.model', 'gemini-2.5-flash')));
-        $timeout = (int) config('services.ai.timeout', 25);
+        $timeout = max(15, min(120, (int) ($context['timeout'] ?? config('services.ai.timeout', 25))));
+        $generationConfig = [
+            'temperature' => (float) ($context['temperature'] ?? 0.6),
+        ];
+        if (! empty($context['json_mode'])) {
+            $generationConfig['responseMimeType'] = 'application/json';
+        }
 
         $modelsToTry = array_unique(array_filter([
             $configuredModel,
@@ -59,9 +65,7 @@ class GeminiAiAdapter implements AiAdapterInterface
                                 'parts' => [['text' => $prompt]],
                             ],
                         ],
-                        'generationConfig' => [
-                            'temperature' => 0.6,
-                        ],
+                        'generationConfig' => $generationConfig,
                     ]);
 
                 if ($response->successful()) {

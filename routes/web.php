@@ -26,6 +26,7 @@ use App\Http\Controllers\Cbt\CbtStudentController;
 use App\Http\Controllers\ComplaintController;
 use App\Http\Controllers\CurriculumDocumentController;
 use App\Http\Controllers\CurriculumPlanController;
+use App\Http\Controllers\CurriculumTeachingKitController;
 use App\Http\Controllers\CurriculumTimetableController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DisciplineController;
@@ -588,6 +589,15 @@ Route::middleware('auth')->group(function () {
         Route::delete('/{election}/candidates/{candidate}', [ElectionController::class, 'destroyCandidate'])->name('candidates.destroy');
     });
 
+    // Generator Dokumen Kokurikuler Terintegrasi Kegiatan Kesiswaan
+    Route::prefix('kesiswaan/kokurikuler')->name('kesiswaan.kokurikuler.')->group(function () {
+        Route::get('/', [CurriculumTeachingKitController::class, 'kesiswaanIndex'])->name('index');
+        Route::post('/generate', [CurriculumTeachingKitController::class, 'kesiswaanGenerate'])->name('generate');
+        Route::post('/{document}/sync-kurnas', [CurriculumTeachingKitController::class, 'syncKokurikulerToKurnas'])
+            ->whereNumber('document')
+            ->name('sync_kurnas');
+    });
+
     // Modul Buku Kontrol Digital Setoran Hafalan Al-Qur'an (Tahfidz Juz 30)
     Route::prefix('tahfidz')->name('tahfidz.')->group(function () {
         Route::get('/', [QuranTahfidzController::class, 'index'])->name('index');
@@ -1018,6 +1028,26 @@ Route::middleware('auth')->group(function () {
             Route::get('/export/curriculum-matrix', [CurriculumDocumentController::class, 'exportCurriculumMatrix'])->name('export.matrix');
             Route::get('/export/journals', [CurriculumDocumentController::class, 'exportJournals'])->name('export.journals');
         });
+    });
+
+    // =========================================================================
+    // PERANGKAT AJAR & ASESMEN (KURIKULUM MERDEKA & DEEP LEARNING AI)
+    // =========================================================================
+    Route::prefix('perangkat-ajar')->name('perangkat_ajar.')->group(function () {
+        Route::get('/', [CurriculumTeachingKitController::class, 'index'])->name('index');
+        Route::post('/generate', [CurriculumTeachingKitController::class, 'generate'])->name('generate');
+        Route::get('/{document}/print', [CurriculumTeachingKitController::class, 'print'])
+            ->whereNumber('document')
+            ->name('print');
+        Route::get('/{document}/word', [CurriculumTeachingKitController::class, 'word'])
+            ->whereNumber('document')
+            ->name('word');
+        Route::post('/{document}/push-bank-soal', [CurriculumTeachingKitController::class, 'pushToQuestionBank'])
+            ->whereNumber('document')
+            ->name('push_bank_soal');
+        Route::delete('/{document}', [CurriculumTeachingKitController::class, 'destroy'])
+            ->whereNumber('document')
+            ->name('destroy');
     });
 
     // =========================================================================
