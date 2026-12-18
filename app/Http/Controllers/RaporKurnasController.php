@@ -292,12 +292,11 @@ class RaporKurnasController extends Controller
             return true;
         }
 
-        if ($user->student && $user->student->id === $student->id) {
-            return true;
-        }
+        $isStudentOwner = $user->student && $user->student->id === $student->id;
+        $isParentOwner = $user->parentProfile && $user->parentProfile->student_id === $student->id;
 
-        if ($user->parentProfile && $user->parentProfile->student_id === $student->id) {
-            return true;
+        if ($isStudentOwner || $isParentOwner) {
+            return (bool) $this->getActiveSetting()->is_published_to_students;
         }
 
         return false;
@@ -3263,7 +3262,7 @@ class RaporKurnasController extends Controller
             'skl_closing_text' => $validated['skl_closing_text'] ?? $setting->skl_closing_text,
             'is_locked' => $request->has('is_locked'),
             'combine_science_social' => $request->has('combine_science_social'),
-            'is_published_to_students' => $request->has('is_published_to_students'),
+            'is_published_to_students' => $request->boolean('is_published_to_students'),
             'show_signature_image' => $request->has('show_signature_image'),
             'show_homeroom_name' => $request->has('show_homeroom_name') ? $request->boolean('show_homeroom_name') : $setting->show_homeroom_name,
         ];
@@ -3316,20 +3315,26 @@ class RaporKurnasController extends Controller
     }
 
     /**
-     * Toggle visibilitas rapor di Portal Siswa (Tampilkan Semua / Sembunyikan Semua seperti e-Rapor SMA).
+     * Atur atau toggle visibilitas Rapor Kurnas di Portal Siswa & Portal Orang Tua Tanpa Login.
      */
-    public function togglePublish(): RedirectResponse
+    public function togglePublish(Request $request): RedirectResponse
     {
         if (! $this->isCurriculumAdmin()) {
             abort(403, 'Akses publikasi rapor siswa hanya untuk Administrator dan Tim Kurikulum.');
         }
 
         $setting = $this->getActiveSetting();
-        $setting->update(['is_published_to_students' => ! $setting->is_published_to_students]);
+        $newValue = $request->has('published')
+            ? $request->boolean('published')
+            : ! $setting->is_published_to_students;
 
-        $status = $setting->is_published_to_students ? 'DITAMPILKAN ke Siswa' : 'DISEMBUNYIKAN dari Siswa';
+        $setting->update(['is_published_to_students' => $newValue]);
 
-        return back()->with('success', "Visibilitas file rapor pada akun siswa berhasil diubah menjadi {$status}.");
+        $status = $newValue
+            ? 'DITAMPILKAN ke Siswa & Orang Tua'
+            : 'JANGAN TAMPILKAN (Disembunyikan dari Siswa & Portal Orang Tua)';
+
+        return back()->with('success', "Status tampil Rapor Kurnas berhasil diubah menjadi {$status}.");
     }
 
     public function updateSubjectGroups(Request $request): RedirectResponse
@@ -4210,7 +4215,10 @@ class RaporKurnasController extends Controller
         ];
         $descriptionsBySubjectSemester = [];
 
-        if ($student) {
+        $canViewUnpublished = $this->isCurriculumAdmin($user)
+            || ($user && $user->teacher && $student?->schoolClass?->homeroom_teacher_id === $user->teacher->id);
+
+        if ($student && ($setting->is_published_to_students || $canViewUnpublished)) {
             $scores = KurnasCourseScore::with(['courseClass.subject', 'courseClass.teacher'])
                 ->where('student_id', $student->id)
                 ->where('semester', $setting->semester)

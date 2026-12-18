@@ -74,7 +74,7 @@
                 </span>
                 <h2 class="text-xl sm:text-2xl font-black text-white">Pantau Kehadiran, Perizinan, Akademik &amp; Karakter Anak</h2>
                 <p class="text-xs sm:text-sm text-slate-400 mt-1.5 leading-relaxed">
-                    Masukkan nomor <strong>NISN</strong> ananda untuk melihat presensi harian (foto &amp; peta lokasi), izin keluar/pulang cepat, tugas LMS &amp; ujian CBT, Rapor Kurnas, ibadah/tahfidz/tadarus, konseling BK, hingga aktivitas literasi secara langsung.
+                    Masukkan nomor <strong>NISN</strong> ananda untuk melihat presensi harian (foto &amp; peta lokasi), izin keluar/pulang cepat, tugas LMS &amp; ujian CBT{{ ($isKurnasPublishedToStudents ?? true) ? ', Rapor Kurnas' : '' }}, ibadah/tahfidz/tadarus, konseling BK, hingga aktivitas literasi secara langsung.
                 </p>
             </div>
 
@@ -124,8 +124,8 @@
                         <p class="text-slate-400 leading-relaxed">Jam masuk/pulang real-time dengan foto selfie &amp; lokasi, rekap kehadiran per periode, serta status izin keluar sekolah &amp; pulang cepat (termasuk verifikasi Pos Satpam).</p>
                     </div>
                     <div class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1.5">
-                        <div class="text-violet-400 font-black flex items-center gap-2"><span>💻</span> LMS, Jadwal KBM, CBT &amp; Rapor</div>
-                        <p class="text-slate-400 leading-relaxed">Pantau Jadwal KBM resmi kelas, presensi mapel &amp; refleksi LMS, tugas, nilai kuis &amp; CBT, remedial, serta Rapor Kurnas (Mapel, Kokurikuler, Ekskul, Catatan Wali Kelas &amp; SNBP).</p>
+                        <div class="text-violet-400 font-black flex items-center gap-2"><span>💻</span> LMS, Jadwal KBM{{ ($isKurnasPublishedToStudents ?? true) ? ', CBT &amp; Rapor' : ' &amp; CBT' }}</div>
+                        <p class="text-slate-400 leading-relaxed">Pantau Jadwal KBM resmi kelas, presensi mapel &amp; refleksi LMS, tugas, nilai kuis &amp; CBT, serta program remedial{{ ($isKurnasPublishedToStudents ?? true) ? ' dan Rapor Kurnas (Mapel, Kokurikuler, Ekskul, Catatan Wali Kelas &amp; SNBP)' : '' }}.</p>
                     </div>
                     <div class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1.5">
                         <div class="text-emerald-400 font-black flex items-center gap-2"><span>🕌</span> 7 KAIH, Ibadah, Tahfidz &amp; Tadarus</div>
@@ -511,11 +511,13 @@
                                 <span class="px-2 py-0.5 rounded-full text-[10px] bg-white/20 text-white font-bold">{{ number_format($tadarusStats['total_ayahs'] ?? 0) }} Ayat</span>
                             </button>
 
-                            <button type="button" onclick="switchPortalTab('kurnas')" data-portal-tab-btn="kurnas"
-                                class="px-3.5 py-2 rounded-xl text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-2 border cursor-pointer {{ $activeTab === 'kurnas' ? 'bg-violet-600 text-white font-extrabold shadow-md border-transparent' : 'bg-slate-800/80 text-slate-300 font-medium border-slate-700/60 hover:text-white' }}">
-                                <span>📝 Rapor Kurnas</span>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] bg-white/20 text-white font-bold">{{ $kurnasScores->count() }} Mapel</span>
-                            </button>
+                            @if($isKurnasPublishedToStudents ?? true)
+                                <button type="button" onclick="switchPortalTab('kurnas')" data-portal-tab-btn="kurnas"
+                                    class="px-3.5 py-2 rounded-xl text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-2 border cursor-pointer {{ $activeTab === 'kurnas' ? 'bg-violet-600 text-white font-extrabold shadow-md border-transparent' : 'bg-slate-800/80 text-slate-300 font-medium border-slate-700/60 hover:text-white' }}">
+                                    <span>📝 Rapor Kurnas</span>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] bg-white/20 text-white font-bold">{{ $kurnasScores->count() }} Mapel</span>
+                                </button>
+                            @endif
 
                             <button type="button" onclick="switchPortalTab('counseling')" data-portal-tab-btn="counseling"
                                 class="px-3.5 py-2 rounded-xl text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-2 border cursor-pointer {{ $activeTab === 'counseling' ? 'bg-fuchsia-600 text-white font-extrabold shadow-md border-transparent' : 'bg-slate-800/80 text-slate-300 font-medium border-slate-700/60 hover:text-white' }}">
@@ -1168,7 +1170,16 @@
                 </div>
 
                 <!-- TAB 9: RAPOR KURNAS & P5 -->
-                <div id="tab-pane-kurnas" class="portal-tab-pane {{ $activeTab === 'kurnas' ? '' : 'hidden' }} mt-6 space-y-4" data-portal-tab-content="kurnas">
+                <div id="tab-pane-kurnas" class="portal-tab-pane {{ ($activeTab === 'kurnas' && ($isKurnasPublishedToStudents ?? true)) ? '' : 'hidden' }} mt-6 space-y-4" data-portal-tab-content="kurnas">
+                    @if(! ($isKurnasPublishedToStudents ?? true))
+                        <div class="p-8 rounded-2xl bg-slate-950/60 border border-slate-800 text-center space-y-2">
+                            <div class="text-3xl">⏳</div>
+                            <h4 class="text-base font-black text-white">Rapor Kurnas Belum Ditampilkan</h4>
+                            <p class="text-xs text-slate-400 max-w-md mx-auto">
+                                Laporan Hasil Belajar (Rapor Kurnas) saat ini diset <strong>Jangan Tampilkan</strong> oleh Administrator Sekolah dan belum dibuka untuk akun siswa maupun portal orang tua.
+                            </p>
+                        </div>
+                    @else
                     <div class="p-4 rounded-2xl bg-violet-950/20 border border-violet-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                             <h4 class="text-sm font-extrabold text-white">Capaian Hasil Belajar &amp; Rapor Akademik Kurnas</h4>
@@ -1282,6 +1293,7 @@
                                 </div>
                             @endif
                         </div>
+                    @endif
                     @endif
                 </div>
 

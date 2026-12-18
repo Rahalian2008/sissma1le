@@ -131,16 +131,18 @@
                 </div>
             </a>
 
-            <!-- 1. Rapor Kurnas -->
-            <a href="{{ route('rapor_kurnas.my_report') }}" class="group p-3.5 rounded-2xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/60 hover:border-emerald-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
-                <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-base mb-2 group-hover:scale-110 transition">
-                    📊
-                </div>
-                <div>
-                    <div class="font-extrabold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition truncate">Rapor Kurnas</div>
-                    <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Nilai & e-Rapor 2025</div>
-                </div>
-            </a>
+            @if(\App\Models\KurnasSetting::isPublishedToStudents())
+                <!-- 1. Rapor Kurnas -->
+                <a href="{{ route('rapor_kurnas.my_report') }}" class="group p-3.5 rounded-2xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/60 hover:border-emerald-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-base mb-2 group-hover:scale-110 transition">
+                        📊
+                    </div>
+                    <div>
+                        <div class="font-extrabold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition truncate">Rapor Kurnas</div>
+                        <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Nilai & e-Rapor 2025</div>
+                    </div>
+                </a>
+            @endif
 
             <!-- 3. LMS Pembelajaran -->
             <a href="{{ route('lms.index') }}" class="group p-3.5 rounded-2xl bg-cyan-50/40 dark:bg-cyan-950/20 border border-cyan-200/80 dark:border-cyan-900/60 hover:border-cyan-400 hover:shadow-md transition duration-200 flex flex-col justify-between overflow-hidden">

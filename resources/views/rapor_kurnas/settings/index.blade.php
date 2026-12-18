@@ -204,12 +204,15 @@
                         <input type="checkbox" name="combine_science_social" value="1" {{ $setting->combine_science_social ? 'checked' : '' }} class="rounded text-indigo-600 w-4 h-4">
                     </div>
 
-                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between">
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2">
                         <div>
-                            <span class="font-bold text-slate-800 dark:text-white block">Publikasikan ke Siswa & Wali Murid</span>
-                            <span class="text-[10px] text-slate-400">Siswa dapat melihat & download rapor di portal mandiri</span>
+                            <label for="selectPublishedToStudents" class="font-bold text-slate-800 dark:text-white block">Tampilkan Rapor ke Siswa &amp; Portal Orang Tua</label>
+                            <span class="text-[10px] text-slate-400">Berlaku untuk akun Siswa, Orang Tua Login, dan Portal Orang Tua Tanpa Login</span>
                         </div>
-                        <input type="checkbox" name="is_published_to_students" value="1" {{ $setting->is_published_to_students ? 'checked' : '' }} class="rounded text-indigo-600 w-4 h-4">
+                        <select id="selectPublishedToStudents" name="is_published_to_students" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-white px-3 py-2 text-xs font-bold">
+                            <option value="1" {{ $setting->is_published_to_students ? 'selected' : '' }}>👁️ Tampilkan ke Siswa &amp; Orang Tua</option>
+                            <option value="0" {{ ! $setting->is_published_to_students ? 'selected' : '' }}>🙈 Jangan Tampilkan (Sembunyikan)</option>
+                        </select>
                     </div>
 
                     <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between">

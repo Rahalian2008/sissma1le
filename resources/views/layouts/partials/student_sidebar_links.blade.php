@@ -32,12 +32,14 @@
     <span class="{{ $labelClass }} font-bold text-amber-300">Ujian Online (CBT)</span>
 </a>
 
+@if(\App\Models\KurnasSetting::isPublishedToStudents())
 <a href="{{ route('rapor_kurnas.my_report') }}" @if($desktopMode) data-tooltip="Rapor & Nilai Saya" @endif class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-semibold leading-snug transition {{ request()->routeIs('rapor_kurnas.*') ? 'bg-indigo-600 text-white shadow-xs shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
     <svg class="w-4.5 h-4.5 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
     </svg>
     <span class="{{ $labelClass }}">Rapor &amp; Nilai Saya</span>
 </a>
+@endif
 
 {{-- 2. KEHADIRAN & KEGIATAN --}}
 <div class="{{ $headingClass }}">Kehadiran &amp; Kegiatan</div>

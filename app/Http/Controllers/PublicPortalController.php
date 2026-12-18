@@ -23,6 +23,7 @@ use App\Models\KurnasCocurricularScore;
 use App\Models\KurnasCourseScore;
 use App\Models\KurnasExtracurricularScore;
 use App\Models\KurnasHomeroomRecord;
+use App\Models\KurnasSetting;
 use App\Models\KurnasTranscript;
 use App\Models\LibraryLoan;
 use App\Models\LibraryVisitor;
@@ -213,6 +214,10 @@ class PublicPortalController extends Controller
         $schoolSetting = $schoolIdentity;
         $schoolName = SchoolSetting::get('school_name', $schoolIdentity->name ?: config('app.name', 'SMA Negeri 1 Lengkong'));
         $portalLogoUrl = $this->resolveSchoolLogoUrl(null, $schoolIdentity);
+        $kurnasSetting = Schema::hasTable('kurnas_settings')
+            ? (KurnasSetting::where('is_active', true)->first() ?? KurnasSetting::latest('id')->first())
+            : null;
+        $isKurnasPublishedToStudents = $kurnasSetting ? (bool) $kurnasSetting->is_published_to_students : true;
         $activeTab = (string) $request->input('tab', 'attendance');
         $allowedTabs = [
             'attendance', 'permits', 'habits', 'lms', 'kurnas', 'schedule',
@@ -220,6 +225,9 @@ class PublicPortalController extends Controller
             'library', 'extracurricular',
         ];
         if (! in_array($activeTab, $allowedTabs, true)) {
+            $activeTab = 'attendance';
+        }
+        if ($activeTab === 'kurnas' && ! $isKurnasPublishedToStudents && ! $request->filled('tab')) {
             $activeTab = 'attendance';
         }
 
@@ -638,20 +646,28 @@ class PublicPortalController extends Controller
                 });
 
                 // Rapor Kurnas & Capaian Akademik (Permendikdasmen No. 13 Tahun 2025)
-                $kurnasScores = KurnasCourseScore::where('student_id', $student->id)
-                    ->with(['courseClass.subject', 'courseClass.teacher'])
-                    ->get();
-                $kurnasAverage = $kurnasScores->isNotEmpty() ? round((float) $kurnasScores->avg('score'), 1) : null;
-                $kurnasHomeroom = KurnasHomeroomRecord::where('student_id', $student->id)
-                    ->latest()
-                    ->first();
-                $kurnasP5Projects = KurnasCocurricularScore::where('student_id', $student->id)
-                    ->with('project')
-                    ->get();
-                if (Schema::hasTable('kurnas_transcripts')) {
-                    $kurnasTranscript = KurnasTranscript::where('student_id', $student->id)
-                        ->latest('id')
+                if ($isKurnasPublishedToStudents) {
+                    $kurnasScores = KurnasCourseScore::where('student_id', $student->id)
+                        ->with(['courseClass.subject', 'courseClass.teacher'])
+                        ->get();
+                    $kurnasAverage = $kurnasScores->isNotEmpty() ? round((float) $kurnasScores->avg('score'), 1) : null;
+                    $kurnasHomeroom = KurnasHomeroomRecord::where('student_id', $student->id)
+                        ->latest()
                         ->first();
+                    $kurnasP5Projects = KurnasCocurricularScore::where('student_id', $student->id)
+                        ->with('project')
+                        ->get();
+                    if (Schema::hasTable('kurnas_transcripts')) {
+                        $kurnasTranscript = KurnasTranscript::where('student_id', $student->id)
+                            ->latest('id')
+                            ->first();
+                    }
+                } else {
+                    $kurnasScores = collect();
+                    $kurnasAverage = null;
+                    $kurnasHomeroom = null;
+                    $kurnasP5Projects = collect();
+                    $kurnasTranscript = null;
                 }
 
                 // Hasil Asesmen Psikotes, Konseling, Panggilan Orang Tua & Kunjungan Rumah BK
@@ -828,7 +844,7 @@ class PublicPortalController extends Controller
                 }
 
                 // Rapor Nilai Ekstrakurikuler & Beasiswa / PIP
-                if (Schema::hasTable('kurnas_extracurricular_scores')) {
+                if ($isKurnasPublishedToStudents && Schema::hasTable('kurnas_extracurricular_scores')) {
                     $extraKurnasScores = KurnasExtracurricularScore::where('student_id', $student->id)
                         ->with('extracurricular')
                         ->latest('id')
@@ -1122,6 +1138,8 @@ class PublicPortalController extends Controller
             'kurnasAverage',
             'kurnasHomeroom',
             'kurnasP5Projects',
+            'kurnasSetting',
+            'isKurnasPublishedToStudents',
             'bkPsychologicalResults',
             'bkCounselingSessions',
             'libraryLoans',

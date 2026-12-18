@@ -339,4 +339,20 @@ class KurnasSetting extends Model
 
         return '20242';
     }
+
+    /**
+     * Apakah hasil Rapor Kurnas saat ini ditampilkan kepada siswa & portal orang tua.
+     */
+    public static function isPublishedToStudents(): bool
+    {
+        try {
+            $setting = self::query()
+                ->where('is_active', true)
+                ->first() ?? self::query()->latest('id')->first();
+
+            return $setting ? (bool) $setting->is_published_to_students : true;
+        } catch (Throwable) {
+            return true;
+        }
+    }
 }

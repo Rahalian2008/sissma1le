@@ -217,6 +217,8 @@
                     $isGuruOnly = $navUser && ($navUser->role === 'guru' && ! $navUser->hasAnyRole(['admin', 'super_admin', 'wali_kelas', 'koordinator_keagamaan', 'kepala_sekolah', 'pembina_ekstra', 'wakasek_kesiswaan', 'wakasek_kurikulum', 'wakasek_humas', 'wakasek_sarpras', 'kesiswaan']));
                     $isPengawasUser = $navUser && $navUser->isPengawasPembina();
                     $isStudentUser = ! $isPengawasUser && $navUser && ($navUser->role === 'siswa' || in_array('siswa', $roles)) && ! $hasRole('pembina_ekstra', 'admin', 'super_admin', 'guru', 'wali_kelas', 'kesiswaan', 'wakasek_kesiswaan', 'wakasek_kurikulum', 'wakasek_humas', 'wakasek_sarpras', 'kepala_sekolah', 'bk');
+                    $isStudentOrParentOnlyNav = $navUser && ($navUser->isStudent() || $navUser->isParent()) && ! $navUser->isTeacher() && ! $navUser->isAdmin();
+                    $canSeeRaporKurnasSidebar = $canNav('rapor_kurnas') && (! $isStudentOrParentOnlyNav || \App\Models\KurnasSetting::isPublishedToStudents());
                     $canSeeExtraAttendance = ! $isStudentUser || ($navUser && $navUser->isExtracurricularMember());
                     $isKesiswaanActive = request()->routeIs('attendance.*')
                         || request()->routeIs('worship.*')
@@ -395,7 +397,7 @@
                     </button>
                     <div id="kurikulum-menu-desktop" class="sidebar-accordion-menu {{ $isKurikulumActive ? '' : 'hidden' }} pl-3 pr-1 py-1 space-y-1 border-l-2 border-indigo-500/30 ml-4 mt-0.5">
                         <!-- Rapor Kurnas -->
-                        @if($canNav('rapor_kurnas'))
+                        @if($canSeeRaporKurnasSidebar)
                         <a href="{{ route('rapor_kurnas.index') }}" data-tooltip="Rapor Kurnas" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('rapor_kurnas.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
                             <svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
@@ -1267,7 +1269,7 @@
                         </svg>
                     </button>
                     <div id="kurikulum-menu-mobile" class="{{ $isKurikulumActive ? '' : 'hidden' }} pl-3 pr-1 py-1 space-y-1 border-l-2 border-indigo-500/30 ml-4 mt-0.5">
-                        @if($canNav('rapor_kurnas'))
+                        @if($canSeeRaporKurnasSidebar)
                         <!-- Rapor Kurnas -->
                         <a href="{{ route('rapor_kurnas.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('rapor_kurnas.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
                             <svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">

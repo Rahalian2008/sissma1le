@@ -408,19 +408,21 @@
                     </div>
                 </a>
 
-                <!-- Rapor Kurnas -->
-                <a href="{{ route('rapor_kurnas.my_report') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-800 hover:border-emerald-400 hover:shadow-xs">
-                    <div class="flex items-start justify-between gap-1 mb-2">
-                        <span class="text-xl">📊</span>
-                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                            NILAI
-                        </span>
-                    </div>
-                    <div>
-                        <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 truncate">Rapor Kurnas</h4>
-                        <p class="text-[10px] text-slate-400 truncate">e-Rapor Nasional &amp; Nilai Saya</p>
-                    </div>
-                </a>
+                @if(\App\Models\KurnasSetting::isPublishedToStudents())
+                    <!-- Rapor Kurnas -->
+                    <a href="{{ route('rapor_kurnas.my_report') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-800 hover:border-emerald-400 hover:shadow-xs">
+                        <div class="flex items-start justify-between gap-1 mb-2">
+                            <span class="text-xl">📊</span>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                NILAI
+                            </span>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 truncate">Rapor Kurnas</h4>
+                            <p class="text-[10px] text-slate-400 truncate">e-Rapor Nasional &amp; Nilai Saya</p>
+                        </div>
+                    </a>
+                @endif
 
                 <!-- Perpustakaan Digital -->
                 <a href="{{ route('library.index') }}" class="group p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition duration-200 flex flex-col justify-between overflow-hidden bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-amber-400 hover:shadow-xs">

@@ -13,9 +13,9 @@
             <div class="w-16 h-16 rounded-3xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center text-3xl mx-auto">
                 ⏳
             </div>
-            <h2 class="text-xl font-black text-slate-800 dark:text-white">Rapor Sedang Dalam Proses Finalisasi</h2>
+            <h2 class="text-xl font-black text-slate-800 dark:text-white">Rapor Kurnas Belum Ditampilkan</h2>
             <p class="text-sm text-slate-500 dark:text-slate-400">
-                Laporan Hasil Belajar (Rapor) untuk Tahun Pelajaran {{ $setting->academicYear->name ?? '2025/2026' }} Semester {{ $setting->semester == '1' ? '1 (Ganjil)' : '2 (Genap)' }} saat ini belum dipublikasikan secara resmi ke portal siswa/wali murid.
+                Laporan Hasil Belajar (Rapor Kurnas) untuk Tahun Pelajaran {{ $setting->academicYear->name ?? '2025/2026' }} Semester {{ $setting->semester == '1' ? '1 (Ganjil)' : '2 (Genap)' }} saat ini sedang dalam proses finalisasi dan belum ditampilkan untuk akun siswa maupun portal orang tua oleh Admin Kurikulum.
             </p>
             <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300">
                 Jadwal resmi pembagian rapor: <strong>{{ Carbon\Carbon::parse($setting->report_date)->translatedFormat('d F Y') }}</strong> di {{ $setting->report_place }}.

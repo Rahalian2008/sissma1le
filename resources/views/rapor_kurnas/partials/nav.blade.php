@@ -201,7 +201,7 @@
                 </a>
             @endif
 
-            @if(! $isTeacher && ! $isHomeroom && ! $isCounselor && ! $coachesExtracurricular)
+            @if(($setting->is_published_to_students ?? \App\Models\KurnasSetting::isPublishedToStudents()) && ! $isTeacher && ! $isHomeroom && ! $isCounselor && ! $coachesExtracurricular)
                 <a href="{{ route('rapor_kurnas.my_report') }}" class="{{ $navBase }} {{ request()->routeIs('rapor_kurnas.my_report*') ? $navActive : $navInactive }}">
                     <span>📄</span> <span>File Rapor Saya</span>
                 </a>

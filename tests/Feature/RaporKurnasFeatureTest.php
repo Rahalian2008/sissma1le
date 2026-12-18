@@ -3135,3 +3135,136 @@ test('tab kokurikuler dan diploma merender x-data valid serta panel daftar tema,
         ->assertSee("x-data=\"{ activeTab: 'numbers' }\"", false)
         ->assertDontSee('x-data="{ activeTab: "', false);
 });
+
+test('admin dapat memilih tampilkan atau jangan tampilkan rapor kurnas bagi akun siswa, orang tua login, dan portal orang tua tanpa login', function () {
+    $class = SchoolClass::create(['name' => 'XI Publikasi', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $subject = Subject::create(['name' => 'Matematika Lanjut Pub', 'code' => 'MTKPUB', 'category' => 'pilihan', 'is_active' => true]);
+
+    $teacherUser = User::factory()->create(['role' => 'guru', 'roles' => ['guru', 'wali_kelas']]);
+    $teacher = Teacher::create(['user_id' => $teacherUser->id, 'name' => 'Walas Publikasi', 'is_active' => true]);
+    $class->update(['homeroom_teacher_id' => $teacher->id]);
+
+    $studentUser = User::factory()->create(['role' => 'siswa', 'roles' => ['siswa']]);
+    $student = Student::create([
+        'user_id' => $studentUser->id,
+        'name' => 'Rani Siswi Uji',
+        'nisn' => '0087771122',
+        'nis' => '242577112',
+        'gender' => 'P',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $parentUser = User::factory()->create(['role' => 'orang_tua', 'roles' => ['orang_tua']]);
+    ParentGuardian::create([
+        'user_id' => $parentUser->id,
+        'student_id' => $student->id,
+        'name' => 'Orang Tua Rani',
+        'relationship' => 'Ibu',
+    ]);
+
+    $course = CourseClass::create([
+        'subject_id' => $subject->id,
+        'class_id' => $class->id,
+        'teacher_id' => $teacher->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    KurnasCourseScore::create([
+        'course_class_id' => $course->id,
+        'student_id' => $student->id,
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => 1,
+        'score' => 91,
+        'predicate' => 'A',
+        'optimal_description' => 'Sangat menguasai kalkulus diferensial rahasia.',
+    ]);
+
+    KurnasHomeroomRecord::create([
+        'student_id' => $student->id,
+        'school_class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => 1,
+        'sick' => 1,
+        'permission' => 0,
+        'absent' => 0,
+        'note' => 'Catatan rahasia wali kelas sebelum publikasi.',
+    ]);
+
+    KurnasTranscript::create([
+        'student_id' => $student->id,
+        'is_eligible_snbp' => true,
+        'status_graduation' => 'Lulus',
+    ]);
+
+    // 1. Admin memilih "Jangan Tampilkan" via toggle_publish (published=0)
+    $this->actingAs($this->user)->post(route('rapor_kurnas.toggle_publish'), ['published' => '0'])->assertRedirect();
+    expect(KurnasSetting::isPublishedToStudents())->toBeFalse();
+
+    // Siswa login tidak melihat menu/nilai & ditolak pada route cetak langsung
+    $this->actingAs($studentUser)->get(route('dashboard'))
+        ->assertOk()
+        ->assertDontSee(route('rapor_kurnas.my_report'), false);
+
+    $this->actingAs($studentUser)->get(route('rapor_kurnas.my_report'))
+        ->assertOk()
+        ->assertSee('Rapor Kurnas Belum Ditampilkan', false)
+        ->assertDontSee('Matematika Lanjut Pub', false)
+        ->assertDontSee('Sangat menguasai kalkulus diferensial rahasia.', false);
+
+    $this->actingAs($studentUser)->get(route('rapor_kurnas.print_academic', $student->id))->assertForbidden();
+    $this->actingAs($studentUser)->get(route('rapor_kurnas.print_full', $student->id))->assertForbidden();
+    $this->actingAs($studentUser)->get(route('rapor_kurnas.print_cocurricular', $student->id))->assertForbidden();
+
+    // Orang tua login tidak melihat kartu rapor & ditolak cetak langsung
+    $this->actingAs($parentUser)->get(route('dashboard'))
+        ->assertOk()
+        ->assertDontSee(route('rapor_kurnas.my_report'), false);
+
+    $this->actingAs($parentUser)->get(route('rapor_kurnas.my_report'))
+        ->assertOk()
+        ->assertSee('Rapor Kurnas Belum Ditampilkan', false)
+        ->assertDontSee('Matematika Lanjut Pub', false);
+
+    $this->actingAs($parentUser)->get(route('rapor_kurnas.print_academic', $student->id))->assertForbidden();
+
+    // Portal Orang Tua Tanpa Login (/portal-ortu) juga menyembunyikan Rapor Kurnas
+    $this->get(route('parent.portal', ['nisn' => $student->nisn, 'tab' => 'kurnas']))
+        ->assertOk()
+        ->assertSee('Rapor Kurnas Belum Ditampilkan', false)
+        ->assertDontSee('Matematika Lanjut Pub', false)
+        ->assertDontSee('Catatan rahasia wali kelas sebelum publikasi.', false)
+        ->assertDontSee('ELIGIBLE SNBP', false)
+        ->assertDontSee('data-portal-tab-btn="kurnas"', false);
+
+    // Admin dan Wali Kelas tetap bisa mencetak rapor siswa kapan saja
+    $this->actingAs($this->user)->get(route('rapor_kurnas.print_academic', $student->id))->assertOk();
+    $this->actingAs($teacherUser)->get(route('rapor_kurnas.print_academic', $student->id))->assertOk();
+
+    // 2. Admin memilih "Tampilkan" via Pengaturan atau toggle_publish (published=1)
+    $this->actingAs($this->user)->post(route('rapor_kurnas.toggle_publish'), ['published' => '1'])->assertRedirect();
+    expect(KurnasSetting::isPublishedToStudents())->toBeTrue();
+
+    // Siswa, Orang Tua Login, & Portal Orang Tua Tanpa Login langsung dapat melihat kembali Rapor Kurnas
+    $this->actingAs($studentUser)->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee(route('rapor_kurnas.my_report'), false);
+
+    $this->actingAs($studentUser)->get(route('rapor_kurnas.my_report'))
+        ->assertOk()
+        ->assertSee('Matematika Lanjut Pub', false);
+
+    $this->actingAs($studentUser)->get(route('rapor_kurnas.print_academic', $student->id))->assertOk();
+
+    $this->actingAs($parentUser)->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee(route('rapor_kurnas.my_report'), false);
+
+    $this->get(route('parent.portal', ['nisn' => $student->nisn, 'tab' => 'kurnas']))
+        ->assertOk()
+        ->assertSee('data-portal-tab-btn="kurnas"', false)
+        ->assertSee('Matematika Lanjut Pub', false)
+        ->assertSee('ELIGIBLE SNBP', false);
+});

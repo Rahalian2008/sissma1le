@@ -31,6 +31,15 @@
                             🔓 Input Nilai Dibuka
                         </span>
                     @endif
+                    @if($setting->is_published_to_students)
+                        <span class="px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-xs font-bold flex items-center gap-1">
+                            👁️ Tampil ke Siswa &amp; Ortu
+                        </span>
+                    @else
+                        <span class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold flex items-center gap-1">
+                            🙈 Jangan Tampilkan ke Siswa &amp; Ortu
+                        </span>
+                    @endif
                 </div>
 
                 <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white flex items-center gap-3">
@@ -169,17 +178,31 @@
                         </a>
                     </div>
 
-                    <div class="p-3 rounded-xl {{ $setting->is_published_to_students ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800' : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200/60 dark:border-slate-700/60' }} border flex items-center justify-between gap-2">
-                        <div class="text-[11px]">
-                            <div class="font-bold text-slate-800 dark:text-white">Visibilitas Rapor Siswa</div>
-                            <div class="text-slate-500 dark:text-slate-400">{{ $setting->is_published_to_students ? 'Ditampilkan Semua ke Siswa' : 'Disembunyikan dari Siswa' }}</div>
+                    <div class="p-3 rounded-xl {{ $setting->is_published_to_students ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800' : 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-800' }} border space-y-2">
+                        <div class="text-[11px] flex items-center justify-between gap-2">
+                            <div>
+                                <div class="font-bold text-slate-800 dark:text-white">Tampilkan Rapor ke Siswa &amp; Portal Ortu</div>
+                                <div class="text-slate-500 dark:text-slate-400">
+                                    {{ $setting->is_published_to_students ? 'Saat ini: Ditampilkan ke Siswa & Orang Tua (Login / Tanpa Login)' : 'Saat ini: Jangan Tampilkan (Disembunyikan dari Siswa & Orang Tua)' }}
+                                </div>
+                            </div>
                         </div>
-                        <form action="{{ route('rapor_kurnas.toggle_publish') }}" method="POST">
-                            @csrf
-                            <button type="submit" class="px-2.5 py-1.5 rounded-lg text-[10px] font-black transition cursor-pointer {{ $setting->is_published_to_students ? 'bg-amber-500 hover:bg-amber-600 text-slate-950' : 'bg-emerald-600 hover:bg-emerald-500 text-white' }}">
-                                {{ $setting->is_published_to_students ? 'Sembunyikan' : 'Tampilkan Semua' }}
-                            </button>
-                        </form>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <form action="{{ route('rapor_kurnas.toggle_publish') }}" method="POST">
+                                @csrf
+                                <input type="hidden" name="published" value="1">
+                                <button type="submit" class="w-full px-2.5 py-1.5 rounded-lg text-[10px] font-black transition cursor-pointer {{ $setting->is_published_to_students ? 'bg-emerald-600 text-white shadow-xs' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-emerald-50' }}">
+                                    👁️ Tampilkan
+                                </button>
+                            </form>
+                            <form action="{{ route('rapor_kurnas.toggle_publish') }}" method="POST">
+                                @csrf
+                                <input type="hidden" name="published" value="0">
+                                <button type="submit" class="w-full px-2.5 py-1.5 rounded-lg text-[10px] font-black transition cursor-pointer {{ ! $setting->is_published_to_students ? 'bg-rose-600 text-white shadow-xs' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-rose-50' }}">
+                                    🙈 Jangan Tampilkan
+                                </button>
+                            </form>
+                        </div>
                     </div>
                 </div>
 
