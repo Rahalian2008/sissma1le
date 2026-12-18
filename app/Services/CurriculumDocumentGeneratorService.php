@@ -14,9 +14,7 @@ use App\Models\LearningOutcome;
 use App\Models\QuestionBank;
 use App\Models\QuranTadarusLog;
 use App\Models\QuranTahfidzRecord;
-use App\Models\SchoolClass;
 use App\Models\SchoolIdentity;
-use App\Models\SchoolSetting;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
@@ -59,42 +57,77 @@ class CurriculumDocumentGeneratorService
             ],
         ];
 
-        try {
-            if (Schema::hasTable('habits')) {
+        if (Schema::hasTable('habits')) {
+            try {
                 $habits = Habit::orderBy('order_number')->get(['id', 'order_number', 'name', 'tagline', 'description', 'default_activity', 'target_time']);
+            } catch (Throwable) {
+                try {
+                    $habits = Habit::orderBy('order_number')->get(['id', 'order_number', 'name', 'tagline', 'description', 'target_time']);
+                } catch (Throwable) {
+                }
             }
-            if (Schema::hasTable('extracurriculars')) {
+        }
+        if (Schema::hasTable('extracurriculars')) {
+            try {
                 $extracurriculars = Extracurricular::where('is_active', true)
+                    ->select(['id', 'name', 'category', 'schedule_day', 'description', 'teacher_id'])
                     ->withCount('students')
                     ->with('teacher:id,name')
                     ->orderBy('name')
-                    ->get(['id', 'name', 'category', 'schedule_day', 'description', 'teacher_id']);
+                    ->get();
+            } catch (Throwable) {
+                try {
+                    $extracurriculars = Extracurricular::where('is_active', true)
+                        ->orderBy('name')
+                        ->get(['id', 'name', 'category', 'schedule_day', 'description', 'teacher_id']);
+                } catch (Throwable) {
+                }
             }
-            if (Schema::hasTable('kurnas_cocurricular_projects')) {
+        }
+        if (Schema::hasTable('kurnas_cocurricular_projects')) {
+            try {
                 $kurnasProjects = KurnasCocurricularProject::orderBy('grade')->orderBy('theme')->get(['id', 'grade', 'fase', 'theme', 'title', 'description', 'final_goal', 'target_dimensions']);
+            } catch (Throwable) {
             }
-            if (Schema::hasTable('kurnas_settings')) {
+        }
+        if (Schema::hasTable('kurnas_settings')) {
+            try {
                 $setting = KurnasSetting::where('is_active', true)->first();
                 if ($setting) {
                     $kurnasThemes = collect($setting->resolvedCocurricularThemes())->where('active', true)->values();
                 }
+            } catch (Throwable) {
             }
-            if (Schema::hasTable('achievement_categories')) {
+        }
+        if (Schema::hasTable('achievement_categories')) {
+            try {
                 $achievementCategories = AchievementCategory::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name', 'description']);
+            } catch (Throwable) {
             }
-            if (Schema::hasTable('subjects')) {
+        }
+        if (Schema::hasTable('subjects')) {
+            try {
                 $subjects = Subject::orderBy('name')->get(['id', 'name', 'code', 'group']);
+            } catch (Throwable) {
             }
-            if (Schema::hasTable('quran_tahfidz_records')) {
+        }
+        if (Schema::hasTable('quran_tahfidz_records')) {
+            try {
                 $spiritualSummary['tahfidz_records'] = QuranTahfidzRecord::count();
+            } catch (Throwable) {
             }
-            if (Schema::hasTable('quran_tadarus_logs')) {
+        }
+        if (Schema::hasTable('quran_tadarus_logs')) {
+            try {
                 $spiritualSummary['tadarus_sessions'] = QuranTadarusLog::count();
+            } catch (Throwable) {
             }
-            if (Schema::hasTable('worship_attendances')) {
+        }
+        if (Schema::hasTable('worship_attendances')) {
+            try {
                 $spiritualSummary['worship_attendance_logs'] = WorshipAttendance::count();
+            } catch (Throwable) {
             }
-        } catch (Throwable) {
         }
 
         return [
@@ -817,8 +850,8 @@ PROMPT;
                     'bahan_bacaan' => "Buku Teks Resmi Kemendikdasmen {$mapel} Kelas {$in['grade']} (Fase {$in['fase']}) dan modul digital LMS SIS-SMA1LE.",
                     'media_pembelajaran' => 'Slide presentasi interaktif, video kontekstual, papan tulis, dan platform LMS SIS-SMA1LE.',
                     'glosarium' => [
-                        "Deep Learning: Pendekatan pembelajaran bermakna, sadar (mindful), dan menggembirakan (joyful) untuk penguasaan konsep mendalam.",
-                        "IKTP: Indikator Ketercapaian Tujuan Pembelajaran sebagai ukuran ketercapaian kompetensi siswa.",
+                        'Deep Learning: Pendekatan pembelajaran bermakna, sadar (mindful), dan menggembirakan (joyful) untuk penguasaan konsep mendalam.',
+                        'IKTP: Indikator Ketercapaian Tujuan Pembelajaran sebagai ukuran ketercapaian kompetensi siswa.',
                     ],
                     'daftar_pustaka' => [
                         'Kementerian Pendidikan Dasar dan Menengah. 2025. Panduan Pembelajaran dan Asesmen Kurikulum Merdeka Jenjang SMA.',

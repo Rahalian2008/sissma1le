@@ -191,7 +191,7 @@ class CurriculumTeachingKitController extends Controller
         $docLabel = CurriculumGeneratorDocument::DOC_TYPE_LABELS[$docType] ?? strtoupper($docType);
         $topicSnippet = trim((string) ($validated['topic'] ?? ''));
         $title = $docType === 'cover'
-            ? trim((string) ($validated['cover_custom_title'] ?: ($validated['cover_title'] ?? 'PERANGKAT PEMBELAJARAN'))).' — '.$subjectName." (Kelas {$grade})"
+            ? trim((string) (($validated['cover_custom_title'] ?? '') ?: ($validated['cover_title'] ?? 'PERANGKAT PEMBELAJARAN'))).' — '.$subjectName." (Kelas {$grade})"
             : "{$docLabel} — {$subjectName} Kelas {$grade}".($topicSnippet !== '' ? ' · '.Str::limit($topicSnippet, 65) : '');
 
         $doc = CurriculumGeneratorDocument::create([

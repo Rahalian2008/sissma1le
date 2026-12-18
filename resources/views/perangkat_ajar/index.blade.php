@@ -1,0 +1,691 @@
+@extends('layouts.app')
+
+@section('title', 'Perangkat Ajar & Asesmen — ' . ($school->name ?: 'SMAN 1 Lengkong'))
+
+@section('content')
+@php
+    use App\Models\CurriculumGeneratorDocument;
+
+    $perangkatModules = [
+        'cover' => ['label' => 'Cover Administrasi', 'badge' => 'Template', 'desc' => 'Halaman sampul resmi perangkat pembelajaran tanpa AI.'],
+        'prota' => ['label' => 'Program Tahunan (Prota)', 'badge' => 'AI / Template', 'desc' => 'Distribusi TP & alokasi JP Semester 1 dan Semester 2.'],
+        'promes' => ['label' => 'Program Semester (Promes)', 'badge' => 'AI / Template', 'desc' => 'Rincian materi per pekan/bulan dalam satu semester.'],
+        'atp' => ['label' => 'Alur Tujuan Pembelajaran (ATP)', 'badge' => 'AI / Template', 'desc' => 'Rangkaian logis CP, elemen, TP, dimensi profil & JP.'],
+        'modul_ajar' => ['label' => 'Modul Ajar / RPM Deep Learning', 'badge' => 'AI / Template', 'desc' => 'Modul lengkap + LKPD + Rubrik berbasis Deep Learning.'],
+        'bahan_ajar' => ['label' => 'Bahan Ajar', 'badge' => 'AI / Template', 'desc' => 'Uraian materi mendalam, peta konsep & latihan siswa.'],
+        'lkpd' => ['label' => 'Lembar Kerja (LKPD)', 'badge' => 'AI / Template', 'desc' => 'Lembar aktivitas CTL, studi kasus & rubrik penilaian.'],
+    ];
+
+    $asesmenModules = [
+        'program_asesmen' => ['label' => 'Program Asesmen', 'badge' => 'AI / Template', 'desc' => 'Rencana diagnostik, formatif, sumatif & mekanisme nilai.'],
+        'kktp' => ['label' => 'KKTP (Kriteria)', 'badge' => 'AI / Template', 'desc' => 'Kriteria ketuntasan & tabel interval nilai 4 skala.'],
+        'bank_soal' => ['label' => 'Bank Soal & Kisi-Kisi AI', 'badge' => 'AI + CBT', 'desc' => 'Multi-bagian (7 tipe), kisi-kisi, kunci & kartu soal.'],
+        'kisi_kisi' => ['label' => 'Kisi-Kisi Penulisan Soal', 'badge' => 'AI / Template', 'desc' => 'Matriks penyusunan soal lengkap per level kognitif.'],
+    ];
+
+    $allModules = array_merge($perangkatModules, $asesmenModules);
+    $currentMeta = $allModules[$activeDocType] ?? $perangkatModules['modul_ajar'];
+    $defaultGrade = $activeDocument?->grade ?? 'X';
+    $defaultFase = $activeDocument?->fase ?? ($defaultGrade === 'X' ? 'E' : 'F');
+    $defaultSemester = $activeDocument?->semester ?? ($kurnasSetting?->semester ?? $activeYear?->semester ?? '1');
+    $defaultYearName = $activeDocument?->input_payload['academic_year_name'] ?? $activeYear?->name ?? date('Y').'/'.((int) date('Y') + 1);
+    $defaultSubjectId = old('subject_id', $activeDocument?->subject_id ?? ($mySubjectIds[0] ?? $subjects->first()?->id));
+
+    $refsPayload = [
+        'goals' => $learningGoals->map(fn ($g) => [
+            'id' => $g->id,
+            'subject_id' => $g->subject_id,
+            'subject_name' => $g->subject?->name ?? '',
+            'grade' => $g->grade,
+            'code' => $g->code,
+            'description' => $g->description,
+        ])->values(),
+        'outcomes' => $learningOutcomes->map(fn ($o) => [
+            'id' => $o->id,
+            'subject_id' => $o->subject_id,
+            'subject_name' => $o->subject?->name ?? '',
+            'phase' => $o->phase,
+            'element' => $o->element,
+            'description' => $o->description,
+        ])->values(),
+    ];
+@endphp
+
+<div class="space-y-6">
+    {{-- HEADER --}}
+    <div class="rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-700/70 p-6 shadow-lg text-white">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="space-y-1.5">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-300 text-xs font-semibold">
+                    <span>KURIKULUM MERDEKA &bull; DEEP LEARNING</span>
+                    <span>&bull;</span>
+                    <span>{{ $school->name ?: 'SMA Negeri 1 Lengkong' }}</span>
+                </div>
+                <h1 class="text-2xl font-bold tracking-tight">Perangkat Ajar & Asesmen Terpadu</h1>
+                <p class="text-sm text-slate-300 max-w-3xl">
+                    Susun 7 dokumen Perangkat Ajar dan 4 dokumen Asesmen secara otomatis dengan Master Data & TP/CP SIS-SMA1LE, siap ekspor Word (.doc), PDF/Cetak A4, serta kirim langsung ke Bank Soal CBT.
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <span class="px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs font-medium text-slate-200">
+                    TA {{ $defaultYearName }} &bull; Smt {{ $defaultSemester }}
+                </span>
+                <span class="px-3 py-1.5 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-xs font-semibold text-indigo-200">
+                    Arsip: {{ $archives->count() }} Dokumen
+                </span>
+            </div>
+        </div>
+    </div>
+
+    {{-- FLASH MESSAGES --}}
+    @if(session('success'))
+        <div class="rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-700/60 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-200 flex items-center justify-between gap-3">
+            <span>{{ session('success') }}</span>
+        </div>
+    @endif
+    @if(session('error'))
+        <div class="rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-700/60 px-4 py-3 text-sm text-rose-800 dark:text-rose-200">
+            {{ session('error') }}
+        </div>
+    @endif
+    @if($errors->any())
+        <div class="rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-700/60 px-4 py-3 text-sm text-rose-800 dark:text-rose-200">
+            <ul class="list-disc list-inside space-y-0.5">
+                @foreach($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    {{-- NAVIGASI MODUL (7 PERANGKAT AJAR + 4 ASESMEN) --}}
+    <div class="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/70 rounded-2xl p-4 shadow-xs space-y-4">
+        <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-2">
+                1. Perangkat Ajar (7 Modul)
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                @foreach($perangkatModules as $key => $meta)
+                    @php $isActive = $activeDocType === $key; @endphp
+                    <a href="{{ route('perangkat_ajar.index', ['tab' => $key, 'new' => 1]) }}"
+                       class="group flex flex-col justify-between p-2.5 rounded-xl border text-left transition {{ $isActive ? 'bg-indigo-600 border-indigo-500 text-white shadow-xs' : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 dark:hover:border-indigo-500' }}">
+                        <span class="text-xs font-bold leading-snug">{{ $meta['label'] }}</span>
+                        <span class="mt-1.5 inline-block text-[10px] font-semibold {{ $isActive ? 'text-indigo-100' : 'text-slate-500 dark:text-slate-400' }}">
+                            {{ $meta['badge'] }}
+                        </span>
+                    </a>
+                @endforeach
+            </div>
+        </div>
+
+        <div class="border-t border-slate-200 dark:border-slate-700/70 pt-3">
+            <div class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-2">
+                2. Asesmen & Evaluasi Pembelajaran (4 Modul)
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                @foreach($asesmenModules as $key => $meta)
+                    @php $isActive = $activeDocType === $key; @endphp
+                    <a href="{{ route('perangkat_ajar.index', ['tab' => $key, 'new' => 1]) }}"
+                       class="group flex flex-col justify-between p-2.5 rounded-xl border text-left transition {{ $isActive ? 'bg-emerald-600 border-emerald-500 text-white shadow-xs' : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-400 dark:hover:border-emerald-500' }}">
+                        <span class="text-xs font-bold leading-snug">{{ $meta['label'] }}</span>
+                        <span class="mt-1.5 inline-block text-[10px] font-semibold {{ $isActive ? 'text-emerald-100' : 'text-slate-500 dark:text-slate-400' }}">
+                            {{ $meta['badge'] }}
+                        </span>
+                    </a>
+                @endforeach
+            </div>
+        </div>
+    </div>
+
+    {{-- WORKSPACE UTAMA: FORM KIRI + PREVIEW A4 KANAN --}}
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {{-- KOLOM KIRI: FORM GENERATOR & ARSIP --}}
+        <div class="lg:col-span-5 space-y-6">
+            <form action="{{ route('perangkat_ajar.generate') }}" method="POST" id="kit-generator-form"
+                  class="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/70 rounded-2xl p-5 shadow-xs space-y-4">
+                @csrf
+                <input type="hidden" name="doc_type" id="kit-doc-type" value="{{ $activeDocType }}">
+                <input type="hidden" name="jenjang" value="SMA">
+
+                <div class="border-b border-slate-200 dark:border-slate-700/70 pb-3">
+                    <h2 class="text-base font-bold text-slate-900 dark:text-white">{{ $currentMeta['label'] }}</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{{ $currentMeta['desc'] }}</p>
+                </div>
+
+                {{-- IDENTITAS MASTER DATA --}}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="sm:col-span-2">
+                        <label for="kit-subject-id" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            Mata Pelajaran (Master Data)
+                        </label>
+                        <select name="subject_id" id="kit-subject-id"
+                                class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="">-- Pilih / Ketik Manual di Bawah --</option>
+                            @foreach($subjects as $subj)
+                                @php $isMine = in_array($subj->id, $mySubjectIds, true); @endphp
+                                <option value="{{ $subj->id }}"
+                                        data-name="{{ $subj->name }}"
+                                        {{ (string) $defaultSubjectId === (string) $subj->id ? 'selected' : '' }}>
+                                    {{ $isMine ? '★ ' : '' }}{{ $subj->name }} ({{ $subj->code }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="kit-subject-name" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            Label Nama Mata Pelajaran Tercetak
+                        </label>
+                        <input type="text" name="subject_name" id="kit-subject-name"
+                               value="{{ old('subject_name', $subjects->firstWhere('id', $defaultSubjectId)?->name ?? $activeDocument?->subject_name ?? 'Informatika') }}"
+                               placeholder="Contoh: Informatika Tingkat Lanjut"
+                               class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm px-3 py-2">
+                    </div>
+
+                    <div>
+                        <label for="kit-class-id" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            Rombel Spesifik (Opsional)
+                        </label>
+                        <select name="school_class_id" id="kit-class-id"
+                                class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm px-3 py-2">
+                            <option value="">-- Semua Rombel Tingkat --</option>
+                            @foreach($classes as $cls)
+                                <option value="{{ $cls->id }}" data-grade="{{ $cls->grade }}"
+                                        {{ (string) old('school_class_id', $activeDocument?->school_class_id) === (string) $cls->id ? 'selected' : '' }}>
+                                    {{ $cls->name }} (Kelas {{ $cls->grade }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label for="kit-grade" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tingkat</label>
+                            <select name="grade" id="kit-grade"
+                                    class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm px-2.5 py-2">
+                                @foreach(['X', 'XI', 'XII'] as $g)
+                                    <option value="{{ $g }}" {{ old('grade', $defaultGrade) === $g ? 'selected' : '' }}>Kelas {{ $g }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label for="kit-fase" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Fase</label>
+                            <select name="fase" id="kit-fase"
+                                    class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm px-2.5 py-2">
+                                <option value="E" {{ old('fase', $defaultFase) === 'E' ? 'selected' : '' }}>Fase E</option>
+                                <option value="F" {{ old('fase', $defaultFase) === 'F' ? 'selected' : '' }}>Fase F</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="kit-semester" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Semester</label>
+                        <select name="semester" id="kit-semester"
+                                class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm px-3 py-2">
+                            <option value="1" {{ old('semester', $defaultSemester) == '1' ? 'selected' : '' }}>1 (Ganjil)</option>
+                            <option value="2" {{ old('semester', $defaultSemester) == '2' ? 'selected' : '' }}>2 (Genap)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="kit-year" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tahun Pelajaran</label>
+                        <input type="text" name="academic_year_name" id="kit-year" value="{{ old('academic_year_name', $defaultYearName) }}"
+                               class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm px-3 py-2">
+                    </div>
+
+                    <div>
+                        <label for="kit-author" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Guru Penyusun</label>
+                        <input type="text" name="author_name" id="kit-author" value="{{ old('author_name', $defaultAuthorName) }}"
+                               class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm px-3 py-2">
+                    </div>
+
+                    <div>
+                        <label for="kit-nip" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">NIP / NUPTK</label>
+                        <input type="text" name="author_nip" id="kit-nip" value="{{ old('author_nip', $defaultAuthorNip) }}"
+                               class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm px-3 py-2">
+                    </div>
+                </div>
+
+                @if($activeDocType === 'cover')
+                    {{-- FORM KHUSUS COVER ADMINISTRASI --}}
+                    <div class="space-y-3 border-t border-slate-200 dark:border-slate-700/70 pt-3">
+                        <div>
+                            <label for="kit-cover-title" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Jenis Cover Resmi</label>
+                            <select name="cover_title" id="kit-cover-title"
+                                    class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                @foreach(CurriculumGeneratorDocument::COVER_TITLES as $ct)
+                                    <option value="{{ $ct }}">{{ $ct }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label for="kit-cover-custom" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Judul Custom (Opsional)</label>
+                            <input type="text" name="cover_custom_title" id="kit-cover-custom" placeholder="Kosongkan jika memakai pilihan jenis cover"
+                                   class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm px-3 py-2">
+                        </div>
+                        <div>
+                            <label for="kit-cover-sub" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Subjudul Cover</label>
+                            <input type="text" name="cover_subtitle" id="kit-cover-sub" value="KURIKULUM MERDEKA & DEEP LEARNING"
+                                   class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm px-3 py-2">
+                        </div>
+                    </div>
+                @else
+                    {{-- PICKER TP & CP DARI DATABASE RAPOR KURNAS / LMS --}}
+                    <div class="rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-700/50 p-3 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-indigo-800 dark:text-indigo-200">Ambil TP / CP dari Rapor Kurnas & LMS</span>
+                            <span class="text-[11px] text-indigo-600 dark:text-indigo-300" id="kit-ref-count"></span>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <select id="kit-ref-picker"
+                                    class="flex-1 min-w-0 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs px-2.5 py-2">
+                                <option value="">-- Pilih Tujuan/Capaian Pembelajaran tersimpan --</option>
+                            </select>
+                            <button type="button" id="kit-ref-apply-btn"
+                                    class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0 cursor-pointer">
+                                Tempel
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 border-t border-slate-200 dark:border-slate-700/70 pt-3">
+                        <div>
+                            <label for="kit-topic" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Topik / Materi Pokok</label>
+                            <input type="text" name="topic" id="kit-topic"
+                                   value="{{ old('topic', $activeDocument?->input_payload['topic'] ?? '') }}"
+                                   placeholder="Misal: Algoritma Pemrograman, Analisis Data, atau Kedaulatan NKRI"
+                                   class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm px-3 py-2">
+                        </div>
+
+                        <div>
+                            <label for="kit-cp" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Capaian Pembelajaran (CP)</label>
+                            <textarea name="cp" id="kit-cp" rows="2" placeholder="Opsional — diisi otomatis jika kosong atau tempel dari Rapor/LMS"
+                                      class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs px-3 py-2">{{ old('cp', $activeDocument?->input_payload['cp'] ?? '') }}</textarea>
+                        </div>
+
+                        <div>
+                            <label for="kit-tp" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tujuan Pembelajaran (TP)</label>
+                            <textarea name="tp" id="kit-tp" rows="2" placeholder="Rumusan Tujuan Pembelajaran yang hendak dicapai"
+                                      class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs px-3 py-2">{{ old('tp', $activeDocument?->input_payload['tp'] ?? '') }}</textarea>
+                        </div>
+
+                        @if(in_array($activeDocType, ['modul_ajar', 'lkpd'], true))
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="kit-alokasi" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Alokasi Waktu</label>
+                                    <input type="text" name="alokasi" id="kit-alokasi"
+                                           value="{{ old('alokasi', $activeDocument?->input_payload['alokasi'] ?? '2 x 45 Menit (1 Pertemuan)') }}"
+                                           class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                </div>
+                                <div>
+                                    <label for="kit-model-pembelajaran" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Model Pembelajaran</label>
+                                    <select name="model_pembelajaran" id="kit-model-pembelajaran"
+                                            class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                        @foreach(CurriculumGeneratorDocument::LEARNING_MODELS as $lm)
+                                            <option value="{{ $lm }}" {{ old('model_pembelajaran', $activeDocument?->input_payload['model_pembelajaran'] ?? '') === $lm ? 'selected' : '' }}>{{ $lm }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                        @endif
+
+                        @if($activeDocType === 'kisi_kisi')
+                            <div>
+                                <label for="kit-jumlah-soal" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Target Jumlah Baris Soal</label>
+                                <input type="number" name="jumlah_soal" id="kit-jumlah-soal" min="3" max="50"
+                                       value="{{ old('jumlah_soal', $activeDocument?->input_payload['jumlah_soal'] ?? 10) }}"
+                                       class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm px-3 py-2">
+                            </div>
+                        @endif
+
+                        @if($activeDocType === 'bank_soal')
+                            <div class="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 p-3 space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Komposisi Bagian Soal Dinamis (7 Tipe)</span>
+                                    <button type="button" id="kit-add-comp-btn"
+                                            class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer">
+                                        + Tambah Bagian
+                                    </button>
+                                </div>
+
+                                <div id="kit-composition-rows" class="space-y-2">
+                                    @php
+                                        $existingComp = (array) old('composition', $activeDocument?->input_payload['composition'] ?? [
+                                            ['type' => 'Pilihan Ganda', 'count' => 5],
+                                            ['type' => 'Uraian / Essay', 'count' => 2],
+                                        ]);
+                                    @endphp
+                                    @foreach($existingComp as $idx => $compRow)
+                                        <div class="kit-comp-row flex items-center gap-2">
+                                            <select name="composition[{{ $idx }}][type]"
+                                                    class="flex-1 min-w-0 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs px-2.5 py-2">
+                                                @foreach(CurriculumGeneratorDocument::QUESTION_TYPES as $qKey => $qLabel)
+                                                    <option value="{{ $qKey }}" {{ ($compRow['type'] ?? '') === $qKey ? 'selected' : '' }}>{{ $qLabel }}</option>
+                                                @endforeach
+                                            </select>
+                                            <input type="number" name="composition[{{ $idx }}][count]" min="1" max="30"
+                                                   value="{{ (int) ($compRow['count'] ?? 5) }}"
+                                                   class="w-20 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs px-2.5 py-2 text-center">
+                                            <button type="button" class="kit-remove-comp px-2 py-2 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 text-xs font-bold cursor-pointer">✕</button>
+                                        </div>
+                                    @endforeach
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                                    <div>
+                                        <label for="kit-taksonomi" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Taksonomi Bloom</label>
+                                        <select name="taksonomi" id="kit-taksonomi"
+                                                class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs px-2 py-1.5">
+                                            @foreach(CurriculumGeneratorDocument::BLOOM_LEVELS as $bl)
+                                                <option value="{{ $bl }}" {{ old('taksonomi', $activeDocument?->input_payload['taksonomi'] ?? 'C4 - Menganalisis') === $bl ? 'selected' : '' }}>{{ $bl }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label for="kit-karakter" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Karakter</label>
+                                        <select name="karakter" id="kit-karakter"
+                                                class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs px-2 py-1.5">
+                                            @foreach(CurriculumGeneratorDocument::QUESTION_CHARACTERS as $kc)
+                                                <option value="{{ $kc }}" {{ old('karakter', $activeDocument?->input_payload['karakter'] ?? 'HOTS') === $kc ? 'selected' : '' }}>{{ $kc }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label for="kit-pg-opt" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Opsi PG</label>
+                                        <select name="pg_options_count" id="kit-pg-opt"
+                                                class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs px-2 py-1.5">
+                                            @foreach([3, 4, 5] as $optCnt)
+                                                <option value="{{ $optCnt }}" {{ (int) old('pg_options_count', $activeDocument?->input_payload['pg_options_count'] ?? 4) === $optCnt ? 'selected' : '' }}>{{ $optCnt }} Opsi</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
+
+                        {{-- 8 DIMENSI PROFIL LULUSAN --}}
+                        <div>
+                            <span class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Dimensi Profil Lulusan Fokus</span>
+                            @php
+                                $selectedDims = (array) old('target_dimensions', $activeDocument?->input_payload['target_dimensions'] ?? ['Penalaran Kritis', 'Kemandirian', 'Kolaborasi']);
+                            @endphp
+                            <div class="grid grid-cols-2 gap-1.5">
+                                @foreach(CurriculumGeneratorDocument::GRADUATE_DIMENSIONS as $dim)
+                                    <label class="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-900/60">
+                                        <input type="checkbox" name="target_dimensions[]" value="{{ $dim }}"
+                                               class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                               {{ in_array($dim, $selectedDims, true) ? 'checked' : '' }}>
+                                        <span class="truncate">{{ $dim }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+                @endif
+
+                <button type="submit" id="kit-submit-btn"
+                        class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer">
+                    <span>{{ $activeDocType === 'cover' ? 'Susun Cover Administrasi' : 'Generate & Simpan Dokumen' }}</span>
+                </button>
+            </form>
+
+            {{-- PANEL ARSIP DOKUMEN --}}
+            <div class="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/70 rounded-2xl p-4 shadow-xs space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white">Arsip Tersimpan</h3>
+                    <span class="text-xs text-slate-500 dark:text-slate-400">{{ $archives->count() }} item</span>
+                </div>
+                <form method="GET" action="{{ route('perangkat_ajar.index') }}" class="flex gap-2">
+                    <input type="hidden" name="tab" value="{{ $activeDocType }}">
+                    <input type="text" name="q" value="{{ $search }}" placeholder="Cari judul atau mapel..."
+                           class="flex-1 min-w-0 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs px-2.5 py-1.5">
+                    <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold cursor-pointer">Cari</button>
+                </form>
+
+                <div class="space-y-2 max-h-96 overflow-y-auto pr-1">
+                    @forelse($archives as $arc)
+                        @php $isCurrent = $activeDocument && $activeDocument->id === $arc->id; @endphp
+                        <a href="{{ route('perangkat_ajar.index', ['tab' => $arc->doc_type, 'doc' => $arc->id]) }}"
+                           class="block rounded-xl border p-2.5 transition {{ $isCurrent ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-400 dark:border-indigo-500' : 'border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-600' }}">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase {{ $arc->category === 'asesmen' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300' }}">
+                                    {{ strtoupper(str_replace('_', ' ', $arc->doc_type)) }}
+                                </span>
+                                <span class="text-[10px] text-slate-500 dark:text-slate-400">{{ $arc->created_at?->diffForHumans() }}</span>
+                            </div>
+                            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100 line-clamp-2">{{ $arc->title }}</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                                Kelas {{ $arc->grade }} &bull; {{ $arc->user?->name ?? 'Guru' }}
+                            </div>
+                        </a>
+                    @empty
+                        <p class="text-xs text-slate-500 dark:text-slate-400 text-center py-4">Belum ada arsip perangkat ajar tersimpan.</p>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+
+        {{-- KOLOM KANAN: PREVIEW A4, WORD, PDF & KIRIM BANK SOAL CBT --}}
+        <div class="lg:col-span-7 space-y-4">
+            @if($activeDocument)
+                <div class="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/70 rounded-2xl p-4 shadow-xs space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300">
+                                    {{ $activeDocument->docTypeLabel() }}
+                                </span>
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold {{ $activeDocument->used_fallback ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' }}">
+                                    {{ $activeDocument->doc_type === 'cover' ? 'Template Resmi' : ($activeDocument->used_fallback ? 'Template Standar' : 'Gemini AI') }}
+                                </span>
+                            </div>
+                            <h3 class="text-sm font-bold text-slate-900 dark:text-white mt-1 truncate">{{ $activeDocument->title }}</h3>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <a href="{{ route('perangkat_ajar.word', $activeDocument) }}"
+                               class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-xs transition">
+                                Unduh Word (.doc)
+                            </a>
+                            <a href="{{ route('perangkat_ajar.print', $activeDocument) }}" target="_blank"
+                               class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition">
+                                Cetak / PDF A4
+                            </a>
+                            <form action="{{ route('perangkat_ajar.destroy', $activeDocument) }}" method="POST"
+                                  onsubmit="return confirm('Hapus dokumen arsip ini?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer">
+                                    Hapus
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    @if($activeDocument->doc_type === 'bank_soal')
+                        <form action="{{ route('perangkat_ajar.push_bank_soal', $activeDocument) }}" method="POST"
+                              class="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-700/60 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            @csrf
+                            <div class="text-xs text-emerald-900 dark:text-emerald-200">
+                                <strong>Integrasi CBT & LMS:</strong> Kirim seluruh butir soal yang dihasilkan langsung ke Bank Soal master SIS-SMA1LE.
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <select name="subject_id" class="rounded-lg border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs px-2.5 py-1.5">
+                                    @foreach($subjects as $subj)
+                                        <option value="{{ $subj->id }}" {{ (string) $activeDocument->subject_id === (string) $subj->id ? 'selected' : '' }}>
+                                            {{ $subj->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">
+                                    Kirim ke Bank Soal
+                                </button>
+                            </div>
+                        </form>
+                    @endif
+                </div>
+
+                {{-- KERTAS PREVIEW A4 --}}
+                <div class="rounded-2xl bg-slate-200/80 dark:bg-slate-900/80 p-3 sm:p-5 border border-slate-300 dark:border-slate-700 overflow-x-auto">
+                    <div class="bg-white rounded-lg shadow-lg p-5 sm:p-8 min-w-[640px] max-w-[210mm] mx-auto">
+                        @include('perangkat_ajar.partials.document_sheet', [
+                            'document' => $activeDocument,
+                            'school' => $school,
+                            'setting' => $kurnasSetting,
+                            'forWord' => false,
+                        ])
+                    </div>
+                </div>
+            @else
+                <div class="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/70 rounded-2xl p-10 text-center space-y-3">
+                    <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 flex items-center justify-center text-2xl font-bold">
+                        AI
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Siap Menyusun {{ $currentMeta['label'] }}</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                        Lengkapi parameter di panel kiri atau ambil TP/CP langsung dari database Rapor Kurnas, lalu klik tombol generate untuk menghasilkan dokumen A4 siap cetak.
+                    </p>
+                </div>
+            @endif
+        </div>
+    </div>
+</div>
+
+<script type="application/json" id="kit-curriculum-refs">{!! json_encode($refsPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const subjectSelect = document.getElementById('kit-subject-id');
+    const subjectNameInput = document.getElementById('kit-subject-name');
+    const classSelect = document.getElementById('kit-class-id');
+    const gradeSelect = document.getElementById('kit-grade');
+    const faseSelect = document.getElementById('kit-fase');
+    const refPicker = document.getElementById('kit-ref-picker');
+    const refCount = document.getElementById('kit-ref-count');
+    const refApplyBtn = document.getElementById('kit-ref-apply-btn');
+    const cpInput = document.getElementById('kit-cp');
+    const tpInput = document.getElementById('kit-tp');
+    const form = document.getElementById('kit-generator-form');
+    const submitBtn = document.getElementById('kit-submit-btn');
+
+    let refsData = { goals: [], outcomes: [] };
+    try {
+        const raw = document.getElementById('kit-curriculum-refs');
+        if (raw && raw.textContent) {
+            refsData = JSON.parse(raw.textContent);
+        }
+    } catch (e) {}
+
+    function syncFaseFromGrade() {
+        if (!gradeSelect || !faseSelect) return;
+        faseSelect.value = gradeSelect.value === 'X' ? 'E' : 'F';
+    }
+
+    function refreshRefs() {
+        if (!refPicker) return;
+        const selectedSubjId = subjectSelect ? subjectSelect.value : '';
+        const optionsHtml = ['<option value="">-- Pilih TP / CP Tersimpan --</option>'];
+
+        const filteredOutcomes = (refsData.outcomes || []).filter(o => !selectedSubjId || String(o.subject_id) === String(selectedSubjId));
+        const filteredGoals = (refsData.goals || []).filter(g => !selectedSubjId || String(g.subject_id) === String(selectedSubjId));
+
+        filteredOutcomes.forEach(o => {
+            const label = `[CP ${o.phase || ''}] ${o.subject_name}: ${(o.description || '').slice(0, 95)}`;
+            optionsHtml.push(`<option value="${encodeURIComponent(o.description || '')}" data-kind="cp">${label.replace(/</g, '&lt;')}</option>`);
+        });
+
+        filteredGoals.forEach(g => {
+            const label = `[TP ${g.grade || ''} - ${g.code || ''}] ${g.subject_name}: ${(g.description || '').slice(0, 95)}`;
+            optionsHtml.push(`<option value="${encodeURIComponent(g.description || '')}" data-kind="tp">${label.replace(/</g, '&lt;')}</option>`);
+        });
+
+        refPicker.innerHTML = optionsHtml.join('');
+        if (refCount) {
+            refCount.textContent = `${filteredOutcomes.length} CP, ${filteredGoals.length} TP`;
+        }
+    }
+
+    if (subjectSelect && subjectNameInput) {
+        subjectSelect.addEventListener('change', function () {
+            const opt = subjectSelect.options[subjectSelect.selectedIndex];
+            const name = opt ? opt.getAttribute('data-name') : '';
+            if (name) {
+                subjectNameInput.value = name;
+            }
+            refreshRefs();
+        });
+    }
+
+    if (classSelect && gradeSelect) {
+        classSelect.addEventListener('change', function () {
+            const opt = classSelect.options[classSelect.selectedIndex];
+            const g = opt ? opt.getAttribute('data-grade') : '';
+            if (g && ['X', 'XI', 'XII'].includes(g)) {
+                gradeSelect.value = g;
+                syncFaseFromGrade();
+            }
+        });
+    }
+
+    if (gradeSelect) {
+        gradeSelect.addEventListener('change', syncFaseFromGrade);
+    }
+
+    if (refApplyBtn && refPicker) {
+        refApplyBtn.addEventListener('click', function () {
+            const opt = refPicker.options[refPicker.selectedIndex];
+            if (!opt || !opt.value) return;
+            const text = decodeURIComponent(opt.value);
+            const kind = opt.getAttribute('data-kind');
+            if (kind === 'cp' && cpInput) {
+                cpInput.value = text;
+            } else if (tpInput) {
+                tpInput.value = tpInput.value.trim() ? tpInput.value.trim() + '\n' + text : text;
+            }
+        });
+    }
+
+    // Dynamic Bank Soal Composition Rows
+    const compContainer = document.getElementById('kit-composition-rows');
+    const addCompBtn = document.getElementById('kit-add-comp-btn');
+    if (compContainer && addCompBtn) {
+        const typeOptions = `{!! collect(\App\Models\CurriculumGeneratorDocument::QUESTION_TYPES)->map(fn ($label, $key) => '<option value="'.e($key).'">'.e($label).'</option>')->implode('') !!}`;
+
+        function reindexRows() {
+            compContainer.querySelectorAll('.kit-comp-row').forEach((row, idx) => {
+                const sel = row.querySelector('select');
+                const num = row.querySelector('input[type="number"]');
+                if (sel) sel.name = `composition[${idx}][type]`;
+                if (num) num.name = `composition[${idx}][count]`;
+            });
+        }
+
+        addCompBtn.addEventListener('click', function () {
+            const idx = compContainer.querySelectorAll('.kit-comp-row').length;
+            const row = document.createElement('div');
+            row.className = 'kit-comp-row flex items-center gap-2';
+            row.innerHTML = `<select name="composition[${idx}][type]" class="flex-1 min-w-0 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs px-2.5 py-2">${typeOptions}</select><input type="number" name="composition[${idx}][count]" min="1" max="30" value="5" class="w-20 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs px-2.5 py-2 text-center"><button type="button" class="kit-remove-comp px-2 py-2 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 text-xs font-bold cursor-pointer">✕</button>`;
+            compContainer.appendChild(row);
+        });
+
+        compContainer.addEventListener('click', function (e) {
+            if (e.target && e.target.classList.contains('kit-remove-comp')) {
+                if (compContainer.querySelectorAll('.kit-comp-row').length > 1) {
+                    e.target.closest('.kit-comp-row').remove();
+                    reindexRows();
+                }
+            }
+        });
+    }
+
+    if (form && submitBtn) {
+        form.addEventListener('submit', function () {
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-70');
+            submitBtn.innerHTML = '<span>Sedang Menyusun Dokumen...</span>';
+        });
+    }
+
+    refreshRefs();
+});
+</script>
+@endsection
