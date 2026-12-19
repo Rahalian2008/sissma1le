@@ -293,7 +293,7 @@ test('wakasek kurikulum (tunggal maupun multi-peran guru + wakasek_kurikulum) da
         ->withSession(['active_role' => 'all_roles'])
         ->get(route('students.learning-agendas.index'))
         ->assertOk()
-        ->assertSee('Agenda & Jurnal Pembelajaran Kelas')
+        ->assertSee('Agenda & Jurnal Pembelajaran Kelas', false)
         ->assertSee('+ Tambah Jurnal KBM');
 
     $this->actingAs($multiKurikulum)
