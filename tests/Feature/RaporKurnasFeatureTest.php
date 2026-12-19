@@ -2284,6 +2284,7 @@ test('sinkronisasi web e-Rapor v2025.1 mendukung CSRF, cekuser, normalisasi URL,
         'https://erapor.sman1lengkong.school/leger_kelas' => Http::response('<select id="kelas"><option value="kls-uuid-1"> X Merdeka 1 </option></select>', 200),
         'https://erapor.sman1lengkong.school/download_leger' => Http::response('excel/Leger/f_leger_X Merdeka 1.xlsx', 200),
         'https://erapor.sman1lengkong.school/excel/Leger/f_leger_X%20Merdeka%201.xlsx' => Http::response($legerXlsx, 200),
+        'https://erapor.sman1lengkong.school/buat_rapor_merdeka25' => Http::response('', 404),
     ]);
 
     $this->actingAs($this->user)->post(route('rapor_kurnas.backup_restore.web_test'))
@@ -2441,6 +2442,7 @@ test('sinkronisasi nilai e-Rapor memakai CourseClass dan guru pengampu asli SISS
         },
         'https://erapor.sman1lengkong.school/download_leger' => Http::response('excel/Leger/f_leger_XII Merdeka 2.xlsx', 200),
         'https://erapor.sman1lengkong.school/excel/Leger/f_leger_XII%20Merdeka%202.xlsx' => Http::response($legerXlsx, 200),
+        'https://erapor.sman1lengkong.school/buat_rapor_merdeka25' => Http::response('', 404),
     ]);
 
     $courseCountBeforeSync = CourseClass::count();
@@ -2599,6 +2601,7 @@ test('sinkronisasi e-rapor memetakan mapel informatika kelas XI dan XII ke infor
         'https://erapor.sman1lengkong.school/excel/Leger/kx.xlsx' => Http::response($legerX, 200),
         'https://erapor.sman1lengkong.school/excel/Leger/kxi.xlsx' => Http::response($legerXi, 200),
         'https://erapor.sman1lengkong.school/excel/Leger/kxii.xlsx' => Http::response($legerXii, 200),
+        'https://erapor.sman1lengkong.school/buat_rapor_merdeka25' => Http::response('', 404),
     ]);
 
     $this->actingAs($this->user)->post(route('rapor_kurnas.backup_restore.direct_sync_from_erapor'))
@@ -2864,6 +2867,7 @@ test('sinkronisasi bertahap web e-rapor (prepare -> chunk -> finalize) berjalan 
         },
         'https://erapor.sman1lengkong.school/excel/Leger/cxi.xlsx' => Http::response($legerXi, 200),
         'https://erapor.sman1lengkong.school/excel/Leger/cxii.xlsx' => Http::response($legerXii, 200),
+        'https://erapor.sman1lengkong.school/buat_rapor_merdeka25' => Http::response('', 404),
     ]);
 
     // Tahap 1: Prepare
@@ -3268,4 +3272,254 @@ test('admin dapat memilih tampilkan atau jangan tampilkan rapor kurnas bagi akun
         ->assertSee('data-portal-tab-btn="kurnas"', false)
         ->assertSee('Matematika Lanjut Pub', false)
         ->assertSee('ELIGIBLE SNBP', false);
+});
+
+test('tarik web e-rapor 2025.1 menyelaraskan catatan wali kelas, ketidakhadiran, ekskul alias, kokurikuler pdf, membersihkan data usang, dan bebas teks mengarang', function () {
+    $class = SchoolClass::create(['name' => 'XI Merdeka 9', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+
+    $extraVolly = Extracurricular::firstOrCreate(['name' => 'Volley Ball']);
+    $extraBand = Extracurricular::firstOrCreate(['name' => 'Band']);
+    $extraFutsal = Extracurricular::firstOrCreate(['name' => 'Futsal']);
+
+    $projSelasa = KurnasCocurricularProject::create([
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'grade' => 'XI',
+        'fase' => 'F',
+        'title' => 'Selasa Bersih',
+        'theme' => 'Selasa Bersih',
+        'target_dimensions' => ['Kemandirian', 'Kesehatan'],
+    ]);
+
+    $student1 = Student::create([
+        'name' => 'Bima Santoso',
+        'nisn' => '0108880011',
+        'nis' => '252610011',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+    $userStudent2 = User::factory()->create(['name' => 'Citra Lestari', 'role' => 'student', 'roles' => ['student']]);
+    $student2 = Student::create([
+        'name' => 'Citra Lestari',
+        'user_id' => $userStudent2->id,
+        'nisn' => '0108880012',
+        'nis' => '252610012',
+        'gender' => 'P',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    // Data usang / mengarang pada siswa 2 sebelum sync ulang dari e-Rapor
+    KurnasHomeroomRecord::create([
+        'school_class_id' => $class->id,
+        'student_id' => $student2->id,
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'sick' => 9,
+        'permission' => 4,
+        'absent' => 2,
+        'note' => 'Catatan wali kelas lama yang harus dibersihkan.',
+    ]);
+    KurnasExtracurricularScore::create([
+        'extracurricular_id' => $extraFutsal->id,
+        'student_id' => $student2->id,
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'predicate' => 'Sangat Baik',
+        'description' => 'Ekskul lama sebelum keluar.',
+    ]);
+    KurnasCocurricularScore::create([
+        'project_id' => $projSelasa->id,
+        'student_id' => $student2->id,
+        'dimension_scores' => ['Kemandirian' => 'Cakap'],
+        'generated_description' => 'Deskripsi kokurikuler lama sebelum dikosongkan.',
+    ]);
+
+    $this->setting->update([
+        'erapor_web_url' => 'https://erapor.sman1lengkong.school',
+        'erapor_web_username' => 'administrator',
+        'is_published_to_students' => true,
+    ]);
+    $this->setting->setEncryptedEraporWebPassword('administrator1');
+    $this->setting->save();
+
+    // Bangun FPDF PDF sintetis identik struktur koordinat e-Rapor SMA 2025.1
+    $pdfItem = static fn (float $x, float $y, string $txt): string => sprintf(
+        "%.2f %.2f Td (%s) Tj\n",
+        $x,
+        $y,
+        strtr($txt, ['\\' => '\\\\', '(' => '\\(', ')' => '\\)', "\t" => '\\t'])
+    );
+    $wrapStream = static function (string $content): string {
+        $comp = gzcompress($content);
+
+        return "1 0 obj\n<< /Length ".strlen($comp)." >>\nstream\n{$comp}\nendstream\nendobj\n";
+    };
+
+    // Halaman Siswa 1 (Bima Santoso) - terisi penuh Kokurikuler, Ekskul, Absen, & Catatan Wali Kelas
+    $page1Content = "BT\n"
+        .$pdfItem(31.2, 803.5, 'Nama Murid').$pdfItem(141.7, 803.5, 'Bima Santoso').$pdfItem(513.1, 803.5, 'XI Merdeka 9')
+        .$pdfItem(31.2, 789.3, 'NIS/NISN').$pdfItem(141.7, 789.3, '252610011 / 0108880011').$pdfItem(513.1, 789.3, 'F')
+        .$pdfItem(268.1, 490.2, 'Kokurikuler')
+        .$pdfItem(36.9, 464.3, 'Pada semester ini, ananda menunjukkan capaian yang sangat baik dalam penguatan profil lulusan, yang ditunjukkan melalui')
+        .$pdfItem(36.9, 454.4, 'kegiatan kokurikuler Selasa Bersih.')
+        .$pdfItem(36.9, 444.5, 'Pada dimensi kemandirian, ananda mahir dalam subdimensi bertanggung jawab.')
+        .$pdfItem(36.9, 434.5, 'Pada dimensi kesehatan, ananda cakap dalam subdimensi hidup bersih dan sehat.')
+        .$pdfItem(32.8, 349.9, 'No').$pdfItem(82.8, 349.9, 'Ekstrakurikuler').$pdfItem(348.6, 349.9, 'Keterangan')
+        .$pdfItem(37.1, 325.4, '1').$pdfItem(53.9, 327.5, 'Volly').$pdfItem(195.6, 332.5, 'Kurang Aktif mengikuti latihan').$pdfItem(195.6, 322.6, 'pada hari sabtu.')
+        .$pdfItem(37.1, 298.4, '2').$pdfItem(53.9, 300.5, 'Seni Musik Band').$pdfItem(195.6, 300.5, 'Sangat baik dalam ansambel musik.')
+        .$pdfItem(64.5, 257.6, 'Ketidakhadiran')
+        .$pdfItem(31.2, 236.6, 'Sakit').$pdfItem(121.9, 236.6, ': 3 hari')
+        .$pdfItem(31.2, 216.8, 'Izin').$pdfItem(121.9, 216.8, ': 1 hari')
+        .$pdfItem(31.2, 196.9, 'Tanpa Keterangan').$pdfItem(121.9, 196.9, ': hari')
+        .$pdfItem(331.9, 257.6, 'Catatan Wali Kelas')
+        .$pdfItem(195.6, 236.0, "Terus berproses\t(semangat)!")
+        .$pdfItem(195.6, 223.0, 'Pertahankan prestasi akademikmu.')
+        .$pdfItem(2837.5, 223.0, 'Teks measurement tersembunyi tidak boleh masuk')
+        .$pdfItem(212.5, 174.0, 'Tanggapan Orang Tua/Wali Murid')
+        ."ET\n";
+
+    // Halaman Siswa 2 (Citra Lestari) - Kokurikuler kosong, Ekskul kosong, Absen blank, Catatan Wali Kelas kosong
+    $page2Content = "BT\n"
+        .$pdfItem(31.2, 803.5, 'Nama Murid').$pdfItem(141.7, 803.5, 'Citra Lestari').$pdfItem(513.1, 803.5, 'XI Merdeka 9')
+        .$pdfItem(31.2, 789.3, 'NIS/NISN').$pdfItem(141.7, 789.3, '252610012 / 0108880012').$pdfItem(513.1, 789.3, 'F')
+        .$pdfItem(268.1, 490.2, 'Kokurikuler')
+        .$pdfItem(32.8, 349.9, 'No').$pdfItem(82.8, 349.9, 'Ekstrakurikuler').$pdfItem(348.6, 349.9, 'Keterangan')
+        .$pdfItem(36.8, 325.4, '1')
+        .$pdfItem(64.5, 257.6, 'Ketidakhadiran')
+        .$pdfItem(31.2, 236.6, 'Sakit').$pdfItem(121.9, 236.6, ':      hari')
+        .$pdfItem(31.2, 216.8, 'Izin').$pdfItem(121.9, 216.8, ':      hari')
+        .$pdfItem(31.2, 196.9, 'Tanpa Keterangan').$pdfItem(121.9, 196.9, ':      hari')
+        .$pdfItem(331.9, 257.6, 'Catatan Wali Kelas')
+        .$pdfItem(212.5, 174.0, 'Tanggapan Orang Tua/Wali Murid')
+        ."ET\n";
+
+    $fakePdf = "%PDF-1.4\n".$wrapStream($page1Content).$wrapStream($page2Content).'%%EOF';
+
+    $ss = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        .'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="9" uniqueCount="9">'
+        .'<si><t>NO</t></si><si><t>NAMA SISWA</t></si><si><t>NISN</t></si><si><t>NIS</t></si>'
+        .'<si><t>MATA PELAJARAN</t></si><si><t>I</t></si>'
+        .'<si><t>Bima Santoso</t></si><si><t>0108880011</t></si><si><t>252610011</t></si>'
+        .'</sst>';
+    $sh = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+        .'<row r="4"><c r="A4" t="s"><v>0</v></c><c r="B4" t="s"><v>1</v></c><c r="C4" t="s"><v>2</v></c><c r="D4" t="s"><v>3</v></c><c r="E4" t="s"><v>4</v></c></row>'
+        .'<row r="5"><c r="E5" t="s"><v>5</v></c></row>'
+        .'<row r="8"><c r="A8"><v>1</v></c><c r="B8" t="s"><v>6</v></c><c r="C8" t="s"><v>7</v></c><c r="D8" t="s"><v>8</v></c><c r="E8"><v>90</v></c></row>'
+        .'</sheetData></worksheet>';
+    $legerXlsx = PurePhpZip::buildBinary(['xl/sharedStrings.xml' => $ss, 'xl/worksheets/sheet1.xml' => $sh]);
+
+    $cekAttempts = 0;
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://erapor.sman1lengkong.school/login/login' => Http::response('Not Found', 404),
+        'https://erapor.sman1lengkong.school/' => Http::response('<form action="login/cekuser"><input type="hidden" name="csrf_test_name" value="t-pdf"><select id="semester"><option value="20261">2026/2027</option></select></form>', 200),
+        'https://erapor.sman1lengkong.school/login/cekuser' => function () use (&$cekAttempts) {
+            $cekAttempts++;
+            if ($cekAttempts === 1) {
+                throw new ConnectionException('cURL error 28: Connection timed out after 10008 milliseconds');
+            }
+
+            return Http::response(json_encode(['type' => 'success']), 200);
+        },
+        'https://erapor.sman1lengkong.school/dashboard/admin' => Http::response('<a href="logout">Keluar</a>', 200),
+        'https://erapor.sman1lengkong.school/data_siswa' => Http::response(
+            '<table><tbody>'
+            .'<tr><td>1</td><td>Bima Santoso</td><td>252610011</td><td>0108880011</td><td>L</td></tr>'
+            .'<tr><td>2</td><td>Citra Lestari</td><td>252610012</td><td>0108880012</td><td>P</td></tr>'
+            .'</tbody></table>',
+            200
+        ),
+        'https://erapor.sman1lengkong.school/data_sekolah' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/tanggal_rapor' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/data_kokurikuler' => Http::response(
+            '<select id="tema"><option value="tm-1">Selasa Bersih</option></select><select id="fase"><option value="F">F</option></select>',
+            200
+        ),
+        'https://erapor.sman1lengkong.school/buka_kegiatanko' => Http::response(
+            '<table><tbody><tr><td>1</td><td>Selasa Bersih</td><td>Membangun budaya bersih.</td><td>kemandirian : Bertanggung Jawab; kesehatan : Hidup Bersih</td><td>Opsi</td></tr></tbody></table>',
+            200
+        ),
+        'https://erapor.sman1lengkong.school/map_mapel' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/data_mapel' => Http::response('<table><tbody><tr><td>1</td><td>Informatika</td><td>I</td></tr></tbody></table>', 200),
+        'https://erapor.sman1lengkong.school/leger_kelas' => Http::response('<select id="kelas"><option value="k-xi9">XI Merdeka 9</option></select>', 200),
+        'https://erapor.sman1lengkong.school/liststatusnilai_kelas' => Http::response('<table><tr><th>No</th><th>Nama Mapel</th></tr><tr><td>1</td><td>Informatika</td><td>XI Merdeka 9</td><td>1 Data</td><td>1 Data</td></tr></table>', 200),
+        'https://erapor.sman1lengkong.school/list_perkemb_rapor' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/download_leger' => Http::response('excel/Leger/xi9.xlsx', 200),
+        'https://erapor.sman1lengkong.school/excel/Leger/xi9.xlsx' => Http::response($legerXlsx, 200),
+        'https://erapor.sman1lengkong.school/buat_rapor_merdeka25' => Http::response(json_encode([
+            'type' => 'success',
+            'download' => 'https://erapor.sman1lengkong.school/pdf/20261/R_XIMerdeka9/Rapor.pdf',
+        ]), 200),
+        'https://erapor.sman1lengkong.school/pdf/20261/R_XIMerdeka9/Rapor.pdf' => Http::response($fakePdf, 200),
+    ]);
+
+    // Jalankan chunked web sync lengkap + retry transient timeout pada login/cekuser
+    $prep = $this->actingAs($this->user)->postJson(route('rapor_kurnas.backup_restore.web_sync.prepare'), [
+        'sync_all' => 1,
+    ]);
+    $prep->assertOk()->assertJsonPath('mode', 'chunked');
+    $token = $prep->json('sync_token');
+    expect($cekAttempts)->toBe(2);
+
+    $this->actingAs($this->user)->postJson(route('rapor_kurnas.backup_restore.web_sync.chunk'), [
+        'sync_token' => $token,
+        'kelas_uuids' => ['k-xi9'],
+    ])->assertOk();
+
+    $this->actingAs($this->user)->postJson(route('rapor_kurnas.backup_restore.web_sync.finalize'), [
+        'sync_token' => $token,
+    ])->assertOk();
+
+    // Siswa 1: Catatan Wali Kelas identik, Ekskul alias cocok & multi-baris, Kokurikuler terisi verbatim
+    $hr1 = KurnasHomeroomRecord::where('student_id', $student1->id)->first();
+    expect($hr1?->sick)->toBe(3);
+    expect($hr1?->permission)->toBe(1);
+    expect($hr1?->absent)->toBe(0);
+    expect($hr1?->note)->toBe('Terus berproses (semangat)! Pertahankan prestasi akademikmu.');
+    expect($hr1?->note)->not->toContain('Teks measurement tersembunyi');
+
+    $exVolly1 = KurnasExtracurricularScore::where('student_id', $student1->id)->where('extracurricular_id', $extraVolly->id)->first();
+    $exBand1 = KurnasExtracurricularScore::where('student_id', $student1->id)->where('extracurricular_id', $extraBand->id)->first();
+    expect($exVolly1?->predicate)->toBe('Kurang');
+    expect($exVolly1?->description)->toBe('Kurang Aktif mengikuti latihan pada hari sabtu.');
+    expect($exBand1?->predicate)->toBe('Sangat Baik');
+    expect($exBand1?->description)->toBe('Sangat baik dalam ansambel musik.');
+
+    $koku1 = KurnasCocurricularScore::where('student_id', $student1->id)->where('project_id', $projSelasa->id)->first();
+    expect($koku1)->not->toBeNull();
+    expect($koku1->dimension_scores['Kemandirian'] ?? null)->toBe('Mahir');
+    expect($koku1->dimension_scores['Kesehatan'] ?? null)->toBe('Cakap');
+    expect($koku1->generated_description)->toContain('kegiatan kokurikuler Selasa Bersih.');
+
+    // Siswa 2: Catatan usang dibersihkan jadi null, absensi jadi 0, ekskul & kokurikuler usang terhapus!
+    $hr2 = KurnasHomeroomRecord::where('student_id', $student2->id)->first();
+    expect($hr2?->sick)->toBe(0);
+    expect($hr2?->permission)->toBe(0);
+    expect($hr2?->absent)->toBe(0);
+    expect($hr2?->note)->toBeNull();
+    expect(KurnasExtracurricularScore::where('student_id', $student2->id)->count())->toBe(0);
+    expect(KurnasCocurricularScore::where('student_id', $student2->id)->count())->toBe(0);
+
+    // Tampilan & cetak rapor untuk Siswa 2 tidak boleh memunculkan teks mengarang / centang palsu
+    $this->actingAs($this->user)->get(route('rapor_kurnas.homeroom', ['class_id' => $class->id]))
+        ->assertOk()
+        ->assertDontSee('Pertahankan semangat belajarmu', false);
+
+    $this->actingAs($this->user)->get(route('rapor_kurnas.print_academic', $student2->id))
+        ->assertOk()
+        ->assertDontSee('Pertahankan prestasi dan tingkatkan terus semangat belajar', false)
+        ->assertDontSee('Aktif mengikuti kegiatan ekstrakurikuler.', false);
+
+    $this->actingAs($this->user)->get(route('rapor_kurnas.print_cocurricular', $student2->id))
+        ->assertOk()
+        ->assertDontSee('Peserta didik aktif mengikuti kegiatan kokurikuler sesuai tema dan tujuan akhir yang ditetapkan.', false);
+
+    $this->actingAs($userStudent2)->get(route('rapor_kurnas.my_report'))
+        ->assertOk()
+        ->assertDontSee('Pertahankan prestasi belajar dan terus aktif dalam kegiatan pengembangan karakter di sekolah.', false);
 });

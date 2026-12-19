@@ -186,22 +186,26 @@
                                         {{ $narrativeText }}
                                     </div>
                                 @endif
-                                @if(!empty($proj->target_dimensions))
+                                @if($cScore && ! empty($dimScores))
                                     <div style="font-size: 8.5pt; color: #1e293b; border-top: 1px dashed #cbd5e1; padding-top: 3px;">
                                         @foreach($proj->target_dimensions ?? [] as $dim)
-                                            @php
-                                                $predCode = \App\Models\KurnasCocurricularProject::normalizePredicate((string) ($dimScores[$dim] ?? 'Cakap'), true);
-                                            @endphp
-                                            <div style="margin-bottom: 2px;">
-                                                <strong>• {{ $dim }}:</strong> {{ $predCode }}
-                                                @if(!empty($subMap[$dim]))
-                                                    <span style="color: #475569;">
-                                                        (@foreach($subMap[$dim] as $sIdx => $subName){{ $sIdx > 0 ? '; ' : '' }}{{ $subName }}: {{ \App\Models\KurnasCocurricularProject::normalizePredicate((string) ($subScores[$dim][$subName] ?? $predCode), true) }}@endforeach)
-                                                    </span>
-                                                @endif
-                                            </div>
+                                            @if(isset($dimScores[$dim]))
+                                                @php
+                                                    $predCode = \App\Models\KurnasCocurricularProject::normalizePredicate((string) $dimScores[$dim], true);
+                                                @endphp
+                                                <div style="margin-bottom: 2px;">
+                                                    <strong>• {{ $dim }}:</strong> {{ $predCode }}
+                                                    @if(!empty($subMap[$dim]))
+                                                        <span style="color: #475569;">
+                                                            (@foreach($subMap[$dim] as $sIdx => $subName){{ $sIdx > 0 ? '; ' : '' }}{{ $subName }}: {{ \App\Models\KurnasCocurricularProject::normalizePredicate((string) ($subScores[$dim][$subName] ?? $predCode), true) }}@endforeach)
+                                                        </span>
+                                                    @endif
+                                                </div>
+                                            @endif
                                         @endforeach
                                     </div>
+                                @elseif(empty($narrativeText))
+                                    <span style="color: #64748b; font-style: italic;">Belum dinilai</span>
                                 @endif
                             </td>
                         </tr>
@@ -237,7 +241,7 @@
                         <td style="border: 1px solid #000; padding: 5px 4px; text-align: center;">{{ $exIdx + 1 }}</td>
                         <td style="border: 1px solid #000; padding: 5px 8px;">{{ $ex->extracurricular->name ?? '-' }}</td>
                         <td style="border: 1px solid #000; padding: 5px 4px; text-align: center; font-weight: 700;">{{ $ex->predicate ?? '-' }}</td>
-                        <td style="border: 1px solid #000; padding: 5px 8px;">{{ $ex->description ?? 'Aktif mengikuti kegiatan ekstrakurikuler.' }}</td>
+                        <td style="border: 1px solid #000; padding: 5px 8px;">{{ $ex->description ?: '-' }}</td>
                     </tr>
                 @empty
                     <tr>
@@ -275,7 +279,7 @@
                 <td style="width: 62%; border: none; vertical-align: top;">
                     <div style="font-weight: 700; font-size: 10pt; margin-bottom: 4px;">{{ $notesPrefix }} Catatan Wali Kelas</div>
                     <div style="border: 1px solid #000; padding: 7px 10px; min-height: 58px; font-size: 9pt; text-align: justify;">
-                        {{ $homeroom?->note ?: 'Pertahankan prestasi dan tingkatkan terus semangat belajar serta sikap positif di lingkungan sekolah.' }}
+                        {!! nl2br(e($homeroom?->note ?? '')) !!}
                     </div>
                 </td>
             </tr>

@@ -107,7 +107,7 @@
             <div class="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
                 <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Catatan Wali Kelas</h3>
                 <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 italic leading-relaxed">
-                    "{{ $homeroom->note ?? 'Pertahankan prestasi belajar dan terus aktif dalam kegiatan pengembangan karakter di sekolah.' }}"
+                    {{ $homeroom?->note ?: 'Belum ada catatan wali kelas untuk semester ini.' }}
                 </div>
                 <div class="mt-2 text-[11px] text-slate-400 text-right">
                     Wali Kelas: <strong>{{ $student->schoolClass->homeroomTeacher->name ?? '-' }}</strong>
@@ -146,7 +146,7 @@
                                     </span>
                                 </td>
                                 <td class="p-3.5 text-slate-700 dark:text-slate-300 leading-relaxed text-[11px]">
-                                    {{ $sc->full_description ?? 'Mencapai kompetensi pembelajaran yang dipersyaratkan dengan predikat memuaskan.' }}
+                                    {{ $sc->full_description ?: '-' }}
                                 </td>
                             </tr>
                         @empty
@@ -171,7 +171,7 @@
                         <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between">
                             <div>
                                 <h4 class="font-bold text-slate-800 dark:text-white text-xs">{{ $ex->extracurricular->name ?? '-' }}</h4>
-                                <p class="text-[11px] text-slate-500 mt-0.5">{{ $ex->description ?? 'Aktif mengikuti kegiatan pengembangan diri.' }}</p>
+                                <p class="text-[11px] text-slate-500 mt-0.5">{{ $ex->description ?: '-' }}</p>
                             </div>
                             <span class="px-2.5 py-1 rounded-lg font-black text-xs bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300">
                                 Predikat {{ $ex->predicate }}
@@ -192,7 +192,13 @@
                             <span class="text-[10px] font-bold text-indigo-600 uppercase">{{ $cp->project->theme ?? 'Tema Kokurikuler' }}</span>
                             <h4 class="font-bold text-slate-800 dark:text-white text-xs mt-0.5">{{ $cp->project->title ?? 'Kegiatan Kokurikuler' }}</h4>
                             <div class="mt-2 text-[11px] text-slate-600 dark:text-slate-300">
-                                Capaian: <strong class="text-emerald-600">{{ $cp->summary_predicate ?? 'Berkembang Sesuai Harapan' }}</strong>
+                                @if(! empty($cp->generated_description) || ! empty($cp->process_notes))
+                                    {{ $cp->generated_description ?: $cp->process_notes }}
+                                @elseif(! empty($cp->summary_predicate))
+                                    Capaian: <strong class="text-emerald-600">{{ $cp->summary_predicate }}</strong>
+                                @else
+                                    <span class="text-slate-400">Belum dinilai</span>
+                                @endif
                             </div>
                         </div>
                     @empty

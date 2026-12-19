@@ -80,7 +80,8 @@
             <tbody>
                 @foreach($project->target_dimensions ?? [] as $dim)
                     @php
-                        $val = \App\Models\KurnasCocurricularProject::normalizePredicate((string) ($dimScores[$dim] ?? ($is2025 ? 'Cakap' : 'BSH')), $is2025);
+                        $rawDimVal = $dimScores[$dim] ?? null;
+                        $val = $rawDimVal !== null ? \App\Models\KurnasCocurricularProject::normalizePredicate((string) $rawDimVal, $is2025) : null;
                         $subs = $targetSubMap[$dim] ?? [];
                     @endphp
                     <tr>
@@ -97,7 +98,10 @@
                         @endif
                     </tr>
                     @foreach($subs as $subName)
-                        @php $subVal = \App\Models\KurnasCocurricularProject::normalizePredicate((string) ($subScores[$dim][$subName] ?? $val), $is2025); @endphp
+                        @php
+                            $rawSubVal = $subScores[$dim][$subName] ?? $val;
+                            $subVal = $rawSubVal !== null ? \App\Models\KurnasCocurricularProject::normalizePredicate((string) $rawSubVal, $is2025) : null;
+                        @endphp
                         <tr>
                             <td style="border: 1px solid #000; padding: 4px 5px 4px 16px; font-size: 8.5pt;">- {{ $subName }}</td>
                             @if($is2025)
@@ -119,7 +123,7 @@
         <div style="font-size: 8.5pt; margin-top: 4px;">
             <strong>{{ $is2025 ? 'Deskripsi Ketercapaian Profil Lulusan:' : 'Catatan Capaian / Proses:' }}</strong>
             <p style="margin: 2px 0 0 0; font-style: italic;">
-                {{ $pScore?->generated_description ?: ($pScore?->process_notes ?: ($pScore ? $pScore->buildAutoNarrative($project) : 'Peserta didik aktif mengikuti kegiatan kokurikuler sesuai tema dan tujuan akhir yang ditetapkan.')) }}
+                {{ $pScore?->generated_description ?: ($pScore?->process_notes ?: ($pScore ? $pScore->buildAutoNarrative($project) : '-')) }}
             </p>
         </div>
     </div>
