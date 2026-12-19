@@ -29,7 +29,7 @@ class ClassLearningAgendaController extends Controller
         }
 
         $activeRole = session('active_role') ?? $user->active_role;
-        if ($activeRole === 'guru') {
+        if ($activeRole === 'guru' && $user->hasRole('guru')) {
             return true;
         }
 

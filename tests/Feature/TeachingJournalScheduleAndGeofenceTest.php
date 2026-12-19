@@ -346,6 +346,7 @@ test('wakasek kurikulum (tunggal maupun multi-peran guru + wakasek_kurikulum) da
         ->assertRedirect(route('lms.journals.index'));
 
     // 3. Akun tunggal wakasek_kurikulum juga tampil dashboard & akses penuh Rekap Agenda KBM
+    session()->forget('active_role');
     $standaloneKurikulum = User::factory()->create([
         'role' => 'wakasek_kurikulum',
         'roles' => ['wakasek_kurikulum'],
