@@ -10,46 +10,52 @@
     @include('rapor_kurnas.partials.print_preferences_bar')
 
     <!-- Top Header -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
-        <div>
-            <h1 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-white flex items-center gap-2.5">
-                <span>🖨️</span>
-                <span>Pusat Cetak e-Rapor SMA Kurikulum Nasional 2025</span>
-            </h1>
-            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Pilih kelas dan siswa untuk mencetak dokumen Rapor Resmi, Sampul, Data Peserta Didik, Rapor P5, serta Leger Nilai Kelas.
-            </p>
+    <div class="flex flex-col gap-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs overflow-hidden">
+        <div class="flex items-start gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/70 dark:border-indigo-800/60 flex items-center justify-center text-2xl shrink-0">
+                🖨️
+            </div>
+            <div class="min-w-0 flex-1">
+                <h1 class="text-lg sm:text-xl lg:text-2xl font-black text-slate-800 dark:text-white leading-snug">
+                    Pusat Cetak e-Rapor SMA Kurikulum Nasional 2025
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+                    Pilih kelas dan siswa untuk mencetak dokumen Rapor Resmi, Sampul, Data Peserta Didik, Rapor P5, serta Leger Nilai Kelas.
+                </p>
+            </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-            <form method="GET" action="{{ route('rapor_kurnas.print_hub') }}" class="flex items-center gap-2">
-                <label class="text-xs font-bold text-slate-500 shrink-0">Pilih Kelas:</label>
-                <select name="class_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3.5 py-2 font-semibold min-w-[200px] cursor-pointer">
-                    @foreach($classes as $cls)
-                        <option value="{{ $cls->id }}" {{ $selectedClassId == $cls->id ? 'selected' : '' }}>
-                            {{ $cls->name }} ({{ $cls->students()->count() }} Siswa)
-                        </option>
-                    @endforeach
-                </select>
-            </form>
+        <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
+                <form method="GET" action="{{ route('rapor_kurnas.print_hub') }}" class="flex flex-wrap items-center gap-2">
+                    <label class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">Pilih Kelas:</label>
+                    <select name="class_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3.5 py-2 font-semibold w-full sm:w-auto min-w-[200px] cursor-pointer">
+                        @foreach($classes as $cls)
+                            <option value="{{ $cls->id }}" {{ $selectedClassId == $cls->id ? 'selected' : '' }}>
+                                {{ $cls->name }} ({{ $cls->students()->count() }} Siswa)
+                            </option>
+                        @endforeach
+                    </select>
+                </form>
 
-            @if($selectedClass)
-                <a href="{{ route('rapor_kurnas.print_leger', $selectedClass->id) }}" target="_blank" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs shadow-md transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
-                    <span>📑</span>
-                    <span>Cetak Leger Kelas</span>
-                </a>
-                <a href="{{ route('rapor_kurnas.print_leger.export', $selectedClass->id) }}" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
-                    <span>📥</span>
-                    <span>Leger Semester</span>
-                </a>
-                <a href="{{ route('rapor_kurnas.print_leger.export_all', $selectedClass->id) }}" class="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-md transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
-                    <span>📚</span>
-                    <span>Leger Semua Semester</span>
-                </a>
-            @endif
+                @if($selectedClass)
+                    <a href="{{ route('rapor_kurnas.print_leger', $selectedClass->id) }}" target="_blank" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs shadow-xs transition inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <span>📑</span>
+                        <span>Cetak Leger Kelas</span>
+                    </a>
+                    <a href="{{ route('rapor_kurnas.print_leger.export', $selectedClass->id) }}" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <span>📥</span>
+                        <span>Leger Semester</span>
+                    </a>
+                    <a href="{{ route('rapor_kurnas.print_leger.export_all', $selectedClass->id) }}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <span>📚</span>
+                        <span>Leger Semua Semester</span>
+                    </a>
+                @endif
+            </div>
 
             @if($isCurriculum ?? false)
-                <div class="inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-1 gap-1 border border-slate-200 dark:border-slate-700">
+                <div class="inline-flex flex-wrap items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-1 gap-1 border border-slate-200 dark:border-slate-700 max-w-full">
                     <form action="{{ route('rapor_kurnas.toggle_publish') }}" method="POST" class="inline">
                         @csrf
                         <input type="hidden" name="published" value="1">
@@ -83,7 +89,7 @@
     @if($selectedClass)
         <!-- Tabel Cetak Per Siswa -->
         <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
-            <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-sm font-bold text-slate-800 dark:text-white">
                     Daftar Siswa Kelas {{ $selectedClass->name }} ({{ count($students) }} Siswa)
                 </h2>

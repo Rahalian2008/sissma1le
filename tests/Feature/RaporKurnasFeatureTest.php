@@ -3544,3 +3544,26 @@ test('tarik web e-rapor 2025.1 menyelaraskan catatan wali kelas, ketidakhadiran,
         ->assertOk()
         ->assertDontSee('Pertahankan prestasi belajar dan terus aktif dalam kegiatan pengembangan karakter di sekolah.', false);
 });
+
+test('pusat cetak rapor kurnas menampilkan header dan toolbar tombol responsif tanpa overflow atau kontras putih', function () {
+    $class = SchoolClass::create(['name' => 'X Layout Test', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    Student::create([
+        'name' => 'Siswa Layout',
+        'nisn' => '0107770001',
+        'nis' => '262710001',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $response = $this->actingAs($this->user)->get(route('rapor_kurnas.print_hub', ['class_id' => $class->id]));
+
+    $response->assertOk()
+        ->assertSee('Pusat Cetak e-Rapor SMA Kurikulum Nasional 2025', false)
+        ->assertSee('Leger Semua Semester', false)
+        ->assertSee('bg-indigo-600 hover:bg-indigo-700 text-white', false)
+        ->assertDontSee('bg-teal-700', false)
+        ->assertDontSee('sm:min-w-[220px]', false)
+        ->assertDontSee('flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white', false);
+});
