@@ -3281,6 +3281,17 @@ test('tarik web e-rapor 2025.1 menyelaraskan catatan wali kelas, ketidakhadiran,
     $extraBand = Extracurricular::firstOrCreate(['name' => 'Band']);
     $extraFutsal = Extracurricular::firstOrCreate(['name' => 'Futsal']);
 
+    $teacherPdf = Teacher::firstOrCreate(['name' => 'Dewi Anggraini, S.Pd.'], ['gender' => 'P', 'is_active' => true]);
+    $subjPdf = Subject::firstOrCreate(['code' => 'BIN-PDF'], ['name' => 'Bahasa Indonesia', 'group' => 'A', 'kkm' => 75, 'is_active' => true]);
+    $coursePdf = CourseClass::create([
+        'subject_id' => $subjPdf->id,
+        'class_id' => $class->id,
+        'teacher_id' => $teacherPdf->id,
+        'academic_year_id' => $this->academicYear->id,
+        'kktp' => 75,
+        'is_active' => true,
+    ]);
+
     $projSelasa = KurnasCocurricularProject::create([
         'academic_year_id' => $this->academicYear->id,
         'semester' => '1',
@@ -3363,6 +3374,10 @@ test('tarik web e-rapor 2025.1 menyelaraskan catatan wali kelas, ketidakhadiran,
     $page1Content = "BT\n"
         .$pdfItem(31.2, 803.5, 'Nama Murid').$pdfItem(141.7, 803.5, 'Bima Santoso').$pdfItem(513.1, 803.5, 'XI Merdeka 9')
         .$pdfItem(31.2, 789.3, 'NIS/NISN').$pdfItem(141.7, 789.3, '252610011 / 0108880011').$pdfItem(513.1, 789.3, 'F')
+        .$pdfItem(31.2, 725.5, 'No').$pdfItem(75.2, 725.5, 'Mata Pelajaran').$pdfItem(172.0, 725.5, 'Nilai Akhir').$pdfItem(344.8, 725.5, 'Capaian Kompetensi')
+        .$pdfItem(40.0, 650.0, '1').$pdfItem(59.5, 650.0, 'Bahasa Indonesia').$pdfItem(193.3, 650.0, '89')
+        .$pdfItem(229.6, 655.0, 'Mencapai Kompetensi dengan sangat baik dalam hal menyusun laporan observasi')
+        .$pdfItem(229.6, 645.0, 'kritis dan efektif.')
         .$pdfItem(268.1, 490.2, 'Kokurikuler')
         .$pdfItem(36.9, 464.3, 'Pada semester ini, ananda menunjukkan capaian yang sangat baik dalam penguatan profil lulusan, yang ditunjukkan melalui')
         .$pdfItem(36.9, 454.4, 'kegiatan kokurikuler Selasa Bersih.')
@@ -3474,6 +3489,12 @@ test('tarik web e-rapor 2025.1 menyelaraskan catatan wali kelas, ketidakhadiran,
     $this->actingAs($this->user)->postJson(route('rapor_kurnas.backup_restore.web_sync.finalize'), [
         'sync_token' => $token,
     ])->assertOk();
+
+    $scorePdf1 = KurnasCourseScore::where('student_id', $student1->id)->where('course_class_id', $coursePdf->id)->first();
+    expect((float) ($scorePdf1?->score ?? 0))->toBe(89.0);
+    expect($scorePdf1?->full_description)->toContain('menyusun laporan observasi kritis dan efektif');
+    expect(KurnasLearningGoal::where('subject_id', $subjPdf->id)->where('grade', 'XI')->pluck('description')->all())
+        ->toContain('menyusun laporan observasi kritis dan efektif');
 
     // Siswa 1: Catatan Wali Kelas identik, Ekskul alias cocok & multi-baris, Kokurikuler terisi verbatim
     $hr1 = KurnasHomeroomRecord::where('student_id', $student1->id)->first();
