@@ -529,13 +529,6 @@ Route::middleware([
     Route::patch('/ppdb/{ppdbRegistration}/status', [SpmbController::class, 'updateStatus'])->name('ppdb.update-status');
     Route::delete('/ppdb/{ppdbRegistration}', [SpmbController::class, 'destroy'])->name('ppdb.destroy');
 
-    Route::get('/students/learning-agendas', [ClassLearningAgendaController::class, 'index'])->name('students.learning-agendas.index');
-    Route::post('/students/learning-agendas', [ClassLearningAgendaController::class, 'store'])->name('students.learning-agendas.store');
-    Route::post('/students/learning-agendas/sync', [ClassLearningAgendaController::class, 'syncLms'])->name('students.learning-agendas.sync');
-    Route::put('/students/learning-agendas/{learningAgenda}', [ClassLearningAgendaController::class, 'update'])->name('students.learning-agendas.update');
-    Route::delete('/students/learning-agendas/{learningAgenda}', [ClassLearningAgendaController::class, 'destroy'])->name('students.learning-agendas.destroy');
-    Route::get('/students/learning-agendas/print', [ClassLearningAgendaController::class, 'print'])->name('students.learning-agendas.print');
-
     // Siswa Administrasi & Beasiswa
     Route::get('/tu-students/demographics', [StudentController::class, 'demographics'])->name('students.demographics');
     Route::get('/tu-students/demographics/print', [StudentController::class, 'printDemographics'])->name('students.demographics.print');
@@ -595,4 +588,21 @@ Route::middleware([
     Route::delete('/mutations/{mutation}', [StudentMutationController::class, 'destroy'])->name('mutations.destroy');
     Route::get('/mutations/print-book', [StudentMutationController::class, 'printBook'])->name('mutations.print-book');
     Route::get('/mutations/{mutation}/print-letter', [StudentMutationController::class, 'printLetter'])->name('mutations.print-letter');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Rekap Agenda KBM & Jurnal Pembelajaran Kelas (Kurikulum + TU Kesiswaan)
+|--------------------------------------------------------------------------
+*/
+Route::middleware([
+    'auth',
+    'role:super_admin,admin,kepala_sekolah,wakasek_kurikulum,kurikulum,tu,staff,tenaga_administrasi,bendahara,kepala_administrasi,ta_kesiswaan,ta_kepegawaian,ta_persuratan,ta_sarpras,bendahara_bosp,bendahara_bopd,bendahara_gaji,operator_dapodik,operator,tu_piket,wakasek_kesiswaan,kesiswaan',
+])->group(function () {
+    Route::get('/students/learning-agendas', [ClassLearningAgendaController::class, 'index'])->name('students.learning-agendas.index');
+    Route::post('/students/learning-agendas', [ClassLearningAgendaController::class, 'store'])->name('students.learning-agendas.store');
+    Route::post('/students/learning-agendas/sync', [ClassLearningAgendaController::class, 'syncLms'])->name('students.learning-agendas.sync');
+    Route::put('/students/learning-agendas/{learningAgenda}', [ClassLearningAgendaController::class, 'update'])->name('students.learning-agendas.update');
+    Route::delete('/students/learning-agendas/{learningAgenda}', [ClassLearningAgendaController::class, 'destroy'])->name('students.learning-agendas.destroy');
+    Route::get('/students/learning-agendas/print', [ClassLearningAgendaController::class, 'print'])->name('students.learning-agendas.print');
 });

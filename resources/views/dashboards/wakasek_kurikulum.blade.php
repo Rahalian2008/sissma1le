@@ -73,7 +73,10 @@
                 <div class="text-2xl font-black text-slate-900 dark:text-white mt-1 tabular-num">{{ $kLms['journals_month'] ?? 0 }} <span class="text-xs font-semibold text-slate-400">bln ini</span></div>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Hari ini: {{ $kLms['journals_today'] ?? 0 }} • Terverifikasi: {{ $kLms['journals_verified'] ?? 0 }} • GPS: {{ $kLms['journals_gps'] ?? 0 }}</p>
             </div>
-            <a href="{{ route('lms.journals.index') }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline pt-2 border-t border-slate-100 dark:border-slate-800">Pantau Jurnal LMS →</a>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <a href="{{ route('lms.journals.index') }}" class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Pantau Jurnal LMS →</a>
+                <a href="{{ route('students.learning-agendas.index') }}" class="font-bold text-blue-600 dark:text-blue-400 hover:underline">Rekap Agenda KBM →</a>
+            </div>
         </div>
 
         <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-cyan-200/80 dark:border-cyan-900/60 shadow-xs flex flex-col justify-between gap-2">
@@ -222,12 +225,12 @@
                     <div class="text-[10px] text-slate-400 mt-0.5">Katalog buku fisik & E-Book Flip 3D</div>
                 </a>
 
-                <a href="{{ route('tu.dashboard') }}" class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:border-teal-500 transition group">
-                    <div class="w-8 h-8 rounded-xl bg-teal-100 dark:bg-teal-950 text-teal-600 dark:text-teal-400 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
-                        🗂️
+                <a href="{{ route('students.learning-agendas.index') }}" class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:border-blue-500 transition group">
+                    <div class="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
+                        📋
                     </div>
-                    <div class="font-bold text-xs text-slate-800 dark:text-slate-200">Adm. Ketatausahaan</div>
-                    <div class="text-[10px] text-slate-400 mt-0.5">5 Modul operasional TU & aset</div>
+                    <div class="font-bold text-xs text-slate-800 dark:text-slate-200">Rekap Agenda KBM</div>
+                    <div class="text-[10px] text-slate-400 mt-0.5">Rekapitulasi &amp; cetak agenda KBM kelas</div>
                 </a>
             </div>
         </div>

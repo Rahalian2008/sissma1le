@@ -42,7 +42,7 @@
                     <span>Jurnal Mengajar LMS &rarr;</span>
                 </a>
             @endif
-            @if(Route::has('students.learning-agendas.index'))
+            @if(Route::has('students.learning-agendas.index') && Auth::user()?->canAccessInActiveRole('learning_agendas'))
                 <a href="{{ route('students.learning-agendas.index') }}" class="w-full sm:w-auto justify-center px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-extrabold rounded-xl text-xs transition shadow-xs flex items-center gap-1">
                     <span>Semua Agenda KBM &rarr;</span>
                 </a>
@@ -210,13 +210,13 @@
                                 <a href="{{ route('lms.journals.index') }}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold transition shadow-xs">
                                     <span>🧭 Buka Jurnal Mengajar LMS &rarr;</span>
                                 </a>
-                                @if(Route::has('students.learning-agendas.index'))
+                                @if(Route::has('students.learning-agendas.index') && Auth::user()?->canAccessInActiveRole('learning_agendas'))
                                     <a href="{{ route('students.learning-agendas.index') }}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold transition shadow-xs">
                                         <span>✍️ Rekap Agenda KBM &rarr;</span>
                                     </a>
                                 @endif
                             </div>
-                        @elseif(Route::has('students.learning-agendas.index'))
+                        @elseif(Route::has('students.learning-agendas.index') && Auth::user()?->canAccessInActiveRole('learning_agendas'))
                             <div class="mt-3">
                                 <a href="{{ route('students.learning-agendas.index') }}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold transition shadow-xs">
                                     <span>✍️ Isi / Tambah Jurnal KBM Sekarang &rarr;</span>

@@ -270,3 +270,97 @@ test('lms journals page displays schedule status and active school geofence conf
     $response->assertSee('08:00 - 09:30 WIB');
     $response->assertSee('Verifikasi Lokasi Sekolah');
 });
+
+test('wakasek kurikulum (tunggal maupun multi-peran guru + wakasek_kurikulum) dapat mengakses penuh fitur rekap agenda KBM tanpa membuka modul TU umum', function () {
+    // 1. Akun guru merangkap wakasek_kurikulum (seperti role=guru, roles=['guru', 'wakasek_kurikulum']) dalam mode Semua Peran
+    $multiKurikulum = User::factory()->create([
+        'name' => 'Anne Listiyani, S.Si., M.Pd.',
+        'role' => 'guru',
+        'roles' => ['guru', 'wakasek_kurikulum'],
+        'is_active' => true,
+    ]);
+
+    // Tombol Rekap Agenda KBM & Semua Agenda KBM tampil di dashboard multi-peran & sidebar Kurikulum
+    $this->actingAs($multiKurikulum)
+        ->withSession(['active_role' => 'all_roles'])
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee(route('students.learning-agendas.index'), false)
+        ->assertSee('Rekap Agenda KBM', false);
+
+    // Dapat mengakses halaman Rekap Agenda KBM, Cetak, Sinkron LMS, serta Simpan & Perbarui
+    $this->actingAs($multiKurikulum)
+        ->withSession(['active_role' => 'all_roles'])
+        ->get(route('students.learning-agendas.index'))
+        ->assertOk()
+        ->assertSee('Agenda & Jurnal Pembelajaran Kelas')
+        ->assertSee('+ Tambah Jurnal KBM');
+
+    $this->actingAs($multiKurikulum)
+        ->withSession(['active_role' => 'wakasek_kurikulum'])
+        ->get(route('students.learning-agendas.index'))
+        ->assertOk()
+        ->assertSee('+ Tambah Jurnal KBM');
+
+    $this->actingAs($multiKurikulum)
+        ->withSession(['active_role' => 'wakasek_kurikulum'])
+        ->get(route('students.learning-agendas.print', ['rombel' => 'X Merdeka 1']))
+        ->assertOk();
+
+    $this->actingAs($multiKurikulum)
+        ->withSession(['active_role' => 'wakasek_kurikulum'])
+        ->post(route('students.learning-agendas.sync'), ['rombel' => 'X Merdeka 1'])
+        ->assertRedirect();
+
+    $this->actingAs($multiKurikulum)
+        ->withSession(['active_role' => 'wakasek_kurikulum'])
+        ->post(route('students.learning-agendas.store'), [
+            'rombel' => 'X Merdeka 1',
+            'date' => '2026-10-19',
+            'time_slot' => '1 - 2',
+            'subject' => 'Matematika Wajib',
+            'teacher_name' => 'Anne Listiyani, S.Si., M.Pd.',
+            'learning_topic' => 'Supervisi Rekap Agenda KBM Wakasek Kurikulum',
+            'students_present' => 36,
+        ])
+        ->assertRedirect();
+
+    expect(ClassLearningAgenda::where('learning_topic', 'Supervisi Rekap Agenda KBM Wakasek Kurikulum')->exists())->toBeTrue();
+
+    // Modul Adm. Ketatausahaan umum (/tu) tetap terlindungi bagi role dasar guru
+    $this->actingAs($multiKurikulum)
+        ->withSession(['active_role' => 'all_roles'])
+        ->get(route('tu.dashboard'))
+        ->assertStatus(403);
+
+    // 2. Saat beralih eksplisit ke peran aktif 'guru', tetap tidak bisa bypass form manual
+    $this->actingAs($multiKurikulum)
+        ->withSession(['active_role' => 'guru'])
+        ->post(route('students.learning-agendas.store'), [
+            'rombel' => 'X Merdeka 1',
+            'date' => '2026-10-19',
+            'time_slot' => '3 - 4',
+            'subject' => 'Matematika Wajib',
+            'learning_topic' => 'Bypass Saat Mode Guru',
+        ])
+        ->assertRedirect(route('lms.journals.index'));
+
+    // 3. Akun tunggal wakasek_kurikulum juga tampil dashboard & akses penuh Rekap Agenda KBM
+    $standaloneKurikulum = User::factory()->create([
+        'role' => 'wakasek_kurikulum',
+        'roles' => ['wakasek_kurikulum'],
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($standaloneKurikulum)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertViewIs('dashboards.wakasek_kurikulum')
+        ->assertSee(route('students.learning-agendas.index'), false)
+        ->assertSee('Rekap Agenda KBM', false);
+
+    $this->actingAs($standaloneKurikulum)
+        ->get(route('students.learning-agendas.index'))
+        ->assertOk()
+        ->assertSee('+ Tambah Jurnal KBM');
+});

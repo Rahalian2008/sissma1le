@@ -255,6 +255,7 @@
             <div class="flex flex-wrap gap-2 text-xs">
                 <a href="{{ route('cbt.index') }}" class="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-bold">Kelola Ujian CBT</a>
                 <a href="{{ route('rapor_kurnas.index') }}" class="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold">Rapor Kurnas</a>
+                <a href="{{ route('students.learning-agendas.index') }}" class="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold">Rekap Agenda KBM</a>
                 @if(!empty($mr['is_adm_web']))
                     <a href="{{ route('master.website_content') }}" class="px-3 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-bold">Web: {{ $mMod['website_scope_label'] ?? 'Berita & Agenda' }}</a>
                 @endif

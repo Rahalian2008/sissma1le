@@ -24,20 +24,35 @@ class ClassLearningAgendaController extends Controller
     protected function isTeacherRestrictedToLms(): bool
     {
         $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
 
-        return $user !== null
-            && $user->hasAnyRole([
-                'guru',
-                'wali_kelas',
+        $activeRole = session('active_role') ?? $user->active_role;
+        if ($activeRole === 'guru') {
+            return true;
+        }
+
+        return $user->hasAnyRole([
+            'guru',
+            'wali_kelas',
+            'wakasek_kesiswaan',
+            'wakasek_humas',
+            'wakasek_sarpras',
+            'pembina_ekstra',
+            'bk',
+            'koordinator_keagamaan',
+        ])
+            && ! $user->hasAnyRole([
+                'super_admin',
+                'admin',
+                'kepala_sekolah',
                 'wakasek_kurikulum',
-                'wakasek_kesiswaan',
-                'wakasek_humas',
-                'wakasek_sarpras',
-                'pembina_ekstra',
-                'bk',
-                'koordinator_keagamaan',
-            ])
-            && ! $user->hasAnyRole(['super_admin', 'admin', 'kepala_sekolah', 'tu', 'tata_usaha', 'sekretaris_kelas']);
+                'kurikulum',
+                'tu',
+                'tata_usaha',
+                'sekretaris_kelas',
+            ]);
     }
 
     /**

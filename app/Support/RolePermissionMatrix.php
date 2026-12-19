@@ -140,6 +140,16 @@ class RolePermissionMatrix
                 'wakasek_kurikulum', 'kurikulum', 'guru', 'wali_kelas',
             ],
 
+            'learning_agendas' => [
+                'super_admin', 'admin', 'kepala_sekolah',
+                'wakasek_kurikulum', 'kurikulum',
+                'wakasek_kesiswaan', 'kesiswaan',
+                'kepala_administrasi', 'ta_kesiswaan', 'ta_kepegawaian', 'ta_persuratan', 'ta_sarpras',
+                'bendahara', 'bendahara_bosp', 'bendahara_bopd', 'bendahara_gaji',
+                'operator_dapodik', 'operator', 'tu_piket',
+                'staff', 'tu', 'tenaga_administrasi',
+            ],
+
             'kokurikuler_kesiswaan' => [
                 'super_admin', 'admin', 'kepala_sekolah',
                 'wakasek_kesiswaan', 'kesiswaan', 'ta_kesiswaan',
