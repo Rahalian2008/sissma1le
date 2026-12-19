@@ -543,18 +543,6 @@ class EraporWebSyncService
         ];
         $registeredMapels = [];
 
-        if (! empty($opts['sync_scores']) || ! empty($opts['sync_learning_goals'])) {
-            $this->fetchV2025DescriptionsAndGoalsForClasses(
-                $baseUrl,
-                $cookies,
-                $batchClasses,
-                $remoteSemester,
-                $tables,
-                $seenStudents,
-                $clausesByGradeSubject
-            );
-        }
-
         if (! empty($opts['sync_scores']) || ! empty($opts['sync_homeroom'])) {
             $this->fetchV2025LegerXlsxBatch(
                 $baseUrl,
@@ -567,12 +555,14 @@ class EraporWebSyncService
             );
         }
 
+        $descMissingClasses = $batchClasses;
         if (! empty($opts['sync_homeroom'])
             || ! empty($opts['sync_extracurriculars'])
             || ! empty($opts['sync_cocurricular'])
             || ! empty($opts['sync_scores'])
+            || ! empty($opts['sync_learning_goals'])
         ) {
-            $this->fetchV2025RaporPdfBatch(
+            $descMissingClasses = $this->fetchV2025RaporPdfBatch(
                 $baseUrl,
                 $cookies,
                 $batchClasses,
@@ -580,7 +570,21 @@ class EraporWebSyncService
                 $mapelCatalog,
                 $tables,
                 $registeredMapels,
-                $seenStudents
+                $seenStudents,
+                $clausesByGradeSubject,
+                ! empty($opts['sync_learning_goals'])
+            );
+        }
+
+        if (! empty($descMissingClasses) && (! empty($opts['sync_scores']) || ! empty($opts['sync_learning_goals']))) {
+            $this->fetchV2025DescriptionsAndGoalsForClasses(
+                $baseUrl,
+                $cookies,
+                $descMissingClasses,
+                $remoteSemester,
+                $tables,
+                $seenStudents,
+                $clausesByGradeSubject
             );
         }
 
@@ -1167,24 +1171,22 @@ class EraporWebSyncService
             $this->fetchV2025CocurricularSetup($baseUrl, $cookies, $tables);
         }
 
-        $activeScoreClasses = [];
-        if ($syncScores || $syncLearningGoals) {
-            $activeScoreClasses = $this->fetchV2025DescriptionsAndLearningGoals(
-                $baseUrl,
-                $cookies,
-                $kelasOptions,
-                $semester,
-                $tables,
-                $seenStudents
-            );
-        }
-
         $needsAllClasses = $syncHomeroom || $syncExtracurriculars || $syncCocurricular;
+        $statusReachable = false;
+        $activeScoreClasses = $this->fetchV2025ActiveClassesStatus(
+            $baseUrl,
+            $cookies,
+            $kelasOptions,
+            $semester,
+            $statusReachable
+        );
+        $tables['_status_penilaian_ok'] = $statusReachable;
+
         $legerTargetClasses = $needsAllClasses
             ? $kelasOptions
-            : ((! empty($tables['_status_penilaian_ok']) && ! empty($activeScoreClasses))
+            : (($statusReachable && ! empty($activeScoreClasses))
                 ? $activeScoreClasses
-                : (! empty($tables['_status_penilaian_ok']) ? [] : $kelasOptions));
+                : ($statusReachable ? [] : $kelasOptions));
 
         if ($syncScores || $syncHomeroom) {
             $this->fetchV2025LegerXlsxBatch(
@@ -1198,17 +1200,40 @@ class EraporWebSyncService
             );
         }
 
-        if ($syncHomeroom || $syncExtracurriculars || $syncCocurricular || $syncScores) {
-            $this->fetchV2025RaporPdfBatch(
+        $clausesByGradeSubject = [];
+        $pdfTargetClasses = $needsAllClasses ? $kelasOptions : $legerTargetClasses;
+        $descMissingClasses = $pdfTargetClasses;
+
+        if ($syncHomeroom || $syncExtracurriculars || $syncCocurricular || $syncScores || $syncLearningGoals) {
+            $descMissingClasses = $this->fetchV2025RaporPdfBatch(
                 $baseUrl,
                 $cookies,
-                $kelasOptions,
+                $pdfTargetClasses,
                 $semester,
                 $mapelCatalog,
                 $tables,
                 $registeredMapels,
-                $seenStudents
+                $seenStudents,
+                $clausesByGradeSubject,
+                $syncLearningGoals
             );
+        }
+
+        if (! empty($descMissingClasses) && ($syncScores || $syncLearningGoals)) {
+            $fallbackDescTargets = ! empty($activeScoreClasses)
+                ? array_intersect_key($activeScoreClasses, $descMissingClasses)
+                : [];
+            if (! empty($fallbackDescTargets)) {
+                $this->fetchV2025DescriptionsAndGoalsForClasses(
+                    $baseUrl,
+                    $cookies,
+                    $fallbackDescTargets,
+                    $semester,
+                    $tables,
+                    $seenStudents,
+                    $clausesByGradeSubject
+                );
+            }
         }
 
         if (empty($tables['tabel_siswa'])) {
@@ -1330,6 +1355,8 @@ class EraporWebSyncService
      * @param  array<string, mixed>  $tables
      * @param  array<string, string>  $registeredMapels
      * @param  array<string, string>  $seenStudents
+     * @param  array<string, array<string, mixed>>  $clausesByGradeSubject
+     * @return array<string, string> Daftar kelas [uuid => name] yang belum memiliki PDF sehingga perlu fallback modal
      */
     protected function fetchV2025RaporPdfBatch(
         string $baseUrl,
@@ -1339,14 +1366,18 @@ class EraporWebSyncService
         array $mapelCatalog,
         array &$tables,
         array &$registeredMapels,
-        array &$seenStudents
-    ): void {
+        array &$seenStudents,
+        array &$clausesByGradeSubject = [],
+        bool $rebuildLearningGoals = false
+    ): array {
         if (empty($targetClasses)) {
-            return;
+            return [];
         }
 
         $smtke = ($remoteSemester !== '' && str_ends_with($remoteSemester, '2')) ? '2' : '1';
         $cookieHeader = $this->buildCookieHeader($cookies);
+        $missingClasses = $targetClasses;
+        $parsedAnyPdf = false;
 
         foreach (array_chunk($targetClasses, 4, true) as $classChunk) {
             $genResponses = Http::pool(function ($pool) use ($classChunk, $baseUrl, $cookieHeader, $smtke): void {
@@ -1443,17 +1474,40 @@ class EraporWebSyncService
                     $pdfResp = $this->requestWithCookies('GET', $info['url'], $cookies, [], ['Referer' => "{$baseUrl}/nilai_rapor"], 90);
                 }
                 if ($pdfResp instanceof Response && $pdfResp->successful() && str_starts_with($pdfResp->body(), '%PDF-')) {
-                    $this->parseOfficialRaporPdfIntoTables(
+                    $hasStudents = $this->parseOfficialRaporPdfIntoTables(
                         $pdfResp->body(),
                         $info['kelas'],
                         $mapelCatalog,
                         $tables,
                         $registeredMapels,
-                        $seenStudents
+                        $seenStudents,
+                        $clausesByGradeSubject
                     );
+                    if ($hasStudents) {
+                        unset($missingClasses[(string) $kelasUuid]);
+                        $parsedAnyPdf = true;
+                    }
                 }
             }
         }
+
+        if ($parsedAnyPdf && $rebuildLearningGoals && ! empty($clausesByGradeSubject)) {
+            foreach ($clausesByGradeSubject as $bucket) {
+                $tpList = $this->reconstructLearningGoalsFromDescriptions(array_keys($bucket['descriptions'] ?? []));
+                foreach ($tpList as $idx => $tpText) {
+                    $tables['tabel_tp'][] = [
+                        'grade' => $bucket['grade'],
+                        'fase' => $bucket['fase'],
+                        'nm_mapel' => $bucket['mapel'],
+                        'kelas_names' => array_keys($bucket['kelas_names'] ?? []),
+                        'code' => 'TP '.($idx + 1),
+                        'description' => $tpText,
+                    ];
+                }
+            }
+        }
+
+        return $missingClasses;
     }
 
     /**
@@ -1463,6 +1517,7 @@ class EraporWebSyncService
      * @param  array<string, mixed>  $tables
      * @param  array<string, string>  $registeredMapels
      * @param  array<string, string>  $seenStudents
+     * @param  array<string, array<string, mixed>>  $clausesByGradeSubject
      */
     protected function parseOfficialRaporPdfIntoTables(
         string $pdfBytes,
@@ -1470,11 +1525,12 @@ class EraporWebSyncService
         array $mapelCatalog,
         array &$tables,
         array &$registeredMapels,
-        array &$seenStudents
-    ): void {
+        array &$seenStudents,
+        array &$clausesByGradeSubject = []
+    ): bool {
         $pages = $this->extractPdfTextPages($pdfBytes);
         if (empty($pages)) {
-            return;
+            return false;
         }
 
         $studentGroups = [];
@@ -1529,8 +1585,18 @@ class EraporWebSyncService
 
             $this->extractPdfHomeroomAndExtraFromPages($pdId, $group['pages'], $tables);
             $this->extractPdfCocurricularFromPages($pdId, $group['fase'], $kelasGrade, $group['pages'], $tables);
-            $this->extractPdfSubjectsFromPages($pdId, $group['pages'], $mapelCatalog, $tables, $registeredMapels);
+            $this->extractPdfSubjectsFromPages(
+                $pdId,
+                $kelasName,
+                $kelasGrade,
+                $group['pages'],
+                $tables,
+                $registeredMapels,
+                $clausesByGradeSubject
+            );
         }
+
+        return ! empty($studentGroups);
     }
 
     /**
@@ -2000,23 +2066,25 @@ class EraporWebSyncService
     }
 
     /**
-     * Lengkapi tabel_nilaiakhir dan tabel_deskripsi dari tabel Mata Pelajaran PDF apabila belum terisi Leger/riwayat.
+     * Lengkapi tabel_nilaiakhir, tabel_deskripsi, dan klausa TP dari tabel Mata Pelajaran PDF resmi.
      *
      * @param  array<int, array<int, array{x: float, y: float, t: string}>>  $pages
-     * @param  array<int, array<string, mixed>>  $mapelCatalog
      * @param  array<string, mixed>  $tables
      * @param  array<string, string>  $registeredMapels
+     * @param  array<string, array<string, mixed>>  $clausesByGradeSubject
      */
     protected function extractPdfSubjectsFromPages(
         string $pdId,
+        string $kelasName,
+        string $kelasGrade,
         array $pages,
-        array $mapelCatalog,
         array &$tables,
-        array &$registeredMapels
+        array &$registeredMapels,
+        array &$clausesByGradeSubject = []
     ): void {
         $mapelNameById = [];
         foreach ($tables['tabel_mapel'] ?? [] as $m) {
-            $mapelNameById[(string) ($m['mata_pelajaran_id'] ?? '')] = $this->normName((string) ($m['nama_mapel'] ?? ''));
+            $mapelNameById[(string) ($m['mata_pelajaran_id'] ?? '')] = $this->normName((string) ($m['nm_mapel'] ?? $m['nama_mapel'] ?? ''));
         }
 
         $existingScoreMapels = [];
@@ -2114,7 +2182,7 @@ class EraporWebSyncService
                     $registeredMapels[$mapelNorm] = $mId;
                     $tables['tabel_mapel'][] = [
                         'mata_pelajaran_id' => $mId,
-                        'nama_mapel' => $mapelName,
+                        'nm_mapel' => $mapelName,
                     ];
                 }
                 $mId = $registeredMapels[$mapelNorm];
@@ -2125,19 +2193,39 @@ class EraporWebSyncService
                     $tables['tabel_nilaiakhir'][] = [
                         'peserta_didik_id' => $pdId,
                         'mata_pelajaran_id' => $mId,
+                        'nm_mapel' => $mapelName,
                         'nilai_peng' => $scoreVal,
                     ];
                     $existingScoreMapels[$mapelNorm] = true;
                 }
 
-                if ($descText !== '' && ! isset($existingDescMapels[$mapelNorm])) {
-                    $tables['tabel_deskripsi'][] = [
-                        'peserta_didik_id' => $pdId,
-                        'mata_pelajaran_id' => $mId,
-                        'nilai_maksimal' => $descText,
-                        'nilai_minimal' => '',
-                    ];
-                    $existingDescMapels[$mapelNorm] = true;
+                if ($descText !== '') {
+                    if (! isset($existingDescMapels[$mapelNorm])) {
+                        $tables['tabel_deskripsi'][] = [
+                            'peserta_didik_id' => $pdId,
+                            'mata_pelajaran_id' => $mId,
+                            'nm_mapel' => $mapelName,
+                            'deskripsi' => $descText,
+                        ];
+                        $existingDescMapels[$mapelNorm] = true;
+                    }
+
+                    if ($kelasGrade !== '') {
+                        $bucketKey = $kelasGrade.'|'.$mapelNorm;
+                        if (! isset($clausesByGradeSubject[$bucketKey])) {
+                            $clausesByGradeSubject[$bucketKey] = [
+                                'grade' => $kelasGrade,
+                                'fase' => $kelasGrade === 'X' ? 'E' : 'F',
+                                'mapel' => $mapelName,
+                                'kelas_names' => [],
+                                'descriptions' => [],
+                            ];
+                        }
+                        if ($kelasName !== '') {
+                            $clausesByGradeSubject[$bucketKey]['kelas_names'][$kelasName] = true;
+                        }
+                        $clausesByGradeSubject[$bucketKey]['descriptions'][$descText] = true;
+                    }
                 }
             }
         }
