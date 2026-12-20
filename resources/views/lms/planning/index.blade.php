@@ -57,7 +57,7 @@
                     Perencanaan & Perangkat Ajar Digital
                 </h1>
                 <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
-                    Pengelolaan terpadu Analisis CP/TP Regulasi Kementerian (otomatis menghasilkan Prota, Promes, ATP, Modul Ajar, Bahan Ajar, &amp; KKTP), verifikasi Wakasek Kurikulum, serta Bank Soal, Kisi-Kisi &amp; Kartu Soal AI + CBT siap ekspor Word (.doc) &amp; PDF A4.
+                    Pengelolaan terpadu Analisis CP/TP Regulasi Kementerian (otomatis menghasilkan Prota, Promes Smt 1 &amp; 2, ATP, Modul Ajar, Bahan Ajar, &amp; KKTP), verifikasi Wakasek Kurikulum, serta Bank Soal, Kisi-Kisi &amp; Kartu Soal AI + CBT siap ekspor Word (.doc) &amp; PDF A4.
                 </p>
             </div>
 

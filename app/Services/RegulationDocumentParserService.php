@@ -396,7 +396,7 @@ class RegulationDocumentParserService
             if ($binaryName !== null) {
                 try {
                     $process = new Process([$binaryName, '-layout', '-enc', 'UTF-8', $path, '-']);
-                    $process->setTimeout(25);
+                    $process->setTimeout(45);
                     $process->run();
                     if ($process->isSuccessful()) {
                         $out = trim($process->getOutput());
@@ -408,12 +408,17 @@ class RegulationDocumentParserService
                 }
             }
 
-            $rawBin = @file_get_contents($path);
-            if ($rawBin !== false && $rawBin !== '') {
-                $pureText = $this->extractPdfTextPurePhp($rawBin);
-                if (mb_strlen(trim($pureText)) >= 20) {
-                    return [$pureText, 'pure_php_pdf'];
+            $fileSize = @filesize($path) ?: 0;
+            if ($fileSize > 0 && $fileSize <= 24 * 1024 * 1024) {
+                $rawBin = @file_get_contents($path);
+                if ($rawBin !== false && $rawBin !== '') {
+                    $pureText = $this->extractPdfTextPurePhp($rawBin);
+                    if (mb_strlen(trim($pureText)) >= 20) {
+                        return [$pureText, 'pure_php_pdf'];
+                    }
                 }
+            } elseif ($fileSize > 24 * 1024 * 1024) {
+                return ['', 'pdf_large_fallback_skipped'];
             }
         }
 

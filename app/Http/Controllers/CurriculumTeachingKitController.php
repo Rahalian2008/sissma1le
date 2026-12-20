@@ -107,6 +107,17 @@ class CurriculumTeachingKitController extends Controller
             'cover_subtitle' => ['nullable', 'string', 'max:200'],
             'target_dimensions' => ['nullable', 'array'],
             'target_dimensions.*' => ['string', 'max:120'],
+            'total_jp' => ['nullable', 'integer', 'min:1', 'max:400'],
+            'pekan_efektif' => ['nullable', 'integer', 'min:1', 'max:45'],
+            'jp_per_pekan' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'urutan_atp' => ['nullable', 'string', 'max:120'],
+            'kompetensi_awal' => ['nullable', 'string', 'max:1000'],
+            'sarana_media' => ['nullable', 'string', 'max:500'],
+            'gaya_penyajian' => ['nullable', 'string', 'max:120'],
+            'jenis_aktivitas_lkpd' => ['nullable', 'string', 'max:120'],
+            'cakupan_asesmen' => ['nullable', 'string', 'max:120'],
+            'pendekatan_kktp' => ['nullable', 'string', 'max:120'],
+            'batas_tuntas' => ['nullable', 'integer', 'min:40', 'max:95'],
             'taksonomi' => ['nullable', 'string', 'max:80'],
             'karakter' => ['nullable', 'string', 'max:40'],
             'pg_options_count' => ['nullable', 'integer', 'min:3', 'max:5'],
@@ -115,14 +126,21 @@ class CurriculumTeachingKitController extends Controller
             'composition.*.type' => ['required_with:composition', 'string', 'max:80'],
             'composition.*.count' => ['required_with:composition', 'integer', 'min:1', 'max:30'],
             'source_document_id' => ['nullable', 'integer', 'exists:curriculum_generator_documents,id'],
-            'regulation_file' => ['nullable', 'file', 'mimes:pdf,docx,txt,md', 'max:20480'],
+            'regulation_file' => ['nullable', 'file', 'mimes:pdf,docx,txt,md', 'max:102400'],
             'regulation_text' => ['nullable', 'string', 'max:100000'],
             'sync_cp_tp_to_lms' => ['nullable', 'boolean'],
             'auto_generate_derivatives' => ['nullable', 'boolean'],
             'use_question_bank_db' => ['nullable', 'boolean'],
+        ], [
+            'regulation_file.max' => 'Ukuran berkas peraturan Kementerian maksimal 100 MB (102.400 KB). Apabila berkas PDF sangat besar, ekstrak halaman mata pelajaran terkait terlebih dahulu atau tempel langsung teks CP di kolom Regulasi.',
+            'regulation_file.mimes' => 'Format berkas peraturan harus berupa PDF, DOCX, TXT, atau MD.',
+            'regulation_file.uploaded' => 'Berkas gagal diunggah (kemungkinan melebihi batas unggah PHP server). Kecilkan ukuran PDF dengan mengekstrak halaman mapel terkait atau tempel langsung teks regulasi/CP di bawah.',
         ]);
 
         $docType = (string) $validated['doc_type'];
+        if (in_array($docType, ['cover', 'analisis_cp_tp', 'prota', 'atp'], true)) {
+            $validated['semester'] = '1';
+        }
 
         if (! empty($validated['source_document_id'])) {
             $sourceDoc = CurriculumGeneratorDocument::find((int) $validated['source_document_id']);
@@ -236,8 +254,14 @@ class CurriculumTeachingKitController extends Controller
                     $autoMap = [];
                     $labels = [];
                     foreach ($generatedChildren as $childDoc) {
-                        $autoMap[$childDoc->doc_type] = $childDoc->id;
-                        $labels[] = CurriculumGeneratorDocument::DOC_TYPE_LABELS[$childDoc->doc_type] ?? $childDoc->doc_type;
+                        $mapKey = $childDoc->doc_type === 'promes'
+                            ? 'promes_'.$childDoc->semester
+                            : $childDoc->doc_type;
+                        $autoMap[$mapKey] = $childDoc->id;
+                        $baseLabel = CurriculumGeneratorDocument::DOC_TYPE_LABELS[$childDoc->doc_type] ?? $childDoc->doc_type;
+                        $labels[] = $childDoc->doc_type === 'promes'
+                            ? "Promes Smt {$childDoc->semester}"
+                            : $baseLabel;
                     }
                     $payload = (array) ($doc->input_payload ?? []);
                     $payload['auto_generated_docs'] = $autoMap;
@@ -366,33 +390,41 @@ class CurriculumTeachingKitController extends Controller
             }
         }
 
+        $isAnnualRoot = in_array($rootDoc->doc_type, ['analisis_cp_tp', 'prota'], true);
+
         foreach ($orderedTargets as $targetType) {
-            $stepInput = [
-                'doc_type' => $targetType,
-                'subject_id' => $rootDoc->subject_id,
-                'subject_name' => $rootDoc->subject_name,
-                'school_class_id' => $rootDoc->school_class_id,
-                'jenjang' => $rootDoc->jenjang,
-                'grade' => $rootDoc->grade,
-                'fase' => $rootDoc->fase,
-                'semester' => $rootDoc->semester,
-                'academic_year_name' => $rootDoc->input_payload['academic_year_name'] ?? null,
-                'author_name' => $rootDoc->input_payload['author_name'] ?? null,
-                'author_nip' => $rootDoc->input_payload['author_nip'] ?? null,
-                'topic' => $defaultTopic,
-                'cp' => $rootDoc->input_payload['cp'] ?? '',
-                'tp' => $rootDoc->input_payload['tp'] ?? '',
-                'target_dimensions' => $rootDoc->input_payload['target_dimensions'] ?? [],
-                'source_document_id' => $rootDoc->id,
-                'chain_docs' => $chainDocIds,
-            ];
+            $semestersForStep = ($targetType === 'promes' && $isAnnualRoot)
+                ? ['1', '2']
+                : [(string) ($rootDoc->semester ?: '1')];
 
-            $generated = $this->generator->generate($targetType, $stepInput, $user);
-            unset($stepInput['chain_docs']);
-            $childDoc = $this->persistGeneratedDocument($user, $targetType, $stepInput, $generated, $subject, $schoolClass);
+            foreach ($semestersForStep as $stepSemester) {
+                $stepInput = [
+                    'doc_type' => $targetType,
+                    'subject_id' => $rootDoc->subject_id,
+                    'subject_name' => $rootDoc->subject_name,
+                    'school_class_id' => $rootDoc->school_class_id,
+                    'jenjang' => $rootDoc->jenjang,
+                    'grade' => $rootDoc->grade,
+                    'fase' => $rootDoc->fase,
+                    'semester' => $stepSemester,
+                    'academic_year_name' => $rootDoc->input_payload['academic_year_name'] ?? null,
+                    'author_name' => $rootDoc->input_payload['author_name'] ?? null,
+                    'author_nip' => $rootDoc->input_payload['author_nip'] ?? null,
+                    'topic' => $defaultTopic,
+                    'cp' => $rootDoc->input_payload['cp'] ?? '',
+                    'tp' => $rootDoc->input_payload['tp'] ?? '',
+                    'target_dimensions' => $rootDoc->input_payload['target_dimensions'] ?? [],
+                    'source_document_id' => $rootDoc->id,
+                    'chain_docs' => $chainDocIds,
+                ];
 
-            $chainDocIds[] = $childDoc->id;
-            $createdDocs[] = $childDoc;
+                $generated = $this->generator->generate($targetType, $stepInput, $user);
+                unset($stepInput['chain_docs']);
+                $childDoc = $this->persistGeneratedDocument($user, $targetType, $stepInput, $generated, $subject, $schoolClass);
+
+                $chainDocIds[] = $childDoc->id;
+                $createdDocs[] = $childDoc;
+            }
         }
 
         return $createdDocs;
@@ -422,9 +454,14 @@ class CurriculumTeachingKitController extends Controller
 
         $docLabel = CurriculumGeneratorDocument::DOC_TYPE_LABELS[$docType] ?? strtoupper($docType);
         $topicSnippet = trim((string) ($validated['topic'] ?? ''));
-        $title = $docType === 'cover'
-            ? trim((string) (($validated['cover_custom_title'] ?? '') ?: ($validated['cover_title'] ?? 'PERANGKAT PEMBELAJARAN'))).' — '.$subjectName." (Kelas {$grade})"
-            : "{$docLabel} — {$subjectName} Kelas {$grade}".($topicSnippet !== '' ? ' · '.Str::limit($topicSnippet, 65) : '');
+        if ($docType === 'cover') {
+            $title = trim((string) (($validated['cover_custom_title'] ?? '') ?: ($validated['cover_title'] ?? 'PERANGKAT PEMBELAJARAN'))).' — '.$subjectName." (Kelas {$grade})";
+        } elseif ($docType === 'promes') {
+            $semText = $semester === '2' ? 'Semester 2 (Genap)' : 'Semester 1 (Ganjil)';
+            $title = "Program Semester (Promes) {$semText} — {$subjectName} Kelas {$grade}".($topicSnippet !== '' ? ' · '.Str::limit($topicSnippet, 55) : '');
+        } else {
+            $title = "{$docLabel} — {$subjectName} Kelas {$grade}".($topicSnippet !== '' ? ' · '.Str::limit($topicSnippet, 65) : '');
+        }
 
         return CurriculumGeneratorDocument::create([
             'category' => CurriculumGeneratorDocument::CATEGORY_BY_DOC_TYPE[$docType] ?? CurriculumGeneratorDocument::CATEGORY_PERANGKAT_AJAR,

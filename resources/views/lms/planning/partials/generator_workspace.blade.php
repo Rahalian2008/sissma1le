@@ -4,17 +4,17 @@
     $perangkatModules = [
         'cover' => ['label' => 'Cover Administrasi', 'badge' => 'Template', 'desc' => 'Halaman sampul resmi perangkat pembelajaran tanpa AI.'],
         'analisis_cp_tp' => ['label' => 'Analisis CP & TP', 'badge' => 'Upload Regulasi', 'desc' => 'Unggah dokumen peraturan Kementerian, analisis CP & turunkan TP sesuai kelas X/XI/XII.'],
-        'prota' => ['label' => 'Program Tahunan (Prota)', 'badge' => 'Turunan CP-TP', 'desc' => 'Distribusi TP & alokasi JP Semester 1 dan Semester 2.'],
-        'promes' => ['label' => 'Program Semester (Promes)', 'badge' => 'Turunan Prota', 'desc' => 'Rincian materi per pekan/bulan dalam satu semester.'],
-        'atp' => ['label' => 'Alur Tujuan Pembelajaran (ATP)', 'badge' => 'Turunan Promes', 'desc' => 'Rangkaian logis CP, elemen, TP, dimensi profil & JP.'],
-        'modul_ajar' => ['label' => 'Modul Ajar / RPM Deep Learning', 'badge' => 'Turunan ATP', 'desc' => 'Modul lengkap + LKPD + Rubrik berbasis Deep Learning.'],
-        'bahan_ajar' => ['label' => 'Bahan Ajar', 'badge' => 'Turunan Modul', 'desc' => 'Uraian materi mendalam, peta konsep & latihan siswa.'],
-        'lkpd' => ['label' => 'Lembar Kerja (LKPD)', 'badge' => 'Turunan Bahan', 'desc' => 'Lembar aktivitas CTL, studi kasus & rubrik penilaian.'],
+        'prota' => ['label' => 'Program Tahunan (Prota)', 'badge' => 'Turunan CP-TP', 'desc' => 'Distribusi TP & total alokasi JP dalam 1 tahun ajaran (Semester 1 & Semester 2).'],
+        'promes' => ['label' => 'Program Semester (Promes)', 'badge' => 'Turunan Prota', 'desc' => 'Jadwal pekanan & pembagian bulan efektif dalam 1 semester (Ganjil Juli–Des / Genap Jan–Jun).'],
+        'atp' => ['label' => 'Alur Tujuan Pembelajaran (ATP)', 'badge' => 'Turunan Promes', 'desc' => 'Pengurutan logis CP, elemen, TP, dimensi profil Lulusan & alokasi JP lintas semester.'],
+        'modul_ajar' => ['label' => 'Modul Ajar / RPM Deep Learning', 'badge' => 'Turunan ATP', 'desc' => 'Skenario pertemuan Deep Learning, kompetensi awal, LKPD, asesmen & rubrik lengkap.'],
+        'bahan_ajar' => ['label' => 'Bahan Ajar', 'badge' => 'Turunan Modul', 'desc' => 'Peta konsep, uraian materi terstruktur/kontekstual, rangkuman & latihan siswa.'],
+        'lkpd' => ['label' => 'Lembar Kerja (LKPD)', 'badge' => 'Turunan Bahan', 'desc' => 'Panduan aktivitas kerja kelompok/eksperimen, studi kasus & lembar refleksi peserta didik.'],
     ];
 
     $asesmenModules = [
-        'program_asesmen' => ['label' => 'Program Asesmen', 'badge' => 'Turunan CP-TP', 'desc' => 'Rencana diagnostik, formatif, sumatif & mekanisme nilai.'],
-        'kktp' => ['label' => 'KKTP (Kriteria)', 'badge' => 'Otomatis / Terstruktur', 'desc' => 'Kriteria ketuntasan & tabel interval nilai 4 skala.'],
+        'program_asesmen' => ['label' => 'Program Asesmen', 'badge' => 'Turunan CP-TP', 'desc' => 'Peta rencana asesmen diagnostik, formatif, sumatif & mekanisme pengolahan nilai rapor.'],
+        'kktp' => ['label' => 'KKTP (Kriteria)', 'badge' => 'Otomatis / Terstruktur', 'desc' => 'Penetapan pendekatan KKTP, batas minimal ketuntasan & interval nilai 4 skala.'],
         'bank_soal' => ['label' => 'Bank Soal, Kisi-Kisi & Kartu Soal', 'badge' => 'AI + CBT', 'desc' => 'Paket menyatu: Naskah 7 tipe soal, Kisi-Kisi, Kunci, Kartu Soal resmi BSKAP, serta kirim ke Bank Soal CBT.'],
     ];
 
@@ -26,6 +26,74 @@
     $defaultYearName = $activeDocument?->input_payload['academic_year_name'] ?? $activeYear?->name ?? date('Y').'/'.((int) date('Y') + 1);
     $defaultSubjectId = old('subject_id', $activeDocument?->subject_id ?? ($mySubjectIds[0] ?? $allSubjects->first()?->id));
     $selectedSourceDocId = old('source_document_id', $activeDocument?->input_payload['source_document_id'] ?? request()->query('source_doc'));
+
+    $isAnnualDoc = in_array($activeDocType, ['cover', 'analisis_cp_tp', 'prota', 'atp'], true);
+    $showCpField = in_array($activeDocType, ['prota', 'promes', 'atp', 'modul_ajar', 'bahan_ajar', 'program_asesmen', 'bank_soal'], true);
+    $showTpField = in_array($activeDocType, ['prota', 'promes', 'atp', 'modul_ajar', 'bahan_ajar', 'lkpd', 'program_asesmen', 'kktp', 'bank_soal'], true);
+    $showDimensionsField = in_array($activeDocType, ['analisis_cp_tp', 'atp', 'modul_ajar', 'bahan_ajar', 'lkpd', 'kktp'], true);
+
+    $formMeta = match ($activeDocType) {
+        'cover' => [
+            'topic_label' => 'Judul / Fokus (Opsional)',
+            'topic_placeholder' => '',
+            'submit_label' => 'Susun Cover Administrasi',
+        ],
+        'analisis_cp_tp' => [
+            'topic_label' => 'Fokus Elemen / Materi Prioritas (Opsional)',
+            'topic_placeholder' => 'Kosongkan agar AI memetakan seluruh materi regulasi otomatis ke Smt 1 & Smt 2',
+            'submit_label' => 'Analisis CP/TP & Buat 7 Perangkat Otomatis',
+        ],
+        'prota' => [
+            'topic_label' => 'Ruang Lingkup Materi Pokok (1 Tahun)',
+            'topic_placeholder' => 'Contoh: Algoritma, Analisis Data, Dampak Sosial Informatika',
+            'submit_label' => 'Generate Program Tahunan (Prota)',
+        ],
+        'promes' => [
+            'topic_label' => 'Fokus Materi Semester Dipilih',
+            'topic_placeholder' => 'Contoh: Berpikir Komputasional & Literasi Digital (Semester Ganjil/Genap)',
+            'submit_label' => 'Generate Program Semester (Promes)',
+        ],
+        'atp' => [
+            'topic_label' => 'Ruang Lingkup Materi Lintas Fase',
+            'topic_placeholder' => 'Contoh: Alur Fondasi Konsep hingga Pengembangan Proyek',
+            'submit_label' => 'Generate Alur Tujuan Pembelajaran (ATP)',
+        ],
+        'modul_ajar' => [
+            'topic_label' => 'Judul Topik / Materi Pertemuan',
+            'topic_placeholder' => 'Contoh: Pemecahan Masalah Algoritmik dengan Pemrograman Modular',
+            'submit_label' => 'Generate Modul Ajar Deep Learning',
+        ],
+        'bahan_ajar' => [
+            'topic_label' => 'Judul Bahan Ajar / Bab Pembahasan',
+            'topic_placeholder' => 'Contoh: Panduan Belajar Praktis Struktur Data & Logika',
+            'submit_label' => 'Generate Bahan Ajar Siswa',
+        ],
+        'lkpd' => [
+            'topic_label' => 'Judul Aktivitas / Praktik LKPD',
+            'topic_placeholder' => 'Contoh: Eksplorasi & Studi Kasus Penerapan Konsep di Sekolah',
+            'submit_label' => 'Generate Lembar Kerja (LKPD)',
+        ],
+        'program_asesmen' => [
+            'topic_label' => 'Lingkup Materi Penilaian',
+            'topic_placeholder' => 'Contoh: Unit Kompetensi Utama Semester Berjalan',
+            'submit_label' => 'Generate Program Asesmen',
+        ],
+        'kktp' => [
+            'topic_label' => 'Topik / Lingkup TP untuk KKTP',
+            'topic_placeholder' => 'Contoh: Ketercapaian Kompetensi Inti Mata Pelajaran',
+            'submit_label' => 'Generate KKTP & Interval Ketuntasan',
+        ],
+        'bank_soal' => [
+            'topic_label' => 'Lingkup Materi Naskah Soal',
+            'topic_placeholder' => 'Contoh: Ujian Akhir Semester — Seluruh Materi Pokok',
+            'submit_label' => 'Generate Bank Soal, Kisi-Kisi & Kartu Soal',
+        ],
+        default => [
+            'topic_label' => 'Topik / Materi Pokok',
+            'topic_placeholder' => 'Masukkan topik materi pokok...',
+            'submit_label' => 'Generate & Simpan Dokumen',
+        ],
+    };
 
     $refsPayload = [
         'outcomes' => $learningOutcomesRef->map(fn ($o) => [
@@ -69,7 +137,7 @@
                     Generator Terpadu Analisis CP/TP, Perangkat Ajar &amp; Asesmen (Word .doc &amp; PDF A4)
                 </h2>
                 <p class="text-xs text-slate-500 dark:text-slate-400">
-                    Unggah regulasi Kementerian pada <strong>Analisis CP &amp; TP</strong> maka otomatis tersusun <strong>Prota, Promes, ATP, Modul Ajar, Bahan Ajar &amp; KKTP</strong>; serta paket menyatu <strong>Bank Soal, Kisi-Kisi &amp; Kartu Soal (AI + CBT)</strong>.
+                    Unggah regulasi Kementerian pada <strong>Analisis CP &amp; TP</strong> maka otomatis tersusun <strong>Prota, Promes Smt 1 &amp; Smt 2, ATP, Modul Ajar, Bahan Ajar &amp; KKTP</strong>; serta paket menyatu <strong>Bank Soal, Kisi-Kisi &amp; Kartu Soal (AI + CBT)</strong>.
                 </p>
             </div>
             <span class="px-3 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs font-bold text-indigo-700 dark:text-indigo-300 shrink-0">
@@ -200,14 +268,29 @@
                         </div>
                     </div>
 
-                    <div>
-                        <label for="kit-semester" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Semester</label>
-                        <select name="semester" id="kit-semester"
-                                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
-                            <option value="1" {{ old('semester', $defaultSemester) == '1' ? 'selected' : '' }}>1 (Ganjil)</option>
-                            <option value="2" {{ old('semester', $defaultSemester) == '2' ? 'selected' : '' }}>2 (Genap)</option>
-                        </select>
-                    </div>
+                    @if($isAnnualDoc)
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Cakupan Semester</label>
+                            <input type="hidden" name="semester" value="1">
+                            <div class="w-full rounded-xl border border-indigo-200 dark:border-indigo-700/60 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-200 text-xs font-bold px-3 py-2.5">
+                                {{ match($activeDocType) {
+                                    'analisis_cp_tp' => 'Otomatis: Semester 1 (Ganjil) & Semester 2 (Genap)',
+                                    'prota' => '1 Tahun Pelajaran (Semester 1 & 2)',
+                                    'atp' => 'Alur Lintas Semester (Fase E / F)',
+                                    default => 'Perangkat 1 Tahun / Multi-Semester',
+                                } }}
+                            </div>
+                        </div>
+                    @else
+                        <div>
+                            <label for="kit-semester" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Semester</label>
+                            <select name="semester" id="kit-semester"
+                                    class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                <option value="1" {{ old('semester', $defaultSemester) == '1' ? 'selected' : '' }}>1 (Ganjil)</option>
+                                <option value="2" {{ old('semester', $defaultSemester) == '2' ? 'selected' : '' }}>2 (Genap)</option>
+                            </select>
+                        </div>
+                    @endif
 
                     <div>
                         <label for="kit-year" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tahun Pelajaran</label>
@@ -255,12 +338,12 @@
                     <div class="rounded-xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 p-3.5 space-y-3">
                         <div>
                             <label for="kit-regulation-file" class="block text-xs font-bold text-sky-900 dark:text-sky-200 mb-1">
-                                Unggah Dokumen Peraturan Kementerian (.pdf / .docx / .txt)
+                                Unggah Dokumen Peraturan Kementerian (.pdf / .docx / .txt — Maks 100 MB)
                             </label>
                             <input type="file" name="regulation_file" id="kit-regulation-file" accept=".pdf,.docx,.txt,.md"
                                    class="w-full rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200 px-2.5 py-2">
                             <p class="text-[11px] text-sky-700 dark:text-sky-300 mt-1">
-                                Contoh: Salinan Keputusan Kepala BSKAP No. 032/H/KR/2024 atau Permendikdasmen terbaru. Sistem mengekstrak bagian mata pelajaran &amp; Fase/Kelas yang dipilih (bukan karangan).
+                                Mendukung SK BSKAP / Permendikdasmen ukuran besar s.d. 100 MB. Bila unggahan terbatasi oleh konfigurasi server web atau ukuran file melebihi batas hosting, Anda dapat langsung menempel kutipan teks CP mata pelajaran pada kolom di bawah ini.
                             </p>
                         </div>
 
@@ -280,15 +363,38 @@
 
                         <label class="flex items-start gap-2 text-xs font-bold text-indigo-900 dark:text-indigo-200 cursor-pointer">
                             <input type="checkbox" name="auto_generate_derivatives" value="1" checked class="mt-0.5 rounded border-indigo-400 text-indigo-600 focus:ring-indigo-500">
-                            <span>Otomatis langsung buat Prota, Promes, ATP, Modul Ajar, Bahan Ajar, dan KKTP setelah CP &amp; TP ditentukan</span>
+                            <span>Otomatis langsung buat Prota, Promes Semester 1 (Ganjil), Promes Semester 2 (Genap), ATP, Modul Ajar, Bahan Ajar, dan KKTP</span>
                         </label>
                     </div>
 
                     <div class="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-3">
                         <div>
+                            <label for="kit-topic" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{{ $formMeta['topic_label'] }}</label>
+                            <input type="text" name="topic" id="kit-topic"
+                                   value="{{ old('topic', $activeDocument?->input_payload['topic'] ?? '') }}"
+                                   placeholder="{{ $formMeta['topic_placeholder'] }}"
+                                   class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                        </div>
+                        <div>
                             <label for="kit-cp" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Catatan CP Tambahan (Opsional)</label>
                             <textarea name="cp" id="kit-cp" rows="2" placeholder="Opsional — jika kosong akan diekstrak dari dokumen/CP LMS"
                                       class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-3 py-2">{{ old('cp', $activeDocument?->input_payload['cp'] ?? '') }}</textarea>
+                        </div>
+                        <div>
+                            <span class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Dimensi Profil Lulusan Sasaran (Turun ke Perangkat Otomatis)</span>
+                            @php
+                                $selectedDims = (array) old('target_dimensions', $activeDocument?->input_payload['target_dimensions'] ?? ['Penalaran Kritis', 'Kemandirian', 'Kolaborasi']);
+                            @endphp
+                            <div class="grid grid-cols-2 gap-1.5">
+                                @foreach(CurriculumGeneratorDocument::GRADUATE_DIMENSIONS as $dim)
+                                    <label class="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                                        <input type="checkbox" name="target_dimensions[]" value="{{ $dim }}"
+                                               class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                               {{ in_array($dim, $selectedDims, true) ? 'checked' : '' }}>
+                                        <span class="truncate">{{ $dim }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
                         </div>
                     </div>
                 @else
@@ -346,43 +452,194 @@
                     </div>
 
                     <div class="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-3">
-                        <div>
-                            <label for="kit-topic" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Topik / Materi Pokok</label>
-                            <input type="text" name="topic" id="kit-topic"
-                                   value="{{ old('topic', $activeDocument?->input_payload['topic'] ?? '') }}"
-                                   placeholder="Misal: Algoritma Pemrograman, Analisis Data, atau Kedaulatan NKRI"
-                                   class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
-                        </div>
-
-                        <div>
-                            <label for="kit-cp" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Capaian Pembelajaran (CP)</label>
-                            <textarea name="cp" id="kit-cp" rows="2" placeholder="Otomatis terisi bila diturunkan dari Analisis CP & TP atau tempel dari LMS"
-                                      class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-3 py-2">{{ old('cp', $activeDocument?->input_payload['cp'] ?? '') }}</textarea>
-                        </div>
-
-                        <div>
-                            <label for="kit-tp" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tujuan Pembelajaran (TP)</label>
-                            <textarea name="tp" id="kit-tp" rows="2" placeholder="Otomatis terisi bila diturunkan dari Analisis CP & TP atau tempel dari LMS"
-                                      class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-3 py-2">{{ old('tp', $activeDocument?->input_payload['tp'] ?? '') }}</textarea>
-                        </div>
-
-                        @if(in_array($activeDocType, ['modul_ajar', 'lkpd'], true))
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {{-- PARAMETER KHUSUS PER MODUL --}}
+                        @if($activeDocType === 'prota')
+                            <div class="rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-700/60 p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
-                                    <label for="kit-alokasi" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Alokasi Waktu</label>
-                                    <input type="text" name="alokasi" id="kit-alokasi"
-                                           value="{{ old('alokasi', $activeDocument?->input_payload['alokasi'] ?? '2 x 45 Menit (1 Pertemuan)') }}"
-                                           class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                    <label for="kit-total-jp" class="block text-xs font-semibold text-indigo-900 dark:text-indigo-200 mb-1">Total JP Setahun</label>
+                                    <input type="number" name="total_jp" id="kit-total-jp" min="12" max="400"
+                                           value="{{ old('total_jp', $activeDocument?->input_payload['total_jp'] ?? 72) }}"
+                                           class="w-full rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
                                 </div>
                                 <div>
-                                    <label for="kit-model-pembelajaran" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Model Pembelajaran</label>
-                                    <select name="model_pembelajaran" id="kit-model-pembelajaran"
-                                            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
-                                        @foreach(CurriculumGeneratorDocument::LEARNING_MODELS as $lm)
-                                            <option value="{{ $lm }}" {{ old('model_pembelajaran', $activeDocument?->input_payload['model_pembelajaran'] ?? '') === $lm ? 'selected' : '' }}>{{ $lm }}</option>
+                                    <label for="kit-pekan-prota" class="block text-xs font-semibold text-indigo-900 dark:text-indigo-200 mb-1">Pekan Efektif / Tahun</label>
+                                    <input type="number" name="pekan_efektif" id="kit-pekan-prota" min="12" max="45"
+                                           value="{{ old('pekan_efektif', $activeDocument?->input_payload['pekan_efektif'] ?? 36) }}"
+                                           class="w-full rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                </div>
+                            </div>
+                        @elseif($activeDocType === 'promes')
+                            <div class="rounded-xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="kit-jp-pekan" class="block text-xs font-semibold text-sky-900 dark:text-sky-200 mb-1">JP per Pekan</label>
+                                    <input type="number" name="jp_per_pekan" id="kit-jp-pekan" min="1" max="16"
+                                           value="{{ old('jp_per_pekan', $activeDocument?->input_payload['jp_per_pekan'] ?? 2) }}"
+                                           class="w-full rounded-xl border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                </div>
+                                <div>
+                                    <label for="kit-pekan-promes" class="block text-xs font-semibold text-sky-900 dark:text-sky-200 mb-1">Pekan Efektif Semester</label>
+                                    <input type="number" name="pekan_efektif" id="kit-pekan-promes" min="6" max="24"
+                                           value="{{ old('pekan_efektif', $activeDocument?->input_payload['pekan_efektif'] ?? 18) }}"
+                                           class="w-full rounded-xl border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                </div>
+                            </div>
+                        @elseif($activeDocType === 'atp')
+                            <div class="rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-700/60 p-3">
+                                <label for="kit-urutan-atp" class="block text-xs font-semibold text-indigo-900 dark:text-indigo-200 mb-1">Pola Pengurutan Alur Tujuan Pembelajaran</label>
+                                <select name="urutan_atp" id="kit-urutan-atp"
+                                        class="w-full rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                    @foreach([
+                                        'Dari Prasyarat ke Kompleks (Konkret ke Abstrak)',
+                                        'Mengikuti Urutan Elemen CP Kementerian',
+                                        'Berbasis Proyek Kontekstual',
+                                    ] as $optUrutan)
+                                        <option value="{{ $optUrutan }}" {{ old('urutan_atp', $activeDocument?->input_payload['urutan_atp'] ?? '') === $optUrutan ? 'selected' : '' }}>{{ $optUrutan }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @elseif($activeDocType === 'modul_ajar')
+                            <div class="rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-700/60 p-3 space-y-2.5">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label for="kit-alokasi" class="block text-xs font-semibold text-indigo-900 dark:text-indigo-200 mb-1">Alokasi Waktu Pertemuan</label>
+                                        <input type="text" name="alokasi" id="kit-alokasi"
+                                               value="{{ old('alokasi', $activeDocument?->input_payload['alokasi'] ?? '2 x 45 Menit (1 Pertemuan)') }}"
+                                               class="w-full rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                    </div>
+                                    <div>
+                                        <label for="kit-model-pembelajaran" class="block text-xs font-semibold text-indigo-900 dark:text-indigo-200 mb-1">Model Pembelajaran</label>
+                                        <select name="model_pembelajaran" id="kit-model-pembelajaran"
+                                                class="w-full rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                            @foreach(CurriculumGeneratorDocument::LEARNING_MODELS as $lm)
+                                                <option value="{{ $lm }}" {{ old('model_pembelajaran', $activeDocument?->input_payload['model_pembelajaran'] ?? '') === $lm ? 'selected' : '' }}>{{ $lm }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label for="kit-kompetensi-awal" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Kompetensi Awal Prasyarat (Opsional)</label>
+                                    <input type="text" name="kompetensi_awal" id="kit-kompetensi-awal"
+                                           value="{{ old('kompetensi_awal', $activeDocument?->input_payload['kompetensi_awal'] ?? '') }}"
+                                           placeholder="Pengetahuan/keterampilan prasyarat sebelum mempelajari materi ini"
+                                           class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-3 py-2">
+                                </div>
+                                <div>
+                                    <label for="kit-sarana-media" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Sarana, Prasarana &amp; Media (Opsional)</label>
+                                    <input type="text" name="sarana_media" id="kit-sarana-media"
+                                           value="{{ old('sarana_media', $activeDocument?->input_payload['sarana_media'] ?? '') }}"
+                                           placeholder="Contoh: Proyektor, Laptop, LKPD Digital LMS, Ruang Lab"
+                                           class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-3 py-2">
+                                </div>
+                            </div>
+                        @elseif($activeDocType === 'bahan_ajar')
+                            <div class="rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-700/60 p-3">
+                                <label for="kit-gaya-penyajian" class="block text-xs font-semibold text-amber-900 dark:text-amber-200 mb-1">Gaya Penyajian Bahan Ajar</label>
+                                <select name="gaya_penyajian" id="kit-gaya-penyajian"
+                                        class="w-full rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                    @foreach([
+                                        'Uraian Naratif + Studi Kasus Nyata',
+                                        'Ringkas Terstruktur + Peta Konsep',
+                                        'Eksplorasi Mendalam + Latihan HOTS',
+                                    ] as $optGaya)
+                                        <option value="{{ $optGaya }}" {{ old('gaya_penyajian', $activeDocument?->input_payload['gaya_penyajian'] ?? '') === $optGaya ? 'selected' : '' }}>{{ $optGaya }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @elseif($activeDocType === 'lkpd')
+                            <div class="rounded-xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 p-3 space-y-2.5">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label for="kit-alokasi" class="block text-xs font-semibold text-sky-900 dark:text-sky-200 mb-1">Alokasi Pengerjaan</label>
+                                        <input type="text" name="alokasi" id="kit-alokasi"
+                                               value="{{ old('alokasi', $activeDocument?->input_payload['alokasi'] ?? '2 x 45 Menit') }}"
+                                               class="w-full rounded-xl border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                    </div>
+                                    <div>
+                                        <label for="kit-model-pembelajaran" class="block text-xs font-semibold text-sky-900 dark:text-sky-200 mb-1">Pendekatan Aktivitas</label>
+                                        <select name="model_pembelajaran" id="kit-model-pembelajaran"
+                                                class="w-full rounded-xl border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                            @foreach(CurriculumGeneratorDocument::LEARNING_MODELS as $lm)
+                                                <option value="{{ $lm }}" {{ old('model_pembelajaran', $activeDocument?->input_payload['model_pembelajaran'] ?? '') === $lm ? 'selected' : '' }}>{{ $lm }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label for="kit-jenis-lkpd" class="block text-xs font-semibold text-sky-900 dark:text-sky-200 mb-1">Jenis Aktivitas LKPD</label>
+                                    <select name="jenis_aktivitas_lkpd" id="kit-jenis-lkpd"
+                                            class="w-full rounded-xl border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                        @foreach([
+                                            'Studi Kasus & Diskusi Kelompok',
+                                            'Eksperimen / Observasi Lapangan',
+                                            'Proyek Pemecahan Masalah (PjBL)',
+                                            'Analisis Data & Artikel Kontekstual',
+                                        ] as $optLkpd)
+                                            <option value="{{ $optLkpd }}" {{ old('jenis_aktivitas_lkpd', $activeDocument?->input_payload['jenis_aktivitas_lkpd'] ?? '') === $optLkpd ? 'selected' : '' }}>{{ $optLkpd }}</option>
                                         @endforeach
                                     </select>
                                 </div>
+                            </div>
+                        @elseif($activeDocType === 'program_asesmen')
+                            <div class="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-700/60 p-3">
+                                <label for="kit-cakupan-asesmen" class="block text-xs font-semibold text-emerald-900 dark:text-emerald-200 mb-1">Cakupan Program Asesmen</label>
+                                <select name="cakupan_asesmen" id="kit-cakupan-asesmen"
+                                        class="w-full rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                    @foreach([
+                                        'Lengkap 1 Semester (Diagnostik, Formatif, Sumatif)',
+                                        'Fokus Asesmen Sumatif Lingkup Materi',
+                                        'Fokus Penilaian Proyek & Unjuk Kerja',
+                                    ] as $optCakupan)
+                                        <option value="{{ $optCakupan }}" {{ old('cakupan_asesmen', $activeDocument?->input_payload['cakupan_asesmen'] ?? '') === $optCakupan ? 'selected' : '' }}>{{ $optCakupan }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @elseif($activeDocType === 'kktp')
+                            <div class="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-700/60 p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="kit-pendekatan-kktp" class="block text-xs font-semibold text-emerald-900 dark:text-emerald-200 mb-1">Pendekatan KKTP</label>
+                                    <select name="pendekatan_kktp" id="kit-pendekatan-kktp"
+                                            class="w-full rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                        @foreach([
+                                            'Interval Nilai 4 Skala',
+                                            'Deskripsi Kriteria Ketercapaian',
+                                            'Rubrik Aspek (Pengetahuan, Keterampilan, Sikap)',
+                                        ] as $optKktp)
+                                            <option value="{{ $optKktp }}" {{ old('pendekatan_kktp', $activeDocument?->input_payload['pendekatan_kktp'] ?? '') === $optKktp ? 'selected' : '' }}>{{ $optKktp }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="kit-batas-tuntas" class="block text-xs font-semibold text-emerald-900 dark:text-emerald-200 mb-1">Batas Minimal Tuntas (Nilai ≥)</label>
+                                    <input type="number" name="batas_tuntas" id="kit-batas-tuntas" min="50" max="90"
+                                           value="{{ old('batas_tuntas', $activeDocument?->input_payload['batas_tuntas'] ?? 76) }}"
+                                           class="w-full rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                                </div>
+                            </div>
+                        @endif
+
+                        <div>
+                            <label for="kit-topic" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{{ $formMeta['topic_label'] }}</label>
+                            <input type="text" name="topic" id="kit-topic"
+                                   value="{{ old('topic', $activeDocument?->input_payload['topic'] ?? '') }}"
+                                   placeholder="{{ $formMeta['topic_placeholder'] }}"
+                                   class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
+                        </div>
+
+                        @if($showCpField)
+                            <div>
+                                <label for="kit-cp" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Capaian Pembelajaran (CP)</label>
+                                <textarea name="cp" id="kit-cp" rows="2" placeholder="Otomatis terisi bila diturunkan dari Analisis CP & TP atau tempel dari LMS"
+                                          class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-3 py-2">{{ old('cp', $activeDocument?->input_payload['cp'] ?? '') }}</textarea>
+                            </div>
+                        @endif
+
+                        @if($showTpField)
+                            <div>
+                                <label for="kit-tp" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                    {{ $activeDocType === 'lkpd' ? 'Tujuan Pembelajaran yang Dilatihkan (TP)' : ($activeDocType === 'kktp' ? 'Tujuan Pembelajaran Target Ketuntasan (TP)' : 'Tujuan Pembelajaran (TP)') }}
+                                </label>
+                                <textarea name="tp" id="kit-tp" rows="2" placeholder="Otomatis terisi bila diturunkan dari Analisis CP & TP atau tempel dari LMS"
+                                          class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-3 py-2">{{ old('tp', $activeDocument?->input_payload['tp'] ?? '') }}</textarea>
                             </div>
                         @endif
 
@@ -461,32 +718,30 @@
                         @endif
 
                         {{-- 8 DIMENSI PROFIL LULUSAN --}}
-                        <div>
-                            <span class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Dimensi Profil Lulusan Fokus</span>
-                            @php
-                                $selectedDims = (array) old('target_dimensions', $activeDocument?->input_payload['target_dimensions'] ?? ['Penalaran Kritis', 'Kemandirian', 'Kolaborasi']);
-                            @endphp
-                            <div class="grid grid-cols-2 gap-1.5">
-                                @foreach(CurriculumGeneratorDocument::GRADUATE_DIMENSIONS as $dim)
-                                    <label class="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                                        <input type="checkbox" name="target_dimensions[]" value="{{ $dim }}"
-                                               class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                                               {{ in_array($dim, $selectedDims, true) ? 'checked' : '' }}>
-                                        <span class="truncate">{{ $dim }}</span>
-                                    </label>
-                                @endforeach
+                        @if($showDimensionsField)
+                            <div>
+                                <span class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Dimensi Profil Lulusan Fokus</span>
+                                @php
+                                    $selectedDims = (array) old('target_dimensions', $activeDocument?->input_payload['target_dimensions'] ?? ['Penalaran Kritis', 'Kemandirian', 'Kolaborasi']);
+                                @endphp
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    @foreach(CurriculumGeneratorDocument::GRADUATE_DIMENSIONS as $dim)
+                                        <label class="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                                            <input type="checkbox" name="target_dimensions[]" value="{{ $dim }}"
+                                                   class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                                   {{ in_array($dim, $selectedDims, true) ? 'checked' : '' }}>
+                                            <span class="truncate">{{ $dim }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
                             </div>
-                        </div>
+                        @endif
                     </div>
                 @endif
 
                 <button type="submit" id="kit-submit-btn"
                         class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer">
-                    <span>
-                        {{ $activeDocType === 'cover'
-                            ? 'Susun Cover Administrasi'
-                            : ($activeDocType === 'analisis_cp_tp' ? 'Analisis CP/TP & Buat Perangkat Otomatis' : 'Generate & Simpan Dokumen') }}
-                    </span>
+                    <span>{{ $formMeta['submit_label'] }}</span>
                 </button>
             </form>
 
@@ -585,6 +840,11 @@
                                         <div class="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 p-2.5 flex flex-col justify-between gap-2">
                                             <div class="text-xs font-bold text-slate-900 dark:text-white leading-snug">
                                                 {{ $childDoc->docTypeLabel() }}
+                                                @if($childDoc->doc_type === 'promes')
+                                                    <span class="text-emerald-700 dark:text-emerald-300">
+                                                        — Smt {{ $childDoc->semester }} ({{ $childDoc->semester === '2' ? 'Genap' : 'Ganjil' }})
+                                                    </span>
+                                                @endif
                                             </div>
                                             <div class="flex flex-wrap items-center gap-1.5">
                                                 <a href="{{ route('lms.planning.index', ['tab' => $childDoc->doc_type, 'doc' => $childDoc->id]) }}"
