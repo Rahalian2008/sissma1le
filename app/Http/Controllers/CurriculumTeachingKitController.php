@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AcademicYear;
+use App\Models\AuditLog;
 use App\Models\CourseClass;
 use App\Models\CurriculumGeneratorDocument;
 use App\Models\KurnasCocurricularProject;
