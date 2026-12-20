@@ -16,6 +16,7 @@ use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\Ai\AiCurriculumManager;
+use App\Services\RegulationDocumentParserService;
 use Illuminate\Http\UploadedFile;
 
 function ensureTestSubject(): Subject
@@ -778,7 +779,7 @@ test('every generator tab renders tailored module-specific form fields and smart
 });
 
 test('regulation parser handles long documents matching near tail without mb_strpos ValueError', function () {
-    $parser = app(\App\Services\RegulationDocumentParserService::class);
+    $parser = app(RegulationDocumentParserService::class);
 
     // Simulasikan dokumen peraturan >25.000 karakter dengan kecocokan mapel berada tepat di 150 karakter terakhir
     $padding = str_repeat("Lampiran regulasi mata pelajaran lain di Indonesia beserta ketentuan umum.\n", 420);
@@ -789,4 +790,135 @@ test('regulation parser handles long documents matching near tail without mb_str
 
     expect($extracted)->toContain('MATA PELAJARAN INFORMATIKA FASE E');
     expect($extracted)->toContain('Berpikir Komputasional');
+});
+
+test('teacher can edit and delete generated CP and TP in LMS tabs and in analisis document editor', function () {
+    mockTeachingKitAiFallback();
+
+    $guru = User::where('role', 'guru')->firstOrFail();
+    $siswa = User::where('role', 'siswa')->firstOrFail();
+    $otherGuru = User::factory()->create(['role' => 'guru']);
+    $otherTeacher = Teacher::create(['user_id' => $otherGuru->id, 'name' => 'Guru Lain Non Pengampu']);
+    $subject = ensureTestSubject();
+
+    // Generate Analisis CP & TP agar CP & TP tersinkron otomatis ke LMS
+    $regText = "ELEMEN: Berpikir Komputasional\nPeserta didik mampu memahami konsep algoritma.\n\nELEMEN: Literasi Digital\nPeserta didik mampu menerapkan keamanan digital dasar.";
+
+    $this->actingAs($guru)->post(route('lms.planning.generator.generate'), [
+        'doc_type' => 'analisis_cp_tp',
+        'subject_id' => $subject->id,
+        'grade' => 'X',
+        'fase' => 'E',
+        'regulation_text' => $regText,
+        'sync_cp_tp_to_lms' => '1',
+        'auto_generate_derivatives' => '0',
+    ])->assertRedirect();
+
+    $analisisDoc = CurriculumGeneratorDocument::where('doc_type', 'analisis_cp_tp')->latest('id')->firstOrFail();
+    $outcome = LearningOutcome::where('subject_id', $subject->id)->latest('id')->firstOrFail();
+    $objective = LearningObjective::where('subject_id', $subject->id)->latest('id')->firstOrFail();
+
+    // Tab TP & CP menampilkan tombol Edit dan Hapus
+    $this->actingAs($guru)
+        ->get(route('lms.planning.index', ['tab' => 'objectives']))
+        ->assertStatus(200)
+        ->assertSee(route('lms.planning.objectives.update', $objective), false)
+        ->assertSee(route('lms.planning.objectives.destroy', $objective), false)
+        ->assertSee('openEditObjectiveModal', false);
+
+    $this->actingAs($guru)
+        ->get(route('lms.planning.index', ['tab' => 'outcomes']))
+        ->assertStatus(200)
+        ->assertSee(route('lms.planning.outcomes.update', $outcome), false)
+        ->assertSee(route('lms.planning.outcomes.destroy', $outcome), false)
+        ->assertSee('openEditOutcomeModal', false);
+
+    // Otorisasi menolak siswa dan guru lain bukan pembuat/pengampu
+    $this->actingAs($siswa)->put(route('lms.planning.objectives.update', $objective), [
+        'subject_id' => $subject->id,
+        'tp_code' => '10.99',
+        'title' => 'Disusupi',
+        'description' => 'Tidak boleh',
+        'hours_allocation' => 4,
+        'target_semester' => 'GANJIL',
+    ])->assertStatus(403);
+
+    $this->actingAs($otherGuru)->delete(route('lms.planning.outcomes.destroy', $outcome))->assertStatus(403);
+
+    // Guru mengedit CP di tab Outcomes
+    $this->actingAs($guru)->put(route('lms.planning.outcomes.update', $outcome), [
+        'subject_id' => $subject->id,
+        'phase' => 'E',
+        'grade_level' => 'X',
+        'code' => 'CP-INF-EDITED',
+        'element' => 'Berpikir Komputasional Terpadu',
+        'description' => 'Capaian pembelajaran yang sudah disempurnakan oleh guru.',
+    ])->assertRedirect(route('lms.planning.index', ['tab' => 'outcomes']));
+
+    expect($outcome->fresh()->code)->toBe('CP-INF-EDITED');
+    expect($outcome->fresh()->element)->toBe('Berpikir Komputasional Terpadu');
+
+    // Guru mengedit TP di tab Objectives
+    $this->actingAs($guru)->put(route('lms.planning.objectives.update', $objective), [
+        'subject_id' => $subject->id,
+        'learning_outcome_id' => $outcome->id,
+        'tp_code' => '10.EDIT',
+        'title' => 'Judul TP Terbarui',
+        'description' => 'Deskripsi TP yang telah diedit secara mandiri.',
+        'competency' => 'Mengevaluasi',
+        'scope_material' => 'Struktur Algoritma',
+        'hours_allocation' => 8,
+        'target_semester' => 'GENAP',
+    ])->assertRedirect(route('lms.planning.index', ['tab' => 'objectives']));
+
+    $freshTp = $objective->fresh();
+    expect($freshTp->tp_code)->toBe('10.EDIT');
+    expect($freshTp->target_semester)->toBe('GENAP');
+    expect($freshTp->hours_allocation)->toBe(8);
+
+    // Edit & hapus butir CP/TP langsung di dokumen Analisis CP & TP (sisa 1 elemen CP & 1 butir TP)
+    $this->actingAs($guru)
+        ->get(route('lms.planning.index', ['tab' => 'analisis_cp_tp', 'doc' => $analisisDoc->id]))
+        ->assertStatus(200)
+        ->assertSee(route('lms.planning.generator.update_cp_tp', $analisisDoc), false)
+        ->assertSee('Edit / Hapus Butir CP &amp; TP Hasil Analisis', false);
+
+    $this->actingAs($guru)->put(route('lms.planning.generator.update_cp_tp', $analisisDoc), [
+        'elemen_cp' => [
+            [
+                'elemen' => 'Algoritma Terpilih',
+                'cp_regulasi' => 'Peserta didik mampu merancang solusi algoritmik tervalidasi.',
+                'kompetensi' => 'Merancang',
+                'lingkup_materi' => 'Algoritma',
+            ],
+        ],
+        'daftar_tp' => [
+            [
+                'kode_tp' => '10.A',
+                'elemen' => 'Algoritma Terpilih',
+                'tujuan_pembelajaran' => 'Merancang pseudocode penyelesaian masalah nyata secara tepat.',
+                'materi_inti' => 'Pseudocode',
+                'kompetensi' => 'Merancang',
+                'semester' => '2',
+                'alokasi_jp' => '6 JP',
+            ],
+        ],
+        'sync_cp_tp_to_lms' => '1',
+    ])->assertRedirect(route('lms.planning.index', ['tab' => 'analisis_cp_tp', 'doc' => $analisisDoc->id]));
+
+    $freshDoc = $analisisDoc->fresh();
+    expect(count($freshDoc->output_payload['elemen_cp'] ?? []))->toBe(1);
+    expect(count($freshDoc->output_payload['daftar_tp'] ?? []))->toBe(1);
+    expect($freshDoc->output_payload['daftar_tp'][0]['kode_tp'] ?? null)->toBe('10.A');
+
+    // Hapus TP dan hapus CP di Bank CP/TP LMS
+    $this->actingAs($guru)
+        ->delete(route('lms.planning.objectives.destroy', $objective))
+        ->assertRedirect(route('lms.planning.index', ['tab' => 'objectives']));
+    expect(LearningObjective::find($objective->id))->toBeNull();
+
+    $this->actingAs($guru)
+        ->delete(route('lms.planning.outcomes.destroy', $outcome))
+        ->assertRedirect(route('lms.planning.index', ['tab' => 'outcomes']));
+    expect(LearningOutcome::find($outcome->id))->toBeNull();
 });

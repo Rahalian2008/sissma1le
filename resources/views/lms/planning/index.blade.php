@@ -282,14 +282,14 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
                 <div>
                     <h2 class="text-base font-bold text-slate-900 dark:text-white">Bank Tujuan Pembelajaran (TP)</h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Rumusan kompetensi dan lingkup materi operasional untuk mata pelajaran.</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Rumusan kompetensi dan lingkup materi operasional untuk mata pelajaran (termasuk hasil Analisis CP &amp; TP).</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <button onclick="openModal('modalCreateObjective')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
+                    <button type="button" onclick="openCreateObjectiveModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer">
                         <span>+</span>
                         <span>Tambah TP Manual</span>
                     </button>
-                    <button onclick="openModal('modalAiObjective')" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
+                    <button type="button" onclick="openModal('modalAiObjective')" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer">
                         <span>✨</span>
                         <span>AI Asisten TP</span>
                     </button>
@@ -301,7 +301,7 @@
                     <span class="text-4xl">🎯</span>
                     <h3 class="text-base font-bold text-slate-800 dark:text-white mt-3">Belum Ada Tujuan Pembelajaran</h3>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-                        Gunakan tombol Tambah TP Manual atau gunakan AI Asisten Kurikulum untuk membuat draf rumusan TP secara otomatis.
+                        Gunakan tombol Tambah TP Manual, Analisis CP &amp; TP Dokumen Kementerian, atau AI Asisten Kurikulum untuk menyusun rumusan TP.
                     </p>
                 </div>
             @else
@@ -313,8 +313,9 @@
                                     <th class="px-4 py-3">Kode TP</th>
                                     <th class="px-4 py-3">Mata Pelajaran</th>
                                     <th class="px-4 py-3">Rumusan Tujuan Pembelajaran</th>
-                                    <th class="px-4 py-3">Kompetensi & Lingkup Materi</th>
-                                    <th class="px-4 py-3">Alokasi & Semester</th>
+                                    <th class="px-4 py-3">Kompetensi &amp; Lingkup Materi</th>
+                                    <th class="px-4 py-3">Alokasi &amp; Semester</th>
+                                    <th class="px-4 py-3 text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -339,6 +340,34 @@
                                                 {{ $tp->hours_allocation }} JP • Sem {{ $tp->target_semester }}
                                             </span>
                                         </td>
+                                        <td class="px-4 py-3 whitespace-nowrap text-right">
+                                            <div class="inline-flex items-center gap-1.5">
+                                                <button type="button"
+                                                        onclick="openEditObjectiveModal(this)"
+                                                        data-action="{{ route('lms.planning.objectives.update', $tp) }}"
+                                                        data-subject-id="{{ $tp->subject_id }}"
+                                                        data-outcome-id="{{ $tp->learning_outcome_id }}"
+                                                        data-tp-code="{{ $tp->tp_code }}"
+                                                        data-title="{{ $tp->title }}"
+                                                        data-description="{{ $tp->description }}"
+                                                        data-competency="{{ $tp->competency }}"
+                                                        data-scope-material="{{ $tp->scope_material }}"
+                                                        data-hours="{{ $tp->hours_allocation }}"
+                                                        data-semester="{{ $tp->target_semester }}"
+                                                        class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-[11px] font-bold cursor-pointer">
+                                                    Edit
+                                                </button>
+                                                <form action="{{ route('lms.planning.objectives.destroy', $tp) }}" method="POST"
+                                                      onsubmit="return confirm('Hapus Tujuan Pembelajaran {{ $tp->tp_code }} ini?')" class="inline">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit"
+                                                            class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-bold cursor-pointer">
+                                                        Hapus
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -357,10 +386,10 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
                 <div>
                     <h2 class="text-base font-bold text-slate-900 dark:text-white">Capaian Pembelajaran (CP) Resmi</h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Keputusan BSKAP Kemendikbudristek No. 032/H/KR/2024 untuk Fase E (Kelas X) & Fase F (Kelas XI - XII).</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Keputusan BSKAP Kemendikbudristek No. 032/H/KR/2024 atau Permendikdasmen untuk Fase E (Kelas X) &amp; Fase F (Kelas XI - XII).</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button onclick="openModal('modalCreateOutcome')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
+                    <button type="button" onclick="openCreateOutcomeModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer">
                         <span>+</span>
                         <span>Tambah Capaian (CP)</span>
                     </button>
@@ -394,9 +423,31 @@
                             {{ $outcome->description }}
                         </div>
 
-                        <div class="text-[11px] text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                            <span>Status: Aktif</span>
-                            <span>{{ $outcome->objectives()->count() }} TP Terkait</span>
+                        <div class="text-[11px] text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                            <span>Status: Aktif &bull; {{ $outcome->objectives()->count() }} TP Terkait</span>
+                            <div class="inline-flex items-center gap-1.5">
+                                <button type="button"
+                                        onclick="openEditOutcomeModal(this)"
+                                        data-action="{{ route('lms.planning.outcomes.update', $outcome) }}"
+                                        data-subject-id="{{ $outcome->subject_id }}"
+                                        data-phase="{{ $outcome->phase }}"
+                                        data-grade-level="{{ $outcome->grade_level }}"
+                                        data-code="{{ $outcome->code }}"
+                                        data-element="{{ $outcome->element }}"
+                                        data-description="{{ $outcome->description }}"
+                                        class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-[11px] font-bold cursor-pointer">
+                                    Edit
+                                </button>
+                                <form action="{{ route('lms.planning.outcomes.destroy', $outcome) }}" method="POST"
+                                      onsubmit="return confirm('Hapus Capaian Pembelajaran ini? TP yang tertaut akan dilepas tautannya.')" class="inline">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit"
+                                            class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-bold cursor-pointer">
+                                        Hapus
+                                    </button>
+                                </form>
+                            </div>
                         </div>
                     </div>
                 @empty
@@ -597,27 +648,40 @@
 </div>
 
 <!-- ========================================== -->
-<!-- MODAL: TAMBAH TUJUAN PEMBELAJARAN (TP)    -->
+<!-- MODAL: TAMBAH / EDIT TUJUAN PEMBELAJARAN (TP) -->
 <!-- ========================================== -->
 <div id="modalCreateObjective" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-lg w-full max-h-[90dvh] my-auto overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
             <div>
-                <h3 class="text-base font-black text-slate-900 dark:text-white">Tambah Tujuan Pembelajaran (TP)</h3>
+                <h3 id="tpModalTitle" class="text-base font-black text-slate-900 dark:text-white">Tambah Tujuan Pembelajaran (TP)</h3>
                 <p class="text-xs text-slate-500">Rumusan capaian operasional peserta didik.</p>
             </div>
-            <button onclick="closeModal('modalCreateObjective')" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+            <button type="button" onclick="closeModal('modalCreateObjective')" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
         </div>
 
-        <form method="POST" action="{{ route('lms.planning.objectives.store') }}" class="space-y-3">
+        <form id="tpModalForm" method="POST" action="{{ route('lms.planning.objectives.store') }}" class="space-y-3">
             @csrf
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Mata Pelajaran *</label>
-                <select name="subject_id" id="tpFormSubjectId" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
-                    @foreach($subjects as $sb)
-                        <option value="{{ $sb->id }}">{{ $sb->name }}</option>
-                    @endforeach
-                </select>
+            <input type="hidden" name="_method" id="tpFormMethod" value="PUT" disabled>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Mata Pelajaran *</label>
+                    <select name="subject_id" id="tpFormSubjectId" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
+                        @foreach($subjects as $sb)
+                            <option value="{{ $sb->id }}">{{ $sb->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">CP Terkait (Opsional)</label>
+                    <select name="learning_outcome_id" id="tpFormOutcomeId" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
+                        <option value="">-- Tidak ditautkan ke CP tertentu --</option>
+                        @foreach($outcomes as $oc)
+                            <option value="{{ $oc->id }}">[{{ $oc->subject->name ?? '-' }} F.{{ $oc->phase }}] {{ Str::limit($oc->element ?: $oc->description, 45) }}</option>
+                        @endforeach
+                    </select>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -626,7 +690,7 @@
                     <input type="text" name="tp_code" id="tpFormCode" required placeholder="Misal: 10.1" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Target Semester & JP *</label>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Target Semester &amp; JP *</label>
                     <div class="grid grid-cols-2 gap-1.5">
                         <select name="target_semester" id="tpFormSemester" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-2 text-slate-900 dark:text-white">
                             <option value="GANJIL">Ganjil</option>
@@ -644,7 +708,7 @@
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Deskripsi Lengkap TP *</label>
-                <textarea name="description" id="tpFormDesc" rows="2" required placeholder="Peserta didik mampu memahami dan menerapkan..." class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-slate-900 dark:text-white"></textarea>
+                <textarea name="description" id="tpFormDesc" rows="3" required placeholder="Peserta didik mampu memahami dan menerapkan..." class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-slate-900 dark:text-white"></textarea>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -662,7 +726,7 @@
                 <button type="button" onclick="closeModal('modalCreateObjective')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-200">
                     Batal
                 </button>
-                <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md transition">
+                <button type="submit" id="tpModalSubmitBtn" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md transition">
                     Simpan TP
                 </button>
             </div>
@@ -671,23 +735,25 @@
 </div>
 
 <!-- ========================================== -->
-<!-- MODAL: TAMBAH CAPAIAN PEMBELAJARAN (CP)   -->
+<!-- MODAL: TAMBAH / EDIT CAPAIAN PEMBELAJARAN (CP) -->
 <!-- ========================================== -->
 <div id="modalCreateOutcome" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-lg w-full max-h-[90dvh] my-auto overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
             <div>
-                <h3 class="text-base font-black text-slate-900 dark:text-white">Tambah Capaian Pembelajaran (CP)</h3>
+                <h3 id="cpModalTitle" class="text-base font-black text-slate-900 dark:text-white">Tambah Capaian Pembelajaran (CP)</h3>
                 <p class="text-xs text-slate-500">Standar Capaian Pembelajaran Fase E atau Fase F.</p>
             </div>
-            <button onclick="closeModal('modalCreateOutcome')" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+            <button type="button" onclick="closeModal('modalCreateOutcome')" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
         </div>
 
-        <form method="POST" action="{{ route('lms.planning.outcomes.store') }}" class="space-y-3">
+        <form id="cpModalForm" method="POST" action="{{ route('lms.planning.outcomes.store') }}" class="space-y-3">
             @csrf
+            <input type="hidden" name="_method" id="cpFormMethod" value="PUT" disabled>
+
             <div>
                 <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Mata Pelajaran *</label>
-                <select name="subject_id" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
+                <select name="subject_id" id="cpFormSubjectId" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
                     @foreach($subjects as $sb)
                         <option value="{{ $sb->id }}">{{ $sb->name }}</option>
                     @endforeach
@@ -697,14 +763,14 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Fase *</label>
-                    <select name="phase" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
+                    <select name="phase" id="cpFormPhase" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
                         <option value="E">Fase E (Kelas X)</option>
                         <option value="F">Fase F (Kelas XI - XII)</option>
                     </select>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Tingkat Kelas *</label>
-                    <select name="grade_level" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
+                    <select name="grade_level" id="cpFormGradeLevel" required class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
                         <option value="X">Kelas X</option>
                         <option value="XI">Kelas XI</option>
                         <option value="XII">Kelas XII</option>
@@ -715,24 +781,24 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kode CP</label>
-                    <input type="text" name="code" placeholder="CP-INF-E" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
+                    <input type="text" name="code" id="cpFormCode" placeholder="CP-INF-E" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Elemen CP</label>
-                    <input type="text" name="element" placeholder="Berpikir Komputasional" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
+                    <input type="text" name="element" id="cpFormElement" placeholder="Berpikir Komputasional" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
                 </div>
             </div>
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Deskripsi Capaian Pembelajaran *</label>
-                <textarea name="description" rows="3" required placeholder="Pada akhir fase ini, peserta didik mampu..." class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-slate-900 dark:text-white"></textarea>
+                <textarea name="description" id="cpFormDescription" rows="4" required placeholder="Pada akhir fase ini, peserta didik mampu..." class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-slate-900 dark:text-white"></textarea>
             </div>
 
             <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <button type="button" onclick="closeModal('modalCreateOutcome')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-200">
                     Batal
                 </button>
-                <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md transition">
+                <button type="submit" id="cpModalSubmitBtn" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md transition">
                     Simpan CP
                 </button>
             </div>
@@ -863,6 +929,80 @@
             titleEl.textContent = title;
             modal.classList.remove('hidden');
         }
+    }
+
+    function openCreateObjectiveModal() {
+        const form = document.getElementById('tpModalForm');
+        const methodInput = document.getElementById('tpFormMethod');
+        document.getElementById('tpModalTitle').textContent = 'Tambah Tujuan Pembelajaran (TP)';
+        document.getElementById('tpModalSubmitBtn').textContent = 'Simpan TP';
+        form.action = "{{ route('lms.planning.objectives.store') }}";
+        methodInput.disabled = true;
+
+        document.getElementById('tpFormOutcomeId').value = '';
+        document.getElementById('tpFormCode').value = '';
+        document.getElementById('tpFormTitle').value = '';
+        document.getElementById('tpFormDesc').value = '';
+        document.getElementById('tpFormCompetency').value = '';
+        document.getElementById('tpFormScope').value = '';
+        document.getElementById('tpFormHours').value = '4';
+        document.getElementById('tpFormSemester').value = 'GANJIL';
+        openModal('modalCreateObjective');
+    }
+
+    function openEditObjectiveModal(btn) {
+        const d = btn.dataset;
+        const form = document.getElementById('tpModalForm');
+        const methodInput = document.getElementById('tpFormMethod');
+        document.getElementById('tpModalTitle').textContent = 'Edit Tujuan Pembelajaran (TP)';
+        document.getElementById('tpModalSubmitBtn').textContent = 'Perbarui TP';
+        form.action = d.action;
+        methodInput.disabled = false;
+
+        document.getElementById('tpFormSubjectId').value = d.subjectId || '';
+        document.getElementById('tpFormOutcomeId').value = d.outcomeId || '';
+        document.getElementById('tpFormCode').value = d.tpCode || '';
+        document.getElementById('tpFormTitle').value = d.title || '';
+        document.getElementById('tpFormDesc').value = d.description || '';
+        document.getElementById('tpFormCompetency').value = d.competency || '';
+        document.getElementById('tpFormScope').value = d.scopeMaterial || '';
+        document.getElementById('tpFormHours').value = d.hours || '4';
+        document.getElementById('tpFormSemester').value = d.semester || 'GANJIL';
+        openModal('modalCreateObjective');
+    }
+
+    function openCreateOutcomeModal() {
+        const form = document.getElementById('cpModalForm');
+        const methodInput = document.getElementById('cpFormMethod');
+        document.getElementById('cpModalTitle').textContent = 'Tambah Capaian Pembelajaran (CP)';
+        document.getElementById('cpModalSubmitBtn').textContent = 'Simpan CP';
+        form.action = "{{ route('lms.planning.outcomes.store') }}";
+        methodInput.disabled = true;
+
+        document.getElementById('cpFormPhase').value = 'E';
+        document.getElementById('cpFormGradeLevel').value = 'X';
+        document.getElementById('cpFormCode').value = '';
+        document.getElementById('cpFormElement').value = '';
+        document.getElementById('cpFormDescription').value = '';
+        openModal('modalCreateOutcome');
+    }
+
+    function openEditOutcomeModal(btn) {
+        const d = btn.dataset;
+        const form = document.getElementById('cpModalForm');
+        const methodInput = document.getElementById('cpFormMethod');
+        document.getElementById('cpModalTitle').textContent = 'Edit Capaian Pembelajaran (CP)';
+        document.getElementById('cpModalSubmitBtn').textContent = 'Perbarui CP';
+        form.action = d.action;
+        methodInput.disabled = false;
+
+        document.getElementById('cpFormSubjectId').value = d.subjectId || '';
+        document.getElementById('cpFormPhase').value = d.phase || 'E';
+        document.getElementById('cpFormGradeLevel').value = d.gradeLevel || 'X';
+        document.getElementById('cpFormCode').value = d.code || '';
+        document.getElementById('cpFormElement').value = d.element || '';
+        document.getElementById('cpFormDescription').value = d.description || '';
+        openModal('modalCreateOutcome');
     }
 
     // AI Helper: TP Generator

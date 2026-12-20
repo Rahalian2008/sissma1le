@@ -830,6 +830,96 @@
                             </button>
                         </form>
 
+                        {{-- EDIT / HAPUS BUTIR CP & TP HASIL ANALISIS --}}
+                        <details class="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 p-3">
+                            <summary class="text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer flex items-center justify-between gap-2">
+                                <span>Edit / Hapus Butir CP &amp; TP Hasil Analisis ({{ count((array) ($activeDocument->output_payload['elemen_cp'] ?? [])) }} Elemen CP, {{ count((array) ($activeDocument->output_payload['daftar_tp'] ?? [])) }} Butir TP)</span>
+                                <span class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">Klik untuk buka editor</span>
+                            </summary>
+
+                            <form action="{{ route('lms.planning.generator.update_cp_tp', $activeDocument) }}" method="POST" class="mt-3 space-y-4">
+                                @csrf
+                                @method('PUT')
+
+                                <div class="space-y-2">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-xs font-bold text-slate-700 dark:text-slate-200">A. Elemen Capaian Pembelajaran (CP)</span>
+                                        <button type="button" id="kit-add-doc-cp" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold cursor-pointer">+ Tambah Elemen CP</button>
+                                    </div>
+                                    <div id="kit-doc-cp-list" class="space-y-2">
+                                        @foreach((array) ($activeDocument->output_payload['elemen_cp'] ?? []) as $elIdx => $elRow)
+                                            <div class="kit-doc-cp-row rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-2.5 space-y-2">
+                                                <div class="flex items-center gap-2">
+                                                    <input type="text" name="elemen_cp[{{ $elIdx }}][elemen]" value="{{ $elRow['elemen'] ?? '' }}" placeholder="Nama Elemen CP"
+                                                           class="flex-1 min-w-0 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2.5 py-1.5 font-semibold">
+                                                    <button type="button" class="kit-remove-doc-cp px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-bold cursor-pointer">Hapus</button>
+                                                </div>
+                                                <textarea name="elemen_cp[{{ $elIdx }}][cp_regulasi]" rows="2" placeholder="Rumusan CP Resmi..."
+                                                          class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2.5 py-1.5">{{ $elRow['cp_regulasi'] ?? '' }}</textarea>
+                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                    <input type="text" name="elemen_cp[{{ $elIdx }}][kompetensi]" value="{{ $elRow['kompetensi'] ?? '' }}" placeholder="Kompetensi"
+                                                           class="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2.5 py-1.5">
+                                                    <input type="text" name="elemen_cp[{{ $elIdx }}][lingkup_materi]" value="{{ $elRow['lingkup_materi'] ?? '' }}" placeholder="Lingkup Materi"
+                                                           class="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2.5 py-1.5">
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+
+                                <div class="space-y-2 border-t border-slate-200 dark:border-slate-700 pt-3">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-xs font-bold text-slate-700 dark:text-slate-200">B. Daftar Tujuan Pembelajaran (TP)</span>
+                                        <button type="button" id="kit-add-doc-tp" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer">+ Tambah Baris TP</button>
+                                    </div>
+                                    <div id="kit-doc-tp-list" class="space-y-2">
+                                        @foreach((array) ($activeDocument->output_payload['daftar_tp'] ?? []) as $tpIdx => $tpRow)
+                                            <div class="kit-doc-tp-row rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-2.5 space-y-2">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <input type="text" name="daftar_tp[{{ $tpIdx }}][kode_tp]" value="{{ $tpRow['kode_tp'] ?? '' }}" placeholder="Kode TP"
+                                                           class="w-20 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2 py-1.5 font-bold">
+                                                    <input type="text" name="daftar_tp[{{ $tpIdx }}][elemen]" value="{{ $tpRow['elemen'] ?? '' }}" placeholder="Elemen"
+                                                           class="flex-1 min-w-0 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2 py-1.5">
+                                                    <select name="daftar_tp[{{ $tpIdx }}][semester]"
+                                                            class="w-24 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2 py-1.5">
+                                                        <option value="1" {{ ((string) ($tpRow['semester'] ?? '1')) !== '2' ? 'selected' : '' }}>Smt 1</option>
+                                                        <option value="2" {{ ((string) ($tpRow['semester'] ?? '1')) === '2' ? 'selected' : '' }}>Smt 2</option>
+                                                    </select>
+                                                    <input type="text" name="daftar_tp[{{ $tpIdx }}][alokasi_jp]" value="{{ $tpRow['alokasi_jp'] ?? '6 JP' }}" placeholder="6 JP"
+                                                           class="w-20 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2 py-1.5 text-center">
+                                                    <button type="button" class="kit-remove-doc-tp px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-bold cursor-pointer">Hapus</button>
+                                                </div>
+                                                <textarea name="daftar_tp[{{ $tpIdx }}][tujuan_pembelajaran]" rows="2" placeholder="Rumusan Tujuan Pembelajaran..."
+                                                          class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2.5 py-1.5">{{ $tpRow['tujuan_pembelajaran'] ?? '' }}</textarea>
+                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                    <input type="text" name="daftar_tp[{{ $tpIdx }}][materi_inti]" value="{{ $tpRow['materi_inti'] ?? '' }}" placeholder="Materi Inti"
+                                                           class="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2.5 py-1.5">
+                                                    <input type="text" name="daftar_tp[{{ $tpIdx }}][kompetensi]" value="{{ $tpRow['kompetensi'] ?? '' }}" placeholder="Kompetensi"
+                                                           class="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2.5 py-1.5">
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-700 pt-3">
+                                    <div class="space-y-1.5">
+                                        <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+                                            <input type="checkbox" name="sync_cp_tp_to_lms" value="1" checked class="rounded border-slate-300 text-indigo-600">
+                                            <span>Sekalian perbarui Bank CP &amp; TP LMS</span>
+                                        </label>
+                                        <label class="flex items-center gap-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 cursor-pointer">
+                                            <input type="checkbox" name="auto_generate_derivatives" value="1" class="rounded border-slate-300 text-indigo-600">
+                                            <span>Susun ulang 7 dokumen turunan (Prota, Promes 1 &amp; 2, ATP, Modul, Bahan Ajar, KKTP)</span>
+                                        </label>
+                                    </div>
+                                    <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-xs shrink-0 cursor-pointer">
+                                        Simpan Perubahan CP &amp; TP
+                                    </button>
+                                </div>
+                            </form>
+                        </details>
+
                         @if(isset($autoGeneratedChildren) && $autoGeneratedChildren->isNotEmpty())
                             <div class="rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-700/60 p-3.5 space-y-2.5">
                                 <div class="text-xs font-bold text-emerald-900 dark:text-emerald-200">
@@ -1072,6 +1162,56 @@ document.addEventListener('DOMContentLoaded', function () {
                     e.target.closest('.kit-comp-row').remove();
                     reindexRows();
                 }
+            }
+        });
+    }
+
+    const docCpList = document.getElementById('kit-doc-cp-list');
+    const addDocCpBtn = document.getElementById('kit-add-doc-cp');
+    if (docCpList && addDocCpBtn) {
+        function reindexDocCpRows() {
+            docCpList.querySelectorAll('.kit-doc-cp-row').forEach((row, idx) => {
+                row.querySelectorAll('[name^="elemen_cp["]').forEach(el => {
+                    el.name = el.name.replace(/elemen_cp\[\d+\]/, `elemen_cp[${idx}]`);
+                });
+            });
+        }
+        addDocCpBtn.addEventListener('click', function () {
+            const idx = docCpList.querySelectorAll('.kit-doc-cp-row').length;
+            const div = document.createElement('div');
+            div.className = 'kit-doc-cp-row rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-2.5 space-y-2';
+            div.innerHTML = `<div class="flex items-center gap-2"><input type="text" name="elemen_cp[${idx}][elemen]" placeholder="Nama Elemen CP" class="flex-1 min-w-0 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2.5 py-1.5 font-semibold"><button type="button" class="kit-remove-doc-cp px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-bold cursor-pointer">Hapus</button></div><textarea name="elemen_cp[${idx}][cp_regulasi]" rows="2" placeholder="Rumusan CP Resmi..." class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2.5 py-1.5"></textarea><div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><input type="text" name="elemen_cp[${idx}][kompetensi]" placeholder="Kompetensi" class="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2.5 py-1.5"><input type="text" name="elemen_cp[${idx}][lingkup_materi]" placeholder="Lingkup Materi" class="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2.5 py-1.5"></div>`;
+            docCpList.appendChild(div);
+        });
+        docCpList.addEventListener('click', function (e) {
+            if (e.target && e.target.classList.contains('kit-remove-doc-cp')) {
+                e.target.closest('.kit-doc-cp-row').remove();
+                reindexDocCpRows();
+            }
+        });
+    }
+
+    const docTpList = document.getElementById('kit-doc-tp-list');
+    const addDocTpBtn = document.getElementById('kit-add-doc-tp');
+    if (docTpList && addDocTpBtn) {
+        function reindexDocTpRows() {
+            docTpList.querySelectorAll('.kit-doc-tp-row').forEach((row, idx) => {
+                row.querySelectorAll('[name^="daftar_tp["]').forEach(el => {
+                    el.name = el.name.replace(/daftar_tp\[\d+\]/, `daftar_tp[${idx}]`);
+                });
+            });
+        }
+        addDocTpBtn.addEventListener('click', function () {
+            const idx = docTpList.querySelectorAll('.kit-doc-tp-row').length;
+            const div = document.createElement('div');
+            div.className = 'kit-doc-tp-row rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-2.5 space-y-2';
+            div.innerHTML = `<div class="flex flex-wrap items-center gap-2"><input type="text" name="daftar_tp[${idx}][kode_tp]" placeholder="Kode TP" class="w-20 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2 py-1.5 font-bold"><input type="text" name="daftar_tp[${idx}][elemen]" placeholder="Elemen" class="flex-1 min-w-0 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2 py-1.5"><select name="daftar_tp[${idx}][semester]" class="w-24 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2 py-1.5"><option value="1">Smt 1</option><option value="2">Smt 2</option></select><input type="text" name="daftar_tp[${idx}][alokasi_jp]" value="6 JP" placeholder="6 JP" class="w-20 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2 py-1.5 text-center"><button type="button" class="kit-remove-doc-tp px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-bold cursor-pointer">Hapus</button></div><textarea name="daftar_tp[${idx}][tujuan_pembelajaran]" rows="2" placeholder="Rumusan Tujuan Pembelajaran..." class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2.5 py-1.5"></textarea><div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><input type="text" name="daftar_tp[${idx}][materi_inti]" placeholder="Materi Inti" class="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2.5 py-1.5"><input type="text" name="daftar_tp[${idx}][kompetensi]" placeholder="Kompetensi" class="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-2.5 py-1.5"></div>`;
+            docTpList.appendChild(div);
+        });
+        docTpList.addEventListener('click', function (e) {
+            if (e.target && e.target.classList.contains('kit-remove-doc-tp')) {
+                e.target.closest('.kit-doc-tp-row').remove();
+                reindexDocTpRows();
             }
         });
     }
