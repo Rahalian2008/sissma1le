@@ -11,6 +11,7 @@ use App\Models\LearningOutcome;
 use App\Models\LessonPlan;
 use App\Models\SchoolSetting;
 use App\Models\Subject;
+use App\Models\User;
 use App\Services\Ai\AiCurriculumManager;
 use App\Services\CurriculumDocumentGeneratorService;
 use App\Services\CurriculumPlanService;
@@ -203,22 +204,14 @@ class CurriculumPlanController extends Controller
      */
     public function storeOutcome(Request $request): RedirectResponse
     {
+        /** @var User $user */
         $user = Auth::user();
-        if (! $user->hasAnyRole(['super_admin', 'admin', 'wakasek_kurikulum', 'guru', 'kurikulum'])) {
-            abort(403, 'Hanya pendidik dan kurikulum yang dapat merumuskan Capaian Pembelajaran.');
-        }
+        $this->authorizeCpTpAccess($user);
 
-        $validated = $request->validate([
-            'subject_id' => 'required|exists:subjects,id',
-            'phase' => 'required|in:E,F',
-            'grade_level' => 'required|in:X,XI,XII',
-            'code' => 'nullable|string|max:50',
-            'element' => 'nullable|string|max:100',
-            'description' => 'required|string',
-        ]);
+        $validated = $this->validateOutcomePayload($request);
 
         $outcome = LearningOutcome::create(array_merge($validated, [
-            'created_by' => Auth::id(),
+            'created_by' => $user->id,
             'is_active' => true,
         ]));
 
@@ -232,28 +225,53 @@ class CurriculumPlanController extends Controller
     }
 
     /**
+     * Perbarui Rumusan Capaian Pembelajaran (CP) yang sudah ada.
+     */
+    public function updateOutcome(Request $request, LearningOutcome $outcome): RedirectResponse
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        $this->authorizeOutcomeManage($user, $outcome);
+
+        $validated = $this->validateOutcomePayload($request);
+        $oldValues = $outcome->only(['subject_id', 'phase', 'grade_level', 'code', 'element', 'description']);
+        $outcome->update($validated);
+
+        AuditLog::log('CURRICULUM_CP_UPDATED', 'LearningOutcome', $outcome->id, $oldValues, $validated);
+
+        return redirect()->route('lms.planning.index', ['tab' => 'outcomes'])
+            ->with('success', 'Capaian Pembelajaran (CP) berhasil diperbarui.');
+    }
+
+    /**
+     * Hapus Rumusan Capaian Pembelajaran (CP).
+     */
+    public function destroyOutcome(LearningOutcome $outcome): RedirectResponse
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        $this->authorizeOutcomeManage($user, $outcome);
+
+        $oldValues = $outcome->only(['subject_id', 'phase', 'grade_level', 'code', 'element']);
+        $outcome->delete();
+
+        AuditLog::log('CURRICULUM_CP_DELETED', 'LearningOutcome', $outcome->id, $oldValues, null);
+
+        return redirect()->route('lms.planning.index', ['tab' => 'outcomes'])
+            ->with('success', 'Capaian Pembelajaran (CP) berhasil dihapus.');
+    }
+
+    /**
      * Simpan Rumusan Tujuan Pembelajaran (TP) Baru
      */
     public function storeObjective(Request $request): RedirectResponse
     {
+        /** @var User $user */
         $user = Auth::user();
-        if (! $user->hasAnyRole(['super_admin', 'admin', 'wakasek_kurikulum', 'guru', 'kurikulum'])) {
-            abort(403, 'Hanya pendidik dan kurikulum yang dapat merumuskan Tujuan Pembelajaran.');
-        }
+        $this->authorizeCpTpAccess($user);
 
-        $validated = $request->validate([
-            'subject_id' => 'required|exists:subjects,id',
-            'learning_outcome_id' => 'nullable|exists:learning_outcomes,id',
-            'tp_code' => 'required|string|max:30',
-            'title' => 'required|string|max:255',
-            'description' => 'required|string',
-            'competency' => 'nullable|string',
-            'scope_material' => 'nullable|string',
-            'hours_allocation' => 'required|integer|min:1|max:20',
-            'target_semester' => 'required|in:GANJIL,GENAP',
-        ]);
-
-        $teacher = Auth::user()->teacher;
+        $validated = $this->validateObjectivePayload($request);
+        $teacher = $user->teacher;
 
         $objective = LearningObjective::create(array_merge($validated, [
             'teacher_id' => $teacher?->id,
@@ -267,6 +285,128 @@ class CurriculumPlanController extends Controller
 
         return redirect()->route('lms.planning.index', ['tab' => 'objectives'])
             ->with('success', "Tujuan Pembelajaran '{$objective->tp_code}' berhasil ditambahkan.");
+    }
+
+    /**
+     * Perbarui Rumusan Tujuan Pembelajaran (TP) yang sudah ada.
+     */
+    public function updateObjective(Request $request, LearningObjective $objective): RedirectResponse
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        $this->authorizeObjectiveManage($user, $objective);
+
+        $validated = $this->validateObjectivePayload($request);
+        $oldValues = $objective->only([
+            'subject_id', 'learning_outcome_id', 'tp_code', 'title', 'description',
+            'competency', 'scope_material', 'hours_allocation', 'target_semester',
+        ]);
+        $objective->update($validated);
+
+        AuditLog::log('CURRICULUM_TP_UPDATED', 'LearningObjective', $objective->id, $oldValues, $validated);
+
+        return redirect()->route('lms.planning.index', ['tab' => 'objectives'])
+            ->with('success', "Tujuan Pembelajaran '{$objective->tp_code}' berhasil diperbarui.");
+    }
+
+    /**
+     * Hapus Rumusan Tujuan Pembelajaran (TP).
+     */
+    public function destroyObjective(LearningObjective $objective): RedirectResponse
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        $this->authorizeObjectiveManage($user, $objective);
+
+        $tpCode = $objective->tp_code;
+        $oldValues = $objective->only(['subject_id', 'tp_code', 'title', 'target_semester']);
+        $objective->lessonPlans()->detach();
+        $objective->delete();
+
+        AuditLog::log('CURRICULUM_TP_DELETED', 'LearningObjective', $objective->id, $oldValues, null);
+
+        return redirect()->route('lms.planning.index', ['tab' => 'objectives'])
+            ->with('success', "Tujuan Pembelajaran '{$tpCode}' berhasil dihapus.");
+    }
+
+    /**
+     * Validasi field CP untuk simpan maupun pembaruan.
+     *
+     * @return array<string, mixed>
+     */
+    protected function validateOutcomePayload(Request $request): array
+    {
+        return $request->validate([
+            'subject_id' => 'required|exists:subjects,id',
+            'phase' => 'required|in:E,F',
+            'grade_level' => 'required|in:X,XI,XII',
+            'code' => 'nullable|string|max:50',
+            'element' => 'nullable|string|max:100',
+            'description' => 'required|string',
+        ]);
+    }
+
+    /**
+     * Validasi field TP untuk simpan maupun pembaruan.
+     *
+     * @return array<string, mixed>
+     */
+    protected function validateObjectivePayload(Request $request): array
+    {
+        return $request->validate([
+            'subject_id' => 'required|exists:subjects,id',
+            'learning_outcome_id' => 'nullable|exists:learning_outcomes,id',
+            'tp_code' => 'required|string|max:30',
+            'title' => 'required|string|max:255',
+            'description' => 'required|string',
+            'competency' => 'nullable|string',
+            'scope_material' => 'nullable|string',
+            'hours_allocation' => 'required|integer|min:1|max:20',
+            'target_semester' => 'required|in:GANJIL,GENAP',
+        ]);
+    }
+
+    protected function authorizeCpTpAccess(User $user): void
+    {
+        if (! $user->hasAnyRole(['super_admin', 'admin', 'wakasek_kurikulum', 'guru', 'kurikulum', 'wali_kelas'])) {
+            abort(403, 'Hanya pendidik dan kurikulum yang dapat mengelola CP & TP.');
+        }
+    }
+
+    protected function isCpTpSupervisor(User $user): bool
+    {
+        return $user->hasAnyRole(['super_admin', 'admin', 'wakasek_kurikulum', 'kurikulum']);
+    }
+
+    protected function authorizeOutcomeManage(User $user, LearningOutcome $outcome): void
+    {
+        $this->authorizeCpTpAccess($user);
+        if ($this->isCpTpSupervisor($user)) {
+            return;
+        }
+
+        $teachesSubject = $user->teacher
+            && CourseClass::where('teacher_id', $user->teacher->id)->where('subject_id', $outcome->subject_id)->exists();
+
+        if ($outcome->created_by !== $user->id && $outcome->created_by !== null && ! $teachesSubject) {
+            abort(403, 'Anda tidak berwenang mengubah atau menghapus Capaian Pembelajaran ini.');
+        }
+    }
+
+    protected function authorizeObjectiveManage(User $user, LearningObjective $objective): void
+    {
+        $this->authorizeCpTpAccess($user);
+        if ($this->isCpTpSupervisor($user)) {
+            return;
+        }
+
+        $teacherId = $user->teacher?->id;
+        $teachesSubject = $teacherId
+            && CourseClass::where('teacher_id', $teacherId)->where('subject_id', $objective->subject_id)->exists();
+
+        if ($objective->teacher_id !== $teacherId && $objective->teacher_id !== null && ! $teachesSubject) {
+            abort(403, 'Anda tidak berwenang mengubah atau menghapus Tujuan Pembelajaran ini.');
+        }
     }
 
     /**

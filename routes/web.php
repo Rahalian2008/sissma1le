@@ -953,7 +953,11 @@ Route::middleware('auth')->group(function () {
         Route::prefix('planning')->name('planning.')->group(function () {
             Route::get('/', [CurriculumPlanController::class, 'index'])->name('index');
             Route::post('/outcomes', [CurriculumPlanController::class, 'storeOutcome'])->name('outcomes.store');
+            Route::put('/outcomes/{outcome}', [CurriculumPlanController::class, 'updateOutcome'])->name('outcomes.update');
+            Route::delete('/outcomes/{outcome}', [CurriculumPlanController::class, 'destroyOutcome'])->name('outcomes.destroy');
             Route::post('/objectives', [CurriculumPlanController::class, 'storeObjective'])->name('objectives.store');
+            Route::put('/objectives/{objective}', [CurriculumPlanController::class, 'updateObjective'])->name('objectives.update');
+            Route::delete('/objectives/{objective}', [CurriculumPlanController::class, 'destroyObjective'])->name('objectives.destroy');
             Route::post('/objectives/ai-generate', [CurriculumPlanController::class, 'aiGenerateObjective'])->name('objectives.ai_generate');
             Route::post('/lesson-plans', [CurriculumPlanController::class, 'storeLessonPlan'])->name('lesson_plans.store');
             Route::post('/lesson-plans/ai-generate', [CurriculumPlanController::class, 'aiGenerateLessonPlan'])->name('lesson_plans.ai_generate');
@@ -978,6 +982,9 @@ Route::middleware('auth')->group(function () {
                 Route::post('/{document}/sync-cp-tp', [CurriculumTeachingKitController::class, 'syncCpTpToLms'])
                     ->whereNumber('document')
                     ->name('sync_cp_tp');
+                Route::put('/{document}/cp-tp', [CurriculumTeachingKitController::class, 'updateAnalisisCpTp'])
+                    ->whereNumber('document')
+                    ->name('update_cp_tp');
                 Route::post('/{document}/cascade', [CurriculumTeachingKitController::class, 'cascade'])
                     ->whereNumber('document')
                     ->name('cascade');

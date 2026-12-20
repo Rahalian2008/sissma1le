@@ -311,6 +311,119 @@ class CurriculumTeachingKitController extends Controller
     }
 
     /**
+     * Perbarui atau hapus butir elemen CP & daftar TP di dokumen Analisis CP & TP.
+     */
+    public function updateAnalisisCpTp(Request $request, CurriculumGeneratorDocument $document): RedirectResponse
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        $this->authorizeDocumentModify($user, $document);
+        abort_unless($document->doc_type === 'analisis_cp_tp', 422);
+
+        $validated = $request->validate([
+            'elemen_cp' => ['nullable', 'array'],
+            'elemen_cp.*.elemen' => ['nullable', 'string', 'max:150'],
+            'elemen_cp.*.cp_regulasi' => ['nullable', 'string', 'max:4000'],
+            'elemen_cp.*.kompetensi' => ['nullable', 'string', 'max:500'],
+            'elemen_cp.*.lingkup_materi' => ['nullable', 'string', 'max:500'],
+            'daftar_tp' => ['nullable', 'array'],
+            'daftar_tp.*.kode_tp' => ['nullable', 'string', 'max:30'],
+            'daftar_tp.*.elemen' => ['nullable', 'string', 'max:150'],
+            'daftar_tp.*.tujuan_pembelajaran' => ['nullable', 'string', 'max:2500'],
+            'daftar_tp.*.materi_inti' => ['nullable', 'string', 'max:500'],
+            'daftar_tp.*.kompetensi' => ['nullable', 'string', 'max:500'],
+            'daftar_tp.*.semester' => ['nullable', 'string', 'in:1,2'],
+            'daftar_tp.*.alokasi_jp' => ['nullable', 'string', 'max:30'],
+            'sync_cp_tp_to_lms' => ['nullable', 'boolean'],
+            'auto_generate_derivatives' => ['nullable', 'boolean'],
+        ]);
+
+        $cleanElements = [];
+        foreach ((array) ($validated['elemen_cp'] ?? []) as $idx => $el) {
+            $desc = trim((string) ($el['cp_regulasi'] ?? ''));
+            if ($desc === '') {
+                continue;
+            }
+            $cleanElements[] = [
+                'elemen' => trim((string) ($el['elemen'] ?? '')) ?: 'Elemen '.($idx + 1),
+                'cp_regulasi' => $desc,
+                'kompetensi' => trim((string) ($el['kompetensi'] ?? '')) ?: 'Memahami & Menerapkan',
+                'lingkup_materi' => trim((string) ($el['lingkup_materi'] ?? '')) ?: $document->subject_name,
+            ];
+        }
+
+        $cleanTps = [];
+        foreach ((array) ($validated['daftar_tp'] ?? []) as $idx => $tpRow) {
+            $tpText = trim((string) ($tpRow['tujuan_pembelajaran'] ?? ''));
+            if ($tpText === '') {
+                continue;
+            }
+            $cleanTps[] = [
+                'kode_tp' => trim((string) ($tpRow['kode_tp'] ?? '')) ?: 'TP-'.($idx + 1),
+                'elemen' => trim((string) ($tpRow['elemen'] ?? '')) ?: ($cleanElements[0]['elemen'] ?? $document->subject_name),
+                'tujuan_pembelajaran' => $tpText,
+                'materi_inti' => trim((string) ($tpRow['materi_inti'] ?? '')) ?: Str::limit($tpText, 80),
+                'kompetensi' => trim((string) ($tpRow['kompetensi'] ?? '')) ?: 'Memahami & Menerapkan',
+                'semester' => (($tpRow['semester'] ?? '1') === '2') ? '2' : '1',
+                'alokasi_jp' => trim((string) ($tpRow['alokasi_jp'] ?? '')) ?: '6 JP',
+            ];
+        }
+
+        $outPayload = (array) ($document->output_payload ?? []);
+        $outPayload['elemen_cp'] = $cleanElements;
+        $outPayload['daftar_tp'] = $cleanTps;
+
+        $inPayload = (array) ($document->input_payload ?? []);
+        $inPayload['cp'] = collect($cleanElements)
+            ->map(fn (array $el): string => "{$el['elemen']}: {$el['cp_regulasi']}")
+            ->implode("\n");
+        $inPayload['tp'] = collect($cleanTps)
+            ->map(fn (array $t): string => "[{$t['kode_tp']} Smt {$t['semester']}] {$t['tujuan_pembelajaran']}")
+            ->implode("\n");
+
+        $document->update([
+            'input_payload' => $inPayload,
+            'output_payload' => $outPayload,
+        ]);
+
+        $extraMsg = '';
+        if ($request->boolean('sync_cp_tp_to_lms', true)) {
+            $synced = $this->generator->syncAnalisisCpTpToLms($document, $user);
+            $extraMsg .= " ({$synced['outcomes_count']} CP & {$synced['objectives_count']} TP diperbarui di Bank CP/TP LMS)";
+        }
+
+        if ($request->boolean('auto_generate_derivatives', false)) {
+            $subject = $document->subject_id ? Subject::find($document->subject_id) : null;
+            $schoolClass = $document->school_class_id ? SchoolClass::find($document->school_class_id) : null;
+            $generatedChildren = $this->generateDerivativePackage(
+                $document,
+                $user,
+                CurriculumGeneratorDocument::AUTO_DERIVATIVE_TYPES,
+                $subject,
+                $schoolClass
+            );
+            if (! empty($generatedChildren)) {
+                $autoMap = [];
+                foreach ($generatedChildren as $childDoc) {
+                    $mapKey = $childDoc->doc_type === 'promes' ? 'promes_'.$childDoc->semester : $childDoc->doc_type;
+                    $autoMap[$mapKey] = $childDoc->id;
+                }
+                $inPayload['auto_generated_docs'] = $autoMap;
+                $document->update(['input_payload' => $inPayload]);
+                $extraMsg .= ' & '.count($generatedChildren).' perangkat turunan disusun ulang.';
+            }
+        }
+
+        AuditLog::log('CURRICULUM_CP_TP_DOCUMENT_UPDATED', 'CurriculumGeneratorDocument', $document->id, null, [
+            'cp_count' => count($cleanElements),
+            'tp_count' => count($cleanTps),
+        ]);
+
+        return redirect()->route('lms.planning.index', ['tab' => 'analisis_cp_tp', 'doc' => $document->id])
+            ->with('success', 'Daftar CP ('.count($cleanElements).' elemen) & TP ('.count($cleanTps)." butir) berhasil diperbarui{$extraMsg}.");
+    }
+
+    /**
      * Turunkan berantai dari dokumen induk (Analisis CP & TP / Prota / dll.) ke seluruh modul turunan secara berurutan.
      */
     public function cascade(Request $request, CurriculumGeneratorDocument $document): RedirectResponse
