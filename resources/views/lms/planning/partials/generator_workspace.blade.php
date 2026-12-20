@@ -14,10 +14,8 @@
 
     $asesmenModules = [
         'program_asesmen' => ['label' => 'Program Asesmen', 'badge' => 'Turunan CP-TP', 'desc' => 'Rencana diagnostik, formatif, sumatif & mekanisme nilai.'],
-        'kktp' => ['label' => 'KKTP (Kriteria)', 'badge' => 'Turunan Program', 'desc' => 'Kriteria ketuntasan & tabel interval nilai 4 skala.'],
-        'bank_soal' => ['label' => 'Bank Soal & Kisi-Kisi AI', 'badge' => 'AI + CBT', 'desc' => 'Multi-bagian (7 tipe), kisi-kisi, kunci & kartu soal.'],
-        'kisi_kisi' => ['label' => 'Kisi-Kisi Penulisan Soal', 'badge' => 'Turunan Bank', 'desc' => 'Matriks penyusunan soal lengkap per level kognitif.'],
-        'kartu_soal' => ['label' => 'Kartu Soal Penilaian', 'badge' => 'Standar BSKAP', 'desc' => 'Kartu soal resmi per butir: indikator, level, soal, kunci & penskoran.'],
+        'kktp' => ['label' => 'KKTP (Kriteria)', 'badge' => 'Otomatis / Terstruktur', 'desc' => 'Kriteria ketuntasan & tabel interval nilai 4 skala.'],
+        'bank_soal' => ['label' => 'Bank Soal, Kisi-Kisi & Kartu Soal', 'badge' => 'AI + CBT', 'desc' => 'Paket menyatu: Naskah 7 tipe soal, Kisi-Kisi, Kunci, Kartu Soal resmi BSKAP, serta kirim ke Bank Soal CBT.'],
     ];
 
     $allModules = array_merge($perangkatModules, $asesmenModules);
@@ -71,7 +69,7 @@
                     Generator Terpadu Analisis CP/TP, Perangkat Ajar &amp; Asesmen (Word .doc &amp; PDF A4)
                 </h2>
                 <p class="text-xs text-slate-500 dark:text-slate-400">
-                    Mulai dari <strong>Analisis CP &amp; TP</strong> (unggah regulasi Kementerian), lalu turunkan langsung berurutan ke Prota &rarr; Promes &rarr; ATP &rarr; Modul Ajar &rarr; Bahan Ajar &rarr; LKPD &rarr; Program Asesmen &rarr; KKTP &rarr; Bank Soal &rarr; Kisi-Kisi &rarr; <strong>Kartu Soal</strong>.
+                    Unggah regulasi Kementerian pada <strong>Analisis CP &amp; TP</strong> maka otomatis tersusun <strong>Prota, Promes, ATP, Modul Ajar, Bahan Ajar &amp; KKTP</strong>; serta paket menyatu <strong>Bank Soal, Kisi-Kisi &amp; Kartu Soal (AI + CBT)</strong>.
                 </p>
             </div>
             <span class="px-3 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs font-bold text-indigo-700 dark:text-indigo-300 shrink-0">
@@ -99,9 +97,9 @@
 
         <div>
             <div class="text-xs font-bold uppercase tracking-wider {{ $activeTab === 'asesmen_kit' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400' }} mb-2">
-                2. Asesmen, Bank Soal &amp; Kartu Soal (5 Modul)
+                2. Asesmen &amp; Bank Soal Terpadu (3 Modul)
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-3 gap-2">
                 @foreach($asesmenModules as $key => $meta)
                     @php $isActive = $activeDocType === $key; @endphp
                     <a href="{{ route('lms.planning.index', ['tab' => $key, 'new' => 1]) }}"
@@ -279,6 +277,11 @@
                             <input type="checkbox" name="sync_cp_tp_to_lms" value="1" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
                             <span>Otomatis simpan CP &amp; TP hasil analisis ke Bank CP/TP LMS sesuai Kelas dipilih</span>
                         </label>
+
+                        <label class="flex items-start gap-2 text-xs font-bold text-indigo-900 dark:text-indigo-200 cursor-pointer">
+                            <input type="checkbox" name="auto_generate_derivatives" value="1" checked class="mt-0.5 rounded border-indigo-400 text-indigo-600 focus:ring-indigo-500">
+                            <span>Otomatis langsung buat Prota, Promes, ATP, Modul Ajar, Bahan Ajar, dan KKTP setelah CP &amp; TP ditentukan</span>
+                        </label>
                     </div>
 
                     <div class="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-3">
@@ -312,13 +315,13 @@
                         </div>
                     @endif
 
-                    @if($activeDocType === 'kartu_soal')
-                        <div class="rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-700/50 p-3 space-y-2">
+                    @if($activeDocType === 'bank_soal')
+                        <div class="rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-700/60 p-3 space-y-2">
                             <label class="flex items-start gap-2 text-xs font-semibold text-amber-900 dark:text-amber-200 cursor-pointer">
-                                <input type="checkbox" name="use_question_bank_db" value="1" {{ ($questionBankCount ?? 0) > 0 ? 'checked' : '' }}
+                                <input type="checkbox" name="use_question_bank_db" value="1" {{ old('use_question_bank_db') ? 'checked' : '' }}
                                        class="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500">
                                 <span>
-                                    Tarik langsung dari butir soal nyata di <strong>Bank Soal Master LMS ({{ $questionBankCount ?? 0 }} soal)</strong> bila belum memilih paket Bank Soal di atas.
+                                    Susun paket lengkap (Bank Soal, Kisi-Kisi &amp; Kartu Soal) langsung dari butir soal nyata di <strong>Bank Soal Master LMS ({{ $questionBankCount ?? 0 }} soal)</strong> tanpa mengarang soal baru.
                                 </span>
                             </label>
                         </div>
@@ -482,7 +485,7 @@
                     <span>
                         {{ $activeDocType === 'cover'
                             ? 'Susun Cover Administrasi'
-                            : ($activeDocType === 'analisis_cp_tp' ? 'Analisis Dokumen Regulasi CP & TP' : 'Generate & Simpan Dokumen') }}
+                            : ($activeDocType === 'analisis_cp_tp' ? 'Analisis CP/TP & Buat Perangkat Otomatis' : 'Generate & Simpan Dokumen') }}
                     </span>
                 </button>
             </form>
@@ -571,46 +574,37 @@
                                 Simpan ke Bank CP/TP LMS
                             </button>
                         </form>
-                    @endif
 
-                    @if(! empty($remainingChainTypes))
-                        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-3 space-y-3">
-                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                <div class="text-xs text-slate-700 dark:text-slate-200">
-                                    <strong>Turunkan Berantai Langsung (Anti-Karangan):</strong> Wariskan data CP, TP, materi &amp; soal dari dokumen ini tanpa mengetik ulang.
+                        @if(isset($autoGeneratedChildren) && $autoGeneratedChildren->isNotEmpty())
+                            <div class="rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-700/60 p-3.5 space-y-2.5">
+                                <div class="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                                    Perangkat Otomatis Tersusun dari Analisis CP &amp; TP Ini ({{ $autoGeneratedChildren->count() }} Dokumen Siap Cetak / Word):
                                 </div>
-                                @if($nextChainType)
-                                    <form action="{{ route('lms.planning.generator.generate') }}" method="POST" class="shrink-0">
-                                        @csrf
-                                        <input type="hidden" name="doc_type" value="{{ $nextChainType }}">
-                                        <input type="hidden" name="source_document_id" value="{{ $activeDocument->id }}">
-                                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer shadow-xs">
-                                            Turunkan ke {{ CurriculumGeneratorDocument::DOC_TYPE_LABELS[$nextChainType] ?? $nextChainType }} &rarr;
-                                        </button>
-                                    </form>
-                                @endif
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                    @foreach($autoGeneratedChildren as $childDoc)
+                                        <div class="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 p-2.5 flex flex-col justify-between gap-2">
+                                            <div class="text-xs font-bold text-slate-900 dark:text-white leading-snug">
+                                                {{ $childDoc->docTypeLabel() }}
+                                            </div>
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                <a href="{{ route('lms.planning.index', ['tab' => $childDoc->doc_type, 'doc' => $childDoc->id]) }}"
+                                                   class="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold">
+                                                    Buka
+                                                </a>
+                                                <a href="{{ route('lms.planning.generator.word', $childDoc) }}"
+                                                   class="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold">
+                                                    Word
+                                                </a>
+                                                <a href="{{ route('lms.planning.generator.print', $childDoc) }}" target="_blank"
+                                                   class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">
+                                                    Cetak A4
+                                                </a>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
                             </div>
-
-                            <details {{ $activeDocument->doc_type === 'analisis_cp_tp' ? 'open' : '' }}>
-                                <summary class="text-xs font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer select-none">
-                                    Turunkan Banyak Modul Sekaligus (Prota &rarr; Promes &rarr; ATP &rarr; Modul Ajar &rarr; Bahan Ajar &rarr; LKPD &rarr; Asesmen &rarr; KKTP &rarr; Bank Soal &rarr; Kisi-Kisi &rarr; Kartu Soal)
-                                </summary>
-                                <form action="{{ route('lms.planning.generator.cascade', $activeDocument) }}" method="POST" class="mt-3 space-y-3">
-                                    @csrf
-                                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                                        @foreach($remainingChainTypes as $stepType)
-                                            <label class="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
-                                                <input type="checkbox" name="targets[]" value="{{ $stepType }}" checked class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
-                                                <span class="truncate">{{ CurriculumGeneratorDocument::DOC_TYPE_LABELS[$stepType] ?? $stepType }}</span>
-                                            </label>
-                                        @endforeach
-                                    </div>
-                                    <button type="submit" class="w-full py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shadow-xs">
-                                        Turunkan Paket Berantai Sekarang ({{ count($remainingChainTypes) }} Tahap)
-                                    </button>
-                                </form>
-                            </details>
-                        </div>
+                        @endif
                     @endif
 
                     @if($activeDocument->doc_type === 'bank_soal')

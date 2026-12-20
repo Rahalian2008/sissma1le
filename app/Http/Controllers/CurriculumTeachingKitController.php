@@ -118,6 +118,7 @@ class CurriculumTeachingKitController extends Controller
             'regulation_file' => ['nullable', 'file', 'mimes:pdf,docx,txt,md', 'max:20480'],
             'regulation_text' => ['nullable', 'string', 'max:100000'],
             'sync_cp_tp_to_lms' => ['nullable', 'boolean'],
+            'auto_generate_derivatives' => ['nullable', 'boolean'],
             'use_question_bank_db' => ['nullable', 'boolean'],
         ]);
 
@@ -214,10 +215,36 @@ class CurriculumTeachingKitController extends Controller
         $doc = $this->persistGeneratedDocument($user, $docType, $validated, $generated, $subject, $schoolClass);
 
         $extraMsg = '';
-        if ($docType === 'analisis_cp_tp' && $request->boolean('sync_cp_tp_to_lms', true)) {
-            $synced = $this->generator->syncAnalisisCpTpToLms($doc, $user);
-            if ($synced['outcomes_count'] > 0 || $synced['objectives_count'] > 0) {
-                $extraMsg = " ({$synced['outcomes_count']} CP & {$synced['objectives_count']} TP tersimpan ke Bank CP/TP LMS).";
+        if ($docType === 'analisis_cp_tp') {
+            if ($request->boolean('sync_cp_tp_to_lms', true)) {
+                $synced = $this->generator->syncAnalisisCpTpToLms($doc, $user);
+                if ($synced['outcomes_count'] > 0 || $synced['objectives_count'] > 0) {
+                    $extraMsg .= " ({$synced['outcomes_count']} CP & {$synced['objectives_count']} TP tersimpan ke Bank CP/TP LMS)";
+                }
+            }
+
+            if ($request->boolean('auto_generate_derivatives', true)) {
+                $generatedChildren = $this->generateDerivativePackage(
+                    $doc,
+                    $user,
+                    CurriculumGeneratorDocument::AUTO_DERIVATIVE_TYPES,
+                    $subject,
+                    $schoolClass
+                );
+
+                if (! empty($generatedChildren)) {
+                    $autoMap = [];
+                    $labels = [];
+                    foreach ($generatedChildren as $childDoc) {
+                        $autoMap[$childDoc->doc_type] = $childDoc->id;
+                        $labels[] = CurriculumGeneratorDocument::DOC_TYPE_LABELS[$childDoc->doc_type] ?? $childDoc->doc_type;
+                    }
+                    $payload = (array) ($doc->input_payload ?? []);
+                    $payload['auto_generated_docs'] = $autoMap;
+                    $doc->update(['input_payload' => $payload]);
+
+                    $extraMsg .= ' & otomatis membuat '.count($generatedChildren).' dokumen turunan: '.implode(', ', $labels).'.';
+                }
             }
         }
 
@@ -233,8 +260,8 @@ class CurriculumTeachingKitController extends Controller
 
         $docLabel = CurriculumGeneratorDocument::DOC_TYPE_LABELS[$docType] ?? strtoupper($docType);
         $statusMsg = $doc->used_fallback && $docType !== 'cover'
-            ? "{$docLabel} berhasil disusun terstruktur dan tersimpan di arsip.{$extraMsg}"
-            : "{$docLabel} berhasil digenerate dan tersimpan di arsip.{$extraMsg}";
+            ? "{$docLabel} berhasil disusun terstruktur dan tersimpan di arsip{$extraMsg}"
+            : "{$docLabel} berhasil digenerate dan tersimpan di arsip{$extraMsg}";
 
         return redirect($redirectUrl)->with('success', $statusMsg);
     }
@@ -289,34 +316,74 @@ class CurriculumTeachingKitController extends Controller
                 ->with('error', 'Pilih minimal satu modul turunan yang ingin diturunkan.');
         }
 
+        $subject = $document->subject_id ? Subject::find($document->subject_id) : null;
+        $schoolClass = $document->school_class_id ? SchoolClass::find($document->school_class_id) : null;
+
+        $children = $this->generateDerivativePackage($document, $user, $orderedTargets, $subject, $schoolClass);
+        $lastDoc = ! empty($children) ? end($children) : $document;
+        $createdLabels = array_map(
+            fn (CurriculumGeneratorDocument $d): string => CurriculumGeneratorDocument::DOC_TYPE_LABELS[$d->doc_type] ?? $d->doc_type,
+            $children
+        );
+
+        $summary = count($createdLabels).' modul turunan berhasil disusun: '.implode(' -> ', $createdLabels);
+
+        return redirect()->route('lms.planning.index', ['tab' => $lastDoc->doc_type, 'doc' => $lastDoc->id])
+            ->with('success', $summary);
+    }
+
+    /**
+     * Hasilkan paket dokumen turunan secara berurutan dari satu dokumen induk (CP & TP).
+     *
+     * @param  array<int, string>  $orderedTargets
+     * @return array<int, CurriculumGeneratorDocument>
+     */
+    protected function generateDerivativePackage(
+        CurriculumGeneratorDocument $rootDoc,
+        User $user,
+        array $orderedTargets,
+        ?Subject $subject,
+        ?SchoolClass $schoolClass
+    ): array {
         if (function_exists('set_time_limit')) {
             @set_time_limit(240);
         }
 
-        $chainDocIds = [$document->id];
-        $lastDoc = $document;
-        $createdLabels = [];
-        $subject = $document->subject_id ? Subject::find($document->subject_id) : null;
-        $schoolClass = $document->school_class_id ? SchoolClass::find($document->school_class_id) : null;
+        $chainDocIds = [$rootDoc->id];
+        $lastDoc = $rootDoc;
+        $createdDocs = [];
+
+        $defaultTopic = (string) ($rootDoc->input_payload['topic'] ?? '');
+        if ($defaultTopic === '' && $rootDoc->doc_type === 'analisis_cp_tp') {
+            $firstTopics = collect((array) ($rootDoc->output_payload['daftar_tp'] ?? []))
+                ->pluck('materi_inti')
+                ->filter()
+                ->unique()
+                ->take(3)
+                ->implode(', ');
+            if ($firstTopics !== '') {
+                $defaultTopic = Str::limit($firstTopics, 240);
+            }
+        }
 
         foreach ($orderedTargets as $targetType) {
             $stepInput = [
                 'doc_type' => $targetType,
-                'subject_id' => $document->subject_id,
-                'subject_name' => $document->subject_name,
-                'school_class_id' => $document->school_class_id,
-                'jenjang' => $document->jenjang,
-                'grade' => $document->grade,
-                'fase' => $document->fase,
-                'semester' => $document->semester,
-                'academic_year_name' => $document->input_payload['academic_year_name'] ?? null,
-                'author_name' => $document->input_payload['author_name'] ?? null,
-                'author_nip' => $document->input_payload['author_nip'] ?? null,
-                'topic' => $document->input_payload['topic'] ?? '',
-                'cp' => $document->input_payload['cp'] ?? '',
-                'tp' => $document->input_payload['tp'] ?? '',
-                'target_dimensions' => $document->input_payload['target_dimensions'] ?? [],
-                'source_document_id' => $lastDoc->id,
+                'subject_id' => $rootDoc->subject_id,
+                'subject_name' => $rootDoc->subject_name,
+                'school_class_id' => $rootDoc->school_class_id,
+                'jenjang' => $rootDoc->jenjang,
+                'grade' => $rootDoc->grade,
+                'fase' => $rootDoc->fase,
+                'semester' => $rootDoc->semester,
+                'academic_year_name' => $rootDoc->input_payload['academic_year_name'] ?? null,
+                'author_name' => $rootDoc->input_payload['author_name'] ?? null,
+                'author_nip' => $rootDoc->input_payload['author_nip'] ?? null,
+                'topic' => $defaultTopic,
+                'cp' => $rootDoc->input_payload['cp'] ?? '',
+                'tp' => $rootDoc->input_payload['tp'] ?? '',
+                'target_dimensions' => $rootDoc->input_payload['target_dimensions'] ?? [],
+                'source_document_id' => $rootDoc->id,
                 'chain_docs' => $chainDocIds,
             ];
 
@@ -325,14 +392,10 @@ class CurriculumTeachingKitController extends Controller
             $childDoc = $this->persistGeneratedDocument($user, $targetType, $stepInput, $generated, $subject, $schoolClass);
 
             $chainDocIds[] = $childDoc->id;
-            $lastDoc = $childDoc;
-            $createdLabels[] = CurriculumGeneratorDocument::DOC_TYPE_LABELS[$targetType] ?? $targetType;
+            $createdDocs[] = $childDoc;
         }
 
-        $summary = count($createdLabels).' modul turunan berhasil disusun berantai: '.implode(' -> ', $createdLabels);
-
-        return redirect()->route('lms.planning.index', ['tab' => $lastDoc->doc_type, 'doc' => $lastDoc->id])
-            ->with('success', $summary);
+        return $createdDocs;
     }
 
     /**

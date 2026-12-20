@@ -59,13 +59,14 @@ test('perangkat ajar & asesmen is unified inside LMS planning and standalone sid
             ->assertStatus(200)
             ->assertSee('Generator Perangkat Ajar (8 Modul)')
             ->assertSee('Analisis CP &amp; TP', false)
-            ->assertSee('Asesmen &amp; Kartu Soal (5 Modul)', false);
+            ->assertSee('Asesmen &amp; Bank Soal AI+CBT (3 Modul)', false);
 
         $this->actingAs($actor)
             ->get(route('lms.planning.index', ['tab' => 'asesmen_kit']))
             ->assertStatus(200)
-            ->assertSee('Bank Soal &amp; Kisi-Kisi AI', false)
-            ->assertSee('Kartu Soal Penilaian', false);
+            ->assertSee('Bank Soal, Kisi-Kisi &amp; Kartu Soal', false)
+            ->assertDontSee('Kisi-Kisi Penulisan Soal')
+            ->assertDontSee('Kartu Soal Penilaian');
 
         // URL lama otomatis diarahkan ke LMS Perencanaan & Perangkat Ajar
         $this->actingAs($actor)
@@ -491,7 +492,7 @@ test('kesiswaan kokurikuler integrates live school activities and enforces sync 
     expect(KurnasCocurricularProject::count())->toBe($beforeKurnasCount + 1);
 });
 
-test('analisis cp tp rejects missing regulation source and extracts real CP and TP from uploaded document with full cascade to kartu soal', function () {
+test('analisis cp tp rejects missing regulation source and automatically creates prota, promes, atp, modul ajar, bahan ajar, and kktp', function () {
     mockTeachingKitAiFallback();
 
     $guru = User::where('role', 'guru')->firstOrFail();
@@ -524,6 +525,7 @@ TXT;
     $beforeCpCount = LearningOutcome::count();
     $beforeTpCount = LearningObjective::count();
 
+    // Cukup generate Analisis CP & TP: sistem otomatis membuat Prota, Promes, ATP, Modul Ajar, Bahan Ajar, dan KKTP
     $analyzeResp = $this->actingAs($guru)->post(route('lms.planning.generator.generate'), [
         'doc_type' => 'analisis_cp_tp',
         'subject_id' => $subject->id,
@@ -532,6 +534,7 @@ TXT;
         'semester' => '1',
         'regulation_file' => $file,
         'sync_cp_tp_to_lms' => '1',
+        'auto_generate_derivatives' => '1',
     ]);
 
     $analisisDoc = CurriculumGeneratorDocument::where('doc_type', 'analisis_cp_tp')->latest('id')->firstOrFail();
@@ -547,7 +550,28 @@ TXT;
     expect(LearningOutcome::count())->toBeGreaterThan($beforeCpCount);
     expect(LearningObjective::count())->toBeGreaterThan($beforeTpCount);
 
-    // Tampilan A4 dan ekspor Word memuat dasar regulasi & kelas target XI
+    // Otomatis terbentuk 6 dokumen turunan langsung tanpa klik kedua
+    $autoMap = (array) ($analisisDoc->input_payload['auto_generated_docs'] ?? []);
+    expect(array_keys($autoMap))->toBe(['prota', 'promes', 'atp', 'modul_ajar', 'bahan_ajar', 'kktp']);
+
+    foreach (['prota', 'promes', 'atp', 'modul_ajar', 'bahan_ajar', 'kktp'] as $autoType) {
+        $child = CurriculumGeneratorDocument::find($autoMap[$autoType] ?? 0);
+        expect($child)->not->toBeNull();
+        expect($child->doc_type)->toBe($autoType);
+        expect($child->grade)->toBe('XI');
+        expect((int) ($child->input_payload['source_document_id'] ?? 0))->toBe($analisisDoc->id);
+    }
+
+    // Bahan ajar & Modul ajar otomatis memuat materi nyata dari dokumen BSKAP yang dianalisis
+    $bahanAjar = CurriculumGeneratorDocument::findOrFail($autoMap['bahan_ajar']);
+    expect(json_encode($bahanAjar->output_payload))->toContain('Berpikir Komputasional');
+
+    // UI Analisis CP & TP menampilkan tautan 6 perangkat otomatis + cetak A4 & Word berfungsi
+    $this->actingAs($guru)
+        ->get(route('lms.planning.index', ['tab' => 'analisis_cp_tp', 'doc' => $analisisDoc->id]))
+        ->assertStatus(200)
+        ->assertSee('Perangkat Otomatis Tersusun dari Analisis CP &amp; TP Ini (6 Dokumen Siap Cetak / Word)', false);
+
     $this->actingAs($guru)
         ->get(route('lms.planning.generator.print', $analisisDoc))
         ->assertStatus(200)
@@ -558,33 +582,9 @@ TXT;
     $wordResp = $this->actingAs($guru)->get(route('lms.planning.generator.word', $analisisDoc));
     $wordResp->assertStatus(200);
     expect((string) $wordResp->headers->get('Content-Type'))->toContain('application/msword');
-
-    // Turunkan berantai langsung 11 tahap dari Analisis CP & TP hingga Kartu Soal
-    $cascadeResp = $this->actingAs($guru)->post(route('lms.planning.generator.cascade', $analisisDoc));
-    $kartuDoc = CurriculumGeneratorDocument::where('doc_type', 'kartu_soal')->latest('id')->firstOrFail();
-    $cascadeResp->assertRedirect(route('lms.planning.index', ['tab' => 'kartu_soal', 'doc' => $kartuDoc->id]));
-
-    foreach (['prota', 'promes', 'atp', 'modul_ajar', 'bahan_ajar', 'lkpd', 'program_asesmen', 'kktp', 'bank_soal', 'kisi_kisi', 'kartu_soal'] as $stepType) {
-        $child = CurriculumGeneratorDocument::where('doc_type', $stepType)
-            ->where('subject_id', $subject->id)
-            ->where('grade', 'XI')
-            ->latest('id')
-            ->first();
-        expect($child)->not->toBeNull();
-    }
-
-    // Kartu Soal memuat butir soal nyata terpetakan ke kelas XI, cetak A4 & Word
-    $this->actingAs($guru)
-        ->get(route('lms.planning.generator.print', $kartuDoc))
-        ->assertStatus(200)
-        ->assertSee('KARTU SOAL NO. 1')
-        ->assertSee('Rumusan Butir Soal:');
-
-    expect((string) $this->actingAs($guru)->get(route('lms.planning.generator.word', $kartuDoc))->headers->get('Content-Type'))
-        ->toContain('application/msword');
 });
 
-test('kartu soal maps real QuestionBank database items faithfully without fabrication', function () {
+test('unified bank soal package includes kisi-kisi and formal kartu soal from real QuestionBank items', function () {
     $guru = User::where('role', 'guru')->firstOrFail();
     $teacher = $guru->teacher ?: Teacher::where('user_id', $guru->id)->first();
     $subject = ensureTestSubject();
@@ -607,15 +607,15 @@ test('kartu soal maps real QuestionBank database items faithfully without fabric
     ]);
 
     $resp = $this->actingAs($guru)->post(route('lms.planning.generator.generate'), [
-        'doc_type' => 'kartu_soal',
+        'doc_type' => 'bank_soal',
         'subject_id' => $subject->id,
         'grade' => 'XII',
         'fase' => 'F',
         'use_question_bank_db' => '1',
     ]);
 
-    $doc = CurriculumGeneratorDocument::where('doc_type', 'kartu_soal')->latest('id')->firstOrFail();
-    $resp->assertRedirect(route('lms.planning.index', ['tab' => 'kartu_soal', 'doc' => $doc->id]));
+    $doc = CurriculumGeneratorDocument::where('doc_type', 'bank_soal')->latest('id')->firstOrFail();
+    $resp->assertRedirect(route('lms.planning.index', ['tab' => 'bank_soal', 'doc' => $doc->id]));
 
     expect($doc->provider_model)->toBe('grounded-question-mapper');
     expect($doc->used_fallback)->toBeFalse();
@@ -623,6 +623,11 @@ test('kartu soal maps real QuestionBank database items faithfully without fabric
     $this->actingAs($guru)
         ->get(route('lms.planning.generator.print', $doc))
         ->assertStatus(200)
+        ->assertSee('BAGIAN I: KISI-KISI PENULISAN SOAL')
+        ->assertSee('BAGIAN II: NASKAH SOAL PESERTA DIDIK')
+        ->assertSee('BAGIAN III: KUNCI JAWABAN & PEMBAHASAN', false)
+        ->assertSee('BAGIAN IV: KARTU SOAL PENILAIAN')
+        ->assertSee('KARTU SOAL NO. 1')
         ->assertSee('Protokol apa yang mengenkripsi lalu lintas HTTP di internet menggunakan TLS?')
         ->assertSee('Mengidentifikasi protokol komunikasi aman pada web')
         ->assertSee('HTTPS membungkus HTTP di atas lapisan enkripsi TLS/SSL.');

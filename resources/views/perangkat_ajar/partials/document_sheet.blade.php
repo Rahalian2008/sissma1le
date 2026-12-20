@@ -649,10 +649,55 @@
             @if(! empty($out['kartu_soal']))
                 <div class="section-banner" style="background:#e2e8f0; border:1px solid #000; padding:4px 8px; font-weight:bold; margin:10px 0 6px 0;">BAGIAN IV: KARTU SOAL PENILAIAN</div>
                 @foreach((array) $out['kartu_soal'] as $ks)
-                    <table class="doc-table" style="width:100%; border-collapse:collapse; margin-bottom:8px; font-size:9pt;">
-                        <tr><td style="width:18%; border:1px solid #000; padding:4px; font-weight:bold; background:#f8fafc;">No. Soal: {{ $ks['no_soal'] ?? '-' }}</td><td style="width:32%; border:1px solid #000; padding:4px;"><strong>Bentuk:</strong> {{ $ks['bentuk'] ?? '-' }}</td><td style="width:25%; border:1px solid #000; padding:4px;"><strong>Level:</strong> {{ $ks['level'] ?? '-' }}</td><td style="width:25%; border:1px solid #000; padding:4px;"><strong>Kunci:</strong> {{ $ks['kunci'] ?? '-' }}</td></tr>
-                        <tr><td colspan="4" style="border:1px solid #000; padding:4px;"><strong>Materi & Indikator:</strong> {{ $ks['materi'] ?? '-' }} &mdash; {{ $ks['indikator'] ?? '-' }}</td></tr>
-                        <tr><td colspan="4" style="border:1px solid #000; padding:4px;"><strong>Rumusan Butir Soal:</strong> {{ $ks['uraian_soal'] ?? '-' }}</td></tr>
+                    <table class="doc-table" style="width:100%; border-collapse:collapse; margin-bottom:10px; font-size:9pt; page-break-inside: avoid;">
+                        <thead>
+                            <tr style="background:#e2e8f0;">
+                                <th style="width:22%; border:1px solid #000; padding:4px 6px; text-align:left;">KARTU SOAL NO. {{ $ks['no_soal'] ?? $loop->iteration }}</th>
+                                <th style="width:28%; border:1px solid #000; padding:4px 6px; text-align:left;">Bentuk: {{ $ks['bentuk'] ?? '-' }}</th>
+                                <th style="width:30%; border:1px solid #000; padding:4px 6px; text-align:left;">Level: {{ $ks['level'] ?? '-' }}</th>
+                                <th style="width:20%; border:1px solid #000; padding:4px 6px; text-align:center;">Skor Maks: {{ $ks['skor_maks'] ?? (str_contains((string) ($ks['bentuk'] ?? ''), 'Uraian') ? 10 : 2) }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if(! empty($ks['elemen_cp']) || ! empty($ks['cp_tp']))
+                                <tr>
+                                    <td style="border:1px solid #000; padding:4px 6px; font-weight:bold; background:#f8fafc;">Elemen &amp; CP / TP</td>
+                                    <td colspan="3" style="border:1px solid #000; padding:4px 6px;">@if(! empty($ks['elemen_cp']))<strong>[{{ $ks['elemen_cp'] }}]</strong> @endif{{ $ks['cp_tp'] ?? '-' }}</td>
+                                </tr>
+                            @endif
+                            <tr>
+                                <td style="border:1px solid #000; padding:4px 6px; font-weight:bold; background:#f8fafc;">Materi &amp; Indikator</td>
+                                <td colspan="3" style="border:1px solid #000; padding:4px 6px;">{{ $ks['materi'] ?? '-' }} &mdash; {{ $ks['indikator'] ?? '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td colspan="4" style="border:1px solid #000; padding:5px 6px;">
+                                    @if(! empty($ks['stimulus']))
+                                        <div style="border-left:3px solid #64748b; padding:3px 7px; margin-bottom:4px; background:#f8fafc; font-size:8.5pt;">{{ $ks['stimulus'] }}</div>
+                                    @endif
+                                    <div><strong>Rumusan Butir Soal:</strong> {{ $ks['uraian_soal'] ?? '-' }}</div>
+                                    @if(! empty($ks['opsi']))
+                                        <ul style="list-style:none; margin:2px 0 0 14px; padding:0;">
+                                            @foreach((array) $ks['opsi'] as $op)<li>{{ $op }}</li>@endforeach
+                                        </ul>
+                                    @endif
+                                </td>
+                            </tr>
+                            <tr style="background:#f8fafc;">
+                                <td style="border:1px solid #000; padding:4px 6px; font-weight:bold;">Kunci &amp; Penskoran</td>
+                                <td colspan="3" style="border:1px solid #000; padding:4px 6px;">
+                                    <strong>Kunci:</strong> {{ $ks['kunci'] ?? '-' }}
+                                    @if(! empty($ks['pembahasan']))
+                                        <br><strong>Pedoman / Pembahasan:</strong> {{ $ks['pembahasan'] }}
+                                    @endif
+                                </td>
+                            </tr>
+                            @if(! empty($ks['sumber_materi']))
+                                <tr>
+                                    <td style="border:1px solid #000; padding:4px 6px; font-weight:bold; background:#f8fafc;">Sumber Materi</td>
+                                    <td colspan="3" style="border:1px solid #000; padding:4px 6px;">{{ $ks['sumber_materi'] }}</td>
+                                </tr>
+                            @endif
+                        </tbody>
                     </table>
                 @endforeach
             @endif

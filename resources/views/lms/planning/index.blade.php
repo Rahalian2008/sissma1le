@@ -57,7 +57,7 @@
                     Perencanaan & Perangkat Ajar Digital
                 </h1>
                 <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
-                    Pengelolaan terpadu Analisis CP/TP Regulasi Kementerian, CP, TP, ATP, Modul Ajar/RPP Digital dengan verifikasi Wakasek Kurikulum, serta Generator Lengkap 8 Perangkat Ajar &amp; 5 Dokumen Asesmen (termasuk Kartu Soal) siap ekspor Word (.doc) &amp; PDF A4.
+                    Pengelolaan terpadu Analisis CP/TP Regulasi Kementerian (otomatis menghasilkan Prota, Promes, ATP, Modul Ajar, Bahan Ajar, &amp; KKTP), verifikasi Wakasek Kurikulum, serta Bank Soal, Kisi-Kisi &amp; Kartu Soal AI + CBT siap ekspor Word (.doc) &amp; PDF A4.
                 </p>
             </div>
 
@@ -78,7 +78,7 @@
                 @if($canUseGenerator)
                     <a href="{{ route('lms.planning.index', ['tab' => 'analisis_cp_tp', 'new' => 1]) }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm shadow-md transition">
                         <span>📑</span>
-                        <span>Analisis CP/TP &amp; Paket 13 Modul</span>
+                        <span>Analisis CP/TP &amp; Paket 11 Modul</span>
                     </a>
                 @endif
             </div>
@@ -125,7 +125,7 @@
             <a href="{{ route('lms.planning.index', ['tab' => 'asesmen_kit']) }}"
                class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition {{ $activeTab === 'asesmen_kit' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-emerald-600 border border-slate-200 dark:border-slate-800' }}">
                 <span>📝</span>
-                <span>Asesmen &amp; Kartu Soal (5 Modul)</span>
+                <span>Asesmen &amp; Bank Soal AI+CBT (3 Modul)</span>
             </a>
         @endif
         <a href="{{ route('lms.planning.index', ['tab' => 'objectives']) }}" 

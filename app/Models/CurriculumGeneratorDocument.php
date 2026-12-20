@@ -28,10 +28,20 @@ class CurriculumGeneratorDocument extends Model
         'lkpd' => 'Lembar Kerja Peserta Didik (LKPD)',
         'program_asesmen' => 'Program Asesmen',
         'kktp' => 'KKTP (Kriteria Ketercapaian)',
-        'bank_soal' => 'Bank Soal & Kisi-Kisi AI',
+        'bank_soal' => 'Bank Soal, Kisi-Kisi & Kartu Soal',
         'kisi_kisi' => 'Kisi-Kisi Penulisan Soal',
         'kartu_soal' => 'Kartu Soal Penilaian',
         'kokurikuler' => 'Dokumen Kegiatan Kokurikuler',
+    ];
+
+    /** @var array<int, string> */
+    public const AUTO_DERIVATIVE_TYPES = [
+        'prota',
+        'promes',
+        'atp',
+        'modul_ajar',
+        'bahan_ajar',
+        'kktp',
     ];
 
     /** @var array<string, string> */
@@ -64,8 +74,6 @@ class CurriculumGeneratorDocument extends Model
         'program_asesmen',
         'kktp',
         'bank_soal',
-        'kisi_kisi',
-        'kartu_soal',
     ];
 
     /** @var array<string> */
