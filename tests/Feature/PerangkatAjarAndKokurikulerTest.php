@@ -922,3 +922,29 @@ test('teacher can edit and delete generated CP and TP in LMS tabs and in analisi
         ->assertRedirect(route('lms.planning.index', ['tab' => 'outcomes']));
     expect(LearningOutcome::find($outcome->id))->toBeNull();
 });
+
+test('regulation parser filters out cover page copyright pengarah and TOC boilerplate in BSKAP Panduan files', function () {
+    $parser = app(RegulationDocumentParserService::class);
+
+    $frontCover = "BADAN STANDAR, KURIKULUM, DAN ASESMEN PENDIDIKAN KEMENDIKDASMEN SMP/MTS SMA/MA/SMK/MAK PANDUAN Mata Pelajaran Informatika Fase D - F\n"
+        ."Pengarah Prof. Dr. Toni Toharudin, M.Sc. Penanggung Jawab Kepala Pusat Kurikulum dan Pembelajaran Dr. Laksmi Dewi, M.Pd.\n"
+        ."Kata Pengantar ........ 1\nDaftar Isi ........ 3\n"
+        .str_repeat("Panduan Mata Pelajaran Informatika halaman pengantar dan latar belakang umum penyusunan kurikulum nasional.\n", 260);
+
+    $realChapter = "\nBAB III CAPAIAN PEMBELAJARAN DAN TUJUAN PEMBELAJARAN INFORMATIKA FASE F\n"
+        .'Pada akhir Fase F, peserta didik mampu menerapkan strategi algoritmik tingkat lanjut untuk menyelesaikan persoalan komputasi kompleks. '
+        ."Peserta didik mampu merancang aplikasi basis data dan keamanan jaringan informasi secara kolaboratif dan bertanggung jawab.\n";
+
+    $excerpt = $parser->extractRelevantSections($frontCover.$realChapter, 'Informatika Tingkat Lanjut', 'F', 'XII');
+
+    expect($excerpt)->toContain('strategi algoritmik tingkat lanjut');
+    expect($excerpt)->not->toContain('Pengarah Prof. Dr. Toni');
+
+    $parsed = $parser->parseCpTpDeterministically($excerpt, 'Informatika Tingkat Lanjut', 'F', 'XII', 'Panduan_Informatika_DF.pdf');
+    $combinedJson = json_encode($parsed);
+
+    expect($combinedJson)->toContain('strategi algoritmik tingkat lanjut');
+    expect($combinedJson)->not->toContain('BADAN STANDAR');
+    expect($combinedJson)->not->toContain('bADAN STANDAR');
+    expect($combinedJson)->not->toContain('Pengarah Prof');
+});

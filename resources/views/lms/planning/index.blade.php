@@ -331,7 +331,7 @@
                                             <div class="font-bold text-slate-900 dark:text-white">{{ $tp->title }}</div>
                                             <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">{{ $tp->description }}</div>
                                         </td>
-                                        <td class="px-4 py-3 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                                        <td class="px-4 py-3 text-slate-600 dark:text-slate-400 max-w-xs">
                                             <div><span class="font-semibold text-slate-700 dark:text-slate-300">Kompetensi:</span> {{ $tp->competency ?? '-' }}</div>
                                             <div class="mt-0.5"><span class="font-semibold text-slate-700 dark:text-slate-300">Materi:</span> {{ $tp->scope_material ?? '-' }}</div>
                                         </td>

@@ -89,12 +89,23 @@ class RegulationDocumentParserService
             return $clean;
         }
 
-        $tokens = $this->buildSubjectSearchTerms($subjectName);
+        $anchorTerms = array_values(array_unique(array_merge(
+            $this->buildSubjectSearchTerms($subjectName),
+            [
+                'pada akhir fase '.strtolower($fase),
+                'pada akhir fase',
+                'peserta didik mampu',
+                'peserta didik dapat',
+                'capaian pembelajaran',
+                'tujuan pembelajaran',
+            ]
+        )));
         $matches = [];
         $lowerClean = mb_strtolower($clean);
         $lowerCleanLen = mb_strlen($lowerClean);
+        $lowerTargetSubject = mb_strtolower(trim((string) preg_replace('/\b(tingkat lanjut|peminatan|wajib|pilihan)\b/i', '', $subjectName)));
 
-        foreach ($tokens as $term) {
+        foreach ($anchorTerms as $term) {
             $lowerTerm = mb_strtolower($term);
             $termLen = mb_strlen($lowerTerm);
             if ($termLen < 4 || $termLen > $lowerCleanLen) {
@@ -102,6 +113,7 @@ class RegulationDocumentParserService
             }
 
             $offset = 0;
+            $perTermHits = 0;
             while ($offset <= ($lowerCleanLen - $termLen)) {
                 $pos = mb_strpos($lowerClean, $lowerTerm, $offset);
                 if ($pos === false) {
@@ -110,36 +122,69 @@ class RegulationDocumentParserService
 
                 $windowStart = min(max(0, $pos - 600), max(0, $cleanLen - 1));
                 $snippet = mb_substr($clean, $windowStart, 3400);
-                $score = 10;
                 $lowerSnippet = mb_strtolower($snippet);
+                $score = 5;
 
-                if (str_contains($lowerSnippet, 'fase '.strtolower($fase))) {
+                if (str_contains($lowerSnippet, 'pada akhir fase '.strtolower($fase))) {
+                    $score += 45;
+                } elseif (str_contains($lowerSnippet, 'pada akhir fase')) {
                     $score += 25;
+                }
+                if (str_contains($lowerSnippet, 'peserta didik mampu') || str_contains($lowerSnippet, 'peserta didik dapat')) {
+                    $score += 35;
+                }
+                if (str_contains($lowerSnippet, 'fase '.strtolower($fase))) {
+                    $score += 22;
                 }
                 if (str_contains($lowerSnippet, 'kelas '.strtolower($grade))) {
                     $score += 12;
                 }
                 if (str_contains($lowerSnippet, 'capaian pembelajaran')) {
+                    $score += 18;
+                }
+                if (str_contains($lowerSnippet, 'tujuan pembelajaran')) {
+                    $score += 20;
+                }
+                if (str_contains($lowerSnippet, 'alur tujuan pembelajaran')) {
                     $score += 15;
                 }
                 if (str_contains($lowerSnippet, 'elemen')) {
-                    $score += 10;
+                    $score += 12;
                 }
-                if (str_contains($lowerSnippet, 'sma') || str_contains($lowerSnippet, 'fase e') || str_contains($lowerSnippet, 'fase f')) {
-                    $score += 8;
+                if ($lowerTargetSubject !== '' && mb_strlen($lowerTargetSubject) >= 4 && str_contains($lowerSnippet, $lowerTargetSubject)) {
+                    $score += 15;
+                }
+                if (preg_match('/\b(menganalisis|menerapkan|merancang|memahami|mengevaluasi|mengembangkan|mengidentifikasi)\b/', $lowerSnippet)) {
+                    $score += 14;
                 }
 
-                $matches[] = [
-                    'start' => $windowStart,
-                    'score' => $score,
-                    'text' => $snippet,
-                ];
+                // Penalti kuat agar halaman sampul, hak cipta, daftar pengarah/penulis, dan daftar isi tidak masuk sebagai CP/TP
+                foreach (['pengarah', 'penanggung jawab', 'penelaah', 'penyunting', 'ilustrator', 'penata letak', 'katalog dalam terbitan', 'hak cipta', 'diterbitkan oleh', 'daftar isi', 'kata pengantar', 'tim penyusun', 'badan standar, kurikulum'] as $noiseWord) {
+                    if (str_contains($lowerSnippet, $noiseWord)) {
+                        $score -= 60;
+                    }
+                }
+                if (preg_match('/\.{4,}/', $snippet)) {
+                    $score -= 60;
+                }
+                if ($fase !== 'D' && str_contains($lowerSnippet, 'fase d') && ! str_contains($lowerSnippet, 'fase '.strtolower($fase))) {
+                    $score -= 20;
+                }
 
-                if (count($matches) >= 35) {
+                if ($score > 0) {
+                    $matches[] = [
+                        'start' => $windowStart,
+                        'score' => $score,
+                        'text' => $snippet,
+                    ];
+                }
+
+                $perTermHits++;
+                if ($perTermHits >= 25 || count($matches) >= 120) {
                     break;
                 }
 
-                $nextOffset = $pos + $termLen + 1200;
+                $nextOffset = $pos + $termLen + 1400;
                 if ($nextOffset > ($lowerCleanLen - $termLen)) {
                     break;
                 }
@@ -148,7 +193,13 @@ class RegulationDocumentParserService
         }
 
         if (empty($matches)) {
-            return mb_substr($clean, 0, $maxChars);
+            $nonNoiseLines = array_filter(
+                preg_split('/\R+/', $clean) ?: [],
+                fn (string $l): bool => ! $this->isFrontMatterNoise($l)
+            );
+            $fallbackClean = implode("\n", $nonNoiseLines);
+
+            return mb_substr($fallbackClean !== '' ? $fallbackClean : $clean, 0, $maxChars);
         }
 
         usort($matches, fn (array $a, array $b): int => $b['score'] <=> $a['score']);
@@ -156,10 +207,13 @@ class RegulationDocumentParserService
         $selected = [];
         $usedRanges = [];
         $totalLen = 0;
-        $header = mb_substr($clean, 0, 1500);
-        if ($header !== '') {
-            $selected[] = "[BAGIAN PEMBUKA REGULASI]\n".$header;
-            $totalLen += mb_strlen($header) + 32;
+
+        if (preg_match('/([^\n]{0,180}(?:keputusan kepala bskap|permendikdasmen|permendikbudristek|nomor\s+\d+\/[a-z0-9\/]+)[^\n]{0,120})/i', mb_substr($clean, 0, 4000), $decreeMatch)) {
+            $decreeLine = trim($decreeMatch[1]);
+            if ($decreeLine !== '' && ! $this->isFrontMatterNoise($decreeLine)) {
+                $selected[] = "[DASAR HUKUM REGULASI]\n".$decreeLine;
+                $totalLen += mb_strlen($decreeLine) + 30;
+            }
         }
 
         foreach ($matches as $m) {
@@ -204,12 +258,15 @@ class RegulationDocumentParserService
         string $grade,
         string $sourceLabel = ''
     ): array {
-        $clean = $this->normalizeExtractedText($sourceText);
-        $lines = array_values(array_filter(array_map('trim', preg_split('/\R+/', $clean) ?: []), fn (string $l): bool => $l !== ''));
+        $clean = $this->normalizeExtractedText(preg_replace('/\[(BAGIAN|KUTIPAN|DASAR)[^\]]*\]/u', '', $sourceText) ?? $sourceText);
+        $lines = array_values(array_filter(
+            array_map('trim', preg_split('/\R+/', $clean) ?: []),
+            fn (string $l): bool => $l !== '' && $l !== '---'
+        ));
 
         $dasarHukum = $sourceLabel !== '' ? "Dokumen Regulasi Terunggah: {$sourceLabel}" : 'Regulasi Capaian Pembelajaran Kurikulum Merdeka';
-        foreach (array_slice($lines, 0, 25) as $line) {
-            if (preg_match('/(permendikdasmen|permendikbudristek|keputusan kepala bskap|bskap|nomor\s+\d+)/i', $line)) {
+        foreach (array_slice($lines, 0, 35) as $line) {
+            if (preg_match('/(permendikdasmen|permendikbudristek|keputusan kepala bskap|bskap|nomor\s+\d+)/i', $line) && ! $this->isFrontMatterNoise($line)) {
                 $dasarHukum = Str::limit($line, 220);
                 break;
             }
@@ -219,24 +276,30 @@ class RegulationDocumentParserService
         $currentElemName = '';
         $currentBuffer = [];
 
-        $flushElement = static function () use (&$elements, &$currentElemName, &$currentBuffer): void {
+        $flushElement = function () use (&$elements, &$currentElemName, &$currentBuffer): void {
             if ($currentElemName !== '' && ! empty($currentBuffer)) {
                 $cpText = trim(implode(' ', $currentBuffer));
-                $elements[] = [
-                    'elemen' => Str::limit($currentElemName, 120),
-                    'cp_regulasi' => $cpText,
-                    'kompetensi' => self::extractCompetencyVerbsStatic($cpText),
-                    'lingkup_materi' => self::extractScopePhraseStatic($cpText),
-                ];
+                if ($cpText !== '' && ! $this->isFrontMatterNoise($cpText)) {
+                    $elements[] = [
+                        'elemen' => Str::limit($currentElemName, 120),
+                        'cp_regulasi' => $cpText,
+                        'kompetensi' => self::extractCompetencyVerbsStatic($cpText),
+                        'lingkup_materi' => self::extractScopePhraseStatic($cpText),
+                    ];
+                }
             }
             $currentElemName = '';
             $currentBuffer = [];
         };
 
         foreach ($lines as $line) {
-            if (preg_match('/^(?:elemen|\d+\.)\s*[:\-–]?\s*(.+)$/i', $line, $m)) {
+            if ($this->isFrontMatterNoise($line)) {
+                continue;
+            }
+
+            if (preg_match('/^elemen\s*[:\-–]?\s*(.+)$/i', $line, $m)) {
                 $candidateName = trim($m[1]);
-                if (mb_strlen($candidateName) <= 100) {
+                if ($candidateName !== '' && mb_strlen($candidateName) <= 100 && ! $this->isFrontMatterNoise($candidateName)) {
                     $flushElement();
                     $currentElemName = $candidateName;
 
@@ -245,9 +308,9 @@ class RegulationDocumentParserService
             }
 
             if (preg_match('/^([A-Za-zÀ-ÿ0-9\s,&\/\-]{3,70})\s*\|\s*(.+)$/', $line, $m) && ! str_starts_with(strtolower($m[1]), 'no')) {
-                $flushElement();
                 $cpBody = trim($m[2]);
-                if ($cpBody !== '') {
+                if ($cpBody !== '' && ! $this->isFrontMatterNoise($cpBody)) {
+                    $flushElement();
                     $elements[] = [
                         'elemen' => trim($m[1]),
                         'cp_regulasi' => $cpBody,
@@ -265,14 +328,27 @@ class RegulationDocumentParserService
         }
         $flushElement();
 
+        // Langkah B: Ekstrak kalimat CP/TP asli berbasis penanda pedagogis (ideal untuk PDF Panduan / tabel CP BSKAP)
         if (empty($elements)) {
-            $bodySentences = array_values(array_filter(
-                preg_split('/(?<=[.!?])\s+/', preg_replace('/\[[^\]]+\]/', '', $clean) ?? $clean) ?: [],
-                fn (string $s): bool => mb_strlen(trim($s)) >= 25
+            $allSentences = array_values(array_filter(
+                preg_split('/(?<=[.!?])\s+/', $clean) ?: [],
+                fn (string $s): bool => mb_strlen(trim($s)) >= 25 && ! $this->isFrontMatterNoise($s)
             ));
 
-            if (! empty($bodySentences)) {
-                $chunked = array_chunk(array_slice($bodySentences, 0, 8), 2);
+            $targetFaseSentences = array_values(array_filter(
+                $allSentences,
+                fn (string $s): bool => (bool) preg_match('/(?:pada akhir fase\s+'.preg_quote($fase, '/').'|fase\s+'.preg_quote($fase, '/').'.{0,120}(?:peserta didik|murid)\s+(?:dapat|mampu)|(?:peserta didik|murid)\s+(?:dapat|mampu))/iu', $s)
+            ));
+
+            if (empty($targetFaseSentences)) {
+                $targetFaseSentences = array_values(array_filter(
+                    $allSentences,
+                    fn (string $s): bool => (bool) preg_match('/\b(memahami|menganalisis|menerapkan|merancang|mengevaluasi|menjelaskan|mengidentifikasi|mengomunikasikan|menyajikan|memecahkan|mengembangkan)\b/i', $s)
+                ));
+            }
+
+            if (! empty($targetFaseSentences)) {
+                $chunked = array_chunk(array_slice($targetFaseSentences, 0, 8), 2);
                 foreach ($chunked as $idx => $pair) {
                     $cpText = trim(implode(' ', $pair));
                     $elements[] = [
@@ -296,16 +372,23 @@ class RegulationDocumentParserService
         foreach ($elements as $el) {
             $parts = array_values(array_filter(
                 preg_split('/(?<=[.;])\s+/', (string) $el['cp_regulasi']) ?: [],
-                fn (string $s): bool => mb_strlen(trim($s)) >= 18
+                fn (string $s): bool => mb_strlen(trim($s)) >= 18 && ! $this->isFrontMatterNoise($s)
             ));
             if (empty($parts)) {
-                $parts = [(string) $el['cp_regulasi']];
+                $candidateCp = trim((string) $el['cp_regulasi']);
+                if ($candidateCp !== '' && ! $this->isFrontMatterNoise($candidateCp)) {
+                    $parts = [$candidateCp];
+                }
             }
 
             foreach (array_slice($parts, 0, 3) as $sentence) {
                 $cleanSentence = trim(rtrim($sentence, " \t\n\r\0\x0B;"));
-                if (! preg_match('/^peserta didik/i', $cleanSentence)) {
-                    $cleanSentence = 'Peserta didik mampu '.lcfirst($cleanSentence);
+                if ($cleanSentence === '' || $this->isFrontMatterNoise($cleanSentence)) {
+                    continue;
+                }
+                if (! preg_match('/^(?:peserta didik|murid|siswa)\b/i', $cleanSentence)) {
+                    $formattedTail = preg_match('/^[A-Z][a-z]/', $cleanSentence) ? lcfirst($cleanSentence) : $cleanSentence;
+                    $cleanSentence = 'Peserta didik mampu '.$formattedTail;
                 }
                 $sem = ($tpIdx % 2 === 1) ? '1' : '2';
                 $daftarTp[] = [
@@ -573,6 +656,49 @@ class RegulationDocumentParserService
         }
 
         return array_values(array_unique(array_filter(array_map('trim', $terms))));
+    }
+
+    /**
+     * Deteksi teks sampul, hak cipta, daftar pengarah/penulis, atau daftar isi agar tidak dianggap sebagai CP/TP.
+     */
+    protected function isFrontMatterNoise(string $text): bool
+    {
+        $trimmed = trim($text);
+        if (mb_strlen($trimmed) < 18) {
+            return true;
+        }
+
+        $lower = mb_strtolower($trimmed);
+        $noisePatterns = [
+            '/\b(pengarah|penanggung jawab|penelaah|penyunting|ilustrator|penata letak|narasumber|kontributor|desainer|katalog dalam terbitan|diterbitkan oleh|hak cipta|isbn|tim penyusun|cetakan pertama)\b/u',
+            '/\bbadan standar,\s*kurikulum/u',
+            '/\bpusat kurikulum dan pembelajaran\b/u',
+            '/smp\/mts\s+sma\/ma\/smk\/mak/u',
+            '/\.{4,}/u',
+            '/^(?:kata pengantar|daftar isi|daftar tabel|daftar gambar|bibliografi|daftar pustaka)\b/u',
+        ];
+
+        foreach ($noisePatterns as $pat) {
+            if (preg_match($pat, $lower)) {
+                return true;
+            }
+        }
+
+        if (preg_match('/\b(prof|dr|m\.pd|m\.kom|m\.sc|m\.ed|ph\.d|s\.pd|s\.kom)\b/u', $lower)
+            && ! preg_match('/\b(peserta didik|murid|memahami|menerapkan|menganalisis|merancang|mengevaluasi)\b/u', $lower)) {
+            return true;
+        }
+
+        // Reject all-caps document covers / banners when no action competency verb is present
+        $lettersOnly = preg_replace('/[^A-Za-z]/', '', $trimmed) ?? '';
+        if (strlen($lettersOnly) >= 20) {
+            $upperCount = preg_match_all('/[A-Z]/', $lettersOnly);
+            if (($upperCount / strlen($lettersOnly)) > 0.65 && ! preg_match('/\b(memahami|menerapkan|menganalisis|merancang|mengevaluasi|peserta didik)\b/', $lower)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     protected static function extractCompetencyVerbsStatic(string $text): string

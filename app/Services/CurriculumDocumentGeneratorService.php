@@ -1080,13 +1080,13 @@ PROMPT;
 
         $decoded = json_decode(trim($trimmed), true);
         if (is_array($decoded)) {
-            return $decoded;
+            return array_is_list($decoded) && isset($decoded[0]) && is_array($decoded[0]) ? $decoded[0] : $decoded;
         }
 
         if (preg_match('/\{.*\}/s', $trimmed, $m)) {
             $decoded = json_decode($m[0], true);
             if (is_array($decoded)) {
-                return $decoded;
+                return array_is_list($decoded) && isset($decoded[0]) && is_array($decoded[0]) ? $decoded[0] : $decoded;
             }
         }
 
