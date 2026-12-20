@@ -162,8 +162,9 @@
                     @forelse($projects ?? collect() as $pIdx => $proj)
                         @php
                             $cScore = ($cocurricularScores ?? collect())->get($proj->id);
-                            $dimScores = is_array($cScore?->dimension_scores) ? $cScore->dimension_scores : [];
-                            $subScores = is_array($cScore?->subdimension_scores) ? $cScore->subdimension_scores : [];
+                            $scoped = $cScore?->scopedDimensionsFor($proj) ?? ['dimension_scores' => [], 'subdimension_scores' => []];
+                            $dimScores = $scoped['dimension_scores'];
+                            $subScores = $scoped['subdimension_scores'];
                             $subMap = is_array($proj->dimension_subdimensions) ? $proj->dimension_subdimensions : [];
                         @endphp
                         <tr>
@@ -179,7 +180,7 @@
                             </td>
                             <td style="border: 1px solid #000; padding: 5px 8px; vertical-align: top; line-height: 1.4;">
                                 @php
-                                    $narrativeText = $cScore?->generated_description ?: ($cScore?->process_notes ?: $cScore?->buildAutoNarrative($proj));
+                                    $narrativeText = $cScore?->resolveDisplayNarrative($proj);
                                 @endphp
                                 @if(!empty($narrativeText))
                                     <div style="text-align: justify; margin-bottom: 4px;">

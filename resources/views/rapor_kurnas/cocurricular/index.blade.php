@@ -277,8 +277,9 @@
                             @foreach($students as $index => $student)
                                 @php
                                     $scoreData = $existingScores->get($student->id);
-                                    $dimScores = $scoreData?->dimension_scores ?? [];
-                                    $subScores = $scoreData?->subdimension_scores ?? [];
+                                    $scoped = $scoreData?->scopedDimensionsFor($selectedProject) ?? ['dimension_scores' => [], 'subdimension_scores' => []];
+                                    $dimScores = $scoped['dimension_scores'];
+                                    $subScores = $scoped['subdimension_scores'];
                                     $targetSubMap = $selectedProject->dimension_subdimensions ?? [];
                                 @endphp
                                 <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition align-top">
@@ -327,7 +328,7 @@
                                                   rows="2"
                                                   @readonly(! $canAssess || $isPeriodLocked)
                                                   placeholder="Biarkan kosong untuk terisi otomatis sesuai narasi e-Rapor 2025 saat disimpan..."
-                                                  class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-1.5 focus:border-indigo-500">{{ $scoreData?->generated_description ?: ($scoreData?->process_notes ?: '') }}</textarea>
+                                                  class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3 py-1.5 focus:border-indigo-500">{{ $scoreData?->resolveDisplayNarrative($selectedProject) ?: '' }}</textarea>
                                     </td>
                                 </tr>
                             @endforeach

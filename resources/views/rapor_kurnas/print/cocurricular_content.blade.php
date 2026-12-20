@@ -38,8 +38,9 @@
 @forelse($projects as $pIdx => $project)
     @php
         $pScore = isset($cocurricularScores) ? $cocurricularScores->get($project->id) : (isset($scores) ? $scores->get($project->id) : null);
-        $dimScores = $pScore?->dimension_scores ?? [];
-        $subScores = $pScore?->subdimension_scores ?? [];
+        $scoped = $pScore?->scopedDimensionsFor($project) ?? ['dimension_scores' => [], 'subdimension_scores' => []];
+        $dimScores = $scoped['dimension_scores'];
+        $subScores = $scoped['subdimension_scores'];
         $targetSubMap = $project->dimension_subdimensions ?? [];
     @endphp
     <div style="border: 1px solid #000; padding: 10px; margin-bottom: 14px; border-radius: 4px;">
@@ -123,7 +124,7 @@
         <div style="font-size: 8.5pt; margin-top: 4px;">
             <strong>{{ $is2025 ? 'Deskripsi Ketercapaian Profil Lulusan:' : 'Catatan Capaian / Proses:' }}</strong>
             <p style="margin: 2px 0 0 0; font-style: italic;">
-                {{ $pScore?->generated_description ?: ($pScore?->process_notes ?: ($pScore ? $pScore->buildAutoNarrative($project) : '-')) }}
+                {{ $pScore?->resolveDisplayNarrative($project) ?: '-' }}
             </p>
         </div>
     </div>

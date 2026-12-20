@@ -4367,13 +4367,21 @@ class EraporWebSyncService
                 }
 
                 foreach ($targetProjects as $project) {
+                    $scoped = KurnasCocurricularScore::filterDimensionsForProject($dims, $subs, $project);
+                    $scopedNarrative = KurnasCocurricularScore::scopeNarrativeForProject(
+                        $verbatimText,
+                        $project,
+                        $scoped['dimension_scores'],
+                        $scoped['subdimension_scores']
+                    );
+
                     KurnasCocurricularScore::updateOrCreate(
                         ['project_id' => $project->id, 'student_id' => $studentId],
                         [
-                            'dimension_scores' => $dims,
-                            'subdimension_scores' => $subs,
-                            'process_notes' => $verbatimText,
-                            'generated_description' => $verbatimText,
+                            'dimension_scores' => $scoped['dimension_scores'],
+                            'subdimension_scores' => $scoped['subdimension_scores'],
+                            'process_notes' => $scopedNarrative,
+                            'generated_description' => $scopedNarrative,
                         ]
                     );
                     $pdfSyncedProjectIdsByStudent[$studentId][] = $project->id;

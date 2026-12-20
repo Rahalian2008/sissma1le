@@ -19,6 +19,7 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Services\EraporWebSyncService;
 use App\Support\PurePhpZip;
 use Carbon\Carbon;
 use Illuminate\Http\Client\ConnectionException;
@@ -3566,4 +3567,148 @@ test('pusat cetak rapor kurnas menampilkan header dan toolbar tombol responsif t
         ->assertDontSee('bg-teal-700', false)
         ->assertDontSee('sm:min-w-[220px]', false)
         ->assertDontSee('flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white', false);
+});
+
+test('cetak rapor dan sinkronisasi kokurikuler memisahkan capaian dimensi serta narasi per kegiatan tanpa saling tercampur', function () {
+    $this->setting->update(['cocurricular_mode' => 'kokurikuler_2025']);
+
+    $class = SchoolClass::create(['name' => 'X Merdeka 1', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $student = Student::create([
+        'name' => 'Ahmad Kokurikuler',
+        'nisn' => '0109990001',
+        'nis' => '262799001',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    $selasaBersih = KurnasCocurricularProject::create([
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => $this->setting->semester,
+        'grade' => 'X',
+        'fase' => 'E',
+        'theme' => 'Selasa Bersih',
+        'title' => 'Selasa Bersih',
+        'description' => 'Membangun semangat gotong royong merawat lingkungan bersama.',
+        'target_dimensions' => ['Kemandirian', 'Kesehatan'],
+    ]);
+
+    $hafalanJuz30 = KurnasCocurricularProject::create([
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => $this->setting->semester,
+        'grade' => 'X',
+        'fase' => 'E',
+        'theme' => 'Hafalan Juz 30',
+        'title' => 'Hafalan Juz 30',
+        'description' => 'Menumbuhkan kebiasaan murojaah secara konsisten dan mandiri.',
+        'target_dimensions' => ['Keimanan dan Ketakwaan terhadap Tuhan Yang Maha Esa', 'Kemandirian', 'Komunikasi'],
+    ]);
+
+    $combinedNarrative = 'Pada semester ini, ananda menunjukkan capaian yang baik dalam penguatan profil lulusan, '
+        .'yang ditunjukkan melalui kegiatan kokurikuler Selasa Bersih, Hafalan Juz 30. '
+        .'Pada dimensi keimanan dan ketakwaan terhadap Tuhan Yang Maha Esa, ananda cakap dalam subdimensi hubungan dengan tuhan yang maha esa. '
+        .'Pada dimensi kemandirian, ananda cakap dalam subdimensi bertanggung jawab, pengembangan diri. '
+        .'Pada dimensi komunikasi, ananda cakap dalam subdimensi berbicara. '
+        .'Pada dimensi kesehatan, ananda cakap dalam subdimensi hidup bersih dan sehat, kebugaran, kesehatan fisik, dan kesehatan mental, kesehatan lingkungan.';
+
+    $allDims = [
+        'Keimanan dan Ketakwaan terhadap Tuhan Yang Maha Esa' => 'Cakap',
+        'Kemandirian' => 'Cakap',
+        'Komunikasi' => 'Cakap',
+        'Kesehatan' => 'Cakap',
+    ];
+
+    // Simulasikan data lama di DB yang terlanjur tersimpan gabungan pada kedua kegiatan
+    KurnasCocurricularScore::create([
+        'project_id' => $selasaBersih->id,
+        'student_id' => $student->id,
+        'dimension_scores' => $allDims,
+        'subdimension_scores' => [],
+        'process_notes' => $combinedNarrative,
+        'generated_description' => $combinedNarrative,
+    ]);
+
+    KurnasCocurricularScore::create([
+        'project_id' => $hafalanJuz30->id,
+        'student_id' => $student->id,
+        'dimension_scores' => $allDims,
+        'subdimension_scores' => [],
+        'process_notes' => $combinedNarrative,
+        'generated_description' => $combinedNarrative,
+    ]);
+
+    $html = $this->actingAs($this->user)
+        ->get(route('rapor_kurnas.print_academic', $student->id))
+        ->assertOk()
+        ->getContent();
+
+    // Narasi gabungan tidak pernah tercetak utuh pada baris mana pun
+    expect($html)->not->toContain('kegiatan kokurikuler Selasa Bersih, Hafalan Juz 30');
+
+    // Pisahkan potongan baris Kokurikuler 1 (Selasa Bersih) dan 2 (Hafalan Juz 30)
+    $row1Start = strpos($html, 'Selasa Bersih');
+    $row2Start = strpos($html, 'Hafalan Juz 30');
+    expect($row1Start)->not->toBeFalse();
+    expect($row2Start)->not->toBeFalse();
+
+    $row1Html = substr($html, $row1Start, $row2Start - $row1Start);
+    $row2Html = substr($html, $row2Start);
+
+    expect($row1Html)->toContain('kegiatan kokurikuler Selasa Bersih.');
+    expect($row1Html)->toContain('dimensi kemandirian');
+    expect($row1Html)->toContain('dimensi kesehatan');
+    expect($row1Html)->not->toContain('Hafalan Juz 30');
+    expect($row1Html)->not->toContain('dimensi keimanan');
+    expect($row1Html)->not->toContain('dimensi komunikasi');
+
+    expect($row2Html)->toContain('kegiatan kokurikuler Hafalan Juz 30.');
+    expect($row2Html)->toContain('dimensi keimanan dan ketakwaan terhadap Tuhan Yang Maha Esa');
+    expect($row2Html)->toContain('dimensi kemandirian');
+    expect($row2Html)->toContain('dimensi komunikasi');
+    expect($row2Html)->not->toContain('Selasa Bersih');
+    expect($row2Html)->not->toContain('dimensi kesehatan');
+
+    // Uji penyaringan langsung dari EraporWebSyncService saat import tabel_pdf_kokurikuler
+    $syncService = app(EraporWebSyncService::class);
+    $refl = new ReflectionMethod($syncService, 'importCocurricularData');
+    $summary = ['cocurricular_projects_synced' => 0, 'cocurricular_scores_synced' => 0];
+    $tables = [
+        'tabel_pdf_kokurikuler' => [[
+            'peserta_didik_id' => 'PD-KOKU-01',
+            'grade' => 'X',
+            'fase' => 'E',
+            'activities' => ['Selasa Bersih', 'Hafalan Juz 30'],
+            'dims' => $allDims,
+            'subs' => [
+                'Keimanan dan Ketakwaan terhadap Tuhan Yang Maha Esa' => ['Hubungan dengan Tuhan Yang Maha Esa' => 'Cakap'],
+                'Kemandirian' => ['Bertanggung Jawab' => 'Cakap'],
+                'Komunikasi' => ['Berbicara' => 'Cakap'],
+                'Kesehatan' => ['Hidup bersih dan sehat' => 'Cakap'],
+            ],
+            'text' => $combinedNarrative,
+        ]],
+        '_pdf_koku_checked_pd_ids' => ['PD-KOKU-01' => true],
+    ];
+
+    $refl->invokeArgs($syncService, [
+        $tables,
+        ['PD-KOKU-01' => $student->id],
+        collect([$student->id => $student->load('schoolClass')]),
+        $this->setting,
+        $this->academicYear->id,
+        $this->setting->semester,
+        &$summary,
+    ]);
+
+    $savedSelasa = KurnasCocurricularScore::where('project_id', $selasaBersih->id)->where('student_id', $student->id)->firstOrFail();
+    $savedHafalan = KurnasCocurricularScore::where('project_id', $hafalanJuz30->id)->where('student_id', $student->id)->firstOrFail();
+
+    expect(array_keys($savedSelasa->dimension_scores ?? []))->toBe(['Kemandirian', 'Kesehatan']);
+    expect($savedSelasa->generated_description)->not->toContain('Hafalan Juz 30');
+    expect($savedSelasa->generated_description)->not->toContain('dimensi keimanan');
+
+    expect(array_keys($savedHafalan->dimension_scores ?? []))->toBe(['Keimanan dan Ketakwaan terhadap Tuhan Yang Maha Esa', 'Kemandirian', 'Komunikasi']);
+    expect($savedHafalan->generated_description)->not->toContain('Selasa Bersih');
+    expect($savedHafalan->generated_description)->not->toContain('dimensi kesehatan');
 });

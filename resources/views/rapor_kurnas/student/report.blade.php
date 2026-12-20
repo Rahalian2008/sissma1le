@@ -192,8 +192,9 @@
                             <span class="text-[10px] font-bold text-indigo-600 uppercase">{{ $cp->project->theme ?? 'Tema Kokurikuler' }}</span>
                             <h4 class="font-bold text-slate-800 dark:text-white text-xs mt-0.5">{{ $cp->project->title ?? 'Kegiatan Kokurikuler' }}</h4>
                             <div class="mt-2 text-[11px] text-slate-600 dark:text-slate-300">
-                                @if(! empty($cp->generated_description) || ! empty($cp->process_notes))
-                                    {{ $cp->generated_description ?: $cp->process_notes }}
+                                @php $scopedDesc = $cp->resolveDisplayNarrative($cp->project); @endphp
+                                @if(! empty($scopedDesc))
+                                    {{ $scopedDesc }}
                                 @elseif(! empty($cp->summary_predicate))
                                     Capaian: <strong class="text-emerald-600">{{ $cp->summary_predicate }}</strong>
                                 @else
