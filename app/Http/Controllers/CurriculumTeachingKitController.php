@@ -211,6 +211,8 @@ class CurriculumTeachingKitController extends Controller
                 $validated['regulation_excerpt'] = $parsedFile['relevant_excerpt'];
                 if (! empty($parsedFile['inline_pdf_base64'])) {
                     $validated['_inline_pdf_base64'] = $parsedFile['inline_pdf_base64'];
+                } elseif (trim((string) $parsedFile['relevant_excerpt']) === '' && $rawRegText !== '') {
+                    $validated['regulation_excerpt'] = $this->regulationParser->extractRelevantSections($rawRegText, $subjectName, $fase, $grade);
                 }
             } elseif ($rawRegText !== '') {
                 $validated['source_file_name'] = 'Teks Regulasi Terlampir';
@@ -228,6 +230,16 @@ class CurriculumTeachingKitController extends Controller
 
         unset($validated['regulation_file']);
         $generated = $this->generator->generate($docType, $validated, $user);
+
+        if ($docType === 'analisis_cp_tp') {
+            $outCp = (array) ($generated['output']['elemen_cp'] ?? []);
+            $outTp = (array) ($generated['output']['daftar_tp'] ?? []);
+            if (empty($outCp) && empty($outTp)) {
+                return back()->withInput()->withErrors([
+                    'regulation_file' => 'Berkas PDF belum menghasilkan rumusan CP/TP yang dapat dibaca (kemungkinan PDF hasil scan, font khusus CID, atau koneksi Gemini AI sedang tidak tersedia). Silakan tempel langsung teks CP/TP mata pelajaran pada kolom "Atau Tempel Teks Regulasi / CP Resmi" di bawah.',
+                ]);
+            }
+        }
 
         unset(
             $validated['_inline_pdf_base64'],

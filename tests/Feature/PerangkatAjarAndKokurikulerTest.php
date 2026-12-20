@@ -948,3 +948,48 @@ test('regulation parser filters out cover page copyright pengarah and TOC boiler
     expect($combinedJson)->not->toContain('bADAN STANDAR');
     expect($combinedJson)->not->toContain('Pengarah Prof');
 });
+
+test('regulation parser strips recurring PDF page footers, supports murid wording, and attaches multimodal PDF or rejects cover-only PDFs cleanly', function () {
+    mockTeachingKitAiFallback();
+
+    $parser = app(RegulationDocumentParserService::class);
+    $footer = "BADAN STANDAR, KURIKULUM, DAN ASESMEN PENDIDIKAN KEMENDIKDASMEN SMP/MTS SMA/MA/SMK/MAK 14 Panduan Mata Pelajaran Informatika\n";
+    $pagedDoc = str_repeat($footer."Pengantar kebijakan umum pembelajaran.\n", 280)
+        .$footer
+        ."Pada akhir Fase F, murid mampu mengembangkan algoritma kecerdasan artifisial dan sistem komputasi berbasis data secara bertanggung jawab.\n";
+
+    $excerpt = $parser->extractRelevantSections($pagedDoc, 'Informatika Tingkat Lanjut', 'F', 'XII');
+    expect($excerpt)->toContain('algoritma kecerdasan artifisial');
+    expect($excerpt)->not->toContain('BADAN STANDAR, KURIKULUM');
+
+    $parsed = $parser->parseCpTpDeterministically($excerpt, 'Informatika Tingkat Lanjut', 'F', 'XII', 'Panduan_2025.pdf');
+    expect(json_encode($parsed))->toContain('algoritma kecerdasan artifisial');
+    expect(json_encode($parsed))->not->toContain('BADAN STANDAR');
+
+    // Simulasikan PDF yang hanya berisi teks sampul/hak cipta tanpa kalimat CP/TP
+    $coverOnlyStream = gzcompress('BT /F1 12 Tf (BADAN STANDAR, KURIKULUM, DAN ASESMEN PENDIDIKAN PANDUAN Mata Pelajaran Informatika Fase D - F Pengarah Prof. Dr. Toni) Tj ET');
+    $fakePdfBinary = "%PDF-1.4\n1 0 obj << /Length ".strlen($coverOnlyStream)." /Filter /FlateDecode >>\nstream\n".$coverOnlyStream."\nendstream\nendobj\n%%EOF";
+    $coverPdf = UploadedFile::fake()->createWithContent('cover_only_noise.pdf', $fakePdfBinary);
+
+    $parsedPdf = $parser->parseUploadedFile($coverPdf, 'Informatika Tingkat Lanjut', 'F', 'XII');
+    expect($parsedPdf['inline_pdf_base64'])->not->toBeNull();
+    expect($parsedPdf['relevant_excerpt'])->toBe('');
+
+    // Saat Gemini fallback aktif dan PDF hanya memuat sampul tanpa CP/TP terbaca, sistem menolak menyimpan TP sampah
+    $guru = User::where('role', 'guru')->firstOrFail();
+    $subject = ensureTestSubject();
+    $beforeTpCount = LearningObjective::count();
+
+    $resp = $this->actingAs($guru)
+        ->from(route('lms.planning.index', ['tab' => 'analisis_cp_tp', 'new' => 1]))
+        ->post(route('lms.planning.generator.generate'), [
+            'doc_type' => 'analisis_cp_tp',
+            'subject_id' => $subject->id,
+            'grade' => 'XII',
+            'fase' => 'F',
+            'regulation_file' => $coverPdf,
+        ]);
+
+    $resp->assertSessionHasErrors('regulation_file');
+    expect(LearningObjective::count())->toBe($beforeTpCount);
+});

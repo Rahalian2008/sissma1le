@@ -45,16 +45,25 @@ class RegulationDocumentParserService
             [$rawText, $method] = $this->extractPdfText($realPath);
         }
 
-        $normalized = $this->normalizeExtractedText($rawText);
+        $normalized = $this->stripRecurringHeadersFooters($this->normalizeExtractedText($rawText));
         $headerExcerpt = mb_substr($normalized, 0, 1800);
         $relevantExcerpt = $normalized !== ''
             ? $this->extractRelevantSections($normalized, $subjectName, $fase, $grade)
             : '';
 
+        $hasPedagogicalSignal = $relevantExcerpt !== '' && (bool) preg_match(
+            '/\b(pada akhir fase|peserta didik|murid|capaian pembelajaran|tujuan pembelajaran)\b/i',
+            $relevantExcerpt
+        );
+
+        if (! $hasPedagogicalSignal && $ext === 'pdf') {
+            $relevantExcerpt = '';
+        }
+
         $inlinePdfBase64 = null;
-        if ($ext === 'pdf' && mb_strlen($relevantExcerpt) < 400 && is_file($realPath)) {
+        if ($ext === 'pdf' && (mb_strlen($relevantExcerpt) < 400 || ! $hasPedagogicalSignal) && is_file($realPath)) {
             $size = @filesize($realPath) ?: 0;
-            if ($size > 0 && $size <= 6 * 1024 * 1024) {
+            if ($size > 0 && $size <= 16 * 1024 * 1024) {
                 $bin = @file_get_contents($realPath);
                 if ($bin !== false) {
                     $inlinePdfBase64 = base64_encode($bin);
@@ -79,7 +88,7 @@ class RegulationDocumentParserService
      */
     public function extractRelevantSections(string $fullText, string $subjectName, string $fase, string $grade, int $maxChars = 24000): string
     {
-        $clean = $this->normalizeExtractedText($fullText);
+        $clean = $this->stripRecurringHeadersFooters($this->normalizeExtractedText($fullText));
         if ($clean === '') {
             return '';
         }
@@ -96,6 +105,9 @@ class RegulationDocumentParserService
                 'pada akhir fase',
                 'peserta didik mampu',
                 'peserta didik dapat',
+                'murid mampu',
+                'murid dapat',
+                'murid memiliki',
                 'capaian pembelajaran',
                 'tujuan pembelajaran',
             ]
@@ -130,7 +142,7 @@ class RegulationDocumentParserService
                 } elseif (str_contains($lowerSnippet, 'pada akhir fase')) {
                     $score += 25;
                 }
-                if (str_contains($lowerSnippet, 'peserta didik mampu') || str_contains($lowerSnippet, 'peserta didik dapat')) {
+                if (str_contains($lowerSnippet, 'peserta didik mampu') || str_contains($lowerSnippet, 'peserta didik dapat') || str_contains($lowerSnippet, 'murid mampu') || str_contains($lowerSnippet, 'murid dapat')) {
                     $score += 35;
                 }
                 if (str_contains($lowerSnippet, 'fase '.strtolower($fase))) {
@@ -158,8 +170,8 @@ class RegulationDocumentParserService
                     $score += 14;
                 }
 
-                // Penalti kuat agar halaman sampul, hak cipta, daftar pengarah/penulis, dan daftar isi tidak masuk sebagai CP/TP
-                foreach (['pengarah', 'penanggung jawab', 'penelaah', 'penyunting', 'ilustrator', 'penata letak', 'katalog dalam terbitan', 'hak cipta', 'diterbitkan oleh', 'daftar isi', 'kata pengantar', 'tim penyusun', 'badan standar, kurikulum'] as $noiseWord) {
+                // Penalti kuat agar halaman hak cipta, daftar pengarah/penulis, dan daftar isi tidak masuk sebagai CP/TP
+                foreach (['pengarah', 'penanggung jawab', 'penelaah', 'penyunting', 'ilustrator', 'penata letak', 'katalog dalam terbitan', 'hak cipta', 'diterbitkan oleh', 'daftar isi', 'kata pengantar', 'tim penyusun'] as $noiseWord) {
                     if (str_contains($lowerSnippet, $noiseWord)) {
                         $score -= 60;
                     }
@@ -555,9 +567,10 @@ class RegulationDocumentParserService
         $chunks = [];
         if (preg_match_all('/stream[\r\n]+(.*?)[\r\n]*endstream/s', $binary, $matches)) {
             foreach ($matches[1] as $stream) {
-                $decoded = function_exists('gzuncompress') ? @gzuncompress($stream) : false;
+                $trimmedStream = rtrim($stream, "\r\n");
+                $decoded = function_exists('gzuncompress') ? (@gzuncompress($stream) ?: @gzuncompress($trimmedStream)) : false;
                 if ($decoded === false && function_exists('gzinflate')) {
-                    $decoded = @gzinflate(substr($stream, 2));
+                    $decoded = @gzinflate(substr($stream, 2)) ?: @gzinflate(substr($trimmedStream, 2));
                 }
                 $candidate = is_string($decoded) && $decoded !== '' ? $decoded : $stream;
                 $extracted = $this->parsePdfTextOperators($candidate);
@@ -583,17 +596,28 @@ class RegulationDocumentParserService
         if (preg_match_all('/BT\b(.*?)ET\b/s', $stream, $blocks)) {
             foreach ($blocks[1] as $block) {
                 $lineParts = [];
-                if (preg_match_all('/\[(.*?)\]\s*TJ|\(((?:\\\\.|[^\\\\()])*)\)\s*Tj/s', $block, $ops, PREG_SET_ORDER)) {
+                if (preg_match_all('/\[(.*?)\]\s*TJ|\(((?:\\\\.|[^\\\\()])*)\)\s*Tj|<([0-9A-Fa-f]+)>\s*Tj/s', $block, $ops, PREG_SET_ORDER)) {
                     foreach ($ops as $op) {
                         if (! empty($op[2])) {
                             $lineParts[] = $this->decodePdfString($op[2]);
+                        } elseif (! empty($op[3])) {
+                            $hexTxt = $this->decodePdfHexString($op[3]);
+                            if ($hexTxt !== '') {
+                                $lineParts[] = $hexTxt;
+                            }
                         } elseif (! empty($op[1])) {
-                            if (preg_match_all('/\(((?:\\\\.|[^\\\\()])*)\)/s', $op[1], $sub)) {
+                            if (preg_match_all('/\(((?:\\\\.|[^\\\\()])*)\)|<([0-9A-Fa-f]+)>/s', $op[1], $sub, PREG_SET_ORDER)) {
                                 $buf = '';
-                                foreach ($sub[1] as $s) {
-                                    $buf .= $this->decodePdfString($s);
+                                foreach ($sub as $item) {
+                                    if (! empty($item[1])) {
+                                        $buf .= $this->decodePdfString($item[1]);
+                                    } elseif (! empty($item[2])) {
+                                        $buf .= $this->decodePdfHexString($item[2]);
+                                    }
                                 }
-                                $lineParts[] = $buf;
+                                if ($buf !== '') {
+                                    $lineParts[] = $buf;
+                                }
                             }
                         }
                     }
@@ -606,6 +630,50 @@ class RegulationDocumentParserService
         }
 
         return implode("\n", $parts);
+    }
+
+    protected function decodePdfHexString(string $hex): string
+    {
+        $cleanHex = preg_replace('/\s+/', '', $hex) ?? '';
+        if ($cleanHex === '' || strlen($cleanHex) % 2 !== 0) {
+            return '';
+        }
+
+        $bin = @hex2bin($cleanHex);
+        if (! is_string($bin) || $bin === '') {
+            return '';
+        }
+
+        if (str_starts_with($bin, "\xFE\xFF") && function_exists('mb_convert_encoding')) {
+            return (string) @mb_convert_encoding(substr($bin, 2), 'UTF-8', 'UTF-16BE');
+        }
+
+        $printableCount = preg_match_all('/[A-Za-z0-9\s.,;:()\-\/]/', $bin);
+        if (strlen($bin) > 0 && ($printableCount / strlen($bin)) >= 0.75) {
+            return $bin;
+        }
+
+        return '';
+    }
+
+    /**
+     * Bersihkan header/footer halaman PDF Panduan Kemendikdasmen agar tidak mencemari kalimat CP/TP.
+     */
+    protected function stripRecurringHeadersFooters(string $text): string
+    {
+        $patterns = [
+            '/KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH\s*/iu',
+            '/BADAN STANDAR,\s*KURIKULUM,\s*DAN ASESMEN PENDIDIKAN(?:\s+KEMENDIKDASMEN|\s+KEMENTERIAN[^\n]{0,80})?(?:\s+SMP\/MTS\s+SMA\/MA\/SMK\/MAK)?\s*/iu',
+            '/SMP\/MTS\s+SMA\/MA\/SMK\/MAK\s*/iu',
+            '/(?:^|\s)(?:[ivxlcdm]{1,5}|\d{1,3})\s+Panduan Mata Pelajaran[^\n]{0,70}/iu',
+            '/PANDUAN\s+Mata Pelajaran\s+[^\n]{0,60}Fase\s+[A-F](?:\s*[-–]\s*[A-F])?\s*/iu',
+        ];
+
+        $cleaned = preg_replace($patterns, ' ', $text) ?? $text;
+        $cleaned = preg_replace("/[ \t]{2,}/", ' ', $cleaned) ?? $cleaned;
+        $cleaned = preg_replace("/\n{3,}/", "\n\n", $cleaned) ?? $cleaned;
+
+        return trim($cleaned);
     }
 
     protected function decodePdfString(string $raw): string
