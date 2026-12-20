@@ -7,6 +7,7 @@ use App\Models\CourseClass;
 use App\Models\LessonPlan;
 use App\Models\QuestionBank;
 use App\Models\RemediationEnrichmentPlan;
+use App\Models\SchoolIdentity;
 use App\Models\Teacher;
 use App\Models\TeacherReflection;
 use App\Models\TeachingJournal;
@@ -197,7 +198,8 @@ class SupervisionController extends Controller
         }
 
         $supervision->load(['teacher', 'supervisor', 'courseClass.subject', 'courseClass.schoolClass']);
+        $school = SchoolIdentity::current();
 
-        return view('lms.supervision.print', compact('supervision'));
+        return view('lms.supervision.print', compact('supervision', 'school'));
     }
 }
