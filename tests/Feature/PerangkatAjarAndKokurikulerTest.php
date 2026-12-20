@@ -114,7 +114,7 @@ test('teacher can generate non-ai cover administrasi and export print and word i
         ->assertStatus(200)
         ->assertSee('BUKU KERJA GURU 1')
         ->assertSee($subject->name)
-        ->assertSee(route('lms.planning.index', ['tab' => 'cover', 'doc' => $doc->id]), false);
+        ->assertSee(route('lms.planning.index', ['tab' => 'cover', 'doc' => $doc->id]));
 
     $wordResp = $this->actingAs($guru)->get(route('lms.planning.generator.word', $doc));
     $wordResp->assertStatus(200);
@@ -294,23 +294,25 @@ test('generated modul ajar syncs cleanly into LMS LessonPlan and generator picke
     $guru = User::where('role', 'guru')->firstOrFail();
     $teacher = $guru->teacher ?: Teacher::where('user_id', $guru->id)->first();
     $subject = ensureTestSubject();
+    $activeYear = AcademicYear::firstOrCreate(
+        ['is_active' => true],
+        ['name' => '2026/2027', 'semester' => '1', 'start_date' => '2026-07-13', 'end_date' => '2027-06-20']
+    );
     $schoolClass = SchoolClass::first() ?? SchoolClass::create([
         'name' => 'X Merdeka Test',
         'grade' => 'X',
         'major' => 'UMUM',
-        'academic_year_id' => AcademicYear::firstOrCreate(
-            ['is_active' => true],
-            ['name' => '2026/2027', 'semester' => '1', 'start_date' => '2026-07-13', 'end_date' => '2027-06-20']
-        )->id,
+        'academic_year_id' => $activeYear->id,
     ]);
 
     $courseClass = CourseClass::firstOrCreate(
         [
             'subject_id' => $subject->id,
-            'school_class_id' => $schoolClass->id,
+            'class_id' => $schoolClass->id,
             'teacher_id' => $teacher->id,
         ],
         [
+            'academic_year_id' => $activeYear->id,
             'is_active' => true,
         ]
     );
