@@ -55,6 +55,15 @@ class GeminiAiAdapter implements AiAdapterInterface
         $lastError = null;
         foreach ($modelsToTry as $model) {
             try {
+                $parts = [['text' => $prompt]];
+                if (! empty($context['inline_parts']) && is_array($context['inline_parts'])) {
+                    foreach ($context['inline_parts'] as $inlinePart) {
+                        if (is_array($inlinePart)) {
+                            $parts[] = $inlinePart;
+                        }
+                    }
+                }
+
                 $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
                 $response = Http::timeout($timeout)
                     ->withHeaders(['Content-Type' => 'application/json'])
@@ -62,7 +71,7 @@ class GeminiAiAdapter implements AiAdapterInterface
                         'contents' => [
                             [
                                 'role' => 'user',
-                                'parts' => [['text' => $prompt]],
+                                'parts' => $parts,
                             ],
                         ],
                         'generationConfig' => $generationConfig,

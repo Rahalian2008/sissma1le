@@ -8,6 +8,7 @@ use App\Models\Extracurricular;
 use App\Models\Habit;
 use App\Models\KurnasCocurricularProject;
 use App\Models\LearningObjective;
+use App\Models\LearningOutcome;
 use App\Models\LessonPlan;
 use App\Models\QuestionBank;
 use App\Models\SchoolClass;
@@ -15,6 +16,7 @@ use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\Ai\AiCurriculumManager;
+use Illuminate\Http\UploadedFile;
 
 function ensureTestSubject(): Subject
 {
@@ -55,13 +57,15 @@ test('perangkat ajar & asesmen is unified inside LMS planning and standalone sid
         $this->actingAs($actor)
             ->get(route('lms.planning.index', ['tab' => 'perangkat_kit']))
             ->assertStatus(200)
-            ->assertSee('Generator Perangkat Ajar')
-            ->assertSee('Asesmen &amp; Bank Soal AI', false);
+            ->assertSee('Generator Perangkat Ajar (8 Modul)')
+            ->assertSee('Analisis CP &amp; TP', false)
+            ->assertSee('Asesmen &amp; Kartu Soal (5 Modul)', false);
 
         $this->actingAs($actor)
             ->get(route('lms.planning.index', ['tab' => 'asesmen_kit']))
             ->assertStatus(200)
-            ->assertSee('Bank Soal &amp; Kisi-Kisi AI', false);
+            ->assertSee('Bank Soal &amp; Kisi-Kisi AI', false)
+            ->assertSee('Kartu Soal Penilaian', false);
 
         // URL lama otomatis diarahkan ke LMS Perencanaan & Perangkat Ajar
         $this->actingAs($actor)
@@ -485,4 +489,141 @@ test('kesiswaan kokurikuler integrates live school activities and enforces sync 
         ->assertRedirect(route('kesiswaan.kokurikuler.index', ['doc' => $doc->id]));
 
     expect(KurnasCocurricularProject::count())->toBe($beforeKurnasCount + 1);
+});
+
+test('analisis cp tp rejects missing regulation source and extracts real CP and TP from uploaded document with full cascade to kartu soal', function () {
+    mockTeachingKitAiFallback();
+
+    $guru = User::where('role', 'guru')->firstOrFail();
+    $subject = ensureTestSubject();
+
+    // Tanpa unggah dokumen, teks regulasi, ataupun CP database, analisis ditolak (anti-karangan)
+    $this->actingAs($guru)
+        ->from(route('lms.planning.index', ['tab' => 'analisis_cp_tp']))
+        ->post(route('lms.planning.generator.generate'), [
+            'doc_type' => 'analisis_cp_tp',
+            'subject_id' => $subject->id,
+            'grade' => 'XI',
+            'fase' => 'F',
+        ])
+        ->assertSessionHasErrors('regulation_file');
+
+    $regContent = <<<'TXT'
+SALINAN KEPUTUSAN KEPALA BSKAP NOMOR 032/H/KR/2024
+TENTANG CAPAIAN PEMBELAJARAN PADA PENDIDIKAN ANAK USIA DINI, JENJANG PENDIDIKAN DASAR, DAN JENJANG PENDIDIKAN MENENGAH PADA KURIKULUM MERDEKA
+
+MATA PELAJARAN INFORMATIKA FASE F (KELAS XI DAN XII SMA)
+Elemen: Berpikir Komputasional
+Peserta didik mampu menganalisis beberapa strategi algoritmik secara kritis dalam menghasilkan banyak alternatif solusi untuk satu persoalan dengan memberikan justifikasi efisiensi dan kelayakan.
+Elemen: Teknologi Informasi dan Komunikasi
+Peserta didik mampu memanfaatkan aplikasi perkantoran terintegrasi secara mahir serta mengorganisasikan konten digital terstruktur untuk publikasi ilmiah.
+TXT;
+
+    $file = UploadedFile::fake()->createWithContent('BSKAP_032_Informatika_FaseF.txt', $regContent);
+
+    $beforeCpCount = LearningOutcome::count();
+    $beforeTpCount = LearningObjective::count();
+
+    $analyzeResp = $this->actingAs($guru)->post(route('lms.planning.generator.generate'), [
+        'doc_type' => 'analisis_cp_tp',
+        'subject_id' => $subject->id,
+        'grade' => 'XI',
+        'fase' => 'F',
+        'semester' => '1',
+        'regulation_file' => $file,
+        'sync_cp_tp_to_lms' => '1',
+    ]);
+
+    $analisisDoc = CurriculumGeneratorDocument::where('doc_type', 'analisis_cp_tp')->latest('id')->firstOrFail();
+    $analyzeResp->assertRedirect(route('lms.planning.index', ['tab' => 'analisis_cp_tp', 'doc' => $analisisDoc->id]));
+
+    expect($analisisDoc->grade)->toBe('XI');
+    expect($analisisDoc->fase)->toBe('F');
+    expect($analisisDoc->input_payload['source_file_name'] ?? null)->toBe('BSKAP_032_Informatika_FaseF.txt');
+    expect(collect($analisisDoc->output_payload['elemen_cp'] ?? []))->not->toBeEmpty();
+    expect(collect($analisisDoc->output_payload['daftar_tp'] ?? []))->not->toBeEmpty();
+
+    // Otomatis tersinkron ke tabel LearningOutcome & LearningObjective LMS
+    expect(LearningOutcome::count())->toBeGreaterThan($beforeCpCount);
+    expect(LearningObjective::count())->toBeGreaterThan($beforeTpCount);
+
+    // Tampilan A4 dan ekspor Word memuat dasar regulasi & kelas target XI
+    $this->actingAs($guru)
+        ->get(route('lms.planning.generator.print', $analisisDoc))
+        ->assertStatus(200)
+        ->assertSee('A. ANALISIS CAPAIAN PEMBELAJARAN (CP) PER ELEMEN REGULASI')
+        ->assertSee('Berpikir Komputasional')
+        ->assertSee('KELAS XI');
+
+    $wordResp = $this->actingAs($guru)->get(route('lms.planning.generator.word', $analisisDoc));
+    $wordResp->assertStatus(200);
+    expect((string) $wordResp->headers->get('Content-Type'))->toContain('application/msword');
+
+    // Turunkan berantai langsung 11 tahap dari Analisis CP & TP hingga Kartu Soal
+    $cascadeResp = $this->actingAs($guru)->post(route('lms.planning.generator.cascade', $analisisDoc));
+    $kartuDoc = CurriculumGeneratorDocument::where('doc_type', 'kartu_soal')->latest('id')->firstOrFail();
+    $cascadeResp->assertRedirect(route('lms.planning.index', ['tab' => 'kartu_soal', 'doc' => $kartuDoc->id]));
+
+    foreach (['prota', 'promes', 'atp', 'modul_ajar', 'bahan_ajar', 'lkpd', 'program_asesmen', 'kktp', 'bank_soal', 'kisi_kisi', 'kartu_soal'] as $stepType) {
+        $child = CurriculumGeneratorDocument::where('doc_type', $stepType)
+            ->where('subject_id', $subject->id)
+            ->where('grade', 'XI')
+            ->latest('id')
+            ->first();
+        expect($child)->not->toBeNull();
+    }
+
+    // Kartu Soal memuat butir soal nyata terpetakan ke kelas XI, cetak A4 & Word
+    $this->actingAs($guru)
+        ->get(route('lms.planning.generator.print', $kartuDoc))
+        ->assertStatus(200)
+        ->assertSee('KARTU SOAL NO. 1')
+        ->assertSee('Rumusan Butir Soal:');
+
+    expect((string) $this->actingAs($guru)->get(route('lms.planning.generator.word', $kartuDoc))->headers->get('Content-Type'))
+        ->toContain('application/msword');
+});
+
+test('kartu soal maps real QuestionBank database items faithfully without fabrication', function () {
+    $guru = User::where('role', 'guru')->firstOrFail();
+    $teacher = $guru->teacher ?: Teacher::where('user_id', $guru->id)->first();
+    $subject = ensureTestSubject();
+
+    QuestionBank::create([
+        'subject_id' => $subject->id,
+        'teacher_id' => $teacher->id,
+        'grade_level' => 'XII',
+        'topic' => 'Keamanan Siber & Enkripsi',
+        'question_text' => 'Protokol apa yang mengenkripsi lalu lintas HTTP di internet menggunakan TLS?',
+        'stimulus' => 'Perhatikan arsitektur komunikasi web aman berikut.',
+        'question_type' => 'multiple_choice',
+        'cognitive_level' => 'L2',
+        'indicator' => 'Mengidentifikasi protokol komunikasi aman pada web',
+        'options' => ['A' => 'HTTP', 'B' => 'HTTPS', 'C' => 'FTP', 'D' => 'Telnet'],
+        'correct_answer' => 'B',
+        'explanation' => 'HTTPS membungkus HTTP di atas lapisan enkripsi TLS/SSL.',
+        'score_weight' => 5,
+        'is_active' => true,
+    ]);
+
+    $resp = $this->actingAs($guru)->post(route('lms.planning.generator.generate'), [
+        'doc_type' => 'kartu_soal',
+        'subject_id' => $subject->id,
+        'grade' => 'XII',
+        'fase' => 'F',
+        'use_question_bank_db' => '1',
+    ]);
+
+    $doc = CurriculumGeneratorDocument::where('doc_type', 'kartu_soal')->latest('id')->firstOrFail();
+    $resp->assertRedirect(route('lms.planning.index', ['tab' => 'kartu_soal', 'doc' => $doc->id]));
+
+    expect($doc->provider_model)->toBe('grounded-question-mapper');
+    expect($doc->used_fallback)->toBeFalse();
+
+    $this->actingAs($guru)
+        ->get(route('lms.planning.generator.print', $doc))
+        ->assertStatus(200)
+        ->assertSee('Protokol apa yang mengenkripsi lalu lintas HTTP di internet menggunakan TLS?')
+        ->assertSee('Mengidentifikasi protokol komunikasi aman pada web')
+        ->assertSee('HTTPS membungkus HTTP di atas lapisan enkripsi TLS/SSL.');
 });

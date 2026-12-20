@@ -3,19 +3,21 @@
 
     $perangkatModules = [
         'cover' => ['label' => 'Cover Administrasi', 'badge' => 'Template', 'desc' => 'Halaman sampul resmi perangkat pembelajaran tanpa AI.'],
-        'prota' => ['label' => 'Program Tahunan (Prota)', 'badge' => 'AI / Template', 'desc' => 'Distribusi TP & alokasi JP Semester 1 dan Semester 2.'],
-        'promes' => ['label' => 'Program Semester (Promes)', 'badge' => 'AI / Template', 'desc' => 'Rincian materi per pekan/bulan dalam satu semester.'],
-        'atp' => ['label' => 'Alur Tujuan Pembelajaran (ATP)', 'badge' => 'AI / Template', 'desc' => 'Rangkaian logis CP, elemen, TP, dimensi profil & JP.'],
-        'modul_ajar' => ['label' => 'Modul Ajar / RPM Deep Learning', 'badge' => 'AI / Template', 'desc' => 'Modul lengkap + LKPD + Rubrik berbasis Deep Learning.'],
-        'bahan_ajar' => ['label' => 'Bahan Ajar', 'badge' => 'AI / Template', 'desc' => 'Uraian materi mendalam, peta konsep & latihan siswa.'],
-        'lkpd' => ['label' => 'Lembar Kerja (LKPD)', 'badge' => 'AI / Template', 'desc' => 'Lembar aktivitas CTL, studi kasus & rubrik penilaian.'],
+        'analisis_cp_tp' => ['label' => 'Analisis CP & TP', 'badge' => 'Upload Regulasi', 'desc' => 'Unggah dokumen peraturan Kementerian, analisis CP & turunkan TP sesuai kelas X/XI/XII.'],
+        'prota' => ['label' => 'Program Tahunan (Prota)', 'badge' => 'Turunan CP-TP', 'desc' => 'Distribusi TP & alokasi JP Semester 1 dan Semester 2.'],
+        'promes' => ['label' => 'Program Semester (Promes)', 'badge' => 'Turunan Prota', 'desc' => 'Rincian materi per pekan/bulan dalam satu semester.'],
+        'atp' => ['label' => 'Alur Tujuan Pembelajaran (ATP)', 'badge' => 'Turunan Promes', 'desc' => 'Rangkaian logis CP, elemen, TP, dimensi profil & JP.'],
+        'modul_ajar' => ['label' => 'Modul Ajar / RPM Deep Learning', 'badge' => 'Turunan ATP', 'desc' => 'Modul lengkap + LKPD + Rubrik berbasis Deep Learning.'],
+        'bahan_ajar' => ['label' => 'Bahan Ajar', 'badge' => 'Turunan Modul', 'desc' => 'Uraian materi mendalam, peta konsep & latihan siswa.'],
+        'lkpd' => ['label' => 'Lembar Kerja (LKPD)', 'badge' => 'Turunan Bahan', 'desc' => 'Lembar aktivitas CTL, studi kasus & rubrik penilaian.'],
     ];
 
     $asesmenModules = [
-        'program_asesmen' => ['label' => 'Program Asesmen', 'badge' => 'AI / Template', 'desc' => 'Rencana diagnostik, formatif, sumatif & mekanisme nilai.'],
-        'kktp' => ['label' => 'KKTP (Kriteria)', 'badge' => 'AI / Template', 'desc' => 'Kriteria ketuntasan & tabel interval nilai 4 skala.'],
+        'program_asesmen' => ['label' => 'Program Asesmen', 'badge' => 'Turunan CP-TP', 'desc' => 'Rencana diagnostik, formatif, sumatif & mekanisme nilai.'],
+        'kktp' => ['label' => 'KKTP (Kriteria)', 'badge' => 'Turunan Program', 'desc' => 'Kriteria ketuntasan & tabel interval nilai 4 skala.'],
         'bank_soal' => ['label' => 'Bank Soal & Kisi-Kisi AI', 'badge' => 'AI + CBT', 'desc' => 'Multi-bagian (7 tipe), kisi-kisi, kunci & kartu soal.'],
-        'kisi_kisi' => ['label' => 'Kisi-Kisi Penulisan Soal', 'badge' => 'AI / Template', 'desc' => 'Matriks penyusunan soal lengkap per level kognitif.'],
+        'kisi_kisi' => ['label' => 'Kisi-Kisi Penulisan Soal', 'badge' => 'Turunan Bank', 'desc' => 'Matriks penyusunan soal lengkap per level kognitif.'],
+        'kartu_soal' => ['label' => 'Kartu Soal Penilaian', 'badge' => 'Standar BSKAP', 'desc' => 'Kartu soal resmi per butir: indikator, level, soal, kunci & penskoran.'],
     ];
 
     $allModules = array_merge($perangkatModules, $asesmenModules);
@@ -25,6 +27,7 @@
     $defaultSemester = $activeDocument?->semester ?? ($kurnasSetting?->semester ?? $activeYear?->semester ?? '1');
     $defaultYearName = $activeDocument?->input_payload['academic_year_name'] ?? $activeYear?->name ?? date('Y').'/'.((int) date('Y') + 1);
     $defaultSubjectId = old('subject_id', $activeDocument?->subject_id ?? ($mySubjectIds[0] ?? $allSubjects->first()?->id));
+    $selectedSourceDocId = old('source_document_id', $activeDocument?->input_payload['source_document_id'] ?? request()->query('source_doc'));
 
     $refsPayload = [
         'outcomes' => $learningOutcomesRef->map(fn ($o) => [
@@ -52,18 +55,23 @@
             'description' => $g->description,
         ])->values(),
     ];
+
+    $chainOrder = CurriculumGeneratorDocument::CASCADE_CHAIN_ORDER;
+    $activeChainPos = $activeDocument ? array_search($activeDocument->doc_type, $chainOrder, true) : false;
+    $nextChainType = ($activeChainPos !== false && isset($chainOrder[$activeChainPos + 1])) ? $chainOrder[$activeChainPos + 1] : null;
+    $remainingChainTypes = ($activeChainPos !== false) ? array_slice($chainOrder, $activeChainPos + 1) : [];
 @endphp
 
 <div class="space-y-6">
-    {{-- NAVIGASI MODUL GENERATOR (7 PERANGKAT AJAR + 4 ASESMEN) --}}
+    {{-- NAVIGASI MODUL GENERATOR (8 PERANGKAT AJAR + 5 ASESMEN) --}}
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
             <div>
                 <h2 class="text-base font-bold text-slate-900 dark:text-white">
-                    Generator Terpadu Perangkat Ajar &amp; Asesmen (Word .doc &amp; Cetak A4)
+                    Generator Terpadu Analisis CP/TP, Perangkat Ajar &amp; Asesmen (Word .doc &amp; PDF A4)
                 </h2>
                 <p class="text-xs text-slate-500 dark:text-slate-400">
-                    Pilih salah satu dari 11 modul, tarik CP/TP langsung dari database LMS &amp; Rapor Kurnas, ekspor Word (.doc) atau sinkronkan ke Modul Ajar Digital / Bank Soal CBT.
+                    Mulai dari <strong>Analisis CP &amp; TP</strong> (unggah regulasi Kementerian), lalu turunkan langsung berurutan ke Prota &rarr; Promes &rarr; ATP &rarr; Modul Ajar &rarr; Bahan Ajar &rarr; LKPD &rarr; Program Asesmen &rarr; KKTP &rarr; Bank Soal &rarr; Kisi-Kisi &rarr; <strong>Kartu Soal</strong>.
                 </p>
             </div>
             <span class="px-3 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs font-bold text-indigo-700 dark:text-indigo-300 shrink-0">
@@ -73,9 +81,9 @@
 
         <div>
             <div class="text-xs font-bold uppercase tracking-wider {{ $activeTab === 'perangkat_kit' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400' }} mb-2">
-                1. Perangkat Ajar (7 Modul)
+                1. Perangkat Ajar &amp; Analisis Regulasi (8 Modul)
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-2">
                 @foreach($perangkatModules as $key => $meta)
                     @php $isActive = $activeDocType === $key; @endphp
                     <a href="{{ route('lms.planning.index', ['tab' => $key, 'new' => 1]) }}"
@@ -91,9 +99,9 @@
 
         <div>
             <div class="text-xs font-bold uppercase tracking-wider {{ $activeTab === 'asesmen_kit' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400' }} mb-2">
-                2. Asesmen &amp; Bank Soal (4 Modul)
+                2. Asesmen, Bank Soal &amp; Kartu Soal (5 Modul)
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
                 @foreach($asesmenModules as $key => $meta)
                     @php $isActive = $activeDocType === $key; @endphp
                     <a href="{{ route('lms.planning.index', ['tab' => $key, 'new' => 1]) }}"
@@ -112,7 +120,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {{-- KOLOM KIRI --}}
         <div class="lg:col-span-5 space-y-5">
-            <form action="{{ route('lms.planning.generator.generate') }}" method="POST" id="kit-generator-form"
+            <form action="{{ route('lms.planning.generator.generate') }}" method="POST" enctype="multipart/form-data" id="kit-generator-form"
                   class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
                 @csrf
                 <input type="hidden" name="doc_type" value="{{ $activeDocType }}">
@@ -244,7 +252,78 @@
                                    class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
                         </div>
                     </div>
+                @elseif($activeDocType === 'analisis_cp_tp')
+                    {{-- UPLOAD DOKUMEN REGULASI KEMENTERIAN --}}
+                    <div class="rounded-xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 p-3.5 space-y-3">
+                        <div>
+                            <label for="kit-regulation-file" class="block text-xs font-bold text-sky-900 dark:text-sky-200 mb-1">
+                                Unggah Dokumen Peraturan Kementerian (.pdf / .docx / .txt)
+                            </label>
+                            <input type="file" name="regulation_file" id="kit-regulation-file" accept=".pdf,.docx,.txt,.md"
+                                   class="w-full rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200 px-2.5 py-2">
+                            <p class="text-[11px] text-sky-700 dark:text-sky-300 mt-1">
+                                Contoh: Salinan Keputusan Kepala BSKAP No. 032/H/KR/2024 atau Permendikdasmen terbaru. Sistem mengekstrak bagian mata pelajaran &amp; Fase/Kelas yang dipilih (bukan karangan).
+                            </p>
+                        </div>
+
+                        <div>
+                            <label for="kit-regulation-text" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                Atau Tempel Teks Regulasi / CP Resmi Kementerian
+                            </label>
+                            <textarea name="regulation_text" id="kit-regulation-text" rows="4"
+                                      placeholder="Tempel kutipan resmi Capaian Pembelajaran dari peraturan Kemendikdasmen/BSKAP di sini apabila tidak mengunggah berkas..."
+                                      class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-3 py-2">{{ old('regulation_text') }}</textarea>
+                        </div>
+
+                        <label class="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
+                            <input type="checkbox" name="sync_cp_tp_to_lms" value="1" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                            <span>Otomatis simpan CP &amp; TP hasil analisis ke Bank CP/TP LMS sesuai Kelas dipilih</span>
+                        </label>
+                    </div>
+
+                    <div class="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-3">
+                        <div>
+                            <label for="kit-cp" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Catatan CP Tambahan (Opsional)</label>
+                            <textarea name="cp" id="kit-cp" rows="2" placeholder="Opsional — jika kosong akan diekstrak dari dokumen/CP LMS"
+                                      class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-3 py-2">{{ old('cp', $activeDocument?->input_payload['cp'] ?? '') }}</textarea>
+                        </div>
+                    </div>
                 @else
+                    {{-- HUBUNGKAN KE DOKUMEN INDUK (ANALISIS CP-TP / PROTA / BANK SOAL) --}}
+                    @if(isset($chainDocuments) && $chainDocuments->isNotEmpty())
+                        <div class="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-700/60 p-3 space-y-2">
+                            <label for="kit-source-doc" class="block text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                                Sumber Rujukan Dokumen Induk (Anti-Karangan)
+                            </label>
+                            <select name="source_document_id" id="kit-source-doc"
+                                    class="w-full rounded-lg border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs px-2.5 py-2">
+                                <option value="">-- Tidak menggunakan dokumen induk / isi manual di bawah --</option>
+                                @foreach($chainDocuments as $cDoc)
+                                    @if($cDoc->id !== $activeDocument?->id)
+                                        <option value="{{ $cDoc->id }}" {{ (string) $selectedSourceDocId === (string) $cDoc->id ? 'selected' : '' }}>
+                                            [{{ $cDoc->docTypeLabel() }}] {{ Str::limit($cDoc->title, 75) }}
+                                        </option>
+                                    @endif
+                                @endforeach
+                            </select>
+                            <p class="text-[11px] text-emerald-700 dark:text-emerald-300">
+                                Pilih <strong>Analisis CP &amp; TP</strong> atau dokumen hulu (seperti Bank Soal/Kisi-Kisi) agar isi dokumen diturunkan langsung secara konsisten.
+                            </p>
+                        </div>
+                    @endif
+
+                    @if($activeDocType === 'kartu_soal')
+                        <div class="rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-700/50 p-3 space-y-2">
+                            <label class="flex items-start gap-2 text-xs font-semibold text-amber-900 dark:text-amber-200 cursor-pointer">
+                                <input type="checkbox" name="use_question_bank_db" value="1" {{ ($questionBankCount ?? 0) > 0 ? 'checked' : '' }}
+                                       class="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500">
+                                <span>
+                                    Tarik langsung dari butir soal nyata di <strong>Bank Soal Master LMS ({{ $questionBankCount ?? 0 }} soal)</strong> bila belum memilih paket Bank Soal di atas.
+                                </span>
+                            </label>
+                        </div>
+                    @endif
+
                     {{-- PICKER CP & TP DARI DATABASE LMS + RAPOR KURNAS --}}
                     <div class="rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-700/50 p-3 space-y-2">
                         <div class="flex items-center justify-between gap-2">
@@ -274,13 +353,13 @@
 
                         <div>
                             <label for="kit-cp" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Capaian Pembelajaran (CP)</label>
-                            <textarea name="cp" id="kit-cp" rows="2" placeholder="Opsional — diisi otomatis jika kosong atau tempel dari LMS/Rapor Kurnas"
+                            <textarea name="cp" id="kit-cp" rows="2" placeholder="Otomatis terisi bila diturunkan dari Analisis CP & TP atau tempel dari LMS"
                                       class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-3 py-2">{{ old('cp', $activeDocument?->input_payload['cp'] ?? '') }}</textarea>
                         </div>
 
                         <div>
                             <label for="kit-tp" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tujuan Pembelajaran (TP)</label>
-                            <textarea name="tp" id="kit-tp" rows="2" placeholder="Rumusan Tujuan Pembelajaran yang hendak dicapai"
+                            <textarea name="tp" id="kit-tp" rows="2" placeholder="Otomatis terisi bila diturunkan dari Analisis CP & TP atau tempel dari LMS"
                                       class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-3 py-2">{{ old('tp', $activeDocument?->input_payload['tp'] ?? '') }}</textarea>
                         </div>
 
@@ -304,9 +383,9 @@
                             </div>
                         @endif
 
-                        @if($activeDocType === 'kisi_kisi')
+                        @if(in_array($activeDocType, ['kisi_kisi', 'kartu_soal'], true))
                             <div>
-                                <label for="kit-jumlah-soal" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Target Jumlah Baris Soal</label>
+                                <label for="kit-jumlah-soal" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Target Jumlah Baris / Kartu Soal</label>
                                 <input type="number" name="jumlah_soal" id="kit-jumlah-soal" min="3" max="50"
                                        value="{{ old('jumlah_soal', $activeDocument?->input_payload['jumlah_soal'] ?? 10) }}"
                                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm px-3 py-2">
@@ -400,7 +479,11 @@
 
                 <button type="submit" id="kit-submit-btn"
                         class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer">
-                    <span>{{ $activeDocType === 'cover' ? 'Susun Cover Administrasi' : 'Generate & Simpan Dokumen' }}</span>
+                    <span>
+                        {{ $activeDocType === 'cover'
+                            ? 'Susun Cover Administrasi'
+                            : ($activeDocType === 'analisis_cp_tp' ? 'Analisis Dokumen Regulasi CP & TP' : 'Generate & Simpan Dokumen') }}
+                    </span>
                 </button>
             </form>
 
@@ -440,7 +523,7 @@
             </div>
         </div>
 
-        {{-- KOLOM KANAN: PREVIEW A4, WORD, PDF, & INTEGRASI LMS --}}
+        {{-- KOLOM KANAN: PREVIEW A4, WORD, PDF, & PENURUNAN BERANTAI --}}
         <div class="lg:col-span-7 space-y-4">
             @if($activeDocument)
                 <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs space-y-3">
@@ -451,7 +534,7 @@
                                     {{ $activeDocument->docTypeLabel() }}
                                 </span>
                                 <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold {{ $activeDocument->used_fallback ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' }}">
-                                    {{ $activeDocument->doc_type === 'cover' ? 'Template Resmi' : ($activeDocument->used_fallback ? 'Template Standar' : 'Gemini AI') }}
+                                    {{ $activeDocument->doc_type === 'cover' ? 'Template Resmi' : ($activeDocument->used_fallback ? 'Ekstraksi / Terstruktur' : 'Gemini AI Tervalidasi') }}
                                 </span>
                             </div>
                             <h3 class="text-sm font-bold text-slate-900 dark:text-white mt-1 truncate">{{ $activeDocument->title }}</h3>
@@ -476,6 +559,59 @@
                             </form>
                         </div>
                     </div>
+
+                    @if($activeDocument->doc_type === 'analisis_cp_tp')
+                        <form action="{{ route('lms.planning.generator.sync_cp_tp', $activeDocument) }}" method="POST"
+                              class="rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            @csrf
+                            <div class="text-xs text-sky-900 dark:text-sky-200">
+                                <strong>Sinkronisasi Bank CP &amp; TP LMS:</strong> Simpan/perbarui rumusan CP &amp; daftar TP Kelas {{ $activeDocument->grade }} ini ke menu Tab <em>Tujuan Pembelajaran</em> &amp; <em>Capaian Pembelajaran</em> LMS.
+                            </div>
+                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shrink-0 cursor-pointer">
+                                Simpan ke Bank CP/TP LMS
+                            </button>
+                        </form>
+                    @endif
+
+                    @if(! empty($remainingChainTypes))
+                        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-3 space-y-3">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div class="text-xs text-slate-700 dark:text-slate-200">
+                                    <strong>Turunkan Berantai Langsung (Anti-Karangan):</strong> Wariskan data CP, TP, materi &amp; soal dari dokumen ini tanpa mengetik ulang.
+                                </div>
+                                @if($nextChainType)
+                                    <form action="{{ route('lms.planning.generator.generate') }}" method="POST" class="shrink-0">
+                                        @csrf
+                                        <input type="hidden" name="doc_type" value="{{ $nextChainType }}">
+                                        <input type="hidden" name="source_document_id" value="{{ $activeDocument->id }}">
+                                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer shadow-xs">
+                                            Turunkan ke {{ CurriculumGeneratorDocument::DOC_TYPE_LABELS[$nextChainType] ?? $nextChainType }} &rarr;
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+
+                            <details {{ $activeDocument->doc_type === 'analisis_cp_tp' ? 'open' : '' }}>
+                                <summary class="text-xs font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer select-none">
+                                    Turunkan Banyak Modul Sekaligus (Prota &rarr; Promes &rarr; ATP &rarr; Modul Ajar &rarr; Bahan Ajar &rarr; LKPD &rarr; Asesmen &rarr; KKTP &rarr; Bank Soal &rarr; Kisi-Kisi &rarr; Kartu Soal)
+                                </summary>
+                                <form action="{{ route('lms.planning.generator.cascade', $activeDocument) }}" method="POST" class="mt-3 space-y-3">
+                                    @csrf
+                                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                                        @foreach($remainingChainTypes as $stepType)
+                                            <label class="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+                                                <input type="checkbox" name="targets[]" value="{{ $stepType }}" checked class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                                <span class="truncate">{{ CurriculumGeneratorDocument::DOC_TYPE_LABELS[$stepType] ?? $stepType }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                    <button type="submit" class="w-full py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shadow-xs">
+                                        Turunkan Paket Berantai Sekarang ({{ count($remainingChainTypes) }} Tahap)
+                                    </button>
+                                </form>
+                            </details>
+                        </div>
+                    @endif
 
                     @if($activeDocument->doc_type === 'bank_soal')
                         <form action="{{ route('lms.planning.generator.push_bank_soal', $activeDocument) }}" method="POST"
@@ -543,7 +679,11 @@
                         Siap Menyusun {{ $currentMeta['label'] }}
                     </div>
                     <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                        Lengkapi parameter di panel kiri atau tarik CP/TP langsung dari database LMS &amp; Rapor Kurnas, lalu klik tombol generate untuk menghasilkan dokumen A4 siap ekspor Word (.doc) &amp; cetak PDF.
+                        @if($activeDocType === 'analisis_cp_tp')
+                            Unggah dokumen peraturan Kementerian (.pdf, .docx, atau .txt) di panel kiri, pilih Mata Pelajaran &amp; Kelas (X/XI/XII), lalu klik Analisis untuk mendapatkan rumusan CP &amp; TP resmi yang siap diturunkan berantai.
+                        @else
+                            Lengkapi parameter di panel kiri atau hubungkan ke dokumen <strong>Analisis CP &amp; TP</strong> / Bank Soal, lalu klik Generate untuk menghasilkan dokumen A4 siap ekspor Word (.doc) &amp; cetak PDF.
+                        @endif
                     </p>
                 </div>
             @endif

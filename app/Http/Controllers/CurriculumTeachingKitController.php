@@ -7,12 +7,14 @@ use App\Models\CourseClass;
 use App\Models\CurriculumGeneratorDocument;
 use App\Models\KurnasCocurricularProject;
 use App\Models\KurnasSetting;
+use App\Models\LearningOutcome;
 use App\Models\SchoolClass;
 use App\Models\SchoolIdentity;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\CurriculumDocumentGeneratorService;
+use App\Services\RegulationDocumentParserService;
 use App\Support\RolePermissionMatrix;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -27,6 +29,7 @@ class CurriculumTeachingKitController extends Controller
     /** @var array<int, string> */
     public const CURRICULUM_DOC_TYPES = [
         'cover',
+        'analisis_cp_tp',
         'prota',
         'promes',
         'atp',
@@ -37,10 +40,12 @@ class CurriculumTeachingKitController extends Controller
         'kktp',
         'bank_soal',
         'kisi_kisi',
+        'kartu_soal',
     ];
 
     public function __construct(
-        protected CurriculumDocumentGeneratorService $generator
+        protected CurriculumDocumentGeneratorService $generator,
+        protected RegulationDocumentParserService $regulationParser
     ) {}
 
     /**
@@ -109,9 +114,43 @@ class CurriculumTeachingKitController extends Controller
             'composition' => ['nullable', 'array'],
             'composition.*.type' => ['required_with:composition', 'string', 'max:80'],
             'composition.*.count' => ['required_with:composition', 'integer', 'min:1', 'max:30'],
+            'source_document_id' => ['nullable', 'integer', 'exists:curriculum_generator_documents,id'],
+            'regulation_file' => ['nullable', 'file', 'mimes:pdf,docx,txt,md', 'max:20480'],
+            'regulation_text' => ['nullable', 'string', 'max:100000'],
+            'sync_cp_tp_to_lms' => ['nullable', 'boolean'],
+            'use_question_bank_db' => ['nullable', 'boolean'],
         ]);
 
         $docType = (string) $validated['doc_type'];
+
+        if (! empty($validated['source_document_id'])) {
+            $sourceDoc = CurriculumGeneratorDocument::find((int) $validated['source_document_id']);
+            if ($sourceDoc) {
+                $this->authorizeDocumentView($user, $sourceDoc);
+                foreach (['subject_id', 'subject_name', 'school_class_id', 'grade', 'fase', 'semester'] as $inheritKey) {
+                    if (empty($validated[$inheritKey]) && ! empty($sourceDoc->{$inheritKey})) {
+                        $validated[$inheritKey] = $sourceDoc->{$inheritKey};
+                    }
+                }
+                foreach (['academic_year_name', 'author_name', 'author_nip', 'topic', 'cp', 'tp'] as $inKey) {
+                    if (empty($validated[$inKey]) && ! empty($sourceDoc->input_payload[$inKey])) {
+                        $validated[$inKey] = $sourceDoc->input_payload[$inKey];
+                    }
+                }
+                if (empty($validated['topic']) && $sourceDoc->doc_type === 'analisis_cp_tp') {
+                    $firstTopics = collect((array) ($sourceDoc->output_payload['daftar_tp'] ?? []))
+                        ->pluck('materi_inti')
+                        ->filter()
+                        ->unique()
+                        ->take(3)
+                        ->implode(', ');
+                    if ($firstTopics !== '') {
+                        $validated['topic'] = Str::limit($firstTopics, 240);
+                    }
+                }
+            }
+        }
+
         $subject = ! empty($validated['subject_id']) ? Subject::find((int) $validated['subject_id']) : null;
         $schoolClass = ! empty($validated['school_class_id']) ? SchoolClass::find((int) $validated['school_class_id']) : null;
 
@@ -122,7 +161,194 @@ class CurriculumTeachingKitController extends Controller
             $validated['subject_name'] = $subject->name;
         }
 
+        $grade = trim((string) ($validated['grade'] ?? 'X')) ?: 'X';
+        $fase = trim((string) ($validated['fase'] ?? $this->inferFase($grade))) ?: 'E';
+        $subjectName = trim((string) ($validated['subject_name'] ?? $subject?->name ?? 'Informatika')) ?: 'Informatika';
+
+        if ($docType === 'analisis_cp_tp') {
+            $uploadedFile = $request->file('regulation_file');
+            $rawRegText = trim((string) ($validated['regulation_text'] ?? ''));
+            $rawCp = trim((string) ($validated['cp'] ?? ''));
+            $hasDbOutcome = $subject
+                ? LearningOutcome::where('subject_id', $subject->id)->where('is_active', true)->exists()
+                : false;
+
+            if (! $uploadedFile && $rawRegText === '' && $rawCp === '' && ! $hasDbOutcome) {
+                return back()->withInput()->withErrors([
+                    'regulation_file' => 'Unggah dokumen peraturan Kementerian (.pdf/.docx/.txt) atau tempel kutipan CP resmi agar analisis CP & TP bersumber dari regulasi nyata, bukan karangan.',
+                ]);
+            }
+
+            if ($uploadedFile) {
+                $parsedFile = $this->regulationParser->parseUploadedFile($uploadedFile, $subjectName, $fase, $grade);
+                $validated['source_file_name'] = $parsedFile['file_name'];
+                $validated['extraction_method'] = $parsedFile['method'];
+                $validated['regulation_header'] = $parsedFile['header_excerpt'];
+                $validated['regulation_excerpt'] = $parsedFile['relevant_excerpt'];
+                if (! empty($parsedFile['inline_pdf_base64'])) {
+                    $validated['_inline_pdf_base64'] = $parsedFile['inline_pdf_base64'];
+                }
+            } elseif ($rawRegText !== '') {
+                $validated['source_file_name'] = 'Teks Regulasi Terlampir';
+                $validated['regulation_excerpt'] = $this->regulationParser->extractRelevantSections($rawRegText, $subjectName, $fase, $grade);
+            } elseif ($rawCp === '' && $hasDbOutcome && $subject) {
+                $dbOutcomes = LearningOutcome::where('subject_id', $subject->id)
+                    ->where('is_active', true)
+                    ->get();
+                $validated['source_file_name'] = 'Bank Capaian Pembelajaran Resmi LMS';
+                $validated['regulation_excerpt'] = $dbOutcomes
+                    ->map(fn ($o): string => 'Elemen '.($o->element ?: 'Utama').": {$o->description}")
+                    ->implode("\n\n");
+            }
+        }
+
+        unset($validated['regulation_file']);
         $generated = $this->generator->generate($docType, $validated, $user);
+
+        unset(
+            $validated['_inline_pdf_base64'],
+            $validated['regulation_excerpt'],
+            $validated['regulation_text']
+        );
+
+        $doc = $this->persistGeneratedDocument($user, $docType, $validated, $generated, $subject, $schoolClass);
+
+        $extraMsg = '';
+        if ($docType === 'analisis_cp_tp' && $request->boolean('sync_cp_tp_to_lms', true)) {
+            $synced = $this->generator->syncAnalisisCpTpToLms($doc, $user);
+            if ($synced['outcomes_count'] > 0 || $synced['objectives_count'] > 0) {
+                $extraMsg = " ({$synced['outcomes_count']} CP & {$synced['objectives_count']} TP tersimpan ke Bank CP/TP LMS).";
+            }
+        }
+
+        $redirectUrl = route('lms.planning.index', ['tab' => $docType, 'doc' => $doc->id]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'document' => $doc,
+                'redirect_url' => $redirectUrl,
+            ], 201);
+        }
+
+        $docLabel = CurriculumGeneratorDocument::DOC_TYPE_LABELS[$docType] ?? strtoupper($docType);
+        $statusMsg = $doc->used_fallback && $docType !== 'cover'
+            ? "{$docLabel} berhasil disusun terstruktur dan tersimpan di arsip.{$extraMsg}"
+            : "{$docLabel} berhasil digenerate dan tersimpan di arsip.{$extraMsg}";
+
+        return redirect($redirectUrl)->with('success', $statusMsg);
+    }
+
+    /**
+     * Sinkronkan ulang CP & TP dari dokumen Analisis CP & TP ke database CP/TP LMS.
+     */
+    public function syncCpTpToLms(CurriculumGeneratorDocument $document): RedirectResponse
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        $this->authorizeDocumentModify($user, $document);
+        abort_unless($document->doc_type === 'analisis_cp_tp', 422);
+
+        $synced = $this->generator->syncAnalisisCpTpToLms($document, $user);
+
+        return redirect()->route('lms.planning.index', ['tab' => 'analisis_cp_tp', 'doc' => $document->id])
+            ->with('success', "Berhasil menyinkronkan {$synced['outcomes_count']} CP dan {$synced['objectives_count']} TP ke Bank CP/TP LMS.");
+    }
+
+    /**
+     * Turunkan berantai dari dokumen induk (Analisis CP & TP / Prota / dll.) ke seluruh modul turunan secara berurutan.
+     */
+    public function cascade(Request $request, CurriculumGeneratorDocument $document): RedirectResponse
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        $this->authorizeDocumentView($user, $document);
+
+        $allowedTargets = array_values(array_diff(CurriculumGeneratorDocument::CASCADE_CHAIN_ORDER, ['analisis_cp_tp']));
+        $validated = $request->validate([
+            'targets' => ['nullable', 'array'],
+            'targets.*' => ['string', 'in:'.implode(',', $allowedTargets)],
+        ]);
+
+        $requestedTargets = ! empty($validated['targets']) ? $validated['targets'] : null;
+        if ($requestedTargets === null) {
+            $pos = array_search($document->doc_type, CurriculumGeneratorDocument::CASCADE_CHAIN_ORDER, true);
+            $requestedTargets = $pos !== false
+                ? array_slice(CurriculumGeneratorDocument::CASCADE_CHAIN_ORDER, $pos + 1)
+                : $allowedTargets;
+        }
+
+        // Urutkan persis mengikuti rantai Prota -> Promes -> ATP -> Modul -> Bahan Ajar -> LKPD -> Asesmen -> KKTP -> Bank Soal -> Kisi-Kisi -> Kartu Soal
+        $orderedTargets = array_values(array_filter(
+            CurriculumGeneratorDocument::CASCADE_CHAIN_ORDER,
+            fn (string $step): bool => in_array($step, $requestedTargets, true) && in_array($step, $allowedTargets, true)
+        ));
+
+        if (empty($orderedTargets)) {
+            return redirect()->route('lms.planning.index', ['tab' => $document->doc_type, 'doc' => $document->id])
+                ->with('error', 'Pilih minimal satu modul turunan yang ingin diturunkan.');
+        }
+
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(240);
+        }
+
+        $chainDocIds = [$document->id];
+        $lastDoc = $document;
+        $createdLabels = [];
+        $subject = $document->subject_id ? Subject::find($document->subject_id) : null;
+        $schoolClass = $document->school_class_id ? SchoolClass::find($document->school_class_id) : null;
+
+        foreach ($orderedTargets as $targetType) {
+            $stepInput = [
+                'doc_type' => $targetType,
+                'subject_id' => $document->subject_id,
+                'subject_name' => $document->subject_name,
+                'school_class_id' => $document->school_class_id,
+                'jenjang' => $document->jenjang,
+                'grade' => $document->grade,
+                'fase' => $document->fase,
+                'semester' => $document->semester,
+                'academic_year_name' => $document->input_payload['academic_year_name'] ?? null,
+                'author_name' => $document->input_payload['author_name'] ?? null,
+                'author_nip' => $document->input_payload['author_nip'] ?? null,
+                'topic' => $document->input_payload['topic'] ?? '',
+                'cp' => $document->input_payload['cp'] ?? '',
+                'tp' => $document->input_payload['tp'] ?? '',
+                'target_dimensions' => $document->input_payload['target_dimensions'] ?? [],
+                'source_document_id' => $lastDoc->id,
+                'chain_docs' => $chainDocIds,
+            ];
+
+            $generated = $this->generator->generate($targetType, $stepInput, $user);
+            unset($stepInput['chain_docs']);
+            $childDoc = $this->persistGeneratedDocument($user, $targetType, $stepInput, $generated, $subject, $schoolClass);
+
+            $chainDocIds[] = $childDoc->id;
+            $lastDoc = $childDoc;
+            $createdLabels[] = CurriculumGeneratorDocument::DOC_TYPE_LABELS[$targetType] ?? $targetType;
+        }
+
+        $summary = count($createdLabels).' modul turunan berhasil disusun berantai: '.implode(' -> ', $createdLabels);
+
+        return redirect()->route('lms.planning.index', ['tab' => $lastDoc->doc_type, 'doc' => $lastDoc->id])
+            ->with('success', $summary);
+    }
+
+    /**
+     * Simpan entitas dokumen hasil generator ke arsip database.
+     *
+     * @param  array<string, mixed>  $validated
+     * @param  array{output: array<string, mixed>, used_fallback: bool, provider_model: string}  $generated
+     */
+    protected function persistGeneratedDocument(
+        User $user,
+        string $docType,
+        array $validated,
+        array $generated,
+        ?Subject $subject,
+        ?SchoolClass $schoolClass
+    ): CurriculumGeneratorDocument {
         $activeYear = AcademicYear::active() ?? AcademicYear::latest('id')->first();
         $setting = KurnasSetting::where('is_active', true)->first();
 
@@ -137,7 +363,7 @@ class CurriculumTeachingKitController extends Controller
             ? trim((string) (($validated['cover_custom_title'] ?? '') ?: ($validated['cover_title'] ?? 'PERANGKAT PEMBELAJARAN'))).' — '.$subjectName." (Kelas {$grade})"
             : "{$docLabel} — {$subjectName} Kelas {$grade}".($topicSnippet !== '' ? ' · '.Str::limit($topicSnippet, 65) : '');
 
-        $doc = CurriculumGeneratorDocument::create([
+        return CurriculumGeneratorDocument::create([
             'category' => CurriculumGeneratorDocument::CATEGORY_BY_DOC_TYPE[$docType] ?? CurriculumGeneratorDocument::CATEGORY_PERANGKAT_AJAR,
             'doc_type' => $docType,
             'title' => Str::limit($title, 240),
@@ -156,22 +382,6 @@ class CurriculumTeachingKitController extends Controller
             'used_fallback' => $generated['used_fallback'],
             'provider_model' => $generated['provider_model'],
         ]);
-
-        $redirectUrl = route('lms.planning.index', ['tab' => $docType, 'doc' => $doc->id]);
-
-        if ($request->expectsJson()) {
-            return response()->json([
-                'ok' => true,
-                'document' => $doc,
-                'redirect_url' => $redirectUrl,
-            ], 201);
-        }
-
-        $statusMsg = $doc->used_fallback && $docType !== 'cover'
-            ? "{$docLabel} berhasil disusun menggunakan template standar Kurikulum Merdeka SMA dan tersimpan di arsip."
-            : "{$docLabel} berhasil digenerate dan tersimpan di arsip.";
-
-        return redirect($redirectUrl)->with('success', $statusMsg);
     }
 
     /**

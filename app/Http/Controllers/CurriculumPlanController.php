@@ -42,8 +42,8 @@ class CurriculumPlanController extends Controller
         $canUseGenerator = RolePermissionMatrix::canAccess($user, 'perangkat_ajar');
         $teacher = $user->teacher;
 
-        $perangkatKitTypes = ['cover', 'prota', 'promes', 'atp', 'modul_ajar', 'bahan_ajar', 'lkpd'];
-        $asesmenKitTypes = ['program_asesmen', 'kktp', 'bank_soal', 'kisi_kisi'];
+        $perangkatKitTypes = ['cover', 'analisis_cp_tp', 'prota', 'promes', 'atp', 'modul_ajar', 'bahan_ajar', 'lkpd'];
+        $asesmenKitTypes = ['program_asesmen', 'kktp', 'bank_soal', 'kisi_kisi', 'kartu_soal'];
 
         $rawTab = (string) $request->query('tab', 'lesson_plans');
         $docId = $request->integer('doc');

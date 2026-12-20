@@ -57,7 +57,7 @@
                     Perencanaan & Perangkat Ajar Digital
                 </h1>
                 <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
-                    Pengelolaan terpadu CP, TP, ATP, Modul Ajar/RPP Digital dengan verifikasi Wakasek Kurikulum, serta Generator Lengkap 7 Perangkat Ajar &amp; 4 Dokumen Asesmen siap ekspor Word (.doc) &amp; PDF A4.
+                    Pengelolaan terpadu Analisis CP/TP Regulasi Kementerian, CP, TP, ATP, Modul Ajar/RPP Digital dengan verifikasi Wakasek Kurikulum, serta Generator Lengkap 8 Perangkat Ajar &amp; 5 Dokumen Asesmen (termasuk Kartu Soal) siap ekspor Word (.doc) &amp; PDF A4.
                 </p>
             </div>
 
@@ -76,9 +76,9 @@
                     </button>
                 @endif
                 @if($canUseGenerator)
-                    <a href="{{ route('lms.planning.index', ['tab' => 'perangkat_kit']) }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm shadow-md transition">
-                        <span>📦</span>
-                        <span>Generator Word &amp; PDF (11 Modul)</span>
+                    <a href="{{ route('lms.planning.index', ['tab' => 'analisis_cp_tp', 'new' => 1]) }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm shadow-md transition">
+                        <span>📑</span>
+                        <span>Analisis CP/TP &amp; Paket 13 Modul</span>
                     </a>
                 @endif
             </div>
@@ -120,12 +120,12 @@
             <a href="{{ route('lms.planning.index', ['tab' => 'perangkat_kit']) }}"
                class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition {{ $activeTab === 'perangkat_kit' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-indigo-600 border border-slate-200 dark:border-slate-800' }}">
                 <span>📦</span>
-                <span>Generator Perangkat Ajar (7 Modul)</span>
+                <span>Generator Perangkat Ajar (8 Modul)</span>
             </a>
             <a href="{{ route('lms.planning.index', ['tab' => 'asesmen_kit']) }}"
                class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition {{ $activeTab === 'asesmen_kit' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-emerald-600 border border-slate-200 dark:border-slate-800' }}">
                 <span>📝</span>
-                <span>Asesmen &amp; Bank Soal AI (4 Modul)</span>
+                <span>Asesmen &amp; Kartu Soal (5 Modul)</span>
             </a>
         @endif
         <a href="{{ route('lms.planning.index', ['tab' => 'objectives']) }}" 

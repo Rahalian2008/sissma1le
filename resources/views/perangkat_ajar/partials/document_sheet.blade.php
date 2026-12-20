@@ -123,8 +123,76 @@
             </p>
         </div>
 
+        {{-- 0. ANALISIS CP & TP (DOKUMEN KEMENTERIAN) --}}
+        @if($document->doc_type === 'analisis_cp_tp')
+            @php $idn = (array) ($out['identitas'] ?? []); @endphp
+            <table class="doc-table" style="width:100%; border-collapse:collapse; margin-bottom:10px; font-size:9.5pt;">
+                <tr><td style="width:24%; border:1px solid #000; padding:4px 6px; font-weight:bold;">Mata Pelajaran</td><td style="width:26%; border:1px solid #000; padding:4px 6px;">{{ $idn['mapel'] ?? $document->subject_name }}</td><td style="width:24%; border:1px solid #000; padding:4px 6px; font-weight:bold;">Kelas / Fase</td><td style="width:26%; border:1px solid #000; padding:4px 6px;">Kelas {{ $idn['kelas'] ?? $document->grade }} / Fase {{ $idn['fase'] ?? $document->fase }}</td></tr>
+                <tr><td style="border:1px solid #000; padding:4px 6px; font-weight:bold;">Guru Penyusun</td><td style="border:1px solid #000; padding:4px 6px;">{{ $idn['guru'] ?? $authorName }}</td><td style="border:1px solid #000; padding:4px 6px; font-weight:bold;">Tahun Pelajaran</td><td style="border:1px solid #000; padding:4px 6px;">{{ $idn['tahun'] ?? '-' }}</td></tr>
+                <tr><td style="border:1px solid #000; padding:4px 6px; font-weight:bold;">Dasar Regulasi</td><td colspan="3" style="border:1px solid #000; padding:4px 6px;">{{ $idn['dasar_hukum'] ?? '-' }} ({{ $idn['sumber_dokumen'] ?? ($in['source_file_name'] ?? 'Dokumen Resmi') }})</td></tr>
+            </table>
+            @if(! empty($idn['rasional_fokus']))
+                <div style="border:1px solid #000; padding:7px 9px; margin-bottom:10px; background:#f8fafc; font-size:9.5pt;">
+                    <strong>Fokus Kelas {{ $idn['kelas'] ?? $document->grade }}:</strong> {{ $idn['rasional_fokus'] }}
+                </div>
+            @endif
+
+            <div class="section-banner" style="background:#e2e8f0; border:1px solid #000; padding:4px 8px; font-weight:bold; margin:8px 0 6px 0; font-size:10pt;">A. ANALISIS CAPAIAN PEMBELAJARAN (CP) PER ELEMEN REGULASI</div>
+            <table class="doc-table" style="width:100%; border-collapse:collapse; margin-bottom:12px; font-size:9.5pt;">
+                <thead>
+                    <tr style="background:#f1f5f9;">
+                        <th style="width:5%; border:1px solid #000; padding:4px;">No</th>
+                        <th style="width:18%; border:1px solid #000; padding:4px; text-align:left;">Elemen CP</th>
+                        <th style="width:37%; border:1px solid #000; padding:4px; text-align:left;">Rumusan CP Resmi</th>
+                        <th style="width:20%; border:1px solid #000; padding:4px; text-align:left;">Kompetensi</th>
+                        <th style="width:20%; border:1px solid #000; padding:4px; text-align:left;">Lingkup Materi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse((array) ($out['elemen_cp'] ?? []) as $el)
+                        <tr>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">{{ $loop->iteration }}</td>
+                            <td style="border:1px solid #000; padding:4px; font-weight:bold;">{{ $el['elemen'] ?? '-' }}</td>
+                            <td style="border:1px solid #000; padding:4px;">{{ $el['cp_regulasi'] ?? '-' }}</td>
+                            <td style="border:1px solid #000; padding:4px;">{{ $el['kompetensi'] ?? '-' }}</td>
+                            <td style="border:1px solid #000; padding:4px;">{{ $el['lingkup_materi'] ?? '-' }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5" style="border:1px solid #000; padding:6px; text-align:center;">Belum ada rincian elemen CP.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+
+            <div class="section-banner" style="background:#e2e8f0; border:1px solid #000; padding:4px 8px; font-weight:bold; margin:8px 0 6px 0; font-size:10pt;">B. PENURUNAN OPERASIONAL TUJUAN PEMBELAJARAN (TP) &mdash; KELAS {{ $idn['kelas'] ?? $document->grade }}</div>
+            <table class="doc-table" style="width:100%; border-collapse:collapse; margin-bottom:10px; font-size:9.5pt;">
+                <thead>
+                    <tr style="background:#f1f5f9;">
+                        <th style="width:9%; border:1px solid #000; padding:4px;">Kode TP</th>
+                        <th style="width:16%; border:1px solid #000; padding:4px; text-align:left;">Elemen</th>
+                        <th style="width:37%; border:1px solid #000; padding:4px; text-align:left;">Rumusan Tujuan Pembelajaran (TP)</th>
+                        <th style="width:20%; border:1px solid #000; padding:4px; text-align:left;">Materi Inti</th>
+                        <th style="width:9%; border:1px solid #000; padding:4px;">Smt</th>
+                        <th style="width:9%; border:1px solid #000; padding:4px;">Alokasi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse((array) ($out['daftar_tp'] ?? []) as $tpRow)
+                        <tr>
+                            <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold;">{{ $tpRow['kode_tp'] ?? 'TP-'.$loop->iteration }}</td>
+                            <td style="border:1px solid #000; padding:4px;">{{ $tpRow['elemen'] ?? '-' }}</td>
+                            <td style="border:1px solid #000; padding:4px;">{{ $tpRow['tujuan_pembelajaran'] ?? '-' }}</td>
+                            <td style="border:1px solid #000; padding:4px;">{{ $tpRow['materi_inti'] ?? '-' }}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">{{ $tpRow['semester'] ?? '1' }}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">{{ $tpRow['alokasi_jp'] ?? '6 JP' }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="6" style="border:1px solid #000; padding:6px; text-align:center;">Belum ada daftar TP terpetakan.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+
         {{-- 1. PROTA --}}
-        @if($document->doc_type === 'prota')
+        @elseif($document->doc_type === 'prota')
             @php $idn = (array) ($out['identitas'] ?? []); @endphp
             <table class="doc-table" style="width:100%; border-collapse:collapse; margin-bottom:10px; font-size:10pt;">
                 <tr><td style="width:24%; border:1px solid #000; padding:4px 6px; font-weight:bold;">Mata Pelajaran</td><td style="width:26%; border:1px solid #000; padding:4px 6px;">{{ $idn['mapel'] ?? $document->subject_name }}</td><td style="width:24%; border:1px solid #000; padding:4px 6px; font-weight:bold;">Kelas / Fase</td><td style="width:26%; border:1px solid #000; padding:4px 6px;">Kelas {{ $idn['kelas'] ?? $document->grade }} / Fase {{ $idn['fase'] ?? $document->fase }}</td></tr>
@@ -604,6 +672,77 @@
                     @endforeach
                 </tbody>
             </table>
+
+        {{-- 10B. KARTU SOAL PENILAIAN RESMI --}}
+        @elseif($document->doc_type === 'kartu_soal')
+            @php $idn = (array) ($out['identitas'] ?? []); @endphp
+            <table class="doc-table" style="width:100%; border-collapse:collapse; margin-bottom:10px; font-size:9.5pt;">
+                <tr><td style="width:22%; border:1px solid #000; padding:4px 6px; font-weight:bold;">Mata Pelajaran</td><td style="width:28%; border:1px solid #000; padding:4px 6px;">{{ $idn['mapel'] ?? $document->subject_name }}</td><td style="width:22%; border:1px solid #000; padding:4px 6px; font-weight:bold;">Kelas / Fase</td><td style="width:28%; border:1px solid #000; padding:4px 6px;">Kelas {{ $idn['kelas'] ?? $document->grade }} / Fase {{ $idn['fase'] ?? $document->fase }}</td></tr>
+                <tr><td style="border:1px solid #000; padding:4px 6px; font-weight:bold;">Kurikulum / Smt</td><td style="border:1px solid #000; padding:4px 6px;">{{ $idn['kurikulum'] ?? 'Kurikulum Merdeka' }} / Smt {{ $idn['semester'] ?? $document->semester }}</td><td style="border:1px solid #000; padding:4px 6px; font-weight:bold;">Penyusun</td><td style="border:1px solid #000; padding:4px 6px;">{{ $idn['penyusun'] ?? $authorName }}</td></tr>
+                @if(! empty($idn['sumber_referensi']))
+                    <tr><td style="border:1px solid #000; padding:4px 6px; font-weight:bold;">Sumber Referensi</td><td colspan="3" style="border:1px solid #000; padding:4px 6px;">{{ $idn['sumber_referensi'] }}</td></tr>
+                @endif
+            </table>
+
+            @forelse((array) ($out['kartu'] ?? []) as $card)
+                <table class="doc-table" style="width:100%; border-collapse:collapse; margin-bottom:12px; font-size:9.5pt; page-break-inside: avoid;">
+                    <thead>
+                        <tr style="background:#e2e8f0;">
+                            <th style="width:22%; border:1px solid #000; padding:5px 6px; text-align:left;">KARTU SOAL NO. {{ $card['nomor_soal'] ?? $loop->iteration }}</th>
+                            <th style="width:28%; border:1px solid #000; padding:5px 6px; text-align:left;">Bentuk: {{ $card['bentuk_soal'] ?? 'Pilihan Ganda' }}</th>
+                            <th style="width:30%; border:1px solid #000; padding:5px 6px; text-align:left;">Level: {{ $card['level_kognitif'] ?? 'L2' }}</th>
+                            <th style="width:20%; border:1px solid #000; padding:5px 6px; text-align:center;">Skor Maks: {{ $card['skor_maks'] ?? 2 }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="border:1px solid #000; padding:4px 6px; font-weight:bold; background:#f8fafc;">Elemen &amp; CP / TP</td>
+                            <td colspan="3" style="border:1px solid #000; padding:4px 6px;">@if(! empty($card['elemen_cp']))<strong>[{{ $card['elemen_cp'] }}]</strong> @endif{{ $card['cp_tp'] ?? '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td style="border:1px solid #000; padding:4px 6px; font-weight:bold; background:#f8fafc;">Materi Pokok</td>
+                            <td colspan="3" style="border:1px solid #000; padding:4px 6px;">{{ $card['materi'] ?? '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td style="border:1px solid #000; padding:4px 6px; font-weight:bold; background:#f8fafc;">Indikator Soal</td>
+                            <td colspan="3" style="border:1px solid #000; padding:4px 6px;">{{ $card['indikator_soal'] ?? '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td colspan="4" style="border:1px solid #000; padding:7px 8px;">
+                                <div style="font-weight:bold; margin-bottom:4px;">Rumusan Butir Soal:</div>
+                                @if(! empty($card['stimulus']))
+                                    <div style="border-left:3px solid #64748b; padding:4px 8px; margin-bottom:6px; background:#f8fafc; font-size:9pt;">{{ $card['stimulus'] }}</div>
+                                @endif
+                                <div style="margin-bottom:4px;">{{ $card['rumusan_soal'] ?? '-' }}</div>
+                                @if(! empty($card['opsi']))
+                                    <ul style="list-style:none; margin:3px 0 0 14px; padding:0;">
+                                        @foreach((array) $card['opsi'] as $op)
+                                            <li>{{ $op }}</li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+                            </td>
+                        </tr>
+                        <tr style="background:#f8fafc;">
+                            <td style="border:1px solid #000; padding:4px 6px; font-weight:bold;">Kunci &amp; Penskoran</td>
+                            <td colspan="3" style="border:1px solid #000; padding:4px 6px;">
+                                <strong>Kunci:</strong> {{ $card['kunci_jawaban'] ?? '-' }}
+                                @if(! empty($card['pedoman_penskoran']))
+                                    <br><strong>Pedoman / Pembahasan:</strong> {{ $card['pedoman_penskoran'] }}
+                                @endif
+                            </td>
+                        </tr>
+                        @if(! empty($card['sumber_materi']))
+                            <tr>
+                                <td style="border:1px solid #000; padding:4px 6px; font-weight:bold; background:#f8fafc;">Sumber Materi</td>
+                                <td colspan="3" style="border:1px solid #000; padding:4px 6px;">{{ $card['sumber_materi'] }}</td>
+                            </tr>
+                        @endif
+                    </tbody>
+                </table>
+            @empty
+                <p style="font-size:9.5pt;">Belum ada butir Kartu Soal.</p>
+            @endforelse
 
         {{-- 11. KOKURIKULER KESISWAAN (BAGIAN A - K) --}}
         @elseif($document->doc_type === 'kokurikuler')

@@ -19,6 +19,7 @@ class CurriculumGeneratorDocument extends Model
     /** @var array<string, string> */
     public const DOC_TYPE_LABELS = [
         'cover' => 'Cover Administrasi',
+        'analisis_cp_tp' => 'Analisis CP & TP (Dokumen Kementerian)',
         'prota' => 'Program Tahunan (Prota)',
         'promes' => 'Program Semester (Promes)',
         'atp' => 'Alur Tujuan Pembelajaran (ATP)',
@@ -29,12 +30,14 @@ class CurriculumGeneratorDocument extends Model
         'kktp' => 'KKTP (Kriteria Ketercapaian)',
         'bank_soal' => 'Bank Soal & Kisi-Kisi AI',
         'kisi_kisi' => 'Kisi-Kisi Penulisan Soal',
+        'kartu_soal' => 'Kartu Soal Penilaian',
         'kokurikuler' => 'Dokumen Kegiatan Kokurikuler',
     ];
 
     /** @var array<string, string> */
     public const CATEGORY_BY_DOC_TYPE = [
         'cover' => self::CATEGORY_PERANGKAT_AJAR,
+        'analisis_cp_tp' => self::CATEGORY_PERANGKAT_AJAR,
         'prota' => self::CATEGORY_PERANGKAT_AJAR,
         'promes' => self::CATEGORY_PERANGKAT_AJAR,
         'atp' => self::CATEGORY_PERANGKAT_AJAR,
@@ -45,7 +48,24 @@ class CurriculumGeneratorDocument extends Model
         'kktp' => self::CATEGORY_ASESMEN,
         'bank_soal' => self::CATEGORY_ASESMEN,
         'kisi_kisi' => self::CATEGORY_ASESMEN,
+        'kartu_soal' => self::CATEGORY_ASESMEN,
         'kokurikuler' => self::CATEGORY_KOKURIKULER,
+    ];
+
+    /** @var array<int, string> */
+    public const CASCADE_CHAIN_ORDER = [
+        'analisis_cp_tp',
+        'prota',
+        'promes',
+        'atp',
+        'modul_ajar',
+        'bahan_ajar',
+        'lkpd',
+        'program_asesmen',
+        'kktp',
+        'bank_soal',
+        'kisi_kisi',
+        'kartu_soal',
     ];
 
     /** @var array<string> */

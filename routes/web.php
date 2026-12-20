@@ -975,6 +975,12 @@ Route::middleware('auth')->group(function () {
                 Route::post('/{document}/push-modul-ajar', [CurriculumTeachingKitController::class, 'pushModulAjarToLessonPlan'])
                     ->whereNumber('document')
                     ->name('push_modul_ajar');
+                Route::post('/{document}/sync-cp-tp', [CurriculumTeachingKitController::class, 'syncCpTpToLms'])
+                    ->whereNumber('document')
+                    ->name('sync_cp_tp');
+                Route::post('/{document}/cascade', [CurriculumTeachingKitController::class, 'cascade'])
+                    ->whereNumber('document')
+                    ->name('cascade');
                 Route::delete('/{document}', [CurriculumTeachingKitController::class, 'destroy'])
                     ->whereNumber('document')
                     ->name('destroy');

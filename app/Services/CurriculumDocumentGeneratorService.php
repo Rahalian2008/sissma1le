@@ -28,12 +28,14 @@ use App\Services\Ai\AiCurriculumManager;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Throwable;
 
 class CurriculumDocumentGeneratorService
 {
     public function __construct(
-        protected AiCurriculumManager $aiManager
+        protected AiCurriculumManager $aiManager,
+        protected RegulationDocumentParserService $regulationParser
     ) {}
 
     /**
@@ -275,11 +277,22 @@ class CurriculumDocumentGeneratorService
             CurriculumGeneratorDocument::CATEGORY_ASESMEN,
         ])->when(! $isSupervisor, fn ($q) => $q->where('user_id', $user->id))->count();
 
+        $chainDocuments = CurriculumGeneratorDocument::with(['subject:id,name', 'user:id,name'])
+            ->whereIn('doc_type', CurriculumGeneratorDocument::CASCADE_CHAIN_ORDER)
+            ->when(! $isSupervisor, fn ($q) => $q->where('user_id', $user->id))
+            ->latest('id')
+            ->limit(60)
+            ->get();
+
+        $questionBankCount = Schema::hasTable('question_banks') ? QuestionBank::where('is_active', true)->count() : 0;
+
         return [
             'activeDocType' => $activeDocType,
             'activeDocument' => $activeDocument,
             'generatorArchives' => $archives,
             'totalGeneratorArchives' => $totalArchivesCount,
+            'chainDocuments' => $chainDocuments,
+            'questionBankCount' => $questionBankCount,
             'allSubjects' => $subjects,
             'classes' => $classes,
             'mySubjectIds' => $mySubjectIds,
@@ -308,6 +321,7 @@ class CurriculumDocumentGeneratorService
         $setting = KurnasSetting::where('is_active', true)->first();
 
         $normalizedInput = $this->normalizeInput($docType, $input, $school, $teacher, $setting);
+        $normalizedInput = $this->resolveUpstreamGrounding($normalizedInput, $user, $docType);
 
         if ($docType === 'cover') {
             return [
@@ -317,13 +331,37 @@ class CurriculumDocumentGeneratorService
             ];
         }
 
+        // Untuk Kartu Soal yang bersumber langsung dari Bank Soal atau Database Soal nyata:
+        // petakan 1-ke-1 secara akurat tanpa mengarang soal baru.
+        $groundedQuestions = (array) ($normalizedInput['_grounded']['questions'] ?? []);
+        if ($docType === 'kartu_soal' && ! empty($groundedQuestions)) {
+            return [
+                'output' => $this->buildKartuSoalFromGroundedQuestions($normalizedInput, $groundedQuestions),
+                'used_fallback' => false,
+                'provider_model' => 'grounded-question-mapper',
+            ];
+        }
+
         $prompt = $this->buildPromptForType($docType, $normalizedInput, $school);
-        $aiResult = $this->aiManager->generateDraft($prompt, [
+        $aiContext = [
             'task' => "generator_{$docType}",
             'json_mode' => true,
             'timeout' => 75,
-            'temperature' => 0.45,
-        ]);
+            'temperature' => $docType === 'analisis_cp_tp' ? 0.2 : 0.35,
+        ];
+
+        if (! empty($normalizedInput['_inline_pdf_base64'])) {
+            $aiContext['inline_parts'] = [
+                [
+                    'inline_data' => [
+                        'mime_type' => 'application/pdf',
+                        'data' => (string) $normalizedInput['_inline_pdf_base64'],
+                    ],
+                ],
+            ];
+        }
+
+        $aiResult = $this->aiManager->generateDraft($prompt, $aiContext);
 
         $decoded = null;
         if (! empty($aiResult['content'])) {
@@ -343,7 +381,131 @@ class CurriculumDocumentGeneratorService
         return [
             'output' => $this->buildFallbackForType($docType, $normalizedInput, $school),
             'used_fallback' => true,
-            'provider_model' => 'template-fallback',
+            'provider_model' => $docType === 'analisis_cp_tp' ? 'regulation-parser' : 'template-fallback',
+        ];
+    }
+
+    /**
+     * Sinkronkan hasil Analisis CP & TP (elemen CP & daftar TP per kelas) ke Bank CP & TP LMS SIS-SMA1LE.
+     *
+     * @return array{outcomes_count: int, objectives_count: int}
+     */
+    public function syncAnalisisCpTpToLms(CurriculumGeneratorDocument $doc, User $user): array
+    {
+        if ($doc->doc_type !== 'analisis_cp_tp') {
+            return ['outcomes_count' => 0, 'objectives_count' => 0];
+        }
+
+        $subjectId = $doc->subject_id;
+        if (! $subjectId && $doc->subject_name) {
+            $subjectId = Subject::where('name', 'like', '%'.trim((string) $doc->subject_name).'%')->value('id');
+        }
+        if (! $subjectId) {
+            return ['outcomes_count' => 0, 'objectives_count' => 0];
+        }
+
+        $out = (array) ($doc->output_payload ?? []);
+        $grade = in_array($doc->grade, ['X', 'XI', 'XII'], true) ? $doc->grade : $this->gradeToRoman($doc->grade);
+        $fase = in_array($doc->fase, ['E', 'F'], true) ? $doc->fase : ($grade === 'X' ? 'E' : 'F');
+        $teacherId = $doc->teacher_id ?: $user->teacher?->id;
+
+        $outcomesMap = [];
+        $outcomesCount = 0;
+
+        foreach ((array) ($out['elemen_cp'] ?? []) as $idx => $el) {
+            if (! is_array($el)) {
+                continue;
+            }
+            $elemenName = Str::limit(trim((string) ($el['elemen'] ?? 'Elemen '.($idx + 1))), 95);
+            $cpDesc = trim((string) ($el['cp_regulasi'] ?? ''));
+            if ($cpDesc === '') {
+                continue;
+            }
+
+            $code = Str::upper(Str::limit('CP-'.$fase.'-'.($idx + 1).'-'.Str::slug($doc->subject_name ?: 'MAPEL', ''), 45));
+            $outcome = LearningOutcome::updateOrCreate(
+                [
+                    'subject_id' => $subjectId,
+                    'phase' => $fase,
+                    'grade_level' => $grade,
+                    'element' => $elemenName,
+                ],
+                [
+                    'code' => $code,
+                    'description' => $cpDesc,
+                    'created_by' => $user->id,
+                    'is_active' => true,
+                ]
+            );
+            $outcomesMap[mb_strtolower($elemenName)] = $outcome->id;
+            $outcomesCount++;
+        }
+
+        $defaultOutcomeId = ! empty($outcomesMap) ? reset($outcomesMap) : null;
+        $objectivesCount = 0;
+
+        foreach ((array) ($out['daftar_tp'] ?? []) as $idx => $tpItem) {
+            if (! is_array($tpItem)) {
+                continue;
+            }
+            $tpText = trim((string) ($tpItem['tujuan_pembelajaran'] ?? ''));
+            if ($tpText === '') {
+                continue;
+            }
+
+            $rawCode = trim((string) ($tpItem['kode_tp'] ?? ''));
+            if ($rawCode === '') {
+                $prefix = match ($grade) {
+                    'XI' => '11',
+                    'XII' => '12',
+                    default => '10',
+                };
+                $rawCode = $prefix.'.'.($idx + 1);
+            }
+
+            $rawHours = (string) ($tpItem['alokasi_jp'] ?? '6');
+            preg_match('/(\d+)/', $rawHours, $hm);
+            $hours = isset($hm[1]) ? min(20, max(1, (int) $hm[1])) : 6;
+
+            $rawSem = strtoupper(trim((string) ($tpItem['semester'] ?? $doc->semester ?? '1')));
+            $targetSem = in_array($rawSem, ['2', 'GENAP'], true) ? 'GENAP' : 'GANJIL';
+
+            $elemKey = mb_strtolower(Str::limit(trim((string) ($tpItem['elemen'] ?? '')), 95));
+            $outcomeId = $outcomesMap[$elemKey] ?? $defaultOutcomeId;
+
+            $materiInti = trim((string) ($tpItem['materi_inti'] ?? ''));
+            $title = $materiInti !== '' ? Str::limit($materiInti, 180) : Str::limit($tpText, 180);
+
+            LearningObjective::updateOrCreate(
+                [
+                    'subject_id' => $subjectId,
+                    'tp_code' => Str::limit($rawCode, 30),
+                ],
+                [
+                    'learning_outcome_id' => $outcomeId,
+                    'teacher_id' => $teacherId,
+                    'title' => $title,
+                    'description' => $tpText,
+                    'competency' => Str::limit(trim((string) ($tpItem['kompetensi'] ?? '')), 240) ?: null,
+                    'scope_material' => $materiInti !== '' ? Str::limit($materiInti, 240) : null,
+                    'hours_allocation' => $hours,
+                    'target_semester' => $targetSem,
+                    'is_active' => true,
+                ]
+            );
+            $objectivesCount++;
+        }
+
+        if ($outcomesCount > 0 || $objectivesCount > 0) {
+            AuditLog::log('CURRICULUM_CP_TP_ANALYZED_SYNCED', 'CurriculumGeneratorDocument', $doc->id, null, [
+                'outcomes' => $outcomesCount,
+                'objectives' => $objectivesCount,
+            ]);
+        }
+
+        return [
+            'outcomes_count' => $outcomesCount,
+            'objectives_count' => $objectivesCount,
         ];
     }
 
@@ -727,23 +889,26 @@ Identitas Sekolah & Guru:
 - Capaian Pembelajaran (CP): {$this->cleanInputText($in['cp'] ?? '')}
 - Tujuan Pembelajaran (TP): {$this->cleanInputText($in['tp'] ?? '')}
 - Topik / Materi Pokok: {$this->cleanInputText($in['topic'] ?? '')}
+{$this->formatGroundedPromptBlock($in, $docType)}
 
 INSTRUKSI WAJIB:
-Keluarkan HANYA objek JSON murni yang valid tanpa teks pengantar dan tanpa blok markdown. Semua isi wajib berbahasa Indonesia baku dan siap dicetak.
+Keluarkan HANYA objek JSON murni yang valid tanpa teks pengantar dan tanpa blok markdown. Semua isi wajib berbahasa Indonesia baku dan siap dicetak. DILARANG mengarang peraturan, kompetensi, atau materi yang tidak selaras dengan data regulasi/CP/TP terlampir.
 CTX;
 
         return match ($docType) {
-            'prota' => $headerContext."\n\nSusun PROGRAM TAHUNAN (Prota) dengan skema JSON persis:\n"
-                .'{"identitas":{"mapel":"","kelas":"","fase":"","tahun":"","guru":"","cp_analisis":"Ringkasan analisis CP dan fokus Deep Learning"},"semester1":[{"no":1,"tujuan_pembelajaran":"","materi_pokok":"","alokasi_waktu":"8 JP","keterangan":""}],"semester2":[{"no":1,"tujuan_pembelajaran":"","materi_pokok":"","alokasi_waktu":"8 JP","keterangan":""}]}'
-                ."\nBuat minimal 4 baris TP bermakna untuk Semester 1 dan 4 baris TP untuk Semester 2 dengan total JP realistis untuk SMA.",
+            'analisis_cp_tp' => $this->buildAnalisisCpTpPrompt($headerContext, $in),
 
-            'promes' => $headerContext."\n\nSusun PROGRAM SEMESTER (Promes) Semester {$in['semester']} dengan skema JSON persis:\n"
-                .'{"identitas":{"mapel":"","kelas":"","fase":"","semester":"","tahun":"","guru":"","analisis_cp":"Fokus Deep Learning semester ini"},"list":[{"no":1,"materi":"","alokasi":"6 JP","ket":"Bulan & Minggu ke-"}]}'
-                ."\nBuat minimal 5-7 unit materi beserta distribusi waktu bulanan/mingguan yang realistis untuk Semester {$in['semester']}.",
+            'prota' => $headerContext."\n\nSusun PROGRAM TAHUNAN (Prota) yang diturunkan LANGSUNG dari CP & TP terlampir dengan skema JSON persis:\n"
+                .'{"identitas":{"mapel":"","kelas":"","fase":"","tahun":"","guru":"","cp_analisis":"Ringkasan analisis CP regulasi dan fokus Kelas '.$in['grade'].'"},"semester1":[{"no":1,"tujuan_pembelajaran":"","materi_pokok":"","alokasi_waktu":"8 JP","keterangan":""}],"semester2":[{"no":1,"tujuan_pembelajaran":"","materi_pokok":"","alokasi_waktu":"8 JP","keterangan":""}]}'
+                ."\nPetakan TP Semester 1 dan Semester 2 sesuai hasil Analisis CP & TP secara operasional dan realistis untuk Kelas {$in['grade']}.",
 
-            'atp' => $headerContext."\n\nSusun ALUR TUJUAN PEMBELAJARAN (ATP) dengan prinsip Deep Learning, berpikir kritis, dan urutan logis. Skema JSON persis:\n"
-                .'{"identitas":{"mapel":"","fase":"","kelas":"","tahun":"","guru":""},"list":[{"alur":"ATP 1","elemen":"Nama Elemen CP","cp_elemen":"Rumusan CP Elemen","tp":"Rumusan Tujuan Pembelajaran operasional","p3":"Dimensi Profil Lulusan","alokasi":"6 JP"}]}'
-                ."\nBuat minimal 5-6 alur pembelajaran berurutan.",
+            'promes' => $headerContext."\n\nSusun PROGRAM SEMESTER (Promes) Semester {$in['semester']} yang diturunkan LANGSUNG dari Prota / Analisis CP & TP dengan skema JSON persis:\n"
+                .'{"identitas":{"mapel":"","kelas":"","fase":"","semester":"","tahun":"","guru":"","analisis_cp":"Fokus CP & TP semester ini"},"list":[{"no":1,"materi":"","alokasi":"6 JP","ket":"Bulan & Minggu ke-"}]}'
+                ."\nRinci distribusi TP/materi beserta jadwal pekanan (Juli–Desember untuk Ganjil, Januari–Juni untuk Genap) persis selaras dengan Prota Semester {$in['semester']}.",
+
+            'atp' => $headerContext."\n\nSusun ALUR TUJUAN PEMBELAJARAN (ATP) yang diturunkan LANGSUNG dari Analisis CP & TP serta Prota/Promes. Skema JSON persis:\n"
+                .'{"identitas":{"mapel":"","fase":"","kelas":"","tahun":"","guru":""},"list":[{"alur":"ATP 1","elemen":"Nama Elemen CP","cp_elemen":"Rumusan CP Elemen regulasi","tp":"Rumusan Tujuan Pembelajaran operasional","p3":"Dimensi Profil Lulusan","alokasi":"6 JP"}]}'
+                ."\nSusun alur berurutan dari prasyarat ke tingkat lanjut sesuai elemen CP regulasi Kelas {$in['grade']}.",
 
             'modul_ajar' => $headerContext."\n- Alokasi Waktu: ".($in['alokasi'] ?? '2 x 45 Menit (1 Pertemuan)')."\n- Model Pembelajaran: ".($in['model_pembelajaran'] ?? 'PBL + Deep Learning')
                 ."\n\nSusun MODUL AJAR / RPM DEEP LEARNING LENGKAP dengan skema JSON persis:\n"
@@ -777,6 +942,8 @@ CTX;
                 ."\n\nSusun KISI-KISI PENULISAN SOAL SMA resmi (".($in['jumlah_soal'] ?? 10)." baris) dengan skema JSON persis:\n"
                 .'{"identitas":{"mapel":"","kelas":"","fase":"","semester":"","jumlah_soal":"","topik":"","tahun":"","guru":""},'
                 .'"tabel":[{"no":1,"kd_tp":"Rumusan TP","materi":"Subtopik materi","indikator":"Disajikan konteks..., peserta didik dapat...","level":"L1 / L2 / L3","bentuk":"Pilihan Ganda / Uraian","no_soal":"1"}]}',
+
+            'kartu_soal' => $this->buildKartuSoalPrompt($headerContext, $in),
 
             'kokurikuler' => $this->buildKokurikulerPrompt($in, $school, $dims),
 
@@ -887,6 +1054,7 @@ PROMPT;
     protected function hasValidStructure(string $docType, array $data): bool
     {
         return match ($docType) {
+            'analisis_cp_tp' => ! empty($data['elemen_cp']) && ! empty($data['daftar_tp']),
             'prota' => ! empty($data['semester1']) || ! empty($data['semester2']),
             'promes' => ! empty($data['list']),
             'atp' => ! empty($data['list']),
@@ -897,6 +1065,7 @@ PROMPT;
             'kktp' => ! empty($data['interval_nilai']),
             'bank_soal' => ! empty($data['parts']),
             'kisi_kisi' => ! empty($data['tabel']),
+            'kartu_soal' => ! empty($data['kartu']),
             'kokurikuler' => ! empty($data['informasi_umum']) && ! empty($data['alur_kegiatan']),
             default => true,
         };
@@ -962,64 +1131,13 @@ PROMPT;
         $schoolName = $school->name ?: 'SMA Negeri 1 Lengkong';
 
         return match ($docType) {
-            'prota' => [
-                'identitas' => [
-                    'mapel' => $mapel,
-                    'kelas' => $in['grade'],
-                    'fase' => $in['fase'],
-                    'tahun' => $in['academic_year_name'],
-                    'guru' => $in['author_name'],
-                    'cp_analisis' => $cp,
-                ],
-                'semester1' => [
-                    ['no' => 1, 'tujuan_pembelajaran' => "Memahami konsep dasar dan konteks {$topic}", 'materi_pokok' => "Pengantar & Konsep Inti {$mapel}", 'alokasi_waktu' => '8 JP', 'keterangan' => 'Deep Learning: Mindful'],
-                    ['no' => 2, 'tujuan_pembelajaran' => $tp, 'materi_pokok' => $topic, 'alokasi_waktu' => '10 JP', 'keterangan' => 'Eksplorasi & Studi Kasus'],
-                    ['no' => 3, 'tujuan_pembelajaran' => "Menganalisis penerapan {$topic} dalam kehidupan sehari-hari", 'materi_pokok' => "Aplikasi Kontekstual {$topic}", 'alokasi_waktu' => '8 JP', 'keterangan' => 'Diskusi Kolaboratif'],
-                    ['no' => 4, 'tujuan_pembelajaran' => "Menyajikan hasil proyek pemecahan masalah berbasis {$mapel}", 'materi_pokok' => 'Proyek Tengah/Akhir Semester Ganjil', 'alokasi_waktu' => '6 JP', 'keterangan' => 'Sumatif Semester 1'],
-                ],
-                'semester2' => [
-                    ['no' => 1, 'tujuan_pembelajaran' => "Mengembangkan pemodelan dan penalaran lanjutan pada {$mapel}", 'materi_pokok' => "Pengembangan Lanjut {$topic}", 'alokasi_waktu' => '8 JP', 'keterangan' => 'Deep Learning: Meaningful'],
-                    ['no' => 2, 'tujuan_pembelajaran' => "Mengevaluasi solusi inovatif permasalahan {$mapel}", 'materi_pokok' => 'Evaluasi & Pemecahan Masalah', 'alokasi_waktu' => '10 JP', 'keterangan' => 'Inquiry & Modeling'],
-                    ['no' => 3, 'tujuan_pembelajaran' => "Mengomunikasikan laporan karya ilmiah/praktik {$mapel}", 'materi_pokok' => 'Presentasi Karya & Refleksi', 'alokasi_waktu' => '8 JP', 'keterangan' => 'Deep Learning: Joyful'],
-                    ['no' => 4, 'tujuan_pembelajaran' => "Mengintegrasikan konsep lintas topik pada asesmen akhir fase {$in['fase']}", 'materi_pokok' => 'Penguatan & Asesmen Akhir Tahun', 'alokasi_waktu' => '6 JP', 'keterangan' => 'Sumatif Semester 2'],
-                ],
-            ],
+            'analisis_cp_tp' => $this->buildAnalisisCpTpFallback($in, $mapel),
 
-            'promes' => [
-                'identitas' => [
-                    'mapel' => $mapel,
-                    'kelas' => $in['grade'],
-                    'fase' => $in['fase'],
-                    'semester' => $in['semester'],
-                    'tahun' => $in['academic_year_name'],
-                    'guru' => $in['author_name'],
-                    'analisis_cp' => $cp,
-                ],
-                'list' => [
-                    ['no' => 1, 'materi' => "Orientasi Fase {$in['fase']} & Konsep Fondasi {$topic}", 'alokasi' => '6 JP', 'ket' => ($in['semester'] == '2' ? 'Januari Minggu 1–2' : 'Juli Minggu 3–4')],
-                    ['no' => 2, 'materi' => "Eksplorasi Mendalam {$topic}", 'alokasi' => '8 JP', 'ket' => ($in['semester'] == '2' ? 'Februari Minggu 1–3' : 'Agustus Minggu 1–3')],
-                    ['no' => 3, 'materi' => "Praktik & Proyek Kolaboratif {$mapel}", 'alokasi' => '8 JP', 'ket' => ($in['semester'] == '2' ? 'Maret Minggu 1–3' : 'September Minggu 1–3')],
-                    ['no' => 4, 'materi' => 'Asesmen Sumatif Tengah Semester & Refleksi', 'alokasi' => '4 JP', 'ket' => ($in['semester'] == '2' ? 'Maret Minggu 4' : 'September Minggu 4')],
-                    ['no' => 5, 'materi' => "Pengembangan Aplikasi Lanjutan & Studi Kasus {$topic}", 'alokasi' => '8 JP', 'ket' => ($in['semester'] == '2' ? 'April–Mei' : 'Oktober–November')],
-                    ['no' => 6, 'materi' => 'Asesmen Sumatif Akhir Semester, Remedial & Pengayaan', 'alokasi' => '4 JP', 'ket' => ($in['semester'] == '2' ? 'Juni Minggu 1–2' : 'Desember Minggu 1–2')],
-                ],
-            ],
+            'prota' => $this->buildProtaFallback($in, $mapel, $topic, $tp, $cp),
 
-            'atp' => [
-                'identitas' => [
-                    'mapel' => $mapel,
-                    'fase' => $in['fase'],
-                    'kelas' => $in['grade'],
-                    'tahun' => $in['academic_year_name'],
-                    'guru' => $in['author_name'],
-                ],
-                'list' => [
-                    ['alur' => 'ATP 1', 'elemen' => "Pemahaman Konsep {$mapel}", 'cp_elemen' => $cp, 'tp' => "Mengidentifikasi dan menjelaskan konsep dasar {$topic} dengan bahasa sendiri.", 'p3' => $dimsStr, 'alokasi' => '4 JP'],
-                    ['alur' => 'ATP 2', 'elemen' => 'Penalaran & Analisis', 'cp_elemen' => $cp, 'tp' => $tp, 'p3' => $dimsStr, 'alokasi' => '6 JP'],
-                    ['alur' => 'ATP 3', 'elemen' => 'Penerapan Kontekstual', 'cp_elemen' => $cp, 'tp' => "Menerapkan prinsip {$topic} untuk memecahkan masalah nyata di lingkungan sekitar.", 'p3' => $dimsStr, 'alokasi' => '6 JP'],
-                    ['alur' => 'ATP 4', 'elemen' => 'Kreasi & Komunikasi', 'cp_elemen' => $cp, 'tp' => "Merancang dan mempresentasikan produk/laporan hasil penyelidikan {$topic} secara kolaboratif.", 'p3' => $dimsStr, 'alokasi' => '6 JP'],
-                ],
-            ],
+            'promes' => $this->buildPromesFallback($in, $mapel, $topic, $tp, $cp),
+
+            'atp' => $this->buildAtpFallback($in, $mapel, $topic, $tp, $cp, $dimsStr),
 
             'modul_ajar' => [
                 'informasi_umum' => [
@@ -1242,10 +1360,594 @@ PROMPT;
 
             'kisi_kisi' => $this->buildKisiKisiFallback($in, $mapel, $topic, $tp),
 
+            'kartu_soal' => $this->buildKartuSoalFallback($in, $mapel, $topic, $tp),
+
             'kokurikuler' => $this->buildKokurikulerFallback($in, $schoolName, $dimsStr),
 
             default => [],
         };
+    }
+
+    /**
+     * Kumpulkan konteks tervalidasi dari dokumen hulu (Analisis CP-TP -> Prota -> Promes -> ATP -> Bank Soal -> DB Soal) agar bebas karangan.
+     *
+     * @param  array<string, mixed>  $in
+     * @return array<string, mixed>
+     */
+    protected function resolveUpstreamGrounding(array $in, ?User $user, string $targetDocType): array
+    {
+        $sourceId = ! empty($in['source_document_id']) ? (int) $in['source_document_id'] : null;
+        $chainDocIds = array_values(array_filter(array_map('intval', (array) ($in['chain_docs'] ?? []))));
+        if ($sourceId) {
+            array_unshift($chainDocIds, $sourceId);
+        }
+
+        $chainDocs = [];
+        $visited = [];
+        foreach (array_unique($chainDocIds) as $id) {
+            $cursor = CurriculumGeneratorDocument::find($id);
+            $hops = 0;
+            while ($cursor && ! in_array($cursor->id, $visited, true) && $hops < 8) {
+                $visited[] = $cursor->id;
+                if ($user && $cursor->user_id !== $user->id && ! $user->hasAnyRole(['super_admin', 'admin', 'kepala_sekolah', 'wakasek_kurikulum', 'kurikulum'])) {
+                    break;
+                }
+                $chainDocs[$cursor->doc_type] ??= $cursor;
+                $parentId = ! empty($cursor->input_payload['source_document_id']) ? (int) $cursor->input_payload['source_document_id'] : 0;
+                $cursor = $parentId > 0 ? CurriculumGeneratorDocument::find($parentId) : null;
+                $hops++;
+            }
+        }
+
+        $grounded = [
+            'regulasi' => '',
+            'elemen_cp' => [],
+            'tp_list' => [],
+            'prota_rows' => [],
+            'promes_rows' => [],
+            'atp_rows' => [],
+            'kisi_kisi_rows' => [],
+            'questions' => [],
+        ];
+
+        $analisisDoc = $chainDocs['analisis_cp_tp'] ?? null;
+        if ($analisisDoc instanceof CurriculumGeneratorDocument) {
+            $out = (array) ($analisisDoc->output_payload ?? []);
+            $grounded['regulasi'] = (string) ($out['identitas']['dasar_hukum'] ?? $analisisDoc->input_payload['source_file_name'] ?? $analisisDoc->title);
+            $grounded['elemen_cp'] = (array) ($out['elemen_cp'] ?? []);
+            $grounded['tp_list'] = (array) ($out['daftar_tp'] ?? []);
+
+            if (empty($in['cp']) && ! empty($grounded['elemen_cp'])) {
+                $cpSummary = collect($grounded['elemen_cp'])
+                    ->map(fn ($e): string => ($e['elemen'] ?? 'Elemen').': '.($e['cp_regulasi'] ?? ''))
+                    ->filter()
+                    ->implode(' | ');
+                $in['cp'] = Str::limit($cpSummary, 3200);
+            }
+
+            if (empty($in['tp']) && ! empty($grounded['tp_list'])) {
+                $tpSummary = collect($grounded['tp_list'])
+                    ->take(6)
+                    ->map(fn ($t): string => '['.($t['kode_tp'] ?? 'TP').'] '.($t['tujuan_pembelajaran'] ?? ''))
+                    ->filter()
+                    ->implode("\n");
+                $in['tp'] = Str::limit($tpSummary, 3200);
+            }
+
+            if (empty($in['topic']) && ! empty($grounded['tp_list'])) {
+                $topics = collect($grounded['tp_list'])
+                    ->pluck('materi_inti')
+                    ->filter()
+                    ->unique()
+                    ->take(4)
+                    ->implode(', ');
+                if ($topics !== '') {
+                    $in['topic'] = Str::limit($topics, 450);
+                }
+            }
+        }
+
+        if (isset($chainDocs['prota'])) {
+            $pOut = (array) ($chainDocs['prota']->output_payload ?? []);
+            $grounded['prota_rows'] = array_merge((array) ($pOut['semester1'] ?? []), (array) ($pOut['semester2'] ?? []));
+        }
+        if (isset($chainDocs['promes'])) {
+            $grounded['promes_rows'] = (array) ($chainDocs['promes']->output_payload['list'] ?? []);
+        }
+        if (isset($chainDocs['atp'])) {
+            $grounded['atp_rows'] = (array) ($chainDocs['atp']->output_payload['list'] ?? []);
+        }
+        if (isset($chainDocs['kisi_kisi'])) {
+            $grounded['kisi_kisi_rows'] = (array) ($chainDocs['kisi_kisi']->output_payload['tabel'] ?? []);
+        }
+
+        $bankDoc = $chainDocs['bank_soal'] ?? null;
+        if ($bankDoc instanceof CurriculumGeneratorDocument) {
+            $bOut = (array) ($bankDoc->output_payload ?? []);
+            if (empty($grounded['kisi_kisi_rows']) && ! empty($bOut['kisi_kisi'])) {
+                $grounded['kisi_kisi_rows'] = (array) $bOut['kisi_kisi'];
+            }
+            $flat = [];
+            foreach ((array) ($bOut['parts'] ?? []) as $part) {
+                if (! is_array($part)) {
+                    continue;
+                }
+                $jenis = (string) ($part['jenis'] ?? 'Pilihan Ganda');
+                foreach ((array) ($part['soal'] ?? []) as $s) {
+                    if (! is_array($s)) {
+                        continue;
+                    }
+                    $flat[] = array_merge($s, ['jenis' => $s['bentuk'] ?? $jenis]);
+                }
+            }
+            $grounded['questions'] = $flat;
+        }
+
+        if ($targetDocType === 'kartu_soal' && empty($grounded['questions']) && ! empty($in['use_question_bank_db']) && ! empty($in['subject_id'])) {
+            $dbQuestions = QuestionBank::with('learningObjective')
+                ->where('subject_id', (int) $in['subject_id'])
+                ->where('is_active', true)
+                ->when(! empty($in['grade']), fn ($q) => $q->where('grade_level', $this->gradeToRoman((string) $in['grade'])))
+                ->orderBy('id')
+                ->limit(max(5, min(30, (int) ($in['jumlah_soal'] ?? 15))))
+                ->get();
+
+            foreach ($dbQuestions as $idx => $qb) {
+                $opts = [];
+                if (is_array($qb->options)) {
+                    foreach ($qb->options as $k => $v) {
+                        $opts[] = "{$k}. {$v}";
+                    }
+                }
+                $grounded['questions'][] = [
+                    'nomor' => $idx + 1,
+                    'jenis' => $qb->question_type === 'essay' ? 'Uraian / Essay' : 'Pilihan Ganda',
+                    'materi' => $qb->topic ?: ($in['topic'] ?? $in['subject_name']),
+                    'tp' => $qb->learningObjective ? "[{$qb->learningObjective->tp_code}] {$qb->learningObjective->description}" : ($in['tp'] ?? ''),
+                    'indikator' => $qb->indicator ?: "Menyelesaikan soal terkait {$qb->topic}",
+                    'level' => $qb->cognitive_level ?: 'L2',
+                    'stimulus' => $qb->stimulus ?? '',
+                    'pertanyaan' => $qb->question_text,
+                    'opsi' => $opts,
+                    'kunci' => $qb->correct_answer ?: '-',
+                    'pembahasan' => $qb->explanation ?: 'Mengacu kunci jawaban standar mata pelajaran.',
+                    'skor_maks' => $qb->score_weight ?: ($qb->question_type === 'essay' ? 10 : 2),
+                ];
+            }
+        }
+
+        $in['_grounded'] = $grounded;
+
+        return $in;
+    }
+
+    /**
+     * Bangun blok konteks regulasi & dokumen hulu untuk disuntikkan ke prompt AI.
+     *
+     * @param  array<string, mixed>  $in
+     */
+    protected function formatGroundedPromptBlock(array $in, string $docType): string
+    {
+        $g = (array) ($in['_grounded'] ?? []);
+        $lines = [];
+
+        if (! empty($g['regulasi'])) {
+            $lines[] = '- Dasar Regulasi (Analisis CP & TP): '.$g['regulasi'];
+        }
+
+        if (! empty($g['elemen_cp']) && in_array($docType, ['prota', 'promes', 'atp', 'modul_ajar', 'program_asesmen', 'kisi_kisi', 'kartu_soal'], true)) {
+            $elText = collect($g['elemen_cp'])
+                ->take(6)
+                ->map(fn ($e): string => '  * '.($e['elemen'] ?? 'Elemen').': '.Str::limit((string) ($e['cp_regulasi'] ?? ''), 260))
+                ->implode("\n");
+            $lines[] = "Rujukan Elemen CP Resmi:\n{$elText}";
+        }
+
+        if (! empty($g['tp_list']) && in_array($docType, ['prota', 'promes', 'atp', 'modul_ajar', 'bahan_ajar', 'lkpd', 'program_asesmen', 'kktp', 'bank_soal', 'kisi_kisi', 'kartu_soal'], true)) {
+            $tpText = collect($g['tp_list'])
+                ->take(10)
+                ->map(fn ($t): string => '  * '.($t['kode_tp'] ?? 'TP').' (Smt '.($t['semester'] ?? '1').', '.($t['alokasi_jp'] ?? '6 JP').' | Materi: '.($t['materi_inti'] ?? '-').'): '.($t['tujuan_pembelajaran'] ?? ''))
+                ->implode("\n");
+            $lines[] = "Daftar TP Tervalidasi untuk Kelas {$in['grade']} (WAJIB DIPAKAI LANGSUNG):\n{$tpText}";
+        }
+
+        if (! empty($g['kisi_kisi_rows']) && in_array($docType, ['bank_soal', 'kartu_soal'], true)) {
+            $kkText = collect($g['kisi_kisi_rows'])
+                ->take(12)
+                ->map(fn ($k): string => '  * Soal '.($k['no_soal'] ?? $k['no'] ?? '-').' ['.($k['level'] ?? 'L2').' | '.($k['bentuk'] ?? 'PG').']: '.($k['indikator'] ?? ''))
+                ->implode("\n");
+            $lines[] = "Rujukan Indikator Kisi-Kisi:\n{$kkText}";
+        }
+
+        return empty($lines) ? '' : "\nDATA RUJUKAN TERVALIDASI (SUMBER NYATA, BUKAN KARANGAN):\n".implode("\n", $lines);
+    }
+
+    /**
+     * @param  array<string, mixed>  $in
+     */
+    protected function buildAnalisisCpTpPrompt(string $headerContext, array $in): string
+    {
+        $sourceLabel = trim((string) ($in['source_file_name'] ?? 'Teks Regulasi Resmi'));
+        $excerpt = trim((string) ($in['regulation_excerpt'] ?? ($in['regulation_text'] ?? '')));
+        if ($excerpt === '' && ! empty($in['cp'])) {
+            $excerpt = (string) $in['cp'];
+        }
+        $clippedExcerpt = Str::limit($excerpt, 22000);
+
+        return $headerContext."\nSumber Dokumen Regulasi Terlampir: {$sourceLabel}"
+            .($clippedExcerpt !== '' ? "\n\nKUTIPAN ISI DOKUMEN REGULASI:\n\"\"\"\n{$clippedExcerpt}\n\"\"\"\n" : "\n\nDokumen PDF regulasi dilampirkan secara multimodal. Ekstrak bagian resmi untuk mata pelajaran {$in['subject_name']} Fase {$in['fase']}.\n")
+            ."\nTUGAS KHUSUS ANALISIS CP & TP KEMENDIKDASMEN (WAJIB AKURAT, BUKAN KARANGAN):\n"
+            ."1. Identifikasi Dasar Hukum / Nomor Keputusan BSKAP / Permendikdasmen persis dari dokumen.\n"
+            ."2. Ekstrak Elemen & Rumusan Capaian Pembelajaran (CP) resmi untuk {$in['subject_name']} Fase {$in['fase']} sesuai kutipan dokumen.\n"
+            ."3. Turunkan menjadi 6–8 butir Tujuan Pembelajaran (TP) operasional yang DISESUAIKAN SPESIFIK UNTUK KELAS {$in['grade']} (pisahkan porsi bertahap apabila Fase F mencakup Kelas XI dan XII), lengkap dengan Kompetensi, Materi Inti, Semester (1 atau 2), dan Alokasi JP realistis.\n\n"
+            ."Keluarkan JSON persis dengan skema:\n"
+            .'{"identitas":{"mapel":"","kelas":"","fase":"","tahun":"","guru":"","dasar_hukum":"Nama & nomor peraturan dari dokumen","sumber_dokumen":"'.$sourceLabel.'","rasional_fokus":"Ringkasan fokus materi dan pendekatan Deep Learning untuk Kelas '.$in['grade'].'"},'
+            .'"elemen_cp":[{"elemen":"Nama Elemen","cp_regulasi":"Rumusan CP resmi dari dokumen","kompetensi":"Kata kerja kompetensi utama","lingkup_materi":"Cakupan materi resmi"}],'
+            .'"daftar_tp":[{"kode_tp":"10.1","elemen":"Nama Elemen","tujuan_pembelajaran":"Peserta didik mampu...","kompetensi":"Menganalisis/Menerapkan","materi_inti":"Materi spesifik kelas '.$in['grade'].'","kelas":"'.$in['grade'].'","semester":"1","alokasi_jp":"6 JP","sumber_cp":"Rujukan elemen CP"}]}';
+    }
+
+    /**
+     * @param  array<string, mixed>  $in
+     */
+    protected function buildKartuSoalPrompt(string $headerContext, array $in): string
+    {
+        $qty = max(3, min(25, (int) ($in['jumlah_soal'] ?? 8)));
+
+        return $headerContext."\n- Jumlah Kartu Soal: {$qty} Butir"
+            ."\n\nSusun KARTU SOAL PENILAIAN FORMAL (standar Kemendikdasmen) sejumlah {$qty} kartu yang terhubung langsung ke TP, Indikator Kisi-Kisi, dan Materi di atas. Skema JSON persis:\n"
+            .'{"identitas":{"mapel":"","kelas":"","fase":"","semester":"","tahun":"","kurikulum":"Kurikulum Merdeka","penyusun":"","sumber_referensi":"Analisis CP/TP & Kisi-Kisi Resmi"},'
+            .'"kartu":[{"nomor_soal":1,"elemen_cp":"Nama Elemen CP","cp_tp":"Rumusan CP / TP","materi":"Materi pokok","indikator_soal":"Disajikan stimulus..., peserta didik mampu...","level_kognitif":"L3 (C4 - Menganalisis)","bentuk_soal":"Pilihan Ganda","stimulus":"Teks/data pemantik jika relevan","rumusan_soal":"Pertanyaan lengkap siap diujikan","opsi":["A. ...","B. ...","C. ...","D. ..."],"kunci_jawaban":"B","pedoman_penskoran":"Penjelasan kunci jawaban / rubrik skor uraian","skor_maks":2,"sumber_materi":"Modul/Regulasi Terkait"}]}';
+    }
+
+    /**
+     * Konversi langsung soal-soal nyata (dari Bank Soal atau DB QuestionBank) menjadi Kartu Soal tanpa karangan.
+     *
+     * @param  array<string, mixed>  $in
+     * @param  array<int, array<string, mixed>>  $questions
+     * @return array<string, mixed>
+     */
+    protected function buildKartuSoalFromGroundedQuestions(array $in, array $questions): array
+    {
+        $tpFallback = $this->cleanInputText($in['tp'] ?? '');
+        $cpFallback = $this->cleanInputText($in['cp'] ?? '');
+        $regulasi = (string) ($in['_grounded']['regulasi'] ?? 'Bank Soal & TP Resmi SIS-SMA1LE');
+        $elemenList = (array) ($in['_grounded']['elemen_cp'] ?? []);
+        $defaultElemen = ! empty($elemenList[0]['elemen']) ? (string) $elemenList[0]['elemen'] : "Pemahaman & Penalaran {$in['subject_name']}";
+
+        $cards = [];
+        foreach ($questions as $idx => $q) {
+            $no = $q['nomor'] ?? ($idx + 1);
+            $cards[] = [
+                'nomor_soal' => $no,
+                'elemen_cp' => $defaultElemen,
+                'cp_tp' => trim((string) ($q['tp'] ?? '')) ?: $tpFallback,
+                'materi' => trim((string) ($q['materi'] ?? '')) ?: ($in['topic'] ?? $in['subject_name']),
+                'indikator_soal' => trim((string) ($q['indikator'] ?? '')) ?: 'Menjawab soal mengenai '.($in['topic'] ?? $in['subject_name']),
+                'level_kognitif' => (string) ($q['level'] ?? 'L2'),
+                'bentuk_soal' => (string) ($q['jenis'] ?? $q['bentuk'] ?? 'Pilihan Ganda'),
+                'stimulus' => (string) ($q['stimulus'] ?? ''),
+                'rumusan_soal' => (string) ($q['pertanyaan'] ?? $q['uraian_soal'] ?? '-'),
+                'opsi' => array_values((array) ($q['opsi'] ?? [])),
+                'kunci_jawaban' => (string) ($q['kunci'] ?? '-'),
+                'pedoman_penskoran' => (string) ($q['pembahasan'] ?? 'Skor penuh bila jawaban benar dan tepat.'),
+                'skor_maks' => (int) ($q['skor_maks'] ?? (str_contains((string) ($q['jenis'] ?? ''), 'Uraian') ? 10 : 2)),
+                'sumber_materi' => Str::limit($regulasi.' — '.$cpFallback, 140),
+            ];
+        }
+
+        return [
+            'identitas' => [
+                'mapel' => $in['subject_name'] ?: '-',
+                'kelas' => $in['grade'],
+                'fase' => $in['fase'],
+                'semester' => $in['semester'],
+                'tahun' => $in['academic_year_name'],
+                'kurikulum' => 'Kurikulum Merdeka (Kemendikdasmen)',
+                'penyusun' => $in['author_name'],
+                'sumber_referensi' => $regulasi,
+            ],
+            'kartu' => $cards,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $in
+     * @return array<string, mixed>
+     */
+    protected function buildAnalisisCpTpFallback(array $in, string $mapel): array
+    {
+        $sourceLabel = trim((string) ($in['source_file_name'] ?? 'Dokumen / Teks CP Kurikulum Merdeka'));
+        $rawSource = trim((string) ($in['regulation_excerpt'] ?? ($in['regulation_text'] ?? ($in['cp'] ?? ''))));
+
+        $parsed = $this->regulationParser->parseCpTpDeterministically(
+            $rawSource,
+            $mapel,
+            (string) $in['fase'],
+            (string) $in['grade'],
+            $sourceLabel
+        );
+
+        return [
+            'identitas' => [
+                'mapel' => $mapel,
+                'kelas' => $in['grade'],
+                'fase' => $in['fase'],
+                'tahun' => $in['academic_year_name'],
+                'guru' => $in['author_name'],
+                'dasar_hukum' => $parsed['dasar_hukum'],
+                'sumber_dokumen' => $sourceLabel,
+                'rasional_fokus' => "Hasil ekstraksi regulasi {$sourceLabel} yang dipetakan operasional untuk mata pelajaran {$mapel} Kelas {$in['grade']} (Fase {$in['fase']}).",
+            ],
+            'elemen_cp' => $parsed['elemen_cp'],
+            'daftar_tp' => $parsed['daftar_tp'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $in
+     * @return array<string, mixed>
+     */
+    protected function buildProtaFallback(array $in, string $mapel, string $topic, string $tp, string $cp): array
+    {
+        $groundedTps = (array) ($in['_grounded']['tp_list'] ?? []);
+        $sem1 = [];
+        $sem2 = [];
+
+        if (! empty($groundedTps)) {
+            $n1 = 1;
+            $n2 = 1;
+            foreach ($groundedTps as $idx => $t) {
+                $row = [
+                    'no' => 1,
+                    'tujuan_pembelajaran' => '['.($t['kode_tp'] ?? 'TP').'] '.($t['tujuan_pembelajaran'] ?? $tp),
+                    'materi_pokok' => (string) ($t['materi_inti'] ?? $topic),
+                    'alokasi_waktu' => (string) ($t['alokasi_jp'] ?? '6 JP'),
+                    'keterangan' => ($t['elemen'] ?? 'CP Regulasi').' — Deep Learning',
+                ];
+                $sem = (string) ($t['semester'] ?? (($idx % 2 === 0) ? '1' : '2'));
+                if ($sem === '2' || strtoupper($sem) === 'GENAP') {
+                    $row['no'] = $n2++;
+                    $sem2[] = $row;
+                } else {
+                    $row['no'] = $n1++;
+                    $sem1[] = $row;
+                }
+            }
+        }
+
+        if (empty($sem1)) {
+            $sem1 = [
+                ['no' => 1, 'tujuan_pembelajaran' => "Memahami konsep dasar dan konteks {$topic}", 'materi_pokok' => "Pengantar & Konsep Inti {$mapel}", 'alokasi_waktu' => '8 JP', 'keterangan' => 'Deep Learning: Mindful'],
+                ['no' => 2, 'tujuan_pembelajaran' => $tp, 'materi_pokok' => $topic, 'alokasi_waktu' => '10 JP', 'keterangan' => 'Eksplorasi & Studi Kasus'],
+                ['no' => 3, 'tujuan_pembelajaran' => "Menganalisis penerapan {$topic} dalam kehidupan sehari-hari", 'materi_pokok' => "Aplikasi Kontekstual {$topic}", 'alokasi_waktu' => '8 JP', 'keterangan' => 'Diskusi Kolaboratif'],
+                ['no' => 4, 'tujuan_pembelajaran' => "Menyajikan hasil proyek pemecahan masalah berbasis {$mapel}", 'materi_pokok' => 'Proyek Tengah/Akhir Semester Ganjil', 'alokasi_waktu' => '6 JP', 'keterangan' => 'Sumatif Semester 1'],
+            ];
+        }
+        if (empty($sem2)) {
+            $sem2 = [
+                ['no' => 1, 'tujuan_pembelajaran' => "Mengembangkan pemodelan dan penalaran lanjutan pada {$mapel}", 'materi_pokok' => "Pengembangan Lanjut {$topic}", 'alokasi_waktu' => '8 JP', 'keterangan' => 'Deep Learning: Meaningful'],
+                ['no' => 2, 'tujuan_pembelajaran' => "Mengevaluasi solusi inovatif permasalahan {$mapel}", 'materi_pokok' => 'Evaluasi & Pemecahan Masalah', 'alokasi_waktu' => '10 JP', 'keterangan' => 'Inquiry & Modeling'],
+                ['no' => 3, 'tujuan_pembelajaran' => "Mengomunikasikan laporan karya ilmiah/praktik {$mapel}", 'materi_pokok' => 'Presentasi Karya & Refleksi', 'alokasi_waktu' => '8 JP', 'keterangan' => 'Deep Learning: Joyful'],
+                ['no' => 4, 'tujuan_pembelajaran' => "Mengintegrasikan konsep lintas topik pada asesmen akhir fase {$in['fase']}", 'materi_pokok' => 'Penguatan & Asesmen Akhir Tahun', 'alokasi_waktu' => '6 JP', 'keterangan' => 'Sumatif Semester 2'],
+            ];
+        }
+
+        return [
+            'identitas' => [
+                'mapel' => $mapel,
+                'kelas' => $in['grade'],
+                'fase' => $in['fase'],
+                'tahun' => $in['academic_year_name'],
+                'guru' => $in['author_name'],
+                'cp_analisis' => $cp,
+            ],
+            'semester1' => $sem1,
+            'semester2' => $sem2,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $in
+     * @return array<string, mixed>
+     */
+    protected function buildPromesFallback(array $in, string $mapel, string $topic, string $tp, string $cp): array
+    {
+        $groundedTps = (array) ($in['_grounded']['tp_list'] ?? []);
+        $isGenap = (string) $in['semester'] === '2';
+        $slots = $isGenap
+            ? ['Januari Minggu 1–3', 'Februari Minggu 1–3', 'Maret Minggu 1–3', 'April Minggu 1–3', 'Mei Minggu 1–3', 'Juni Minggu 1–2']
+            : ['Juli Minggu 3–4', 'Agustus Minggu 1–3', 'September Minggu 1–3', 'Oktober Minggu 1–3', 'November Minggu 1–3', 'Desember Minggu 1–2'];
+
+        $list = [];
+        if (! empty($groundedTps)) {
+            $filtered = collect($groundedTps)->filter(fn ($t): bool => (string) ($t['semester'] ?? '1') === (string) $in['semester'])->values();
+            if ($filtered->isEmpty()) {
+                $filtered = collect($groundedTps)->values();
+            }
+            foreach ($filtered as $idx => $t) {
+                $list[] = [
+                    'no' => $idx + 1,
+                    'materi' => '['.($t['kode_tp'] ?? 'TP').'] '.($t['materi_inti'] ?? $topic).' — '.Str::limit((string) ($t['tujuan_pembelajaran'] ?? ''), 95),
+                    'alokasi' => (string) ($t['alokasi_jp'] ?? '6 JP'),
+                    'ket' => $slots[$idx % count($slots)],
+                ];
+            }
+        }
+
+        if (empty($list)) {
+            $list = [
+                ['no' => 1, 'materi' => "Orientasi Fase {$in['fase']} & Konsep Fondasi {$topic}", 'alokasi' => '6 JP', 'ket' => $slots[0]],
+                ['no' => 2, 'materi' => "Eksplorasi Mendalam {$topic}", 'alokasi' => '8 JP', 'ket' => $slots[1]],
+                ['no' => 3, 'materi' => "Praktik & Proyek Kolaboratif {$mapel}", 'alokasi' => '8 JP', 'ket' => $slots[2]],
+                ['no' => 4, 'materi' => 'Asesmen Sumatif Tengah Semester & Refleksi', 'alokasi' => '4 JP', 'ket' => $slots[3]],
+                ['no' => 5, 'materi' => "Pengembangan Aplikasi Lanjutan & Studi Kasus {$topic}", 'alokasi' => '8 JP', 'ket' => $slots[4]],
+                ['no' => 6, 'materi' => 'Asesmen Sumatif Akhir Semester, Remedial & Pengayaan', 'alokasi' => '4 JP', 'ket' => $slots[5]],
+            ];
+        }
+
+        return [
+            'identitas' => [
+                'mapel' => $mapel,
+                'kelas' => $in['grade'],
+                'fase' => $in['fase'],
+                'semester' => $in['semester'],
+                'tahun' => $in['academic_year_name'],
+                'guru' => $in['author_name'],
+                'analisis_cp' => $cp,
+            ],
+            'list' => $list,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $in
+     * @return array<string, mixed>
+     */
+    protected function buildAtpFallback(array $in, string $mapel, string $topic, string $tp, string $cp, string $dimsStr): array
+    {
+        $groundedTps = (array) ($in['_grounded']['tp_list'] ?? []);
+        $list = [];
+        if (! empty($groundedTps)) {
+            foreach ($groundedTps as $idx => $t) {
+                $list[] = [
+                    'alur' => 'ATP '.($idx + 1).' ('.($t['kode_tp'] ?? ($idx + 1)).')',
+                    'elemen' => (string) ($t['elemen'] ?? "Elemen {$mapel}"),
+                    'cp_elemen' => (string) ($t['sumber_cp'] ?? Str::limit($cp, 180)),
+                    'tp' => (string) ($t['tujuan_pembelajaran'] ?? $tp),
+                    'p3' => $dimsStr,
+                    'alokasi' => (string) ($t['alokasi_jp'] ?? '6 JP'),
+                ];
+            }
+        }
+
+        if (empty($list)) {
+            $list = [
+                ['alur' => 'ATP 1', 'elemen' => "Pemahaman Konsep {$mapel}", 'cp_elemen' => $cp, 'tp' => "Mengidentifikasi dan menjelaskan konsep dasar {$topic} dengan bahasa sendiri.", 'p3' => $dimsStr, 'alokasi' => '4 JP'],
+                ['alur' => 'ATP 2', 'elemen' => 'Penalaran & Analisis', 'cp_elemen' => $cp, 'tp' => $tp, 'p3' => $dimsStr, 'alokasi' => '6 JP'],
+                ['alur' => 'ATP 3', 'elemen' => 'Penerapan Kontekstual', 'cp_elemen' => $cp, 'tp' => "Menerapkan prinsip {$topic} untuk memecahkan masalah nyata di lingkungan sekitar.", 'p3' => $dimsStr, 'alokasi' => '6 JP'],
+                ['alur' => 'ATP 4', 'elemen' => 'Kreasi & Komunikasi', 'cp_elemen' => $cp, 'tp' => "Merancang dan mempresentasikan produk/laporan hasil penyelidikan {$topic} secara kolaboratif.", 'p3' => $dimsStr, 'alokasi' => '6 JP'],
+            ];
+        }
+
+        return [
+            'identitas' => [
+                'mapel' => $mapel,
+                'fase' => $in['fase'],
+                'kelas' => $in['grade'],
+                'tahun' => $in['academic_year_name'],
+                'guru' => $in['author_name'],
+            ],
+            'list' => $list,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $in
+     * @return array<string, mixed>
+     */
+    protected function buildKartuSoalFallback(array $in, string $mapel, string $topic, string $tp): array
+    {
+        $groundedQuestions = (array) ($in['_grounded']['questions'] ?? []);
+        if (! empty($groundedQuestions)) {
+            return $this->buildKartuSoalFromGroundedQuestions($in, $groundedQuestions);
+        }
+
+        $kisiRows = (array) ($in['_grounded']['kisi_kisi_rows'] ?? []);
+        $groundedTps = (array) ($in['_grounded']['tp_list'] ?? []);
+        $cards = [];
+
+        if (! empty($kisiRows)) {
+            foreach ($kisiRows as $idx => $kr) {
+                $bentuk = (string) ($kr['bentuk'] ?? 'Pilihan Ganda');
+                $isEssay = str_contains($bentuk, 'Uraian') || str_contains($bentuk, 'Essay');
+                $cards[] = [
+                    'nomor_soal' => $kr['no_soal'] ?? ($idx + 1),
+                    'elemen_cp' => "Elemen {$mapel}",
+                    'cp_tp' => (string) ($kr['kd_tp'] ?? $kr['tp'] ?? $tp),
+                    'materi' => (string) ($kr['materi'] ?? $topic),
+                    'indikator_soal' => (string) ($kr['indikator'] ?? "Menyelesaikan soal terkait {$topic}"),
+                    'level_kognitif' => (string) ($kr['level'] ?? 'L2'),
+                    'bentuk_soal' => $bentuk,
+                    'stimulus' => "Perhatikan konteks pembelajaran {$mapel} tentang ".($kr['materi'] ?? $topic).'.',
+                    'rumusan_soal' => "Berdasarkan indikator '".Str::limit((string) ($kr['indikator'] ?? $topic), 120)."', tentukan analisis penyelesaian yang paling tepat!",
+                    'opsi' => $isEssay ? [] : [
+                        'A. Mengidentifikasi konsep utama sesuai prinsip ilmiah',
+                        'B. Mengabaikan variabel penguji utama',
+                        'C. Menggunakan prosedur tidak terstruktur',
+                        'D. Menolak data empiris hasil pengamatan',
+                    ],
+                    'kunci_jawaban' => $isEssay ? 'Jawaban memuat prinsip inti, alasan logis, dan simpulan tepat sesuai TP.' : 'A',
+                    'pedoman_penskoran' => $isEssay ? 'Skor 0–10: ketepatan konsep (5), argumentasi (3), kesimpulan (2).' : 'Skor 2 jika jawaban benar, 0 jika salah.',
+                    'skor_maks' => $isEssay ? 10 : 2,
+                    'sumber_materi' => "Kisi-Kisi & Analisis CP/TP {$mapel} Kelas {$in['grade']}",
+                ];
+            }
+        } elseif (! empty($groundedTps)) {
+            foreach (array_slice($groundedTps, 0, 6) as $idx => $t) {
+                $isEssay = $idx >= 4;
+                $materi = (string) ($t['materi_inti'] ?? $topic);
+                $cards[] = [
+                    'nomor_soal' => $idx + 1,
+                    'elemen_cp' => (string) ($t['elemen'] ?? "Elemen {$mapel}"),
+                    'cp_tp' => '['.($t['kode_tp'] ?? 'TP').'] '.($t['tujuan_pembelajaran'] ?? $tp),
+                    'materi' => $materi,
+                    'indikator_soal' => "Peserta didik mampu menunjukkan pencapaian TP {$materi}.",
+                    'level_kognitif' => $idx % 2 === 0 ? 'L2' : 'L3',
+                    'bentuk_soal' => $isEssay ? 'Uraian / Essay' : 'Pilihan Ganda',
+                    'stimulus' => '',
+                    'rumusan_soal' => "Analisislah penerapan konsep {$materi} sesuai rumusan tujuan pembelajaran {$t['tujuan_pembelajaran']}!",
+                    'opsi' => $isEssay ? [] : [
+                        "A. Penerapan konsep {$materi} sesuai kaidah ilmiah dan TP",
+                        'B. Kesimpulan tanpa dasar konseptual',
+                        'C. Prosedur tidak selaras dengan tujuan pembelajaran',
+                        'D. Pendekatan parsial tanpa verifikasi',
+                    ],
+                    'kunci_jawaban' => $isEssay ? "Uraian wajib mencantumkan konsep inti {$materi} dan langkah penerapan terukur." : 'A',
+                    'pedoman_penskoran' => $isEssay ? 'Skor maksimal 10 berdasarkan rubrik ketercapaian TP.' : 'Skor 2 untuk jawaban tepat.',
+                    'skor_maks' => $isEssay ? 10 : 2,
+                    'sumber_materi' => (string) ($in['_grounded']['regulasi'] ?: "Analisis CP & TP {$mapel} Kelas {$in['grade']}"),
+                ];
+            }
+        } else {
+            for ($i = 1; $i <= 5; $i++) {
+                $isEssay = $i > 3;
+                $cards[] = [
+                    'nomor_soal' => $i,
+                    'elemen_cp' => "Elemen {$mapel}",
+                    'cp_tp' => $tp,
+                    'materi' => "{$topic} (Bagian {$i})",
+                    'indikator_soal' => "Disajikan persoalan kontekstual mengenai {$topic}, peserta didik mampu menyelesaikannya secara tepat.",
+                    'level_kognitif' => $i >= 4 ? 'L3' : ($i >= 2 ? 'L2' : 'L1'),
+                    'bentuk_soal' => $isEssay ? 'Uraian / Essay' : 'Pilihan Ganda',
+                    'stimulus' => "Perhatikan kasus nyata terkait {$topic} berikut.",
+                    'rumusan_soal' => $isEssay ? "Jelaskan solusi komprehensif terhadap persoalan {$topic} tersebut!" : "Langkah yang paling tepat dalam menganalisis {$topic} bagian {$i} adalah...",
+                    'opsi' => $isEssay ? [] : [
+                        "A. Mengidentifikasi akar masalah dan menerapkan konsep {$topic}",
+                        'B. Mengambil kesimpulan tanpa analisis data',
+                        'C. Mengabaikan kriteria evaluasi',
+                        'D. Menggunakan metode acak tanpa perencanaan',
+                    ],
+                    'kunci_jawaban' => $isEssay ? "Jawaban menjelaskan tahapan penyelesaian berbasis konsep {$topic} secara logis." : 'A',
+                    'pedoman_penskoran' => $isEssay ? 'Skor 0–10 sesuai rubrik ketuntasan indikator.' : 'Skor 2 untuk jawaban benar.',
+                    'skor_maks' => $isEssay ? 10 : 2,
+                    'sumber_materi' => "Modul {$mapel} Kelas {$in['grade']} (Fase {$in['fase']})",
+                ];
+            }
+        }
+
+        return [
+            'identitas' => [
+                'mapel' => $mapel,
+                'kelas' => $in['grade'],
+                'fase' => $in['fase'],
+                'semester' => $in['semester'],
+                'tahun' => $in['academic_year_name'],
+                'kurikulum' => 'Kurikulum Merdeka (Kemendikdasmen)',
+                'penyusun' => $in['author_name'],
+                'sumber_referensi' => (string) ($in['_grounded']['regulasi'] ?: "Perangkat Ajar {$mapel} Kelas {$in['grade']}"),
+            ],
+            'kartu' => $cards,
+        ];
     }
 
     /**
@@ -1265,20 +1967,26 @@ PROMPT;
         $kartu = [];
         $globalNo = 1;
 
+        $groundedTps = (array) ($in['_grounded']['tp_list'] ?? []);
+        $tpCount = count($groundedTps);
+
         foreach ($sections as $sec) {
             $type = (string) ($sec['type'] ?? 'Pilihan Ganda');
             $count = max(1, min(20, (int) ($sec['count'] ?? 3)));
             $soalList = [];
 
             for ($i = 1; $i <= $count; $i++) {
-                $indikator = "Disajikan konteks kasus mengenai {$topic}, peserta didik mampu menganalisis dan menentukan penyelesaian yang tepat (Butir {$globalNo}).";
+                $tpRow = $tpCount > 0 ? $groundedTps[($globalNo - 1) % $tpCount] : null;
+                $rowMateri = trim((string) ($tpRow['materi_inti'] ?? '')) ?: $topic;
+                $rowTp = $tpRow ? '['.($tpRow['kode_tp'] ?? 'TP').'] '.($tpRow['tujuan_pembelajaran'] ?? $tp) : $tp;
+                $indikator = "Disajikan konteks kasus mengenai {$rowMateri}, peserta didik mampu menganalisis dan menentukan penyelesaian yang tepat (Butir {$globalNo}).";
                 $level = ($globalNo % 3 === 0) ? 'L3' : 'L2';
                 $options = [];
                 $kunci = 'A';
 
                 if (str_contains($type, 'Pilihan Ganda')) {
                     for ($o = 0; $o < $pgCount; $o++) {
-                        $options[] = $letters[$o].". Pilihan jawaban analisis {$letters[$o]} terkait {$topic}";
+                        $options[] = $letters[$o].". Pilihan analisis {$letters[$o]} terkait {$rowMateri}";
                     }
                     $kunci = str_contains($type, 'Kompleks') ? 'A, C' : 'A';
                 } elseif (str_contains($type, 'Benar/Salah')) {
@@ -1288,15 +1996,15 @@ PROMPT;
                     $options = ['Pernyataan A -> Pasangan 1', 'Pernyataan B -> Pasangan 2'];
                     $kunci = 'A-1, B-2';
                 } else {
-                    $kunci = "Jawaban lengkap analisis {$topic} sesuai konsep {$mapel}.";
+                    $kunci = "Jawaban lengkap analisis {$rowMateri} sesuai {$rowTp}.";
                 }
 
-                $qText = "Berdasarkan prinsip {$topic} pada mata pelajaran {$mapel}, tentukan simpulan atau langkah paling tepat untuk menyelesaikan permasalahan studi kasus ke-{$i}!";
+                $qText = "Berdasarkan prinsip {$rowMateri} pada mata pelajaran {$mapel}, tentukan simpulan atau langkah paling tepat untuk menyelesaikan permasalahan studi kasus ke-{$i}!";
 
                 $kisi[] = [
                     'no' => $globalNo,
-                    'tp' => $tp,
-                    'materi' => $topic,
+                    'tp' => $rowTp,
+                    'materi' => $rowMateri,
                     'indikator' => $indikator,
                     'level' => $level,
                     'bentuk' => $type,
@@ -1305,11 +2013,11 @@ PROMPT;
 
                 $soalList[] = [
                     'nomor' => $globalNo,
-                    'stimulus' => $karakter === 'HOTS' ? "Perhatikan studi kasus kontekstual {$topic} di lingkungan SMA Negeri 1 Lengkong berikut." : null,
+                    'stimulus' => $karakter === 'HOTS' ? "Perhatikan konteks pembelajaran {$rowMateri} di lingkungan SMA Negeri 1 Lengkong berikut." : null,
                     'pertanyaan' => $qText,
                     'opsi' => $options,
                     'kunci' => $kunci,
-                    'pembahasan' => "Kunci jawaban {$kunci} dipilih karena selaras dengan prinsip dasar {$topic} serta memenuhi indikator {$taksonomi}.",
+                    'pembahasan' => "Kunci jawaban {$kunci} dipilih karena selaras dengan {$rowTp} serta indikator {$taksonomi}.",
                     'level' => $level,
                     'indikator' => $indikator,
                     'bentuk' => $type,
@@ -1317,7 +2025,7 @@ PROMPT;
 
                 $kartu[] = [
                     'no_soal' => (string) $globalNo,
-                    'materi' => $topic,
+                    'materi' => $rowMateri,
                     'indikator' => $indikator,
                     'level' => $level,
                     'bentuk' => $type,
@@ -1368,19 +2076,41 @@ PROMPT;
      */
     protected function buildKisiKisiFallback(array $in, string $mapel, string $topic, string $tp): array
     {
-        $qty = max(3, min(30, (int) ($in['jumlah_soal'] ?? 10)));
+        $existingKisi = (array) ($in['_grounded']['kisi_kisi_rows'] ?? []);
+        $groundedTps = (array) ($in['_grounded']['tp_list'] ?? []);
         $rows = [];
-        for ($i = 1; $i <= $qty; $i++) {
-            $isEssay = $i > (int) floor($qty * 0.7);
-            $rows[] = [
-                'no' => $i,
-                'kd_tp' => $tp,
-                'materi' => "{$topic} (Submateri {$i})",
-                'indikator' => "Disajikan stimulus/permasalahan kontekstual terkait {$topic}, peserta didik mampu menyelesaikannya secara tepat.",
-                'level' => $i % 3 === 0 ? 'L3' : ($i % 2 === 0 ? 'L2' : 'L1'),
-                'bentuk' => $isEssay ? 'Uraian' : 'Pilihan Ganda',
-                'no_soal' => (string) $i,
-            ];
+
+        if (! empty($existingKisi)) {
+            foreach ($existingKisi as $idx => $kr) {
+                $rows[] = [
+                    'no' => $kr['no'] ?? ($idx + 1),
+                    'kd_tp' => (string) ($kr['kd_tp'] ?? $kr['tp'] ?? $tp),
+                    'materi' => (string) ($kr['materi'] ?? $topic),
+                    'indikator' => (string) ($kr['indikator'] ?? "Menyelesaikan soal terkait {$topic}."),
+                    'level' => (string) ($kr['level'] ?? 'L2'),
+                    'bentuk' => (string) ($kr['bentuk'] ?? 'Pilihan Ganda'),
+                    'no_soal' => (string) ($kr['no_soal'] ?? ($idx + 1)),
+                ];
+            }
+            $qty = count($rows);
+        } else {
+            $qty = max(3, min(30, (int) ($in['jumlah_soal'] ?? 10)));
+            $tpCount = count($groundedTps);
+            for ($i = 1; $i <= $qty; $i++) {
+                $tpRow = $tpCount > 0 ? $groundedTps[($i - 1) % $tpCount] : null;
+                $rowMateri = trim((string) ($tpRow['materi_inti'] ?? '')) ?: "{$topic} (Submateri {$i})";
+                $rowTp = $tpRow ? '['.($tpRow['kode_tp'] ?? 'TP').'] '.($tpRow['tujuan_pembelajaran'] ?? $tp) : $tp;
+                $isEssay = $i > (int) floor($qty * 0.7);
+                $rows[] = [
+                    'no' => $i,
+                    'kd_tp' => $rowTp,
+                    'materi' => $rowMateri,
+                    'indikator' => "Disajikan stimulus/permasalahan kontekstual terkait {$rowMateri}, peserta didik mampu menyelesaikannya secara tepat.",
+                    'level' => $i % 3 === 0 ? 'L3' : ($i % 2 === 0 ? 'L2' : 'L1'),
+                    'bentuk' => $isEssay ? 'Uraian' : 'Pilihan Ganda',
+                    'no_soal' => (string) $i,
+                ];
+            }
         }
 
         return [
