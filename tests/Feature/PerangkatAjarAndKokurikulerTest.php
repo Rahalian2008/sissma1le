@@ -550,27 +550,45 @@ TXT;
     expect(LearningOutcome::count())->toBeGreaterThan($beforeCpCount);
     expect(LearningObjective::count())->toBeGreaterThan($beforeTpCount);
 
-    // Otomatis terbentuk 6 dokumen turunan langsung tanpa klik kedua
+    // Otomatis terbentuk 7 dokumen turunan langsung (Prota, Promes Smt 1, Promes Smt 2, ATP, Modul Ajar, Bahan Ajar, KKTP) tanpa klik kedua
     $autoMap = (array) ($analisisDoc->input_payload['auto_generated_docs'] ?? []);
-    expect(array_keys($autoMap))->toBe(['prota', 'promes', 'atp', 'modul_ajar', 'bahan_ajar', 'kktp']);
+    expect(array_keys($autoMap))->toBe(['prota', 'promes_1', 'promes_2', 'atp', 'modul_ajar', 'bahan_ajar', 'kktp']);
 
-    foreach (['prota', 'promes', 'atp', 'modul_ajar', 'bahan_ajar', 'kktp'] as $autoType) {
-        $child = CurriculumGeneratorDocument::find($autoMap[$autoType] ?? 0);
+    $expectedTypes = [
+        'prota' => ['doc_type' => 'prota', 'semester' => '1'],
+        'promes_1' => ['doc_type' => 'promes', 'semester' => '1'],
+        'promes_2' => ['doc_type' => 'promes', 'semester' => '2'],
+        'atp' => ['doc_type' => 'atp', 'semester' => '1'],
+        'modul_ajar' => ['doc_type' => 'modul_ajar', 'semester' => '1'],
+        'bahan_ajar' => ['doc_type' => 'bahan_ajar', 'semester' => '1'],
+        'kktp' => ['doc_type' => 'kktp', 'semester' => '1'],
+    ];
+
+    foreach ($expectedTypes as $mapKey => $expectedMeta) {
+        $child = CurriculumGeneratorDocument::find($autoMap[$mapKey] ?? 0);
         expect($child)->not->toBeNull();
-        expect($child->doc_type)->toBe($autoType);
+        expect($child->doc_type)->toBe($expectedMeta['doc_type']);
+        expect($child->semester)->toBe($expectedMeta['semester']);
         expect($child->grade)->toBe('XI');
         expect((int) ($child->input_payload['source_document_id'] ?? 0))->toBe($analisisDoc->id);
     }
+
+    $promesSmt1 = CurriculumGeneratorDocument::findOrFail($autoMap['promes_1']);
+    $promesSmt2 = CurriculumGeneratorDocument::findOrFail($autoMap['promes_2']);
+    expect($promesSmt1->title)->toContain('Semester 1 (Ganjil)');
+    expect($promesSmt2->title)->toContain('Semester 2 (Genap)');
 
     // Bahan ajar & Modul ajar otomatis memuat materi nyata dari dokumen BSKAP yang dianalisis
     $bahanAjar = CurriculumGeneratorDocument::findOrFail($autoMap['bahan_ajar']);
     expect(json_encode($bahanAjar->output_payload))->toContain('Berpikir Komputasional');
 
-    // UI Analisis CP & TP menampilkan tautan 6 perangkat otomatis + cetak A4 & Word berfungsi
+    // UI Analisis CP & TP menampilkan tautan 7 perangkat otomatis + kedua Promes (Smt 1 & Smt 2) + cetak A4 & Word berfungsi
     $this->actingAs($guru)
         ->get(route('lms.planning.index', ['tab' => 'analisis_cp_tp', 'doc' => $analisisDoc->id]))
         ->assertStatus(200)
-        ->assertSee('Perangkat Otomatis Tersusun dari Analisis CP &amp; TP Ini (6 Dokumen Siap Cetak / Word)', false);
+        ->assertSee('Perangkat Otomatis Tersusun dari Analisis CP &amp; TP Ini (7 Dokumen Siap Cetak / Word)', false)
+        ->assertSee('Smt 1 (Ganjil)')
+        ->assertSee('Smt 2 (Genap)');
 
     $this->actingAs($guru)
         ->get(route('lms.planning.generator.print', $analisisDoc))
@@ -631,4 +649,130 @@ test('unified bank soal package includes kisi-kisi and formal kartu soal from re
         ->assertSee('Protokol apa yang mengenkripsi lalu lintas HTTP di internet menggunakan TLS?')
         ->assertSee('Mengidentifikasi protokol komunikasi aman pada web')
         ->assertSee('HTTPS membungkus HTTP di atas lapisan enkripsi TLS/SSL.');
+});
+
+test('regulation file allows PDFs above 20MB up to 100MB and rejects files above 100MB with clear message', function () {
+    mockTeachingKitAiFallback();
+
+    $guru = User::where('role', 'guru')->firstOrFail();
+    $subject = ensureTestSubject();
+
+    // 25 MB (25600 KB) tidak lagi ditolak rule max:20480 dan berhasil diproses bersama teks CP
+    $pdf25Mb = UploadedFile::fake()->create('SK_BSKAP_032_Full.pdf', 25600, 'application/pdf');
+    $okResp = $this->actingAs($guru)->post(route('lms.planning.generator.generate'), [
+        'doc_type' => 'analisis_cp_tp',
+        'subject_id' => $subject->id,
+        'grade' => 'X',
+        'fase' => 'E',
+        'regulation_file' => $pdf25Mb,
+        'regulation_text' => "Elemen: Berpikir Komputasional\nPeserta didik mampu memahami algoritma pencarian dan pengurutan dasar.",
+        'sync_cp_tp_to_lms' => '0',
+        'auto_generate_derivatives' => '0',
+    ]);
+
+    $okResp->assertSessionHasNoErrors();
+
+    // > 100 MB (105000 KB) ditolak dengan pesan Bahasa Indonesia yang jelas
+    $pdfTooBig = UploadedFile::fake()->create('SK_BSKAP_Overlimit.pdf', 105000, 'application/pdf');
+    $failResp = $this->actingAs($guru)
+        ->from(route('lms.planning.index', ['tab' => 'analisis_cp_tp', 'new' => 1]))
+        ->post(route('lms.planning.generator.generate'), [
+            'doc_type' => 'analisis_cp_tp',
+            'subject_id' => $subject->id,
+            'grade' => 'X',
+            'fase' => 'E',
+            'regulation_file' => $pdfTooBig,
+        ]);
+
+    $failResp->assertSessionHasErrors('regulation_file');
+    $errors = session('errors')->get('regulation_file');
+    expect(implode(' ', $errors))->toContain('maksimal 100 MB');
+});
+
+test('every generator tab renders tailored module-specific form fields and smart semester scope', function () {
+    mockTeachingKitAiFallback();
+
+    $guru = User::where('role', 'guru')->firstOrFail();
+    $subject = ensureTestSubject();
+
+    // Dokumen cakupan tahunan (Analisis CP/TP, Prota, ATP, Cover) tidak menampilkan dropdown pilih semester 1/2
+    $this->actingAs($guru)
+        ->get(route('lms.planning.index', ['tab' => 'analisis_cp_tp', 'new' => 1]))
+        ->assertStatus(200)
+        ->assertDontSee('id="kit-semester"', false)
+        ->assertSee('Otomatis: Semester 1 (Ganjil) &amp; Semester 2 (Genap)', false)
+        ->assertSee('Analisis CP/TP &amp; Buat 7 Perangkat Otomatis', false);
+
+    $this->actingAs($guru)
+        ->get(route('lms.planning.index', ['tab' => 'prota', 'new' => 1]))
+        ->assertStatus(200)
+        ->assertDontSee('id="kit-semester"', false)
+        ->assertSee('id="kit-total-jp"', false)
+        ->assertSee('id="kit-pekan-prota"', false)
+        ->assertSee('Generate Program Tahunan (Prota)')
+        ->assertDontSee('Dimensi Profil Lulusan Fokus');
+
+    $this->actingAs($guru)
+        ->get(route('lms.planning.index', ['tab' => 'promes', 'new' => 1]))
+        ->assertStatus(200)
+        ->assertSee('id="kit-semester"', false)
+        ->assertSee('id="kit-jp-pekan"', false)
+        ->assertSee('id="kit-pekan-promes"', false)
+        ->assertSee('Generate Program Semester (Promes)');
+
+    $this->actingAs($guru)
+        ->get(route('lms.planning.index', ['tab' => 'atp', 'new' => 1]))
+        ->assertStatus(200)
+        ->assertDontSee('id="kit-semester"', false)
+        ->assertSee('id="kit-urutan-atp"', false)
+        ->assertSee('Generate Alur Tujuan Pembelajaran (ATP)');
+
+    $this->actingAs($guru)
+        ->get(route('lms.planning.index', ['tab' => 'modul_ajar', 'new' => 1]))
+        ->assertStatus(200)
+        ->assertSee('id="kit-semester"', false)
+        ->assertSee('id="kit-kompetensi-awal"', false)
+        ->assertSee('id="kit-sarana-media"', false)
+        ->assertSee('Generate Modul Ajar Deep Learning');
+
+    $this->actingAs($guru)
+        ->get(route('lms.planning.index', ['tab' => 'bahan_ajar', 'new' => 1]))
+        ->assertStatus(200)
+        ->assertSee('id="kit-gaya-penyajian"', false)
+        ->assertSee('Generate Bahan Ajar Siswa');
+
+    $this->actingAs($guru)
+        ->get(route('lms.planning.index', ['tab' => 'lkpd', 'new' => 1]))
+        ->assertStatus(200)
+        ->assertSee('id="kit-jenis-lkpd"', false)
+        ->assertSee('Generate Lembar Kerja (LKPD)');
+
+    $this->actingAs($guru)
+        ->get(route('lms.planning.index', ['tab' => 'program_asesmen', 'new' => 1]))
+        ->assertStatus(200)
+        ->assertSee('id="kit-cakupan-asesmen"', false)
+        ->assertSee('Generate Program Asesmen');
+
+    $this->actingAs($guru)
+        ->get(route('lms.planning.index', ['tab' => 'kktp', 'new' => 1]))
+        ->assertStatus(200)
+        ->assertSee('id="kit-pendekatan-kktp"', false)
+        ->assertSee('id="kit-batas-tuntas"', false)
+        ->assertSee('Generate KKTP &amp; Interval Ketuntasan', false);
+
+    // Parameter khusus modul KKTP (batas_tuntas = 75) benar-benar memengaruhi rentang nilai KKTP yang dihasilkan
+    $this->actingAs($guru)->post(route('lms.planning.generator.generate'), [
+        'doc_type' => 'kktp',
+        'subject_id' => $subject->id,
+        'grade' => 'X',
+        'semester' => '1',
+        'topic' => 'Algoritma Pemrograman',
+        'pendekatan_kktp' => 'Interval Nilai 4 Skala',
+        'batas_tuntas' => 75,
+    ])->assertRedirect();
+
+    $kktpDoc = CurriculumGeneratorDocument::where('doc_type', 'kktp')->latest('id')->firstOrFail();
+    expect($kktpDoc->output_payload['kriteria_ketuntasan'] ?? '')->toContain('75');
+    expect($kktpDoc->output_payload['interval_nilai'][1]['rentang'] ?? '')->toBe('75 - 90');
+    expect($kktpDoc->output_payload['interval_nilai'][2]['rentang'] ?? '')->toBe('60 - 74');
 });
