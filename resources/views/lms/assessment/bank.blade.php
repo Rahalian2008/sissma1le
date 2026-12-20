@@ -50,6 +50,10 @@
                         <span>✨</span>
                         <span>AI Asisten Soal HOTS</span>
                     </button>
+                    <a href="{{ route('lms.planning.index', ['tab' => 'bank_soal']) }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm shadow-md transition">
+                        <span>📦</span>
+                        <span>Paket Soal Word/PDF ({{ $generatedBankDocsCount ?? 0 }})</span>
+                    </a>
                     @if($subjectFilter)
                         <a href="{{ route('lms.assessment.kisi_kisi.print', ['subject_id' => $subjectFilter]) }}" target="_blank" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs sm:text-sm shadow-md transition border border-slate-700">
                             <span>🖨️</span>

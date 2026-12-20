@@ -70,9 +70,13 @@
 </head>
 <body>
     @php
-        $backUrl = $document->doc_type === 'kokurikuler'
+        $isKokurikulerDoc = $document->doc_type === 'kokurikuler';
+        $backUrl = $isKokurikulerDoc
             ? route('kesiswaan.kokurikuler.index', ['doc' => $document->id])
-            : route('perangkat_ajar.index', ['tab' => $document->doc_type, 'doc' => $document->id]);
+            : route('lms.planning.index', ['tab' => $document->doc_type, 'doc' => $document->id]);
+        $wordUrl = $isKokurikulerDoc
+            ? route('perangkat_ajar.word', $document)
+            : route('lms.planning.generator.word', $document);
     @endphp
     <div class="print-toolbar">
         <div>
@@ -80,7 +84,7 @@
             <div style="font-size: 12px; color: #94a3b8;">{{ $document->title }}</div>
         </div>
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
-            <a href="{{ route('perangkat_ajar.word', $document) }}" class="btn-action" style="background: #2563eb; color: #ffffff;">
+            <a href="{{ $wordUrl }}" class="btn-action" style="background: #2563eb; color: #ffffff;">
                 Unduh Word (.doc)
             </a>
             <button type="button" onclick="window.print()" class="btn-action" style="background: #10b981; color: #ffffff;">

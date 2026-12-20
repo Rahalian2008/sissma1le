@@ -19,6 +19,13 @@
         </div>
     @endif
 
+    @if(session('error'))
+        <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 text-sm flex items-center justify-between shadow-xs">
+            <span>{{ session('error') }}</span>
+            <button onclick="this.parentElement.remove()" class="text-rose-600 hover:text-rose-800">&times;</button>
+        </div>
+    @endif
+
     @if($errors->any())
         <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 text-sm space-y-1 shadow-xs">
             <div class="font-bold flex items-center gap-2">
@@ -50,7 +57,7 @@
                     Perencanaan & Perangkat Ajar Digital
                 </h1>
                 <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
-                    Pengelolaan terpadu Capaian Pembelajaran (CP), Tujuan Pembelajaran (TP), Alur (ATP), dan Modul Ajar/RPP dengan bantuan asisten AI serta alur verifikasi resmi Wakasek Kurikulum.
+                    Pengelolaan terpadu CP, TP, ATP, Modul Ajar/RPP Digital dengan verifikasi Wakasek Kurikulum, serta Generator Lengkap 7 Perangkat Ajar &amp; 4 Dokumen Asesmen siap ekspor Word (.doc) &amp; PDF A4.
                 </p>
             </div>
 
@@ -67,6 +74,12 @@
                         <span>✨</span>
                         <span>AI Asisten Kurikulum</span>
                     </button>
+                @endif
+                @if($canUseGenerator)
+                    <a href="{{ route('lms.planning.index', ['tab' => 'perangkat_kit']) }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm shadow-md transition">
+                        <span>📦</span>
+                        <span>Generator Word &amp; PDF (11 Modul)</span>
+                    </a>
                 @endif
             </div>
         </div>
@@ -103,6 +116,18 @@
             <span>📖</span>
             <span>Modul Ajar / RPP Digital ({{ $planStats['total'] }})</span>
         </a>
+        @if($canUseGenerator)
+            <a href="{{ route('lms.planning.index', ['tab' => 'perangkat_kit']) }}"
+               class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition {{ $activeTab === 'perangkat_kit' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-indigo-600 border border-slate-200 dark:border-slate-800' }}">
+                <span>📦</span>
+                <span>Generator Perangkat Ajar (7 Modul)</span>
+            </a>
+            <a href="{{ route('lms.planning.index', ['tab' => 'asesmen_kit']) }}"
+               class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition {{ $activeTab === 'asesmen_kit' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-emerald-600 border border-slate-200 dark:border-slate-800' }}">
+                <span>📝</span>
+                <span>Asesmen &amp; Bank Soal AI (4 Modul)</span>
+            </a>
+        @endif
         <a href="{{ route('lms.planning.index', ['tab' => 'objectives']) }}" 
            class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition {{ $activeTab === 'objectives' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-indigo-600 border border-slate-200 dark:border-slate-800' }}">
             <span>🎯</span>
@@ -119,6 +144,13 @@
             <span>Alur Tujuan (ATP)</span>
         </a>
     </div>
+
+    <!-- ========================================== -->
+    <!-- TAB GENERATOR TERPADU (7 + 4 MODUL)        -->
+    <!-- ========================================== -->
+    @if($canUseGenerator && in_array($activeTab, ['perangkat_kit', 'asesmen_kit'], true))
+        @include('lms.planning.partials.generator_workspace')
+    @endif
 
     <!-- ========================================== -->
     <!-- TAB 1: MODUL AJAR / RPP DIGITAL           -->

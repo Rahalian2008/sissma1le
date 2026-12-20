@@ -2,12 +2,17 @@
 
 use App\Models\AcademicYear;
 use App\Models\AchievementCategory;
+use App\Models\CourseClass;
 use App\Models\CurriculumGeneratorDocument;
 use App\Models\Extracurricular;
 use App\Models\Habit;
 use App\Models\KurnasCocurricularProject;
+use App\Models\LearningObjective;
+use App\Models\LessonPlan;
 use App\Models\QuestionBank;
+use App\Models\SchoolClass;
 use App\Models\Subject;
+use App\Models\Teacher;
 use App\Models\User;
 use App\Services\Ai\AiCurriculumManager;
 
@@ -39,7 +44,7 @@ function mockTeachingKitAiFallback(): void
     });
 }
 
-test('authorized staff can access perangkat ajar and kokurikuler menus while students and parents are blocked', function () {
+test('perangkat ajar & asesmen is unified inside LMS planning and standalone sidebar menu is removed', function () {
     $admin = User::where('role', 'admin')->firstOrFail();
     $guru = User::where('role', 'guru')->firstOrFail();
     $wali = User::where('role', 'wali_kelas')->firstOrFail();
@@ -48,10 +53,20 @@ test('authorized staff can access perangkat ajar and kokurikuler menus while stu
 
     foreach ([$admin, $guru, $wali] as $actor) {
         $this->actingAs($actor)
-            ->get(route('perangkat_ajar.index'))
+            ->get(route('lms.planning.index', ['tab' => 'perangkat_kit']))
             ->assertStatus(200)
-            ->assertSee('Perangkat Ajar')
-            ->assertSee('Asesmen');
+            ->assertSee('Generator Perangkat Ajar')
+            ->assertSee('Asesmen &amp; Bank Soal AI', false);
+
+        $this->actingAs($actor)
+            ->get(route('lms.planning.index', ['tab' => 'asesmen_kit']))
+            ->assertStatus(200)
+            ->assertSee('Bank Soal &amp; Kisi-Kisi AI', false);
+
+        // URL lama otomatis diarahkan ke LMS Perencanaan & Perangkat Ajar
+        $this->actingAs($actor)
+            ->get(route('perangkat_ajar.index'))
+            ->assertRedirect(route('lms.planning.index', ['tab' => 'perangkat_kit']));
 
         $this->actingAs($actor)
             ->get(route('kesiswaan.kokurikuler.index'))
@@ -59,22 +74,25 @@ test('authorized staff can access perangkat ajar and kokurikuler menus while stu
             ->assertSee('Kokurikuler Kesiswaan');
     }
 
+    // Sidebar terpisah "Perangkat Ajar" sudah dihilangkan karena menyatu dengan LMS Pembelajaran
     $dash = $this->actingAs($guru)->get(route('dashboard'));
     $dash->assertStatus(200)
-        ->assertSee(route('perangkat_ajar.index'), false)
+        ->assertDontSee('href="'.route('perangkat_ajar.index').'"', false)
+        ->assertSee(route('lms.index'), false)
         ->assertSee(route('kesiswaan.kokurikuler.index'), false);
 
     foreach ([$siswa, $ortu] as $restricted) {
+        $this->actingAs($restricted)->get(route('lms.planning.index', ['tab' => 'perangkat_kit']))->assertStatus(403);
         $this->actingAs($restricted)->get(route('perangkat_ajar.index'))->assertStatus(403);
         $this->actingAs($restricted)->get(route('kesiswaan.kokurikuler.index'))->assertStatus(403);
     }
 });
 
-test('teacher can generate non-ai cover administrasi and export print and word', function () {
+test('teacher can generate non-ai cover administrasi and export print and word inside LMS planning', function () {
     $guru = User::where('role', 'guru')->firstOrFail();
     $subject = ensureTestSubject();
 
-    $response = $this->actingAs($guru)->post(route('perangkat_ajar.generate'), [
+    $response = $this->actingAs($guru)->post(route('lms.planning.generator.generate'), [
         'doc_type' => 'cover',
         'subject_id' => $subject->id,
         'grade' => 'XI',
@@ -89,21 +107,22 @@ test('teacher can generate non-ai cover administrasi and export print and word',
     expect($doc->used_fallback)->toBeFalse();
     expect($doc->provider_model)->toBe('template-engine');
 
-    $response->assertRedirect(route('perangkat_ajar.index', ['tab' => 'cover', 'doc' => $doc->id]));
+    $response->assertRedirect(route('lms.planning.index', ['tab' => 'cover', 'doc' => $doc->id]));
 
     $this->actingAs($guru)
-        ->get(route('perangkat_ajar.print', $doc))
+        ->get(route('lms.planning.generator.print', $doc))
         ->assertStatus(200)
         ->assertSee('BUKU KERJA GURU 1')
-        ->assertSee($subject->name);
+        ->assertSee($subject->name)
+        ->assertSee(route('lms.planning.index', ['tab' => 'cover', 'doc' => $doc->id]), false);
 
-    $wordResp = $this->actingAs($guru)->get(route('perangkat_ajar.word', $doc));
+    $wordResp = $this->actingAs($guru)->get(route('lms.planning.generator.word', $doc));
     $wordResp->assertStatus(200);
     expect((string) $wordResp->headers->get('Content-Type'))->toContain('application/msword');
     expect($wordResp->getContent())->toContain('BUKU KERJA GURU 1');
 });
 
-test('all perangkat ajar and asesmen document types generate, persist, print and export cleanly', function (string $docType) {
+test('all perangkat ajar and asesmen document types generate, persist, print, export and appear in LMS documents', function (string $docType) {
     mockTeachingKitAiFallback();
 
     $guru = User::where('role', 'guru')->firstOrFail();
@@ -133,25 +152,31 @@ test('all perangkat ajar and asesmen document types generate, persist, print and
         $payload['jumlah_soal'] = 6;
     }
 
-    $response = $this->actingAs($guru)->post(route('perangkat_ajar.generate'), $payload);
+    $response = $this->actingAs($guru)->post(route('lms.planning.generator.generate'), $payload);
     $doc = CurriculumGeneratorDocument::where('doc_type', $docType)->latest('id')->first();
 
     expect($doc)->not->toBeNull();
     expect($doc->fase)->toBe('E');
-    $response->assertRedirect(route('perangkat_ajar.index', ['tab' => $docType, 'doc' => $doc->id]));
+    $response->assertRedirect(route('lms.planning.index', ['tab' => $docType, 'doc' => $doc->id]));
 
     $this->actingAs($guru)
-        ->get(route('perangkat_ajar.index', ['tab' => $docType, 'doc' => $doc->id]))
+        ->get(route('lms.planning.index', ['tab' => $docType, 'doc' => $doc->id]))
         ->assertStatus(200)
         ->assertSee($doc->docTypeLabel());
 
     $this->actingAs($guru)
-        ->get(route('perangkat_ajar.print', $doc))
+        ->get(route('lms.planning.generator.print', $doc))
         ->assertStatus(200);
 
-    $wordResp = $this->actingAs($guru)->get(route('perangkat_ajar.word', $doc));
+    $wordResp = $this->actingAs($guru)->get(route('lms.planning.generator.word', $doc));
     $wordResp->assertStatus(200);
     expect((string) $wordResp->headers->get('Content-Type'))->toContain('application/msword');
+
+    // Arsip & Cetak Dokumen LMS juga langsung menampilkan dokumen hasil Generator
+    $this->actingAs($guru)
+        ->get(route('lms.documents.index'))
+        ->assertStatus(200)
+        ->assertSee($doc->title);
 })->with([
     'prota',
     'promes',
@@ -232,7 +257,7 @@ test('bank soal parsed from Gemini JSON imports exact questions into SIS-SMA1LE 
     $guru = User::where('role', 'guru')->firstOrFail();
     $subject = ensureTestSubject();
 
-    $this->actingAs($guru)->post(route('perangkat_ajar.generate'), [
+    $this->actingAs($guru)->post(route('lms.planning.generator.generate'), [
         'doc_type' => 'bank_soal',
         'subject_id' => $subject->id,
         'grade' => 'X',
@@ -248,19 +273,90 @@ test('bank soal parsed from Gemini JSON imports exact questions into SIS-SMA1LE 
     expect($doc->provider_model)->toBe('gemini-test');
 
     $this->actingAs($guru)
-        ->get(route('perangkat_ajar.print', $doc))
+        ->get(route('lms.planning.generator.print', $doc))
         ->assertStatus(200)
         ->assertSee('BAGIAN IV: KARTU SOAL PENILAIAN')
         ->assertSee('Apa keluaran dari blok perulangan tersebut?');
 
     $beforeCount = QuestionBank::count();
 
-    $pushResp = $this->actingAs($guru)->post(route('perangkat_ajar.push_bank_soal', $doc), [
+    $pushResp = $this->actingAs($guru)->post(route('lms.planning.generator.push_bank_soal', $doc), [
         'subject_id' => $subject->id,
     ]);
 
-    $pushResp->assertRedirect(route('perangkat_ajar.index', ['tab' => 'bank_soal', 'doc' => $doc->id]));
+    $pushResp->assertRedirect(route('lms.planning.index', ['tab' => 'bank_soal', 'doc' => $doc->id]));
     expect(QuestionBank::count())->toBe($beforeCount + 2);
+});
+
+test('generated modul ajar syncs cleanly into LMS LessonPlan and generator picker pulls LMS TP references', function () {
+    mockTeachingKitAiFallback();
+
+    $guru = User::where('role', 'guru')->firstOrFail();
+    $teacher = $guru->teacher ?: Teacher::where('user_id', $guru->id)->first();
+    $subject = ensureTestSubject();
+    $schoolClass = SchoolClass::first() ?? SchoolClass::create([
+        'name' => 'X Merdeka Test',
+        'grade' => 'X',
+        'major' => 'UMUM',
+        'academic_year_id' => AcademicYear::firstOrCreate(
+            ['is_active' => true],
+            ['name' => '2026/2027', 'semester' => '1', 'start_date' => '2026-07-13', 'end_date' => '2027-06-20']
+        )->id,
+    ]);
+
+    $courseClass = CourseClass::firstOrCreate(
+        [
+            'subject_id' => $subject->id,
+            'school_class_id' => $schoolClass->id,
+            'teacher_id' => $teacher->id,
+        ],
+        [
+            'is_active' => true,
+        ]
+    );
+
+    $lmsTp = LearningObjective::create([
+        'subject_id' => $subject->id,
+        'teacher_id' => $teacher->id,
+        'tp_code' => 'INF.X.99',
+        'title' => 'TP Sinkronisasi LMS',
+        'description' => 'Menerapkan logika pemrograman terstruktur dalam proyek LMS.',
+        'hours_allocation' => 4,
+        'target_semester' => 'GANJIL',
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($guru)
+        ->get(route('lms.planning.index', ['tab' => 'modul_ajar']))
+        ->assertStatus(200)
+        ->assertSee('TP Sinkronisasi LMS');
+
+    $this->actingAs($guru)->post(route('lms.planning.generator.generate'), [
+        'doc_type' => 'modul_ajar',
+        'subject_id' => $subject->id,
+        'grade' => 'X',
+        'semester' => '1',
+        'topic' => 'Pemrograman Modular Sinkron',
+        'tp' => $lmsTp->description,
+    ]);
+
+    $doc = CurriculumGeneratorDocument::where('doc_type', 'modul_ajar')->latest('id')->firstOrFail();
+
+    $beforePlans = LessonPlan::count();
+
+    $syncResp = $this->actingAs($guru)->post(route('lms.planning.generator.push_modul_ajar', $doc), [
+        'course_class_id' => $courseClass->id,
+        'meeting_number' => 2,
+    ]);
+
+    $syncResp->assertRedirect(route('lms.planning.index', ['tab' => 'lesson_plans']));
+    expect(LessonPlan::count())->toBe($beforePlans + 1);
+
+    $syncedPlan = LessonPlan::latest('id')->firstOrFail();
+    expect($syncedPlan->title)->toBe('Pemrograman Modular Sinkron');
+    expect($syncedPlan->meeting_number)->toBe(2);
+    expect($syncedPlan->status)->toBe('DRAFT');
+    expect($syncedPlan->objectives()->pluck('learning_objectives.id')->all())->toContain($lmsTp->id);
 });
 
 test('teachers cannot access or delete another teachers documents while admin supervises', function () {
@@ -276,7 +372,7 @@ test('teachers cannot access or delete another teachers documents while admin su
     $admin = User::where('role', 'admin')->firstOrFail();
     $subject = ensureTestSubject();
 
-    $this->actingAs($teacherA)->post(route('perangkat_ajar.generate'), [
+    $this->actingAs($teacherA)->post(route('lms.planning.generator.generate'), [
         'doc_type' => 'modul_ajar',
         'subject_id' => $subject->id,
         'grade' => 'X',
@@ -285,15 +381,15 @@ test('teachers cannot access or delete another teachers documents while admin su
 
     $doc = CurriculumGeneratorDocument::where('user_id', $teacherA->id)->latest('id')->firstOrFail();
 
-    $this->actingAs($teacherB)->get(route('perangkat_ajar.index', ['doc' => $doc->id]))->assertStatus(403);
-    $this->actingAs($teacherB)->get(route('perangkat_ajar.print', $doc))->assertStatus(403);
-    $this->actingAs($teacherB)->get(route('perangkat_ajar.word', $doc))->assertStatus(403);
-    $this->actingAs($teacherB)->delete(route('perangkat_ajar.destroy', $doc))->assertStatus(403);
+    $this->actingAs($teacherB)->get(route('lms.planning.index', ['doc' => $doc->id]))->assertStatus(403);
+    $this->actingAs($teacherB)->get(route('lms.planning.generator.print', $doc))->assertStatus(403);
+    $this->actingAs($teacherB)->get(route('lms.planning.generator.word', $doc))->assertStatus(403);
+    $this->actingAs($teacherB)->delete(route('lms.planning.generator.destroy', $doc))->assertStatus(403);
 
-    $this->actingAs($admin)->get(route('perangkat_ajar.print', $doc))->assertStatus(200);
+    $this->actingAs($admin)->get(route('lms.planning.generator.print', $doc))->assertStatus(200);
 
-    $this->actingAs($teacherA)->delete(route('perangkat_ajar.destroy', $doc))
-        ->assertRedirect(route('perangkat_ajar.index', ['tab' => 'modul_ajar']));
+    $this->actingAs($teacherA)->delete(route('lms.planning.generator.destroy', $doc))
+        ->assertRedirect(route('lms.planning.index', ['tab' => 'modul_ajar']));
     expect(CurriculumGeneratorDocument::find($doc->id))->toBeNull();
 });
 

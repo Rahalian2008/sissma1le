@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AcademicYear;
+use App\Models\CourseClass;
 use App\Models\CurriculumGeneratorDocument;
 use App\Models\KurnasCocurricularProject;
 use App\Models\KurnasSetting;
@@ -43,89 +44,31 @@ class CurriculumTeachingKitController extends Controller
     ) {}
 
     /**
-     * Halaman utama Generator & Arsip Perangkat Ajar dan Asesmen (Menu Kurikulum).
+     * Redirect akses URL lama /perangkat-ajar langsung ke tab terpadu di LMS Perencanaan & Perangkat Ajar.
      */
-    public function index(Request $request): View
+    public function index(Request $request): RedirectResponse
     {
         /** @var User $user */
         $user = Auth::user();
         abort_unless(RolePermissionMatrix::canAccess($user, 'perangkat_ajar'), 403);
 
-        $teacher = $user->teacher;
-        $isSupervisor = $this->canSuperviseCurriculum($user);
-        $school = SchoolIdentity::current();
-        $activeYear = AcademicYear::active() ?? AcademicYear::latest('id')->first();
-        $kurnasSetting = KurnasSetting::where('is_active', true)->first();
-
-        $requestedTab = (string) $request->query('tab', 'modul_ajar');
-        $activeDocType = in_array($requestedTab, self::CURRICULUM_DOC_TYPES, true) ? $requestedTab : 'modul_ajar';
-
         $docId = $request->integer('doc');
-        $activeDocument = null;
         if ($docId > 0) {
             $activeDocument = CurriculumGeneratorDocument::find($docId);
             if ($activeDocument) {
                 $this->authorizeDocumentView($user, $activeDocument);
-                if (! $request->filled('tab') && in_array($activeDocument->doc_type, self::CURRICULUM_DOC_TYPES, true)) {
-                    $activeDocType = $activeDocument->doc_type;
-                }
             }
         }
 
-        $subjects = Subject::where('is_active', true)->orderBy('name')->get(['id', 'code', 'name', 'grade', 'group']);
-        $classes = SchoolClass::orderBy('grade')->orderBy('name')->get(['id', 'name', 'grade', 'major']);
+        $requestedTab = (string) $request->query('tab', '');
+        $query = array_filter([
+            'tab' => in_array($requestedTab, self::CURRICULUM_DOC_TYPES, true) ? $requestedTab : 'perangkat_kit',
+            'doc' => $docId > 0 ? $docId : null,
+            'q' => trim((string) $request->query('q', '')) ?: null,
+            'new' => $request->boolean('new') ? '1' : null,
+        ], fn (mixed $v): bool => $v !== null);
 
-        $mySubjectIds = $teacher
-            ? $teacher->courseClasses()->pluck('subject_id')->unique()->filter()->values()->all()
-            : [];
-
-        $refs = $this->generator->getExistingCurriculumReferences(null, null);
-
-        $archivesQuery = CurriculumGeneratorDocument::with(['subject:id,name', 'user:id,name'])
-            ->whereIn('category', [
-                CurriculumGeneratorDocument::CATEGORY_PERANGKAT_AJAR,
-                CurriculumGeneratorDocument::CATEGORY_ASESMEN,
-            ])
-            ->latest('id');
-
-        if (! $isSupervisor) {
-            $archivesQuery->where('user_id', $user->id);
-        }
-
-        $search = trim((string) $request->query('q', ''));
-        if ($search !== '') {
-            $archivesQuery->where(function ($q) use ($search): void {
-                $q->where('title', 'like', '%'.$search.'%')
-                    ->orWhere('subject_name', 'like', '%'.$search.'%');
-            });
-        }
-
-        $archives = $archivesQuery->limit(40)->get();
-
-        if (! $activeDocument && ! $request->boolean('new')) {
-            $activeDocument = $archives->firstWhere('doc_type', $activeDocType);
-        }
-
-        $defaultAuthorName = $this->resolveTeacherDisplayName($teacher, $user);
-        $defaultAuthorNip = $teacher?->nip ?: '-';
-
-        return view('perangkat_ajar.index', [
-            'activeDocType' => $activeDocType,
-            'activeDocument' => $activeDocument,
-            'archives' => $archives,
-            'subjects' => $subjects,
-            'classes' => $classes,
-            'mySubjectIds' => $mySubjectIds,
-            'learningGoals' => $refs['learning_goals'],
-            'learningOutcomes' => $refs['learning_outcomes'],
-            'school' => $school,
-            'activeYear' => $activeYear,
-            'kurnasSetting' => $kurnasSetting,
-            'defaultAuthorName' => $defaultAuthorName,
-            'defaultAuthorNip' => $defaultAuthorNip,
-            'isSupervisor' => $isSupervisor,
-            'search' => $search,
-        ]);
+        return redirect()->route('lms.planning.index', $query);
     }
 
     /**
@@ -214,7 +157,7 @@ class CurriculumTeachingKitController extends Controller
             'provider_model' => $generated['provider_model'],
         ]);
 
-        $redirectUrl = route('perangkat_ajar.index', ['tab' => $docType, 'doc' => $doc->id]);
+        $redirectUrl = route('lms.planning.index', ['tab' => $docType, 'doc' => $doc->id]);
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -555,12 +498,51 @@ class CurriculumTeachingKitController extends Controller
 
         $redirectParams = ['tab' => 'bank_soal', 'doc' => $document->id];
         if ($importedCount > 0) {
-            return redirect()->route('perangkat_ajar.index', $redirectParams)
+            return redirect()->route('lms.planning.index', $redirectParams)
                 ->with('success', "Berhasil mengirim {$importedCount} butir soal ke Bank Soal CBT / LMS SIS-SMA1LE.");
         }
 
-        return redirect()->route('perangkat_ajar.index', $redirectParams)
+        return redirect()->route('lms.planning.index', $redirectParams)
             ->with('error', 'Tidak ada butir soal valid yang dapat diimpor atau mata pelajaran belum cocok.');
+    }
+
+    /**
+     * Sinkronkan hasil Generator Modul Ajar ke daftar Modul Ajar / RPP Digital LMS.
+     */
+    public function pushModulAjarToLessonPlan(Request $request, CurriculumGeneratorDocument $document): RedirectResponse
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        $this->authorizeDocumentModify($user, $document);
+        abort_unless($document->doc_type === 'modul_ajar', 422);
+
+        $validated = $request->validate([
+            'course_class_id' => ['required', 'integer', 'exists:course_classes,id'],
+            'meeting_number' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'semester' => ['nullable', 'string', 'in:GANJIL,GENAP'],
+        ]);
+
+        $courseClass = CourseClass::with(['subject', 'schoolClass'])->findOrFail((int) $validated['course_class_id']);
+
+        if (! $this->canSuperviseCurriculum($user)) {
+            abort_unless($user->teacher && $courseClass->teacher_id === $user->teacher->id, 403);
+        }
+
+        $plan = $this->generator->importModulAjarToLessonPlan(
+            $document,
+            $user,
+            $courseClass,
+            (int) ($validated['meeting_number'] ?? 1),
+            $validated['semester'] ?? null
+        );
+
+        if (! $plan) {
+            return redirect()->route('lms.planning.index', ['tab' => 'modul_ajar', 'doc' => $document->id])
+                ->with('error', 'Gagal menyinkronkan Modul Ajar ke daftar RPP Digital LMS.');
+        }
+
+        return redirect()->route('lms.planning.index', ['tab' => 'lesson_plans'])
+            ->with('success', "Modul Ajar '{$plan->title}' berhasil disinkronkan ke RPP Digital LMS dan siap diajukan ke Wakasek Kurikulum.");
     }
 
     /**
@@ -581,7 +563,7 @@ class CurriculumTeachingKitController extends Controller
                 ->with('success', 'Arsip dokumen Kokurikuler berhasil dihapus.');
         }
 
-        return redirect()->route('perangkat_ajar.index', ['tab' => $docType])
+        return redirect()->route('lms.planning.index', ['tab' => $docType])
             ->with('success', 'Arsip dokumen perangkat ajar berhasil dihapus.');
     }
 

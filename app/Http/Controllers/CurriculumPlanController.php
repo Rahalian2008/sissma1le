@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\CourseClass;
+use App\Models\CurriculumGeneratorDocument;
 use App\Models\LearningObjective;
 use App\Models\LearningObjectiveFlow;
 use App\Models\LearningOutcome;
@@ -11,7 +12,9 @@ use App\Models\LessonPlan;
 use App\Models\SchoolSetting;
 use App\Models\Subject;
 use App\Services\Ai\AiCurriculumManager;
+use App\Services\CurriculumDocumentGeneratorService;
 use App\Services\CurriculumPlanService;
+use App\Support\RolePermissionMatrix;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,7 +26,8 @@ class CurriculumPlanController extends Controller
 {
     public function __construct(
         protected CurriculumPlanService $curriculumService,
-        protected AiCurriculumManager $aiManager
+        protected AiCurriculumManager $aiManager,
+        protected CurriculumDocumentGeneratorService $generator
     ) {}
 
     /**
@@ -34,9 +38,39 @@ class CurriculumPlanController extends Controller
         $user = Auth::user();
         $isTeacher = $user->isTeacher();
         $isKurikulum = $user->hasAnyRole(['super_admin', 'admin', 'wakasek_kurikulum']);
+        $isGeneratorSupervisor = $user->hasAnyRole(['super_admin', 'admin', 'kepala_sekolah', 'wakasek_kurikulum', 'kurikulum']);
+        $canUseGenerator = RolePermissionMatrix::canAccess($user, 'perangkat_ajar');
         $teacher = $user->teacher;
 
-        $activeTab = $request->query('tab', 'lesson_plans'); // outcomes, objectives, flows, lesson_plans, prota_promes
+        $perangkatKitTypes = ['cover', 'prota', 'promes', 'atp', 'modul_ajar', 'bahan_ajar', 'lkpd'];
+        $asesmenKitTypes = ['program_asesmen', 'kktp', 'bank_soal', 'kisi_kisi'];
+
+        $rawTab = (string) $request->query('tab', 'lesson_plans');
+        $docId = $request->integer('doc');
+
+        $activeTab = $rawTab;
+        $requestedDocType = 'modul_ajar';
+
+        if ($rawTab === 'perangkat_kit' || $rawTab === 'generator') {
+            $activeTab = 'perangkat_kit';
+            $requestedDocType = 'modul_ajar';
+        } elseif ($rawTab === 'asesmen_kit') {
+            $activeTab = 'asesmen_kit';
+            $requestedDocType = 'bank_soal';
+        } elseif (in_array($rawTab, $perangkatKitTypes, true)) {
+            $activeTab = 'perangkat_kit';
+            $requestedDocType = $rawTab;
+        } elseif (in_array($rawTab, $asesmenKitTypes, true)) {
+            $activeTab = 'asesmen_kit';
+            $requestedDocType = $rawTab;
+        } elseif ($docId > 0 && ! $request->filled('tab')) {
+            $activeTab = 'perangkat_kit';
+        }
+
+        if (! $canUseGenerator && ($activeTab === 'perangkat_kit' || $activeTab === 'asesmen_kit' || $docId > 0)) {
+            abort(403, 'Anda tidak memiliki hak akses ke modul Perangkat Ajar & Asesmen.');
+        }
+
         $subjectFilter = $request->query('subject_id');
         $phaseFilter = $request->query('phase');
         $semesterFilter = $request->query('semester');
@@ -112,7 +146,43 @@ class CurriculumPlanController extends Controller
             'approved' => (clone $statsPlansQuery)->where('status', 'APPROVED')->count(),
         ];
 
-        return view('lms.planning.index', compact(
+        $generatorWorkspace = $canUseGenerator
+            ? $this->generator->buildPlanningGeneratorWorkspace(
+                $user,
+                $isGeneratorSupervisor,
+                $requestedDocType,
+                $docId > 0 ? $docId : null,
+                (string) $request->query('q', ''),
+                $request->boolean('new')
+            )
+            : [
+                'activeDocType' => 'modul_ajar',
+                'activeDocument' => null,
+                'generatorArchives' => collect(),
+                'totalGeneratorArchives' => 0,
+                'allSubjects' => collect(),
+                'classes' => collect(),
+                'mySubjectIds' => [],
+                'learningGoals' => collect(),
+                'lmsObjectivesRef' => collect(),
+                'learningOutcomesRef' => collect(),
+                'school' => null,
+                'activeYear' => null,
+                'kurnasSetting' => null,
+                'defaultAuthorName' => $user->name,
+                'defaultAuthorNip' => '-',
+                'kitSearch' => '',
+            ];
+
+        if ($canUseGenerator && $generatorWorkspace['activeDocument'] instanceof CurriculumGeneratorDocument) {
+            if ($docId > 0 && in_array($generatorWorkspace['activeDocType'], $asesmenKitTypes, true)) {
+                $activeTab = 'asesmen_kit';
+            } elseif ($docId > 0 && in_array($generatorWorkspace['activeDocType'], $perangkatKitTypes, true)) {
+                $activeTab = 'perangkat_kit';
+            }
+        }
+
+        return view('lms.planning.index', array_merge(compact(
             'activeTab',
             'subjects',
             'outcomes',
@@ -122,8 +192,10 @@ class CurriculumPlanController extends Controller
             'lessonPlans',
             'planStats',
             'isKurikulum',
-            'isTeacher'
-        ));
+            'isTeacher',
+            'canUseGenerator',
+            'isGeneratorSupervisor'
+        ), $generatorWorkspace));
     }
 
     /**

@@ -237,7 +237,6 @@
                     $isKurikulumActive = request()->routeIs('lms.*')
                         || request()->routeIs('cbt.*')
                         || request()->routeIs('curriculum_schedules.*')
-                        || request()->routeIs('perangkat_ajar.*')
                         || request()->routeIs('rapor_kurnas.*')
                         || (! $canNav('tu') && request()->routeIs('students.learning-agendas.*'));
                     $isSupervisiActive = request()->routeIs('pengawas.*');
@@ -446,16 +445,6 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                             </svg>
                             <span class="sidebar-label font-bold text-amber-300">Ujian Online (CBT)</span>
-                        </a>
-                        @endif
-
-                        <!-- Perangkat Ajar & Asesmen -->
-                        @if($canNav('perangkat_ajar'))
-                        <a href="{{ route('perangkat_ajar.index') }}" data-tooltip="Perangkat Ajar" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('perangkat_ajar.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <svg class="w-4 h-4 shrink-0 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                            </svg>
-                            <span class="sidebar-label font-semibold">Perangkat Ajar</span>
                         </a>
                         @endif
 
@@ -1349,16 +1338,6 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                             </svg>
                             <span class="font-bold text-amber-300">Ujian Online (CBT)</span>
-                        </a>
-                        @endif
-
-                        @if($canNav('perangkat_ajar'))
-                        <!-- Perangkat Ajar & Asesmen -->
-                        <a href="{{ route('perangkat_ajar.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium leading-snug transition {{ request()->routeIs('perangkat_ajar.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white' }}">
-                            <svg class="w-4 h-4 shrink-0 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                            </svg>
-                            <span class="font-semibold">Perangkat Ajar</span>
                         </a>
                         @endif
 

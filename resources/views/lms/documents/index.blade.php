@@ -27,6 +27,10 @@
 
             <!-- Global Export Buttons -->
             <div class="flex flex-wrap items-center gap-2.5">
+                <a href="{{ route('lms.planning.index', ['tab' => 'perangkat_kit']) }}" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md transition flex items-center gap-2">
+                    <span>📦</span>
+                    <span>Generator Perangkat &amp; Word (11 Modul)</span>
+                </a>
                 @if($isLeader)
                     <a href="{{ route('lms.documents.export.matrix') }}" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition flex items-center gap-2">
                         <span>📊</span>
@@ -316,6 +320,64 @@
             </div>
         </div>
 
+    </div>
+
+    <!-- Arsip Dokumen Generator Perangkat Ajar & Asesmen (Word .doc & PDF A4) -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+            <div>
+                <h2 class="text-base font-extrabold text-slate-900 dark:text-white">
+                    Arsip Dokumen Generator (Word .doc &amp; PDF A4)
+                </h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                    Dokumen Cover, Prota, Promes, ATP, Modul Ajar, Bahan Ajar, LKPD, Program Asesmen, KKTP, dan Bank Soal yang disusun pada menu Perencanaan &amp; Perangkat Ajar.
+                </p>
+            </div>
+            <a href="{{ route('lms.planning.index', ['tab' => 'perangkat_kit']) }}" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-xs transition shrink-0">
+                + Susun Dokumen Baru
+            </a>
+        </div>
+
+        @if(isset($generatorDocs) && $generatorDocs->isNotEmpty())
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                @foreach($generatorDocs as $gDoc)
+                    <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 flex flex-col justify-between gap-3">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase {{ $gDoc->category === 'asesmen' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300' }}">
+                                    {{ $gDoc->docTypeLabel() }}
+                                </span>
+                                <span class="text-[11px] text-slate-500 dark:text-slate-400">
+                                    Kelas {{ $gDoc->grade }}
+                                </span>
+                            </div>
+                            <h3 class="text-xs font-bold text-slate-900 dark:text-white line-clamp-2">{{ $gDoc->title }}</h3>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                                {{ $gDoc->subject_name ?: ($gDoc->subject?->name ?? '-') }} &bull; {{ $gDoc->user?->name ?? 'Guru' }}
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200 dark:border-slate-700/60">
+                            <a href="{{ route('lms.planning.index', ['tab' => $gDoc->doc_type, 'doc' => $gDoc->id]) }}"
+                               class="px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 text-[11px] font-bold transition">
+                                Buka
+                            </a>
+                            <a href="{{ route('lms.planning.generator.word', $gDoc) }}"
+                               class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold transition">
+                                Word (.doc)
+                            </a>
+                            <a href="{{ route('lms.planning.generator.print', $gDoc) }}" target="_blank"
+                               class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition">
+                                Cetak A4
+                            </a>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @else
+            <div class="text-center py-6 text-xs text-slate-500 dark:text-slate-400">
+                Belum ada arsip dokumen Generator. Klik <strong>+ Susun Dokumen Baru</strong> untuk membuat Cover, Prota, Promes, Modul Ajar, Bahan Ajar, LKPD, atau Paket Soal.
+            </div>
+        @endif
     </div>
 </div>
 @endsection

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CourseClass;
+use App\Models\CurriculumGeneratorDocument;
 use App\Models\LearningObjective;
 use App\Models\LearningOutcome;
 use App\Models\LessonPlan;
@@ -47,11 +48,25 @@ class CurriculumDocumentController extends Controller
             'total_remediation' => RemediationEnrichmentPlan::count(),
         ];
 
+        $generatorDocsQuery = CurriculumGeneratorDocument::with(['subject:id,name', 'user:id,name'])
+            ->whereIn('category', [
+                CurriculumGeneratorDocument::CATEGORY_PERANGKAT_AJAR,
+                CurriculumGeneratorDocument::CATEGORY_ASESMEN,
+            ])
+            ->latest('id');
+
+        if (! $isLeader) {
+            $generatorDocsQuery->where('user_id', $user->id);
+        }
+
+        $generatorDocs = $generatorDocsQuery->limit(18)->get();
+
         return view('lms.documents.index', compact(
             'courseClasses',
             'selectedCourseClass',
             'stats',
-            'isLeader'
+            'isLeader',
+            'generatorDocs'
         ));
     }
 

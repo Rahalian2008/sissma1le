@@ -949,7 +949,7 @@ Route::middleware('auth')->group(function () {
         // Health Check & Kesiapan Sistem Pembelajaran SMA1LE (Phase 1)
         Route::get('/health-check', [LmsController::class, 'systemHealth'])->name('health');
 
-        // Perencanaan Pembelajaran & Modul Ajar (Phase 3)
+        // Perencanaan Pembelajaran & Modul Ajar (Phase 3) + Generator Perangkat Ajar Terpadu
         Route::prefix('planning')->name('planning.')->group(function () {
             Route::get('/', [CurriculumPlanController::class, 'index'])->name('index');
             Route::post('/outcomes', [CurriculumPlanController::class, 'storeOutcome'])->name('outcomes.store');
@@ -960,6 +960,25 @@ Route::middleware('auth')->group(function () {
             Route::post('/lesson-plans/{plan}/submit', [CurriculumPlanController::class, 'submitLessonPlan'])->name('lesson_plans.submit');
             Route::post('/lesson-plans/{plan}/review', [CurriculumPlanController::class, 'reviewLessonPlan'])->name('lesson_plans.review');
             Route::get('/lesson-plans/{plan}/print', [CurriculumPlanController::class, 'printLessonPlan'])->name('lesson_plans.print');
+
+            Route::prefix('generator')->name('generator.')->group(function () {
+                Route::post('/generate', [CurriculumTeachingKitController::class, 'generate'])->name('generate');
+                Route::get('/{document}/print', [CurriculumTeachingKitController::class, 'print'])
+                    ->whereNumber('document')
+                    ->name('print');
+                Route::get('/{document}/word', [CurriculumTeachingKitController::class, 'word'])
+                    ->whereNumber('document')
+                    ->name('word');
+                Route::post('/{document}/push-bank-soal', [CurriculumTeachingKitController::class, 'pushToQuestionBank'])
+                    ->whereNumber('document')
+                    ->name('push_bank_soal');
+                Route::post('/{document}/push-modul-ajar', [CurriculumTeachingKitController::class, 'pushModulAjarToLessonPlan'])
+                    ->whereNumber('document')
+                    ->name('push_modul_ajar');
+                Route::delete('/{document}', [CurriculumTeachingKitController::class, 'destroy'])
+                    ->whereNumber('document')
+                    ->name('destroy');
+            });
         });
 
         // Jurnal Mengajar Harian Guru (Phase 4)
@@ -1031,7 +1050,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // =========================================================================
-    // PERANGKAT AJAR & ASESMEN (KURIKULUM MERDEKA & DEEP LEARNING AI)
+    // ALIAS KOMPATIBILITAS PERANGKAT AJAR (TERINTEGRASI KE LMS PERENCANAAN)
     // =========================================================================
     Route::prefix('perangkat-ajar')->name('perangkat_ajar.')->group(function () {
         Route::get('/', [CurriculumTeachingKitController::class, 'index'])->name('index');

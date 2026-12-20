@@ -4,16 +4,21 @@ namespace App\Services;
 
 use App\Models\AcademicYear;
 use App\Models\AchievementCategory;
+use App\Models\AuditLog;
+use App\Models\CourseClass;
 use App\Models\CurriculumGeneratorDocument;
 use App\Models\Extracurricular;
 use App\Models\Habit;
 use App\Models\KurnasCocurricularProject;
 use App\Models\KurnasLearningGoal;
 use App\Models\KurnasSetting;
+use App\Models\LearningObjective;
 use App\Models\LearningOutcome;
+use App\Models\LessonPlan;
 use App\Models\QuestionBank;
 use App\Models\QuranTadarusLog;
 use App\Models\QuranTahfidzRecord;
+use App\Models\SchoolClass;
 use App\Models\SchoolIdentity;
 use App\Models\Subject;
 use App\Models\Teacher;
@@ -144,11 +149,12 @@ class CurriculumDocumentGeneratorService
     /**
      * Ambil daftar Tujuan Pembelajaran (TP) dan Capaian Pembelajaran (CP) dari Rapor Kurnas & LMS.
      *
-     * @return array{learning_goals: Collection<int, mixed>, learning_outcomes: Collection<int, mixed>}
+     * @return array{learning_goals: Collection<int, mixed>, lms_objectives: Collection<int, mixed>, learning_outcomes: Collection<int, mixed>}
      */
     public function getExistingCurriculumReferences(?int $subjectId = null, ?string $grade = null): array
     {
         $learningGoals = collect();
+        $lmsObjectives = collect();
         $learningOutcomes = collect();
 
         try {
@@ -163,6 +169,14 @@ class CurriculumDocumentGeneratorService
                 $learningGoals = $query->orderBy('grade')->orderBy('code')->orderBy('id')->limit(100)->get();
             }
 
+            if (Schema::hasTable('learning_objectives')) {
+                $tpQuery = LearningObjective::with('subject:id,name')->where('is_active', true);
+                if ($subjectId) {
+                    $tpQuery->where('subject_id', $subjectId);
+                }
+                $lmsObjectives = $tpQuery->orderBy('tp_code')->orderBy('id')->limit(120)->get();
+            }
+
             if (Schema::hasTable('learning_outcomes')) {
                 $loQuery = LearningOutcome::with('subject:id,name');
                 if ($subjectId) {
@@ -175,7 +189,109 @@ class CurriculumDocumentGeneratorService
 
         return [
             'learning_goals' => $learningGoals,
+            'lms_objectives' => $lmsObjectives,
             'learning_outcomes' => $learningOutcomes,
+        ];
+    }
+
+    /**
+     * Siapkan data arsip dan referensi untuk workspace Generator Perangkat Ajar & Asesmen di LMS.
+     *
+     * @return array<string, mixed>
+     */
+    public function buildPlanningGeneratorWorkspace(
+        User $user,
+        bool $isSupervisor,
+        string $requestedDocType = 'modul_ajar',
+        ?int $docId = null,
+        string $search = '',
+        bool $isNew = false
+    ): array {
+        $teacher = $user->teacher;
+        $school = SchoolIdentity::current();
+        $activeYear = AcademicYear::active() ?? AcademicYear::latest('id')->first();
+        $kurnasSetting = KurnasSetting::where('is_active', true)->first();
+
+        $allDocTypes = array_keys(CurriculumGeneratorDocument::CATEGORY_BY_DOC_TYPE);
+        $activeDocType = in_array($requestedDocType, $allDocTypes, true) ? $requestedDocType : 'modul_ajar';
+
+        $activeDocument = null;
+        if ($docId && $docId > 0) {
+            $activeDocument = CurriculumGeneratorDocument::find($docId);
+            if ($activeDocument && $activeDocument->category === CurriculumGeneratorDocument::CATEGORY_KOKURIKULER) {
+                $activeDocument = null;
+            }
+            if ($activeDocument && ! $isSupervisor && $activeDocument->user_id !== $user->id) {
+                abort(403);
+            }
+            if ($activeDocument && in_array($activeDocument->doc_type, $allDocTypes, true)) {
+                $activeDocType = $activeDocument->doc_type;
+            }
+        }
+
+        $subjects = Subject::where('is_active', true)->orderBy('name')->get(['id', 'code', 'name', 'grade', 'group']);
+        $classes = SchoolClass::orderBy('grade')->orderBy('name')->get(['id', 'name', 'grade', 'major']);
+        $mySubjectIds = $teacher
+            ? $teacher->courseClasses()->pluck('subject_id')->unique()->filter()->values()->all()
+            : [];
+
+        $refs = $this->getExistingCurriculumReferences(null, null);
+
+        $archivesQuery = CurriculumGeneratorDocument::with(['subject:id,name', 'user:id,name'])
+            ->whereIn('category', [
+                CurriculumGeneratorDocument::CATEGORY_PERANGKAT_AJAR,
+                CurriculumGeneratorDocument::CATEGORY_ASESMEN,
+            ])
+            ->latest('id');
+
+        if (! $isSupervisor) {
+            $archivesQuery->where('user_id', $user->id);
+        }
+
+        $cleanSearch = trim($search);
+        if ($cleanSearch !== '') {
+            $archivesQuery->where(function ($q) use ($cleanSearch): void {
+                $q->where('title', 'like', '%'.$cleanSearch.'%')
+                    ->orWhere('subject_name', 'like', '%'.$cleanSearch.'%');
+            });
+        }
+
+        $archives = $archivesQuery->limit(40)->get();
+
+        if (! $activeDocument && ! $isNew) {
+            $activeDocument = $archives->firstWhere('doc_type', $activeDocType);
+        }
+
+        $authorName = $user->name ?: 'Guru Mata Pelajaran';
+        if ($teacher) {
+            $composed = trim(collect([$teacher->title_prefix, $teacher->name, $teacher->title_suffix])->filter()->implode(' '));
+            if ($composed !== '') {
+                $authorName = $composed;
+            }
+        }
+
+        $totalArchivesCount = CurriculumGeneratorDocument::whereIn('category', [
+            CurriculumGeneratorDocument::CATEGORY_PERANGKAT_AJAR,
+            CurriculumGeneratorDocument::CATEGORY_ASESMEN,
+        ])->when(! $isSupervisor, fn ($q) => $q->where('user_id', $user->id))->count();
+
+        return [
+            'activeDocType' => $activeDocType,
+            'activeDocument' => $activeDocument,
+            'generatorArchives' => $archives,
+            'totalGeneratorArchives' => $totalArchivesCount,
+            'allSubjects' => $subjects,
+            'classes' => $classes,
+            'mySubjectIds' => $mySubjectIds,
+            'learningGoals' => $refs['learning_goals'],
+            'lmsObjectivesRef' => $refs['lms_objectives'],
+            'learningOutcomesRef' => $refs['learning_outcomes'],
+            'school' => $school,
+            'activeYear' => $activeYear,
+            'kurnasSetting' => $kurnasSetting,
+            'defaultAuthorName' => $authorName,
+            'defaultAuthorNip' => $teacher?->nip ?: '-',
+            'kitSearch' => $cleanSearch,
         ];
     }
 
@@ -295,6 +411,133 @@ class CurriculumDocumentGeneratorService
         }
 
         return $imported;
+    }
+
+    /**
+     * Sinkronkan dokumen Modul Ajar hasil Generator langsung ke tabel Modul Ajar Digital (LessonPlan) LMS.
+     */
+    public function importModulAjarToLessonPlan(
+        CurriculumGeneratorDocument $doc,
+        User $user,
+        CourseClass $courseClass,
+        int $meetingNumber = 1,
+        ?string $semesterOverride = null
+    ): ?LessonPlan {
+        if ($doc->doc_type !== 'modul_ajar') {
+            return null;
+        }
+
+        $info = (array) ($doc->output_payload['informasi_umum'] ?? []);
+        $core = (array) ($doc->output_payload['komponen_inti'] ?? []);
+        $attachment = (array) ($doc->output_payload['lampiran'] ?? []);
+
+        $activities = (array) ($core['kegiatan_pembelajaran'] ?? []);
+        $introParts = [];
+        $coreParts = [];
+        $closingParts = [];
+
+        foreach ($activities as $step) {
+            if (! is_array($step)) {
+                continue;
+            }
+            $stage = (string) ($step['tahapan'] ?? '');
+            $alloc = trim((string) ($step['alokasi'] ?? ''));
+            $desc = trim((string) ($step['deskripsi'] ?? ''));
+            $formatted = trim(($stage !== '' ? $stage : 'Tahap').($alloc !== '' ? " ({$alloc})" : '').': '.$desc);
+            $lower = mb_strtolower($stage);
+
+            if (str_contains($lower, 'pendahuluan') || str_contains($lower, 'awal')) {
+                $introParts[] = $formatted;
+            } elseif (str_contains($lower, 'penutup') || str_contains($lower, 'refleksi') || str_contains($lower, 'akhir')) {
+                $closingParts[] = $formatted;
+            } else {
+                $coreParts[] = $formatted;
+            }
+        }
+
+        $topic = trim((string) ($doc->input_payload['topic'] ?? ''));
+        $title = $topic !== '' ? $topic : trim((string) $doc->title);
+
+        $rawAlloc = (string) ($info['alokasi'] ?? ($doc->input_payload['alokasi'] ?? '90'));
+        $minutes = 90;
+        if (preg_match('/(\d+)\s*[x×]\s*(\d+)/i', $rawAlloc, $m)) {
+            $minutes = min(240, max(30, ((int) $m[1]) * ((int) $m[2])));
+        } elseif (preg_match('/(\d+)/', $rawAlloc, $m)) {
+            $minutes = min(240, max(30, (int) $m[1]));
+        }
+
+        $rawGrade = strtoupper(trim((string) ($courseClass->schoolClass?->grade ?? $doc->grade ?? 'X')));
+        $gradeLevel = match ($rawGrade) {
+            '10', 'X' => 'X',
+            '11', 'XI' => 'XI',
+            '12', 'XII' => 'XII',
+            default => 'X',
+        };
+
+        $rawSem = strtoupper(trim((string) ($semesterOverride ?: $doc->semester ?: '1')));
+        $semester = in_array($rawSem, ['2', 'GENAP'], true) ? 'GENAP' : 'GANJIL';
+
+        $asesmen = (array) ($core['asesmen'] ?? []);
+        $lkpd = (array) ($attachment['lkpd'] ?? []);
+        $lkpdLines = array_filter([
+            ! empty($lkpd['judul']) ? (string) $lkpd['judul'] : null,
+            ! empty($lkpd['tujuan']) ? 'Tujuan: '.(string) $lkpd['tujuan'] : null,
+            ! empty($lkpd['alat_bahan']) ? 'Alat/Bahan: '.(string) $lkpd['alat_bahan'] : null,
+            ! empty($lkpd['langkah']) && is_array($lkpd['langkah']) ? "Langkah:\n- ".implode("\n- ", $lkpd['langkah']) : null,
+            ! empty($lkpd['studi_kasus']) ? 'Studi Kasus: '.(string) $lkpd['studi_kasus'] : null,
+        ]);
+
+        $dimensions = array_values(array_filter(array_map('strval', (array) ($doc->input_payload['target_dimensions'] ?? []))));
+        if (empty($dimensions)) {
+            $dimensions = ['Penalaran Kritis', 'Kemandirian'];
+        }
+
+        $plan = LessonPlan::create([
+            'course_class_id' => $courseClass->id,
+            'teacher_id' => $courseClass->teacher_id ?: $user->teacher?->id,
+            'title' => mb_substr($title !== '' ? $title : 'Modul Ajar Terpadu', 0, 250),
+            'meeting_number' => max(1, $meetingNumber),
+            'time_allocation_minutes' => $minutes,
+            'grade_level' => $gradeLevel,
+            'semester' => $semester,
+            'target_profile' => $dimensions,
+            'learning_model' => mb_substr((string) ($info['model_pembelajaran'] ?? ($doc->input_payload['model_pembelajaran'] ?? 'Problem-Based Learning (PBL)')), 0, 100),
+            'learning_methods' => ['Diskusi', 'Inquiry', 'Kolaborasi'],
+            'media_and_resources' => (string) ($info['sarana'] ?? 'Buku Sumber & Portal LMS SIS-SMA1LE'),
+            'learning_steps' => [
+                'introduction' => ! empty($introParts) ? implode("\n", $introParts) : "Guru membuka pembelajaran dengan salam, doa, apersepsi, dan penyampaian tujuan terkait {$title}.",
+                'core' => ! empty($coreParts) ? implode("\n\n", $coreParts) : "Peserta didik mengeksplorasi, mendiskusikan studi kasus, dan mempresentasikan pemahaman tentang {$title}.",
+                'closing' => ! empty($closingParts) ? implode("\n", $closingParts) : 'Guru dan peserta didik menyimpulkan materi, melakukan refleksi bermakna, dan menutup pembelajaran.',
+            ],
+            'assessment_plan' => [
+                'diagnostic' => $asesmen['diagnostik'] ?? 'Pertanyaan pemantik awal lisan.',
+                'formative' => $asesmen['formatif'] ?? 'Observasi diskusi dan penilaian LKPD.',
+                'summative' => $asesmen['sumatif'] ?? 'Tes pemahaman akhir dan rubrik presentasi.',
+            ],
+            'lkpd_content' => ! empty($lkpdLines) ? implode("\n\n", $lkpdLines) : null,
+            'status' => 'DRAFT',
+            'is_published' => false,
+            'version' => 1,
+        ]);
+
+        if ($courseClass->subject_id) {
+            $matchingTpIds = LearningObjective::where('subject_id', $courseClass->subject_id)
+                ->where('is_active', true)
+                ->orderBy('tp_code')
+                ->limit(3)
+                ->pluck('id')
+                ->all();
+            if (! empty($matchingTpIds)) {
+                $plan->objectives()->syncWithoutDetaching($matchingTpIds);
+            }
+        }
+
+        AuditLog::log('LESSON_PLAN_SYNCED_FROM_GENERATOR', 'LessonPlan', $plan->id, null, [
+            'generator_doc_id' => $doc->id,
+            'title' => $plan->title,
+        ]);
+
+        return $plan;
     }
 
     /**

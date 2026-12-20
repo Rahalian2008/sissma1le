@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\CourseClass;
+use App\Models\CurriculumGeneratorDocument;
 use App\Models\LearningObjective;
 use App\Models\LmsQuiz;
 use App\Models\QuestionBank;
@@ -80,6 +81,10 @@ class AssessmentController extends Controller
             'hots' => QuestionBank::where('cognitive_level', 'L3')->count(),
         ];
 
+        $generatedBankDocsCount = CurriculumGeneratorDocument::where('doc_type', 'bank_soal')
+            ->when(! $isKurikulum, fn ($q) => $q->where('user_id', $user->id))
+            ->count();
+
         return view('lms.assessment.bank', compact(
             'questions',
             'subjects',
@@ -90,7 +95,8 @@ class AssessmentController extends Controller
             'subjectFilter',
             'gradeFilter',
             'typeFilter',
-            'cognitiveFilter'
+            'cognitiveFilter',
+            'generatedBankDocsCount'
         ));
     }
 
