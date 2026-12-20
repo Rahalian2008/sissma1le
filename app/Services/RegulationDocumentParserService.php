@@ -84,22 +84,31 @@ class RegulationDocumentParserService
             return '';
         }
 
-        if (mb_strlen($clean) <= $maxChars) {
+        $cleanLen = mb_strlen($clean);
+        if ($cleanLen <= $maxChars) {
             return $clean;
         }
 
         $tokens = $this->buildSubjectSearchTerms($subjectName);
         $matches = [];
+        $lowerClean = mb_strtolower($clean);
+        $lowerCleanLen = mb_strlen($lowerClean);
 
         foreach ($tokens as $term) {
-            if (mb_strlen($term) < 4) {
+            $lowerTerm = mb_strtolower($term);
+            $termLen = mb_strlen($lowerTerm);
+            if ($termLen < 4 || $termLen > $lowerCleanLen) {
                 continue;
             }
+
             $offset = 0;
-            $lowerClean = mb_strtolower($clean);
-            $lowerTerm = mb_strtolower($term);
-            while (($pos = mb_strpos($lowerClean, $lowerTerm, $offset)) !== false) {
-                $windowStart = max(0, $pos - 600);
+            while ($offset <= ($lowerCleanLen - $termLen)) {
+                $pos = mb_strpos($lowerClean, $lowerTerm, $offset);
+                if ($pos === false) {
+                    break;
+                }
+
+                $windowStart = min(max(0, $pos - 600), max(0, $cleanLen - 1));
                 $snippet = mb_substr($clean, $windowStart, 3400);
                 $score = 10;
                 $lowerSnippet = mb_strtolower($snippet);
@@ -125,10 +134,16 @@ class RegulationDocumentParserService
                     'score' => $score,
                     'text' => $snippet,
                 ];
-                $offset = $pos + mb_strlen($lowerTerm) + 1200;
+
                 if (count($matches) >= 35) {
                     break;
                 }
+
+                $nextOffset = $pos + $termLen + 1200;
+                if ($nextOffset > ($lowerCleanLen - $termLen)) {
+                    break;
+                }
+                $offset = $nextOffset;
             }
         }
 
@@ -523,7 +538,11 @@ class RegulationDocumentParserService
 
     protected function normalizeExtractedText(string $raw): string
     {
-        $text = str_replace(["\r\n", "\r"], "\n", $raw);
+        $utf8 = function_exists('mb_convert_encoding')
+            ? mb_convert_encoding($raw, 'UTF-8', 'UTF-8')
+            : $raw;
+        $text = str_replace(["\r\n", "\r"], "\n", $utf8);
+        $text = preg_replace('/[^\P{C}\n\t]+/u', '', $text) ?? $text;
         $text = preg_replace("/[ \t]+/", ' ', $text) ?? $text;
         $text = preg_replace("/\n{3,}/", "\n\n", $text) ?? $text;
 

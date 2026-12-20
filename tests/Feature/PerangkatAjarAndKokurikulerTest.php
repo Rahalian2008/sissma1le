@@ -776,3 +776,17 @@ test('every generator tab renders tailored module-specific form fields and smart
     expect($kktpDoc->output_payload['interval_nilai'][1]['rentang'] ?? '')->toBe('75 - 90');
     expect($kktpDoc->output_payload['interval_nilai'][2]['rentang'] ?? '')->toBe('60 - 74');
 });
+
+test('regulation parser handles long documents matching near tail without mb_strpos ValueError', function () {
+    $parser = app(\App\Services\RegulationDocumentParserService::class);
+
+    // Simulasikan dokumen peraturan >25.000 karakter dengan kecocokan mapel berada tepat di 150 karakter terakhir
+    $padding = str_repeat("Lampiran regulasi mata pelajaran lain di Indonesia beserta ketentuan umum.\n", 420);
+    $tailSubject = "\nMATA PELAJARAN INFORMATIKA FASE E\nElemen: Berpikir Komputasional\nPeserta didik mampu memahami konsep algoritma.\n";
+    $hugeText = $padding.$tailSubject."\xFF\xFE";
+
+    $extracted = $parser->extractRelevantSections($hugeText, 'Informatika', 'E', 'X');
+
+    expect($extracted)->toContain('MATA PELAJARAN INFORMATIKA FASE E');
+    expect($extracted)->toContain('Berpikir Komputasional');
+});

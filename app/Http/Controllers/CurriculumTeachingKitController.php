@@ -85,6 +85,10 @@ class CurriculumTeachingKitController extends Controller
         $user = Auth::user();
         abort_unless(RolePermissionMatrix::canAccess($user, 'perangkat_ajar'), 403);
 
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(300);
+        }
+
         $validated = $request->validate([
             'doc_type' => ['required', 'string', 'in:'.implode(',', self::CURRICULUM_DOC_TYPES)],
             'subject_id' => ['nullable', 'integer', 'exists:subjects,id'],
