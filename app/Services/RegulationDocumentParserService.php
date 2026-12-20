@@ -347,15 +347,27 @@ class RegulationDocumentParserService
                 fn (string $s): bool => mb_strlen(trim($s)) >= 25 && ! $this->isFrontMatterNoise($s)
             ));
 
+            $targetFasePattern = '/(?:pada akhir fase\s+'.preg_quote($fase, '/').'\b|fase\s+'.preg_quote($fase, '/').'\b.{0,160}(?:peserta didik|murid)\s+(?:dapat|mampu))/iu';
+            $otherFasePattern = '/pada akhir fase\s+(?!'.preg_quote($fase, '/').'\b)[a-f]\b/iu';
+
             $targetFaseSentences = array_values(array_filter(
                 $allSentences,
-                fn (string $s): bool => (bool) preg_match('/(?:pada akhir fase\s+'.preg_quote($fase, '/').'|fase\s+'.preg_quote($fase, '/').'.{0,120}(?:peserta didik|murid)\s+(?:dapat|mampu)|(?:peserta didik|murid)\s+(?:dapat|mampu))/iu', $s)
+                fn (string $s): bool => (bool) preg_match($targetFasePattern, $s)
             ));
 
             if (empty($targetFaseSentences)) {
                 $targetFaseSentences = array_values(array_filter(
                     $allSentences,
+                    fn (string $s): bool => (bool) preg_match('/(?:peserta didik|murid)\s+(?:dapat|mampu)/iu', $s)
+                        && ! preg_match($otherFasePattern, $s)
+                ));
+            }
+
+            if (empty($targetFaseSentences)) {
+                $targetFaseSentences = array_values(array_filter(
+                    $allSentences,
                     fn (string $s): bool => (bool) preg_match('/\b(memahami|menganalisis|menerapkan|merancang|mengevaluasi|menjelaskan|mengidentifikasi|mengomunikasikan|menyajikan|memecahkan|mengembangkan)\b/i', $s)
+                        && ! preg_match($otherFasePattern, $s)
                 ));
             }
 
@@ -606,13 +618,15 @@ class RegulationDocumentParserService
                                 $lineParts[] = $hexTxt;
                             }
                         } elseif (! empty($op[1])) {
-                            if (preg_match_all('/\(((?:\\\\.|[^\\\\()])*)\)|<([0-9A-Fa-f]+)>/s', $op[1], $sub, PREG_SET_ORDER)) {
+                            if (preg_match_all('/\(((?:\\\\.|[^\\\\()])*)\)|<([0-9A-Fa-f]+)>|(-?\d+(?:\.\d+)?)/s', $op[1], $sub, PREG_SET_ORDER)) {
                                 $buf = '';
                                 foreach ($sub as $item) {
                                     if (! empty($item[1])) {
                                         $buf .= $this->decodePdfString($item[1]);
                                     } elseif (! empty($item[2])) {
                                         $buf .= $this->decodePdfHexString($item[2]);
+                                    } elseif (isset($item[3]) && $item[3] !== '' && (float) $item[3] < -120.0 && $buf !== '' && ! str_ends_with($buf, ' ')) {
+                                        $buf .= ' ';
                                     }
                                 }
                                 if ($buf !== '') {

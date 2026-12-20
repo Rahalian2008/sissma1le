@@ -993,3 +993,21 @@ test('regulation parser strips recurring PDF page footers, supports murid wordin
     $resp->assertSessionHasErrors('regulation_file');
     expect(LearningObjective::count())->toBe($beforeTpCount);
 });
+
+test('regulation parser decodes TJ kerning word spaces and isolates target Fase F from Fase D in combined PDFs', function () {
+    $parser = app(RegulationDocumentParserService::class);
+
+    // Uji array TJ dengan kerning negatif pemisah kata
+    $tjStream = gzcompress('BT /F1 12 Tf [(Pada) -260 (akhir) -260 (Fase) -260 (F,) -260 (peserta) -260 (didik) -260 (mampu) -260 (merancang) -260 (algoritma) -260 (kompleks.)] TJ ET');
+    $extractedTj = $parser->extractPdfTextPurePhp("%PDF-1.4\nstream\n".$tjStream."\nendstream\n%%EOF");
+    expect($extractedTj)->toContain('Pada akhir Fase F, peserta didik mampu merancang algoritma kompleks.');
+
+    // Uji pemisahan Fase D vs Fase F: ketika target Fase F, kalimat Fase D tidak boleh terambil lebih dulu
+    $combinedFaseDoc = "Pada akhir Fase D, peserta didik mampu mengoperasikan aplikasi pengolah angka dasar SMP. \n"
+        .'Pada akhir Fase F, peserta didik mampu mengembangkan model kecerdasan artifisial dan analisis big data tingkat SMA.';
+    $parsedFaseF = $parser->parseCpTpDeterministically($combinedFaseDoc, 'Informatika Tingkat Lanjut', 'F', 'XII', 'Panduan.pdf');
+    $jsonF = json_encode($parsedFaseF);
+
+    expect($jsonF)->toContain('kecerdasan artifisial dan analisis big data');
+    expect($jsonF)->not->toContain('pengolah angka dasar SMP');
+});
