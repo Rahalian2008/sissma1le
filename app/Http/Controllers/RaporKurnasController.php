@@ -26,6 +26,7 @@ use App\Models\Teacher;
 use App\Models\User;
 use App\Services\EraporBridgeService;
 use App\Services\EraporWebSyncService;
+use App\Services\KurnasReportDataService;
 use App\Services\KurnasScoreExcelService;
 use App\Services\UserRoleSyncService;
 use Carbon\Carbon;
@@ -2511,17 +2512,7 @@ class RaporKurnasController extends Controller
      */
     protected function getOrderedSubjectGroups(bool $transcriptOnly = false)
     {
-        $query = KurnasSubjectGroup::with('subject')->where('is_active', true);
-        if ($transcriptOnly) {
-            $query->where('is_transcript', true);
-        }
-        $groups = $query->orderBy('group_type')->orderBy('order_number')->get();
-
-        if ($groups->isEmpty()) {
-            $groups = KurnasSubjectGroup::with('subject')->orderBy('group_type')->orderBy('order_number')->get();
-        }
-
-        return $groups;
+        return app(KurnasReportDataService::class)->getOrderedSubjectGroups($transcriptOnly);
     }
 
     /**
@@ -2531,26 +2522,7 @@ class RaporKurnasController extends Controller
      */
     protected function buildStudentCocurricularPrintData(Student $student, ?SchoolClass $schoolClass, KurnasSetting $setting): array
     {
-        $grade = $schoolClass->grade ?? 'X';
-        $projects = KurnasCocurricularProject::with('coordinator')
-            ->where('grade', $grade)
-            ->where('semester', $setting->semester)
-            ->where(function ($q) use ($schoolClass): void {
-                $q->whereNull('school_class_id');
-                if ($schoolClass) {
-                    $q->orWhere('school_class_id', $schoolClass->id);
-                }
-            })
-            ->get();
-
-        $scores = KurnasCocurricularScore::where('student_id', $student->id)
-            ->get()
-            ->keyBy('project_id');
-
-        return [
-            'projects' => $projects,
-            'scores' => $scores,
-        ];
+        return app(KurnasReportDataService::class)->buildStudentCocurricularData($student, $schoolClass, $setting);
     }
 
     /**
@@ -2560,84 +2532,7 @@ class RaporKurnasController extends Controller
      */
     protected function buildStudentAcademicPrintData(Student $student, ?SchoolClass $schoolClass, KurnasSetting $setting): array
     {
-        $subjectGroups = $this->getOrderedSubjectGroups();
-
-        $scores = KurnasCourseScore::with(['courseClass.subject'])
-            ->where('student_id', $student->id)
-            ->where('semester', $setting->semester)
-            ->when($setting->academic_year_id, function ($q, $ayId) use ($student, $setting): void {
-                if (KurnasCourseScore::where('student_id', $student->id)
-                    ->where('semester', $setting->semester)
-                    ->where('academic_year_id', $ayId)
-                    ->exists()) {
-                    $q->where('academic_year_id', $ayId);
-                }
-            })
-            ->get();
-
-        $hasScoreValue = static fn ($sc): bool => $sc->score !== null || trim((string) $sc->full_description) !== '';
-        $scoredSubjectIds = $scores
-            ->filter($hasScoreValue)
-            ->map(fn ($sc) => $sc->courseClass->subject_id ?? null)
-            ->filter()
-            ->unique()
-            ->values();
-
-        $classScoredSubjectIds = collect();
-        $classSubjectIds = collect();
-        if ($schoolClass) {
-            $allClassCourses = CourseClass::where('class_id', $schoolClass->id)->get(['id', 'subject_id', 'is_active']);
-            $classSubjectIds = $allClassCourses->where('is_active', true)->pluck('subject_id')->unique()->values();
-
-            $allClassCourseIds = $allClassCourses->pluck('id');
-            if ($allClassCourseIds->isNotEmpty()) {
-                $classScoreQuery = KurnasCourseScore::whereIn('course_class_id', $allClassCourseIds)
-                    ->where('semester', $setting->semester)
-                    ->where(function ($q): void {
-                        $q->whereNotNull('score')->orWhere(function ($sq): void {
-                            $sq->whereNotNull('full_description')->where('full_description', '!=', '');
-                        });
-                    });
-                if ($setting->academic_year_id && (clone $classScoreQuery)->where('academic_year_id', $setting->academic_year_id)->exists()) {
-                    $classScoreQuery->where('academic_year_id', $setting->academic_year_id);
-                }
-                $scoredCcIds = $classScoreQuery->distinct()->pluck('course_class_id');
-                if ($scoredCcIds->isNotEmpty()) {
-                    $classScoredSubjectIds = $allClassCourses->whereIn('id', $scoredCcIds)->pluck('subject_id')->unique()->values();
-                }
-            }
-        }
-
-        // Ikuti e-Rapor SMA: tampilkan hanya mapel yang memang diikuti & memiliki nilai/capaian siswa,
-        // lalu fallback ke mapel kelas bernilai -> mapel aktif kelas bila input kelas masih kosong.
-        $allowedSubjectIds = match (true) {
-            $scoredSubjectIds->isNotEmpty() => $scoredSubjectIds,
-            $classScoredSubjectIds->isNotEmpty() => $classScoredSubjectIds,
-            default => $classSubjectIds,
-        };
-
-        if ($allowedSubjectIds->isNotEmpty()) {
-            $filtered = $subjectGroups->filter(fn ($sg): bool => $allowedSubjectIds->contains($sg->subject_id))->values();
-            if ($filtered->isNotEmpty()) {
-                $subjectGroups = $filtered;
-            }
-        }
-
-        $combinedSubjects = collect();
-        if ($setting->combine_science_social && ($schoolClass->grade ?? 'X') === 'X') {
-            $combinedSubjects = KurnasSubjectCombine::where('grade', 'X')->where('is_active', true)->get();
-        }
-
-        $extracurriculars = KurnasExtracurricularScore::with('extracurricular')
-            ->where('student_id', $student->id)
-            ->where('semester', $setting->semester)
-            ->get();
-
-        $homeroom = KurnasHomeroomRecord::where('student_id', $student->id)
-            ->where('semester', $setting->semester)
-            ->first();
-
-        return compact('subjectGroups', 'scores', 'combinedSubjects', 'extracurriculars', 'homeroom');
+        return app(KurnasReportDataService::class)->buildStudentAcademicData($student, $schoolClass, $setting);
     }
 
     /**
@@ -4375,9 +4270,11 @@ class RaporKurnasController extends Controller
         }
 
         $scores = collect();
+        $academicSections = [];
         $extracurriculars = collect();
         $homeroom = null;
         $cocurricularProjects = collect();
+        $cocurricularItems = collect();
         $multiData = [
             'subjectGroups' => collect(),
             'scoresBySubjectSemester' => [],
@@ -4389,34 +4286,13 @@ class RaporKurnasController extends Controller
             || ($user && $user->teacher && $student?->schoolClass?->homeroom_teacher_id === $user->teacher->id);
 
         if ($student && ($setting->is_published_to_students || $canViewUnpublished)) {
-            $scores = KurnasCourseScore::with(['courseClass.subject', 'courseClass.teacher'])
-                ->where('student_id', $student->id)
-                ->where('semester', $setting->semester)
-                ->when($setting->academic_year_id, function ($q, $ayId) use ($student, $setting): void {
-                    if (KurnasCourseScore::where('student_id', $student->id)
-                        ->where('semester', $setting->semester)
-                        ->where('academic_year_id', $ayId)
-                        ->exists()) {
-                        $q->where('academic_year_id', $ayId);
-                    }
-                })
-                ->whereNotNull('score')
-                ->get()
-                ->unique(fn ($sc) => $sc->courseClass?->subject_id ?? $sc->id)
-                ->values();
-
-            $extracurriculars = KurnasExtracurricularScore::with('extracurricular')
-                ->where('student_id', $student->id)
-                ->where('semester', $setting->semester)
-                ->get();
-
-            $homeroom = KurnasHomeroomRecord::where('student_id', $student->id)
-                ->where('semester', $setting->semester)
-                ->first();
-
-            $cocurricularProjects = KurnasCocurricularScore::with('project')
-                ->where('student_id', $student->id)
-                ->get();
+            $portalPayload = app(KurnasReportDataService::class)->buildStudentPortalPayload($student, $setting);
+            $scores = $portalPayload['scores'];
+            $academicSections = $portalPayload['academicSections'];
+            $extracurriculars = $portalPayload['extracurriculars'];
+            $homeroom = $portalPayload['homeroom'];
+            $cocurricularItems = $portalPayload['cocurricularItems'];
+            $cocurricularProjects = $cocurricularItems->pluck('score_model')->values();
 
             $transcript = KurnasTranscript::where('student_id', $student->id)->first();
             $multiData = $this->buildStudentMultiSemesterData($student, $transcript, false);
@@ -4436,9 +4312,11 @@ class RaporKurnasController extends Controller
             'setting',
             'student',
             'scores',
+            'academicSections',
             'extracurriculars',
             'homeroom',
             'cocurricularProjects',
+            'cocurricularItems',
             'multiData',
             'descriptionsBySubjectSemester'
         ));

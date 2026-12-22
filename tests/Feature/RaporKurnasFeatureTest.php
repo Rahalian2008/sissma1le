@@ -4024,3 +4024,124 @@ test('sinkronisasi e-rapor 2025.1 menjaga batas kotak sel pdf biologi-ekonomi, m
     expect($descBySubj->get('Biologi'))->not->toContain('memahami hambatan');
     expect($descBySubj->get('Ekonomi'))->toStartWith('Mencapai Kompetensi dengan sangat baik dalam hal memahami hambatan');
 });
+
+test('portal siswa dan portal orang tua tanpa login menampilkan pengelompokan dan urutan mapel rapor identik dengan lembar cetak e-rapor', function () {
+    $this->setting->update([
+        'is_published_to_students' => true,
+        'cocurricular_mode' => 'kokurikuler_2025',
+    ]);
+
+    $class = SchoolClass::create(['name' => 'XII Merdeka 7', 'grade' => 'XII', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $teacher = Teacher::firstOrCreate(['name' => 'Guru Rapor Terurut'], ['gender' => 'L', 'is_active' => true]);
+
+    $subSunda = Subject::firstOrCreate(['code' => 'SND-SMA'], ['name' => 'Bahasa dan Sastra Sunda', 'grade' => 'Semua Tingkat', 'group' => 'Muatan Lokal', 'kkm' => 75, 'is_active' => true]);
+    $subInfl = Subject::firstOrCreate(['code' => 'INFL-SMA'], ['name' => 'Informatika Tingkat Lanjut', 'grade' => 'Fase F (Kelas XI-XII)', 'group' => 'Mata Pelajaran Pilihan', 'kkm' => 75, 'is_active' => true]);
+    $subEko = Subject::firstOrCreate(['code' => 'EKO-SMA'], ['name' => 'Ekonomi', 'grade' => 'Fase F (Kelas XI-XII)', 'group' => 'Mata Pelajaran Pilihan', 'kkm' => 75, 'is_active' => true]);
+    $subSeni = Subject::firstOrCreate(['code' => 'SNB-SMA'], ['name' => 'Seni dan Budaya', 'grade' => 'Semua Tingkat', 'group' => 'Mata Pelajaran Wajib', 'kkm' => 75, 'is_active' => true]);
+    $subPai = Subject::firstOrCreate(['code' => 'PAI-SMA'], ['name' => 'Pendidikan Agama Islam dan Budi Pekerti', 'grade' => 'Semua Tingkat', 'group' => 'Mata Pelajaran Wajib', 'kkm' => 75, 'is_active' => true]);
+
+    // Mapping urutan resmi e-Rapor: A (PAI=1, Seni=8), B (Ekonomi=7, Informatika=9), C (Sunda=1)
+    KurnasSubjectGroup::updateOrCreate(['subject_id' => $subPai->id], ['group_type' => 'A', 'order_number' => 1, 'display_name' => 'Pendidikan Agama Islam dan Budi Pekerti', 'is_active' => true, 'is_transcript' => true]);
+    KurnasSubjectGroup::updateOrCreate(['subject_id' => $subSeni->id], ['group_type' => 'A', 'order_number' => 8, 'display_name' => 'Seni dan Budaya', 'is_active' => true, 'is_transcript' => true]);
+    KurnasSubjectGroup::updateOrCreate(['subject_id' => $subEko->id], ['group_type' => 'B', 'order_number' => 7, 'display_name' => 'Ekonomi', 'is_active' => true, 'is_transcript' => true]);
+    KurnasSubjectGroup::updateOrCreate(['subject_id' => $subInfl->id], ['group_type' => 'B', 'order_number' => 9, 'display_name' => 'Informatika', 'is_active' => true, 'is_transcript' => true]);
+    KurnasSubjectGroup::updateOrCreate(['subject_id' => $subSunda->id], ['group_type' => 'C', 'order_number' => 1, 'display_name' => 'Bahasa Sunda', 'is_active' => true, 'is_transcript' => true]);
+
+    $studentUser = User::factory()->create(['name' => 'Siswa Portal Terurut', 'role' => 'student', 'roles' => ['student']]);
+    $student = Student::create([
+        'name' => 'Siswa Portal Terurut',
+        'user_id' => $studentUser->id,
+        'nisn' => '0073151154',
+        'nis' => '242510777',
+        'gender' => 'P',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    // Sengaja buat & masukkan nilai secara terbalik (C -> B -> A) untuk menguji pengurutan ulang sesuai print out
+    foreach ([
+        [$subSunda, 93, 'Sangat baik dalam carita wayang.'],
+        [$subInfl, 90, 'Sangat baik dalam algoritma pemrograman.'],
+        [$subEko, 89, 'Sangat baik dalam perdagangan internasional.'],
+        [$subSeni, 93, 'Sangat baik dalam apresiasi musik dan drama.'],
+        [$subPai, 86, 'Sangat baik dalam iman, islam, dan ihsan.'],
+    ] as [$subj, $val, $desc]) {
+        $cc = CourseClass::create([
+            'subject_id' => $subj->id,
+            'class_id' => $class->id,
+            'teacher_id' => $teacher->id,
+            'academic_year_id' => $this->academicYear->id,
+            'is_active' => true,
+        ]);
+        KurnasCourseScore::create([
+            'course_class_id' => $cc->id,
+            'student_id' => $student->id,
+            'academic_year_id' => $this->academicYear->id,
+            'semester' => '1',
+            'score' => $val,
+            'full_description' => 'Mencapai Kompetensi dengan sangat baik dalam hal '.$desc,
+        ]);
+    }
+
+    $cocoProject = KurnasCocurricularProject::create([
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'grade' => 'XII',
+        'fase' => 'F',
+        'theme' => 'Hafalan Juz 30',
+        'title' => 'Hafalan Juz 30',
+        'description' => 'Pembiasaan murojaah konsisten.',
+        'target_dimensions' => ['Kemandirian', 'Komunikasi'],
+    ]);
+    KurnasCocurricularScore::create([
+        'project_id' => $cocoProject->id,
+        'student_id' => $student->id,
+        'dimension_scores' => ['Kemandirian' => 'Mahir', 'Komunikasi' => 'Cakap'],
+        'generated_description' => 'Pada semester ini, ananda menunjukkan capaian yang baik melalui kegiatan kokurikuler Hafalan Juz 30.',
+    ]);
+
+    $assertAlignedReportLayout = static function (string $sectionHtml): void {
+        $posWajib = strpos($sectionHtml, 'Mata Pelajaran Wajib');
+        $posPilihan = strpos($sectionHtml, 'Mata Pelajaran Pilihan');
+        $posMulok = strpos($sectionHtml, 'Muatan Lokal');
+        expect($posWajib)->not->toBeFalse();
+        expect($posPilihan)->not->toBeFalse();
+        expect($posMulok)->not->toBeFalse();
+        expect($posWajib)->toBeLessThan($posPilihan);
+        expect($posPilihan)->toBeLessThan($posMulok);
+
+        $posPai = strpos($sectionHtml, 'Pendidikan Agama Islam dan Budi Pekerti');
+        $posSeni = strpos($sectionHtml, 'Seni dan Budaya');
+        $posEko = strpos($sectionHtml, 'Ekonomi');
+        $posInf = strpos($sectionHtml, 'Informatika');
+        $posSunda = strpos($sectionHtml, 'Bahasa Sunda');
+
+        expect($posPai)->toBeGreaterThan($posWajib);
+        expect($posPai)->toBeLessThan($posSeni);
+        expect($posSeni)->toBeLessThan($posPilihan);
+        expect($posPilihan)->toBeLessThan($posEko);
+        expect($posEko)->toBeLessThan($posInf);
+        expect($posInf)->toBeLessThan($posMulok);
+        expect($posMulok)->toBeLessThan($posSunda);
+    };
+
+    // 1. Verifikasi Portal Akun Siswa (/rapor-kurnas/my-report)
+    $myReportHtml = $this->actingAs($studentUser)->get(route('rapor_kurnas.my_report'))->assertOk()->getContent();
+    $myTab1Start = strpos($myReportHtml, 'Nilai Akademik');
+    $myTab2Start = strpos($myReportHtml, 'Rekap Perkembangan Nilai Rapor');
+    expect($myTab1Start)->not->toBeFalse();
+    expect($myTab2Start)->not->toBeFalse();
+    $assertAlignedReportLayout(substr($myReportHtml, $myTab1Start, $myTab2Start - $myTab1Start));
+    expect($myReportHtml)->toContain('Kemandirian:')->toContain('Mahir');
+
+    // 2. Verifikasi Portal Orang Tua Tanpa Login (/portal-ortu)
+    $portalHtml = $this->get(route('parent.portal', ['nisn' => $student->nisn, 'tab' => 'kurnas']))->assertOk()->getContent();
+    $kurnasStart = strpos($portalHtml, 'id="tab-pane-kurnas"');
+    $kurnasEnd = strpos($portalHtml, 'id="tab-pane-counseling"');
+    expect($kurnasStart)->not->toBeFalse();
+    expect($kurnasEnd)->not->toBeFalse();
+    $portalKurnasHtml = substr($portalHtml, $kurnasStart, $kurnasEnd - $kurnasStart);
+    $assertAlignedReportLayout($portalKurnasHtml);
+    expect($portalKurnasHtml)->toContain('Capaian Kompetensi')->toContain('Kemandirian:')->toContain('Mahir');
+});

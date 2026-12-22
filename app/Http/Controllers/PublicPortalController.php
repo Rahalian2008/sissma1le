@@ -19,10 +19,7 @@ use App\Models\ElectionParticipation;
 use App\Models\ExtracurricularAttendance;
 use App\Models\Habit;
 use App\Models\HabitDailyLog;
-use App\Models\KurnasCocurricularScore;
-use App\Models\KurnasCourseScore;
 use App\Models\KurnasExtracurricularScore;
-use App\Models\KurnasHomeroomRecord;
 use App\Models\KurnasSetting;
 use App\Models\KurnasTranscript;
 use App\Models\LibraryLoan;
@@ -45,6 +42,7 @@ use App\Models\Teacher;
 use App\Models\WorshipAttendance;
 use App\Services\AiStudentAnalysisService;
 use App\Services\AttendanceService;
+use App\Services\KurnasReportDataService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -259,6 +257,8 @@ class PublicPortalController extends Controller
         $bkParentCalls = collect();
         $bkHomeVisits = collect();
         $extraKurnasScores = collect();
+        $kurnasAcademicSections = [];
+        $kurnasCocurricularItems = collect();
         $kurnasTranscript = null;
         $activeTimetable = null;
         $masterTimetablePeriods = collect();
@@ -647,29 +647,13 @@ class PublicPortalController extends Controller
 
                 // Rapor Kurnas & Capaian Akademik (Permendikdasmen No. 13 Tahun 2025)
                 if ($isKurnasPublishedToStudents) {
-                    $kurnasScores = KurnasCourseScore::where('student_id', $student->id)
-                        ->when($kurnasSetting?->semester, fn ($q, $sem) => $q->where('semester', $sem))
-                        ->when($kurnasSetting?->academic_year_id, function ($q, $ayId) use ($student, $kurnasSetting): void {
-                            if (KurnasCourseScore::where('student_id', $student->id)
-                                ->when($kurnasSetting?->semester, fn ($sq, $sem) => $sq->where('semester', $sem))
-                                ->where('academic_year_id', $ayId)
-                                ->exists()) {
-                                $q->where('academic_year_id', $ayId);
-                            }
-                        })
-                        ->whereNotNull('score')
-                        ->with(['courseClass.subject', 'courseClass.teacher'])
-                        ->get()
-                        ->unique(fn ($sc) => $sc->courseClass?->subject_id ?? $sc->id)
-                        ->values();
-                    $kurnasAverage = $kurnasScores->isNotEmpty() ? round((float) $kurnasScores->avg('score'), 1) : null;
-                    $kurnasHomeroom = KurnasHomeroomRecord::where('student_id', $student->id)
-                        ->when($kurnasSetting?->semester, fn ($q, $sem) => $q->where('semester', $sem))
-                        ->latest()
-                        ->first();
-                    $kurnasP5Projects = KurnasCocurricularScore::where('student_id', $student->id)
-                        ->with('project')
-                        ->get();
+                    $kurnasPayload = app(KurnasReportDataService::class)->buildStudentPortalPayload($student, $kurnasSetting);
+                    $kurnasScores = $kurnasPayload['scores'];
+                    $kurnasAcademicSections = $kurnasPayload['academicSections'];
+                    $kurnasAverage = $kurnasPayload['averageScore'];
+                    $kurnasHomeroom = $kurnasPayload['homeroom'];
+                    $kurnasCocurricularItems = $kurnasPayload['cocurricularItems'];
+                    $kurnasP5Projects = $kurnasCocurricularItems->pluck('score_model')->values();
                     if (Schema::hasTable('kurnas_transcripts')) {
                         $kurnasTranscript = KurnasTranscript::where('student_id', $student->id)
                             ->latest('id')
@@ -677,9 +661,11 @@ class PublicPortalController extends Controller
                     }
                 } else {
                     $kurnasScores = collect();
+                    $kurnasAcademicSections = [];
                     $kurnasAverage = null;
                     $kurnasHomeroom = null;
                     $kurnasP5Projects = collect();
+                    $kurnasCocurricularItems = collect();
                     $kurnasTranscript = null;
                 }
 
@@ -1069,9 +1055,11 @@ class PublicPortalController extends Controller
                 $habitStatsSummary = collect();
                 $parentAdvice = [];
                 $kurnasScores = collect();
+                $kurnasAcademicSections = [];
                 $kurnasAverage = null;
                 $kurnasHomeroom = null;
                 $kurnasP5Projects = collect();
+                $kurnasCocurricularItems = collect();
                 $bkPsychologicalResults = collect();
                 $bkCounselingSessions = collect();
                 $libraryLoans = collect();
@@ -1086,9 +1074,11 @@ class PublicPortalController extends Controller
             $habitStatsSummary = collect();
             $parentAdvice = [];
             $kurnasScores = collect();
+            $kurnasAcademicSections = [];
             $kurnasAverage = null;
             $kurnasHomeroom = null;
             $kurnasP5Projects = collect();
+            $kurnasCocurricularItems = collect();
             $bkPsychologicalResults = collect();
             $bkCounselingSessions = collect();
             $libraryLoans = collect();
@@ -1149,9 +1139,11 @@ class PublicPortalController extends Controller
             'attEndDate',
             'errorMessage',
             'kurnasScores',
+            'kurnasAcademicSections',
             'kurnasAverage',
             'kurnasHomeroom',
             'kurnasP5Projects',
+            'kurnasCocurricularItems',
             'kurnasSetting',
             'isKurnasPublishedToStudents',
             'bkPsychologicalResults',

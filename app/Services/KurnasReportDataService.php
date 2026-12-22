@@ -195,19 +195,19 @@ class KurnasReportDataService
         $setting = $setting ?: (KurnasSetting::where('is_active', true)->first() ?? KurnasSetting::latest('id')->first());
         $schoolClass = $student->schoolClass;
 
-        if (! $setting) {
-            return [
-                'subjectGroups' => collect(),
-                'academicSections' => [],
-                'scores' => collect(),
-                'extracurriculars' => collect(),
-                'homeroom' => null,
-                'cocurricularItems' => collect(),
-                'averageScore' => null,
-            ];
-        }
+        $hasPersistedSetting = (bool) $setting;
+        $setting = $setting ?: new KurnasSetting([
+            'semester' => '1',
+            'cocurricular_mode' => 'kokurikuler_2025',
+            'is_published_to_students' => true,
+        ]);
 
         $academic = $this->buildStudentAcademicData($student, $schoolClass, $setting, true);
+        if (! $hasPersistedSetting && ! $academic['homeroom']) {
+            $academic['homeroom'] = KurnasHomeroomRecord::where('student_id', $student->id)
+                ->latest('id')
+                ->first();
+        }
         $academicSections = $this->buildAcademicDisplaySections(
             $academic['subjectGroups'],
             $academic['scores'],

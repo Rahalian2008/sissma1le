@@ -118,8 +118,8 @@
         <!-- Tabel Nilai & Capaian Kompetensi -->
         <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
             <div class="p-4 border-b border-slate-100 dark:border-slate-800">
-                <h2 class="text-sm font-bold text-slate-800 dark:text-white">Nilai Hasil Belajar & Capaian Kompetensi</h2>
-                <p class="text-xs text-slate-400">Penilaian Kurikulum Nasional / Merdeka Berdasarkan Ketercapaian TP.</p>
+                <h2 class="text-sm font-bold text-slate-800 dark:text-white">A. Nilai Akademik &amp; Capaian Kompetensi</h2>
+                <p class="text-xs text-slate-400">Susunan kelompok &amp; urutan mata pelajaran mengikuti standar cetak resmi e-Rapor SMA {{ $setting->academicYear->name ?? '' }} Semester {{ $setting->semester }}.</p>
             </div>
 
             <div class="overflow-x-auto">
@@ -129,83 +129,137 @@
                             <th class="p-3.5 w-12 text-center">No</th>
                             <th class="p-3.5 w-64">Mata Pelajaran</th>
                             <th class="p-3.5 w-24 text-center">Nilai Akhir</th>
-                            <th class="p-3.5">Capaian Kompetensi Pembelajaran</th>
+                            <th class="p-3.5">Capaian Kompetensi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                        @forelse($scores as $idx => $sc)
-                            <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition">
-                                <td class="p-3.5 text-center font-bold text-slate-400">{{ $idx + 1 }}</td>
-                                <td class="p-3.5 font-bold text-slate-800 dark:text-white">
-                                    {{ $sc->courseClass->subject->name ?? '-' }}
-                                    <span class="block text-[10px] font-normal text-slate-400">Pengampu: {{ $sc->courseClass->teacher->name ?? '-' }}</span>
-                                </td>
-                                <td class="p-3.5 text-center">
-                                    <span class="text-base font-black px-3 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 inline-block">
-                                        {{ number_format($sc->score, 0) }}
-                                    </span>
-                                </td>
-                                <td class="p-3.5 text-slate-700 dark:text-slate-300 leading-relaxed text-[11px]">
-                                    {{ $sc->full_description ?: '-' }}
+                        @forelse(($academicSections ?? []) as $section)
+                            <tr class="bg-slate-100/90 dark:bg-slate-800/80">
+                                <td colspan="4" class="px-3.5 py-2.5 font-black text-indigo-700 dark:text-indigo-300 text-[11px] uppercase tracking-wide">
+                                    {{ $section['group_name'] }}
                                 </td>
                             </tr>
+                            @foreach($section['rows'] as $row)
+                                <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition">
+                                    <td class="p-3.5 text-center font-bold text-slate-400 align-top">{{ $row['no'] }}</td>
+                                    <td class="p-3.5 font-bold text-slate-800 dark:text-white align-top">
+                                        {{ $row['name'] }}
+                                        <span class="block text-[10px] font-normal text-slate-400">Pengampu: {{ $row['teacher_name'] }}</span>
+                                    </td>
+                                    <td class="p-3.5 text-center align-top">
+                                        <span class="text-base font-black px-3 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 inline-block">
+                                            {{ $row['score'] !== null ? number_format((float) $row['score'], 0) : '-' }}
+                                        </span>
+                                    </td>
+                                    <td class="p-3.5 text-slate-700 dark:text-slate-300 leading-relaxed text-[11px] text-justify align-top">
+                                        {!! nl2br(e($row['description'] ?? '-')) !!}
+                                    </td>
+                                </tr>
+                            @endforeach
                         @empty
-                            <tr>
-                                <td colspan="4" class="p-8 text-center text-slate-400">
-                                    Belum ada data nilai tersimpan untuk semester ini.
-                                </td>
-                            </tr>
+                            @forelse($scores as $idx => $sc)
+                                <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition">
+                                    <td class="p-3.5 text-center font-bold text-slate-400">{{ $idx + 1 }}</td>
+                                    <td class="p-3.5 font-bold text-slate-800 dark:text-white">
+                                        {{ $sc->courseClass->subject->name ?? '-' }}
+                                        <span class="block text-[10px] font-normal text-slate-400">Pengampu: {{ $sc->courseClass->teacher->name ?? '-' }}</span>
+                                    </td>
+                                    <td class="p-3.5 text-center">
+                                        <span class="text-base font-black px-3 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 inline-block">
+                                            {{ number_format((float) $sc->score, 0) }}
+                                        </span>
+                                    </td>
+                                    <td class="p-3.5 text-slate-700 dark:text-slate-300 leading-relaxed text-[11px]">
+                                        {{ $sc->full_description ?: '-' }}
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="4" class="p-8 text-center text-slate-400">
+                                        Belum ada data nilai tersimpan untuk semester ini.
+                                    </td>
+                                </tr>
+                            @endforelse
                         @endforelse
                     </tbody>
                 </table>
             </div>
         </div>
 
-        <!-- Nilai Ekstrakurikuler & P5 -->
+        <!-- Kokurikuler, Ekstrakurikuler & Tanggapan Orang Tua -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <!-- Ekstrakurikuler -->
-            <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
-                <h3 class="text-sm font-bold text-slate-800 dark:text-white mb-3">Kegiatan Ekstrakurikuler</h3>
-                <div class="space-y-2">
-                    @forelse($extracurriculars as $ex)
-                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between">
-                            <div>
-                                <h4 class="font-bold text-slate-800 dark:text-white text-xs">{{ $ex->extracurricular->name ?? '-' }}</h4>
-                                <p class="text-[11px] text-slate-500 mt-0.5">{{ $ex->description ?: '-' }}</p>
-                            </div>
-                            <span class="px-2.5 py-1 rounded-lg font-black text-xs bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300">
-                                Predikat {{ $ex->predicate }}
-                            </span>
-                        </div>
-                    @empty
-                        <p class="text-xs text-slate-400 text-center py-4">Belum ada kegiatan ekstrakurikuler tercatat.</p>
-                    @endforelse
-                </div>
-            </div>
-
             <!-- Kokurikuler (PPA 2025 / P5) -->
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
-                <h3 class="text-sm font-bold text-slate-800 dark:text-white mb-3">Penilaian Kokurikuler ({{ $setting->usesKokurikuler2025() ? '8 Dimensi Profil Lulusan' : 'P5' }})</h3>
-                <div class="space-y-2">
-                    @forelse($cocurricularProjects as $cp)
-                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
-                            <span class="text-[10px] font-bold text-indigo-600 uppercase">{{ $cp->project->theme ?? 'Tema Kokurikuler' }}</span>
-                            <h4 class="font-bold text-slate-800 dark:text-white text-xs mt-0.5">{{ $cp->project->title ?? 'Kegiatan Kokurikuler' }}</h4>
-                            <div class="mt-2 text-[11px] text-slate-600 dark:text-slate-300">
-                                @php $scopedDesc = $cp->resolveDisplayNarrative($cp->project); @endphp
-                                @if(! empty($scopedDesc))
-                                    {{ $scopedDesc }}
-                                @elseif(! empty($cp->summary_predicate))
-                                    Capaian: <strong class="text-emerald-600">{{ $cp->summary_predicate }}</strong>
+                <h3 class="text-sm font-bold text-slate-800 dark:text-white mb-3">
+                    B. Kokurikuler ({{ $setting->usesKokurikuler2025() ? 'Dimensi Profil Lulusan — PPA 2025' : 'P5' }})
+                </h3>
+                <div class="space-y-2.5">
+                    @forelse(($cocurricularItems ?? collect()) as $cItem)
+                        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2">
+                            <div>
+                                <span class="text-[10px] font-bold text-indigo-600 uppercase">{{ $cItem['theme'] }}</span>
+                                <h4 class="font-bold text-slate-800 dark:text-white text-xs mt-0.5">{{ $cItem['title'] }}</h4>
+                                @if(! empty($cItem['goal']))
+                                    <p class="text-[10px] text-slate-500 mt-0.5">Tujuan: {{ $cItem['goal'] }}</p>
+                                @endif
+                            </div>
+                            <div class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                                @if(! empty($cItem['narrative']))
+                                    {{ $cItem['narrative'] }}
+                                @elseif(! empty($cItem['summary_predicate']))
+                                    Capaian: <strong class="text-emerald-600">{{ $cItem['summary_predicate'] }}</strong>
                                 @else
                                     <span class="text-slate-400">Belum dinilai</span>
                                 @endif
                             </div>
+                            @if(! empty($cItem['dimension_scores']))
+                                <div class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-700">
+                                    @foreach($cItem['dimension_scores'] as $dimName => $predVal)
+                                        @php $predCode = \App\Models\KurnasCocurricularProject::normalizePredicate((string) $predVal, true); @endphp
+                                        <span class="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-semibold">
+                                            {{ $dimName }}: <strong>{{ $predCode }}</strong>
+                                        </span>
+                                    @endforeach
+                                </div>
+                            @endif
                         </div>
                     @empty
                         <p class="text-xs text-slate-400 text-center py-4">Belum ada kegiatan kokurikuler tercatat pada semester ini.</p>
                     @endforelse
                 </div>
+            </div>
+
+            <!-- Ekstrakurikuler & Tanggapan Orang Tua -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-800 dark:text-white mb-3">
+                        {{ $setting->usesKokurikuler2025() ? 'C.' : 'B.' }} Ekstrakurikuler
+                    </h3>
+                    <div class="space-y-2">
+                        @forelse($extracurriculars as $ex)
+                            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between gap-2">
+                                <div>
+                                    <h4 class="font-bold text-slate-800 dark:text-white text-xs">{{ $ex->extracurricular->name ?? '-' }}</h4>
+                                    <p class="text-[11px] text-slate-500 mt-0.5">{{ $ex->description ?: '-' }}</p>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-lg font-black text-xs bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300 shrink-0">
+                                    Predikat {{ $ex->predicate }}
+                                </span>
+                            </div>
+                        @empty
+                            <p class="text-xs text-slate-400 text-center py-4">Belum ada kegiatan ekstrakurikuler tercatat.</p>
+                        @endforelse
+                    </div>
+                </div>
+
+                @if(! empty($homeroom?->parent_response))
+                    <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Tanggapan Orang Tua / Wali Murid</h4>
+                        <div class="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 text-xs text-slate-700 dark:text-amber-200">
+                            {{ $homeroom->parent_response }}
+                        </div>
+                    </div>
+                @endif
             </div>
         </div>
             </div>

@@ -1182,8 +1182,13 @@
                     @else
                     <div class="p-4 rounded-2xl bg-violet-950/20 border border-violet-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
-                            <h4 class="text-sm font-extrabold text-white">Capaian Hasil Belajar &amp; Rapor Akademik Kurnas</h4>
-                            <p class="text-xs text-slate-400">Nilai sumatif mata pelajaran, penilaian kokurikuler (P5), ekstrakurikuler, catatan wali kelas, dan status kelayakan SNBP.</p>
+                            <h4 class="text-sm font-extrabold text-white">A. Laporan Hasil Belajar (Rapor Akademik Kurnas)</h4>
+                            <p class="text-xs text-slate-400">
+                                Disajikan sesuai susunan cetak resmi e-Rapor SMA
+                                @if($kurnasSetting)
+                                    &bull; {{ $kurnasSetting->academicYear->name ?? '2025/2026' }} Semester {{ $kurnasSetting->semester }} ({{ $kurnasSetting->semester == '1' ? 'Ganjil' : 'Genap' }})
+                                @endif
+                            </p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             @if($kurnasTranscript)
@@ -1201,29 +1206,50 @@
                         </div>
                     </div>
 
-                    @if($kurnasScores->isNotEmpty())
+                    @if(! empty($kurnasAcademicSections ?? []) || $kurnasScores->isNotEmpty())
                         <div class="overflow-x-auto rounded-2xl border border-slate-800">
                             <table class="w-full text-left text-xs text-slate-300">
                                 <thead class="bg-slate-950/80 text-slate-400 font-bold uppercase text-[10px] border-b border-slate-800">
                                     <tr>
-                                        <th class="p-3">No</th>
-                                        <th class="p-3">Mata Pelajaran &amp; Guru</th>
-                                        <th class="p-3 text-center">Nilai</th>
-                                        <th class="p-3">Capaian Optimal</th>
+                                        <th class="p-3 w-12 text-center">No</th>
+                                        <th class="p-3 w-64">Mata Pelajaran &amp; Guru</th>
+                                        <th class="p-3 w-20 text-center">Nilai Akhir</th>
+                                        <th class="p-3">Capaian Kompetensi</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-800/80 bg-slate-900/50">
-                                    @foreach($kurnasScores as $idx => $sc)
-                                        <tr>
-                                            <td class="p-3 text-slate-400 font-bold">{{ $idx + 1 }}</td>
-                                            <td class="p-3">
-                                                <div class="font-bold text-white">{{ $sc->courseClass?->subject?->name ?? 'Mata Pelajaran' }}</div>
-                                                <div class="text-[10px] text-slate-400">{{ $sc->courseClass?->teacher?->name ?? 'Guru Pengampu' }}</div>
+                                    @forelse(($kurnasAcademicSections ?? []) as $section)
+                                        <tr class="bg-slate-950/90">
+                                            <td colspan="4" class="px-3.5 py-2.5 font-black text-violet-300 uppercase tracking-wider text-[11px]">
+                                                {{ $section['group_name'] }}
                                             </td>
-                                            <td class="p-3 text-center font-black text-emerald-400">{{ number_format((float)$sc->score, 1) }}</td>
-                                            <td class="p-3 text-xs text-slate-300">{{ $sc->full_description ?: ($sc->optimal_description ?: ($sc->improvement_description ?: '-')) }}</td>
                                         </tr>
-                                    @endforeach
+                                        @foreach($section['rows'] as $row)
+                                            <tr class="hover:bg-slate-800/40 transition">
+                                                <td class="p-3 text-center text-slate-400 font-bold align-top">{{ $row['no'] }}</td>
+                                                <td class="p-3 align-top">
+                                                    <div class="font-bold text-white">{{ $row['name'] }}</div>
+                                                    <div class="text-[10px] text-slate-400">{{ $row['teacher_name'] }}</div>
+                                                </td>
+                                                <td class="p-3 text-center font-black text-emerald-400 text-sm align-top">
+                                                    {{ $row['score'] !== null ? number_format((float) $row['score'], 0) : '-' }}
+                                                </td>
+                                                <td class="p-3 text-xs text-slate-300 leading-relaxed text-justify align-top">{!! nl2br(e($row['description'] ?? '-')) !!}</td>
+                                            </tr>
+                                        @endforeach
+                                    @empty
+                                        @foreach($kurnasScores as $idx => $sc)
+                                            <tr>
+                                                <td class="p-3 text-center text-slate-400 font-bold align-top">{{ $idx + 1 }}</td>
+                                                <td class="p-3 align-top">
+                                                    <div class="font-bold text-white">{{ $sc->courseClass?->subject?->name ?? 'Mata Pelajaran' }}</div>
+                                                    <div class="text-[10px] text-slate-400">{{ $sc->courseClass?->teacher?->name ?? 'Guru Pengampu' }}</div>
+                                                </td>
+                                                <td class="p-3 text-center font-black text-emerald-400 text-sm align-top">{{ number_format((float) $sc->score, 0) }}</td>
+                                                <td class="p-3 text-xs text-slate-300 leading-relaxed align-top">{{ $sc->full_description ?: ($sc->optimal_description ?: ($sc->improvement_description ?: '-')) }}</td>
+                                            </tr>
+                                        @endforeach
+                                    @endforelse
                                 </tbody>
                             </table>
                         </div>
@@ -1231,22 +1257,54 @@
                         <div class="p-6 text-center text-slate-400 text-xs bg-slate-950/40 rounded-2xl border border-slate-800">Data nilai rapor kurnas sedang diproses dewan guru.</div>
                     @endif
 
-                    @if($kurnasP5Projects->isNotEmpty() || $kurnasHomeroom || $extraKurnasScores->isNotEmpty())
+                    @php $portalCocoItems = $kurnasCocurricularItems ?? collect(); @endphp
+                    @if($portalCocoItems->isNotEmpty() || $kurnasP5Projects->isNotEmpty() || $kurnasHomeroom || $extraKurnasScores->isNotEmpty())
                         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                            @if($kurnasP5Projects->isNotEmpty())
+                            @if($portalCocoItems->isNotEmpty() || $kurnasP5Projects->isNotEmpty())
                                 <div class="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-2.5">
-                                    <h5 class="text-xs font-black uppercase tracking-wider text-violet-300">🌱 Penilaian Kokurikuler</h5>
-                                    @foreach($kurnasP5Projects as $p5)
-                                        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800/80 text-xs space-y-1">
-                                            <div class="flex items-center justify-between gap-2">
-                                                <span class="font-bold text-white">{{ $p5->project?->title ?? $p5->project?->theme ?? 'Proyek Kokurikuler' }}</span>
-                                                <span class="px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 text-[10px] font-black">{{ $p5->summary_predicate ?? 'BSH' }}</span>
+                                    <h5 class="text-xs font-black uppercase tracking-wider text-violet-300">
+                                        B. Kokurikuler ({{ ($kurnasSetting && ! $kurnasSetting->usesKokurikuler2025()) ? 'P5' : 'Dimensi Profil Lulusan — PPA 2025' }})
+                                    </h5>
+                                    @forelse($portalCocoItems as $cItem)
+                                        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800/80 text-xs space-y-1.5">
+                                            <div class="flex items-start justify-between gap-2">
+                                                <div>
+                                                    <div class="font-bold text-white">{{ $cItem['title'] }}</div>
+                                                    @if(! empty($cItem['goal']))
+                                                        <div class="text-[10px] text-slate-400 mt-0.5">Tujuan: {{ $cItem['goal'] }}</div>
+                                                    @endif
+                                                </div>
+                                                @if(! empty($cItem['summary_predicate']))
+                                                    <span class="px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 text-[10px] font-black shrink-0">{{ $cItem['summary_predicate'] }}</span>
+                                                @endif
                                             </div>
-                                            @if($p5->generated_description || $p5->process_notes)
-                                                <p class="text-[11px] text-slate-400">{{ $p5->generated_description ?: $p5->process_notes }}</p>
+                                            @if(! empty($cItem['narrative']))
+                                                <p class="text-[11px] text-slate-300 leading-relaxed">{{ $cItem['narrative'] }}</p>
+                                            @endif
+                                            @if(! empty($cItem['dimension_scores']))
+                                                <div class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-800/80">
+                                                    @foreach($cItem['dimension_scores'] as $dimName => $predVal)
+                                                        @php $predCode = \App\Models\KurnasCocurricularProject::normalizePredicate((string) $predVal, true); @endphp
+                                                        <span class="px-2 py-0.5 rounded bg-violet-950/70 border border-violet-700/40 text-violet-200 text-[10px]">
+                                                            • {{ $dimName }}: <strong>{{ $predCode }}</strong>
+                                                        </span>
+                                                    @endforeach
+                                                </div>
                                             @endif
                                         </div>
-                                    @endforeach
+                                    @empty
+                                        @foreach($kurnasP5Projects as $p5)
+                                            <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800/80 text-xs space-y-1">
+                                                <div class="flex items-center justify-between gap-2">
+                                                    <span class="font-bold text-white">{{ $p5->project?->title ?? $p5->project?->theme ?? 'Proyek Kokurikuler' }}</span>
+                                                    <span class="px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 text-[10px] font-black">{{ $p5->summary_predicate ?? 'BSH' }}</span>
+                                                </div>
+                                                @if($p5->generated_description || $p5->process_notes)
+                                                    <p class="text-[11px] text-slate-400">{{ $p5->generated_description ?: $p5->process_notes }}</p>
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                    @endforelse
                                 </div>
                             @endif
 
@@ -1255,15 +1313,15 @@
                                     @if($kurnasHomeroom)
                                         <div class="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 text-xs space-y-2">
                                             <div class="flex items-center justify-between">
-                                                <h5 class="text-xs font-black uppercase tracking-wider text-emerald-300">📝 Catatan Wali Kelas &amp; Kehadiran Rapor</h5>
+                                                <h5 class="text-xs font-black uppercase tracking-wider text-emerald-300">📝 Ketidakhadiran &amp; Catatan Wali Kelas</h5>
                                                 @if($kurnasHomeroom->status_promotion)
                                                     <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-black uppercase">{{ $kurnasHomeroom->status_promotion }}</span>
                                                 @endif
                                             </div>
                                             <div class="flex flex-wrap gap-2 text-[11px] text-slate-300">
-                                                <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800">Sakit: <strong>{{ $kurnasHomeroom->sick ?? 0 }}</strong></span>
-                                                <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800">Izin: <strong>{{ $kurnasHomeroom->permission ?? 0 }}</strong></span>
-                                                <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800">Alpha: <strong>{{ $kurnasHomeroom->absent ?? 0 }}</strong></span>
+                                                <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800">Sakit: <strong>{{ $kurnasHomeroom->sick ?? 0 }} hari</strong></span>
+                                                <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800">Izin: <strong>{{ $kurnasHomeroom->permission ?? 0 }} hari</strong></span>
+                                                <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800">Tanpa Keterangan: <strong>{{ $kurnasHomeroom->absent ?? 0 }} hari</strong></span>
                                             </div>
                                             @if($kurnasHomeroom->note)
                                                 <p class="text-slate-300 leading-relaxed">{{ $kurnasHomeroom->note }}</p>
@@ -1278,7 +1336,7 @@
 
                                     @if($extraKurnasScores->isNotEmpty())
                                         <div class="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 text-xs space-y-2">
-                                            <h5 class="text-xs font-black uppercase tracking-wider text-cyan-300">🎯 Nilai Rapor Ekstrakurikuler</h5>
+                                            <h5 class="text-xs font-black uppercase tracking-wider text-cyan-300">C. Ekstrakurikuler</h5>
                                             @foreach($extraKurnasScores as $es)
                                                 <div class="flex items-start justify-between gap-2 border-b border-slate-800/60 pb-1.5 last:border-0 last:pb-0">
                                                     <div>
