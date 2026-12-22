@@ -3827,7 +3827,12 @@ test('cetak rapor, leger, skL, buku induk, status monitoring, dan portal ortu me
     expect($myReportHtml)->toContain('Seni dan Budaya')->toContain('80')->not->toContain('Sosiologi');
 
     $portalHtml = $this->get(route('parent.portal', ['nisn' => $student->nisn, 'tab' => 'kurnas']))->assertOk()->getContent();
-    expect($portalHtml)->toContain('Seni dan Budaya')->toContain('perdagangan internasional')->not->toContain('Sosiologi');
+    $kurnasStart = strpos($portalHtml, 'id="tab-pane-kurnas"');
+    $kurnasEnd = strpos($portalHtml, 'id="tab-pane-counseling"');
+    expect($kurnasStart)->not->toBeFalse();
+    expect($kurnasEnd)->not->toBeFalse();
+    $kurnasPaneHtml = substr($portalHtml, $kurnasStart, $kurnasEnd - $kurnasStart);
+    expect($kurnasPaneHtml)->toContain('Seni dan Budaya')->toContain('perdagangan internasional')->not->toContain('Sosiologi');
 
     // 4. Status Monitoring menyembunyikan duplikat CourseClass & Seni Budaya nonaktif
     $monHtml = $this->actingAs($this->user)->get(route('rapor_kurnas.monitoring', ['class_id' => $classXii7->id]))->assertOk()->getContent();
@@ -3937,7 +3942,14 @@ test('sinkronisasi e-rapor 2025.1 menjaga batas kotak sel pdf biologi-ekonomi, m
             200
         ),
         'https://erapor.sman1lengkong.school/map_mapel' => Http::response(
-            '<table><tbody><tr><td>1</td><td>Seni dan Budaya</td><td>SDB</td><td><select name="kel[]"><option value="A" selected>A</option></select></td><td><input name="urut[]" value="8"></td></tr></tbody></table>',
+            '<select id="kurikulum"><option value="kur-merdeka">Kurikulum Merdeka</option></select>',
+            200
+        ),
+        'https://erapor.sman1lengkong.school/listmapping' => Http::response(
+            '<table><tbody>'
+            .'<tr><th>No</th><th>Mapel</th><th>Ringkas</th><th>Kel</th><th>Urut</th></tr>'
+            .'<tr><td>1</td><td>Seni dan Budaya</td><td>SDB</td><td><select name="kel[]"><option value="A" selected>Mata Pelajaran Wajib</option></select></td><td><input name="urut[]" value="8"></td></tr>'
+            .'</tbody></table>',
             200
         ),
         'https://erapor.sman1lengkong.school/leger_kelas' => Http::response('<select id="kelas"><option value="k7">XII Merdeka 7</option></select>', 200),
@@ -3975,4 +3987,40 @@ test('sinkronisasi e-rapor 2025.1 menjaga batas kotak sel pdf biologi-ekonomi, m
     expect((float) $seniScore->score)->toBe(80.0);
     expect(KurnasSubjectGroup::where('subject_id', $subSeniDup->id)->value('is_active'))->toBeFalsy();
     expect(KurnasCourseScore::where('course_class_id', $ccSos->id)->where('student_id', $student->id)->exists())->toBeFalse();
+
+    // Uji fallback pemisahan klausul "Mencapai Kompetensi..." jika stream PDF tidak menyertakan kotak `re S`
+    $pageNoBoxes = "BT\n"
+        .$pdfItem(31.2, 803.5, 'Nama Murid').$pdfItem(141.7, 803.5, 'AGUNG FAHRI').$pdfItem(513.1, 803.5, 'XII Merdeka 7')
+        .$pdfItem(31.2, 725.5, 'No').$pdfItem(75.2, 725.5, 'Mata Pelajaran').$pdfItem(172.0, 725.5, 'Nilai Akhir').$pdfItem(344.8, 725.5, 'Capaian Kompetensi')
+        .$pdfItem(40.0, 601.1, '1').$pdfItem(59.5, 603.9, 'Biologi').$pdfItem(193.3, 601.1, '88')
+        .$pdfItem(229.6, 627.3, 'Mencapai Kompetensi dengan sangat baik dalam hal mendeskripsikan pertumbuhan.')
+        .$pdfItem(229.6, 559.3, 'Mencapai Kompetensi dengan sangat baik dalam hal memahami hambatan perdagangan.')
+        .$pdfItem(40.0, 504.7, '2').$pdfItem(59.5, 507.5, 'Ekonomi').$pdfItem(193.3, 504.7, '83')
+        ."ET\n";
+    $compNoBoxes = gzcompress($pageNoBoxes);
+    $pdfNoBoxes = "%PDF-1.3\n1 0 obj\n<< /Length ".strlen($compNoBoxes)." >>\nstream\n{$compNoBoxes}\nendstream\nendobj\n%%EOF";
+
+    $tablesNoBoxes = [
+        'tabel_siswa' => [],
+        'tabel_mapel' => [],
+        'tabel_nilaiakhir' => [],
+        'tabel_deskripsi' => [],
+        'tabel_tp' => [],
+        'tabel_kehadiran' => [],
+        'tabel_cat_wali' => [],
+        'tabel_kenaikan' => [],
+        'tabel_kelas_ekskul' => [],
+        'tabel_nilai_ekstra' => [],
+        'kegiatan_kokurikuler' => [],
+        'tabel_pdf_kokurikuler' => [],
+        '_pdf_ekskul_pd_ids' => [],
+        '_pdf_koku_checked_pd_ids' => [],
+    ];
+    $regNb = [];
+    $seenNb = [];
+    $reflParse = new ReflectionMethod(EraporWebSyncService::class, 'parseOfficialRaporPdfIntoTables');
+    $reflParse->invokeArgs(app(EraporWebSyncService::class), [$pdfNoBoxes, 'XII Merdeka 7', [], &$tablesNoBoxes, &$regNb, &$seenNb]);
+    $descBySubj = collect($tablesNoBoxes['tabel_deskripsi'])->pluck('deskripsi', 'nm_mapel');
+    expect($descBySubj->get('Biologi'))->not->toContain('memahami hambatan');
+    expect($descBySubj->get('Ekonomi'))->toStartWith('Mencapai Kompetensi dengan sangat baik dalam hal memahami hambatan');
 });
