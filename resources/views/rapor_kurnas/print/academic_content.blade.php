@@ -7,7 +7,10 @@
     $semesterLabel = ($setting->semester_ordinal ?: $semesterNum).' ('.($semesterNum % 2 === 1 ? 'Ganjil' : 'Genap').')';
     $yearLabel = $setting->academicYear->name ?? '2025/2026';
 
-    $scoreMap = $scores->keyBy(fn ($sc) => $sc->courseClass->subject_id ?? 0);
+    $scoreMap = $scores
+        ->filter(fn ($sc) => $sc->courseClass?->subject_id)
+        ->sortBy(fn ($sc): int => $sc->score !== null ? 1 : 0)
+        ->keyBy(fn ($sc) => $sc->courseClass->subject_id);
     $combinedSubjects = $combinedSubjects ?? collect();
     $combinedSourceIds = $combinedSubjects
         ->flatMap(fn ($cb) => is_array($cb->source_subject_ids) ? $cb->source_subject_ids : [])

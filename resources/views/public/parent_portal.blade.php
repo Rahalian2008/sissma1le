@@ -1221,7 +1221,7 @@
                                                 <div class="text-[10px] text-slate-400">{{ $sc->courseClass?->teacher?->name ?? 'Guru Pengampu' }}</div>
                                             </td>
                                             <td class="p-3 text-center font-black text-emerald-400">{{ number_format((float)$sc->score, 1) }}</td>
-                                            <td class="p-3 text-xs text-slate-300">{{ $sc->optimal_description ?: 'Baik' }}</td>
+                                            <td class="p-3 text-xs text-slate-300">{{ $sc->full_description ?: ($sc->optimal_description ?: ($sc->improvement_description ?: '-')) }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>

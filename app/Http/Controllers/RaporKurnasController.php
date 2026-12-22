@@ -2565,16 +2565,56 @@ class RaporKurnasController extends Controller
         $scores = KurnasCourseScore::with(['courseClass.subject'])
             ->where('student_id', $student->id)
             ->where('semester', $setting->semester)
+            ->when($setting->academic_year_id, function ($q, $ayId) use ($student, $setting): void {
+                if (KurnasCourseScore::where('student_id', $student->id)
+                    ->where('semester', $setting->semester)
+                    ->where('academic_year_id', $ayId)
+                    ->exists()) {
+                    $q->where('academic_year_id', $ayId);
+                }
+            })
             ->get();
 
+        $hasScoreValue = static fn ($sc): bool => $sc->score !== null || trim((string) $sc->full_description) !== '';
+        $scoredSubjectIds = $scores
+            ->filter($hasScoreValue)
+            ->map(fn ($sc) => $sc->courseClass->subject_id ?? null)
+            ->filter()
+            ->unique()
+            ->values();
+
+        $classScoredSubjectIds = collect();
         $classSubjectIds = collect();
         if ($schoolClass) {
-            $classSubjectIds = CourseClass::where('class_id', $schoolClass->id)
-                ->where('is_active', true)
-                ->pluck('subject_id');
+            $allClassCourses = CourseClass::where('class_id', $schoolClass->id)->get(['id', 'subject_id', 'is_active']);
+            $classSubjectIds = $allClassCourses->where('is_active', true)->pluck('subject_id')->unique()->values();
+
+            $allClassCourseIds = $allClassCourses->pluck('id');
+            if ($allClassCourseIds->isNotEmpty()) {
+                $classScoreQuery = KurnasCourseScore::whereIn('course_class_id', $allClassCourseIds)
+                    ->where('semester', $setting->semester)
+                    ->where(function ($q): void {
+                        $q->whereNotNull('score')->orWhere(function ($sq): void {
+                            $sq->whereNotNull('full_description')->where('full_description', '!=', '');
+                        });
+                    });
+                if ($setting->academic_year_id && (clone $classScoreQuery)->where('academic_year_id', $setting->academic_year_id)->exists()) {
+                    $classScoreQuery->where('academic_year_id', $setting->academic_year_id);
+                }
+                $scoredCcIds = $classScoreQuery->distinct()->pluck('course_class_id');
+                if ($scoredCcIds->isNotEmpty()) {
+                    $classScoredSubjectIds = $allClassCourses->whereIn('id', $scoredCcIds)->pluck('subject_id')->unique()->values();
+                }
+            }
         }
-        $scoredSubjectIds = $scores->map(fn ($sc) => $sc->courseClass->subject_id ?? null)->filter();
-        $allowedSubjectIds = $classSubjectIds->merge($scoredSubjectIds)->unique()->values();
+
+        // Ikuti e-Rapor SMA: tampilkan hanya mapel yang memang diikuti & memiliki nilai/capaian siswa,
+        // lalu fallback ke mapel kelas bernilai -> mapel aktif kelas bila input kelas masih kosong.
+        $allowedSubjectIds = match (true) {
+            $scoredSubjectIds->isNotEmpty() => $scoredSubjectIds,
+            $classScoredSubjectIds->isNotEmpty() => $classScoredSubjectIds,
+            default => $classSubjectIds,
+        };
 
         if ($allowedSubjectIds->isNotEmpty()) {
             $filtered = $subjectGroups->filter(fn ($sg): bool => $allowedSubjectIds->contains($sg->subject_id))->values();
@@ -2660,6 +2700,12 @@ class RaporKurnasController extends Controller
             ->where('student_id', $student->id)
             ->get();
 
+        $takenSubjectIds = collect($scoresBySubject)
+            ->filter(fn (array $row): bool => $row['report_average'] !== null || $row['exam_score'] !== null || $row['final_score'] !== null)
+            ->keys()
+            ->values();
+        $subjectGroups = $this->filterMultiSemesterSubjectGroups($subjectGroups, $takenSubjectIds, $student);
+
         return compact(
             'subjectGroups',
             'scoresBySubjectSemester',
@@ -2667,6 +2713,33 @@ class RaporKurnasController extends Controller
             'cumulativeAttendance',
             'extracurriculars'
         );
+    }
+
+    /**
+     * Saring kelompok mapel multi-semester / SKL agar hanya menampilkan mapel yang diikuti siswa.
+     *
+     * @param  Collection<int, KurnasSubjectGroup>  $subjectGroups
+     * @param  Collection<int, int|string>  $takenSubjectIds
+     * @return Collection<int, KurnasSubjectGroup>
+     */
+    protected function filterMultiSemesterSubjectGroups(Collection $subjectGroups, Collection $takenSubjectIds, Student $student): Collection
+    {
+        if ($takenSubjectIds->isNotEmpty()) {
+            $filtered = $subjectGroups->filter(fn ($sg): bool => $takenSubjectIds->contains($sg->subject_id))->values();
+            if ($filtered->isNotEmpty()) {
+                return $filtered;
+            }
+        } elseif ($student->class_id) {
+            $classSubjIds = CourseClass::where('class_id', $student->class_id)->where('is_active', true)->pluck('subject_id');
+            if ($classSubjIds->isNotEmpty()) {
+                $filtered = $subjectGroups->filter(fn ($sg): bool => $classSubjIds->contains($sg->subject_id))->values();
+                if ($filtered->isNotEmpty()) {
+                    return $filtered;
+                }
+            }
+        }
+
+        return $subjectGroups;
     }
 
     /**
@@ -2840,9 +2913,7 @@ class RaporKurnasController extends Controller
             ->orderBy('name')
             ->get();
 
-        $courseClasses = CourseClass::with('subject')
-            ->where('class_id', $schoolClass->id)
-            ->get();
+        $courseClasses = $this->resolveClassCourseClassesForReport($schoolClass, $setting);
 
         $shortNames = KurnasSubjectGroup::whereNotNull('short_name')
             ->pluck('short_name', 'subject_id');
@@ -2871,6 +2942,67 @@ class RaporKurnasController extends Controller
     }
 
     /**
+     * Saring daftar rombel mata pelajaran milik kelas untuk Leger & ekspor agar bebas mapel nyasar 0-nilai
+     * dan duplikat, serta terurut sesuai struktur kelompok mapel aktif.
+     *
+     * @return Collection<int, CourseClass>
+     */
+    protected function resolveClassCourseClassesForReport(SchoolClass $schoolClass, KurnasSetting $setting): Collection
+    {
+        $orderedGroups = $this->getOrderedSubjectGroups();
+        $orderBySubjectId = [];
+        foreach ($orderedGroups->values() as $idx => $sg) {
+            $orderBySubjectId[(int) $sg->subject_id] = $idx;
+        }
+
+        $candidates = CourseClass::with('subject')
+            ->where('class_id', $schoolClass->id)
+            ->get();
+
+        if ($candidates->isEmpty()) {
+            return $candidates;
+        }
+
+        $scoreCounts = KurnasCourseScore::whereIn('course_class_id', $candidates->pluck('id'))
+            ->where('semester', $setting->semester)
+            ->where(function ($q): void {
+                $q->whereNotNull('score')->orWhere(function ($sq): void {
+                    $sq->whereNotNull('full_description')->where('full_description', '!=', '');
+                });
+            })
+            ->selectRaw('course_class_id, COUNT(*) as cnt')
+            ->groupBy('course_class_id')
+            ->pluck('cnt', 'course_class_id');
+
+        if (! empty($orderBySubjectId)) {
+            $filtered = $candidates->filter(
+                fn (CourseClass $cc): bool => isset($orderBySubjectId[(int) $cc->subject_id]) || ((int) ($scoreCounts->get($cc->id) ?? 0)) > 0
+            );
+            if ($filtered->isNotEmpty()) {
+                $candidates = $filtered;
+            }
+        }
+
+        if ($scoreCounts->isNotEmpty()) {
+            $candidates = $candidates->filter(fn (CourseClass $cc): bool => ((int) ($scoreCounts->get($cc->id) ?? 0)) > 0);
+        } else {
+            $activeOnly = $candidates->where('is_active', true);
+            if ($activeOnly->isNotEmpty()) {
+                $candidates = $activeOnly;
+            }
+        }
+
+        return $candidates
+            ->sortByDesc(fn (CourseClass $cc): int => (int) ($scoreCounts->get($cc->id) ?? 0))
+            ->unique('subject_id')
+            ->sortBy(fn (CourseClass $cc): array => [
+                $orderBySubjectId[(int) $cc->subject_id] ?? 9999,
+                $cc->id,
+            ])
+            ->values();
+    }
+
+    /**
      * Export Leger Nilai Kelas ke CSV (kompatibel Excel, format e-Rapor SMA)
      */
     public function exportLegerCsv(SchoolClass $schoolClass): StreamedResponse
@@ -2885,9 +3017,7 @@ class RaporKurnasController extends Controller
             ->orderBy('name')
             ->get();
 
-        $courseClasses = CourseClass::with('subject')
-            ->where('class_id', $schoolClass->id)
-            ->get();
+        $courseClasses = $this->resolveClassCourseClassesForReport($schoolClass, $setting);
 
         $shortNames = KurnasSubjectGroup::pluck('short_name', 'subject_id');
 
@@ -3019,6 +3149,7 @@ class RaporKurnasController extends Controller
         }
 
         $scoreIndex = [];
+        $scoredSubjectIdsAll = [];
         foreach ($allScores as $sc) {
             $subId = $sc->courseClass?->subject_id;
             if (! $subId) {
@@ -3026,6 +3157,23 @@ class RaporKurnasController extends Controller
             }
             $pKey = $sc->academic_year_id.'|'.$sc->semester;
             $scoreIndex[$sc->student_id][$subId][$pKey] = $sc->score;
+            if ($sc->score !== null) {
+                $scoredSubjectIdsAll[$subId] = true;
+            }
+        }
+        if (! empty($scoredSubjectIdsAll)) {
+            $filteredGroups = $subjectGroups->filter(fn ($sg): bool => isset($scoredSubjectIdsAll[$sg->subject_id]))->values();
+            if ($filteredGroups->isNotEmpty()) {
+                $subjectGroups = $filteredGroups;
+            }
+        } else {
+            $classSubjIds = CourseClass::where('class_id', $schoolClass->id)->where('is_active', true)->pluck('subject_id');
+            if ($classSubjIds->isNotEmpty()) {
+                $filteredGroups = $subjectGroups->filter(fn ($sg): bool => $classSubjIds->contains($sg->subject_id))->values();
+                if ($filteredGroups->isNotEmpty()) {
+                    $subjectGroups = $filteredGroups;
+                }
+            }
         }
 
         $filename = 'leger_semua_semester_'.Str::slug($schoolClass->name).'_'.date('Ymd').'.csv';
@@ -3119,6 +3267,12 @@ class RaporKurnasController extends Controller
                 'final_score' => $finalScore,
             ];
         }
+
+        $takenSklSubjectIds = collect($scoresBySubject)
+            ->filter(fn (array $row): bool => $row['report_average'] !== null || $row['exam_score'] !== null || $row['final_score'] !== null)
+            ->keys()
+            ->values();
+        $subjectGroups = $this->filterMultiSemesterSubjectGroups($subjectGroups, $takenSklSubjectIds, $student);
 
         return view('rapor_kurnas.print.skl', compact(
             'setting',
@@ -3553,7 +3707,23 @@ class RaporKurnasController extends Controller
         if ($isPureTeacher && $user?->teacher) {
             $courseClassesQuery->where('teacher_id', $user->teacher->id);
         }
-        $courseClasses = $courseClassesQuery->get()
+        $activeSubjectIds = $this->getOrderedSubjectGroups()->pluck('subject_id');
+        if ($activeSubjectIds->isNotEmpty()) {
+            $courseClassesQuery->whereIn('subject_id', $activeSubjectIds);
+        }
+
+        $rawCourseClasses = $courseClassesQuery->get();
+        $scoreCountsByCc = KurnasCourseScore::whereIn('course_class_id', $rawCourseClasses->pluck('id'))
+            ->where('academic_year_id', $academicYearId)
+            ->where('semester', $semester)
+            ->whereNotNull('score')
+            ->selectRaw('course_class_id, COUNT(*) as cnt')
+            ->groupBy('course_class_id')
+            ->pluck('cnt', 'course_class_id');
+
+        $courseClasses = $rawCourseClasses
+            ->sortByDesc(fn (CourseClass $cc): int => (int) ($scoreCountsByCc->get($cc->id) ?? 0))
+            ->unique(fn (CourseClass $cc): string => $cc->class_id.'|'.$cc->subject_id)
             ->sortBy(fn (CourseClass $cc): string => ($cc->schoolClass?->name ?? '').'|'.($cc->subject?->name ?? ''), SORT_NATURAL)
             ->values();
 
@@ -4222,7 +4392,18 @@ class RaporKurnasController extends Controller
             $scores = KurnasCourseScore::with(['courseClass.subject', 'courseClass.teacher'])
                 ->where('student_id', $student->id)
                 ->where('semester', $setting->semester)
-                ->get();
+                ->when($setting->academic_year_id, function ($q, $ayId) use ($student, $setting): void {
+                    if (KurnasCourseScore::where('student_id', $student->id)
+                        ->where('semester', $setting->semester)
+                        ->where('academic_year_id', $ayId)
+                        ->exists()) {
+                        $q->where('academic_year_id', $ayId);
+                    }
+                })
+                ->whereNotNull('score')
+                ->get()
+                ->unique(fn ($sc) => $sc->courseClass?->subject_id ?? $sc->id)
+                ->values();
 
             $extracurriculars = KurnasExtracurricularScore::with('extracurricular')
                 ->where('student_id', $student->id)
@@ -4748,10 +4929,20 @@ class RaporKurnasController extends Controller
     protected function syncSubjectGroupsFromMasterHelper(): int
     {
         $subjects = Subject::where('is_active', true)->orderBy('id')->get();
+        $hasCanonicalSeni = $subjects->contains(fn (Subject $s): bool => Str::lower(trim($s->name)) === 'seni dan budaya');
         $maxOrder = (int) KurnasSubjectGroup::max('order_number');
         $created = 0;
 
         foreach ($subjects as $sub) {
+            if ($hasCanonicalSeni && Str::lower(trim($sub->name)) === 'seni budaya') {
+                KurnasSubjectGroup::where('subject_id', $sub->id)->update([
+                    'is_active' => false,
+                    'is_transcript' => false,
+                ]);
+
+                continue;
+            }
+
             $groupRaw = strtolower((string) $sub->group);
             $groupType = match (true) {
                 str_contains($groupRaw, 'pilihan') => 'B',

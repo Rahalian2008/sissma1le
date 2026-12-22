@@ -540,6 +540,7 @@ class EraporWebSyncService
             '_pdf_ekskul_pd_ids' => [],
             '_pdf_koku_checked_pd_ids' => [],
             '_status_penilaian_ok' => (bool) ($state['status_penilaian_ok'] ?? false),
+            '_authoritative_score_sync' => ! empty($opts['sync_scores']),
         ];
         $registeredMapels = [];
 
@@ -1151,6 +1152,7 @@ class EraporWebSyncService
             'tabel_pdf_kokurikuler' => [],
             '_pdf_ekskul_pd_ids' => [],
             '_pdf_koku_checked_pd_ids' => [],
+            '_authoritative_score_sync' => (bool) ($options['sync_scores'] ?? true),
             '_meta' => [],
             '_subject_mappings' => [],
             '_status_penilaian_ok' => false,
@@ -1528,13 +1530,14 @@ class EraporWebSyncService
         array &$seenStudents,
         array &$clausesByGradeSubject = []
     ): bool {
-        $pages = $this->extractPdfTextPages($pdfBytes);
-        if (empty($pages)) {
+        $streamPages = $this->extractPdfStreamsWithMeta($pdfBytes);
+        if (empty($streamPages)) {
             return false;
         }
 
         $studentGroups = [];
-        foreach ($pages as $items) {
+        foreach ($streamPages as $pageData) {
+            $items = $pageData['items'];
             $idInfo = $this->extractPdfPageIdentity($items, $kelasName);
             $name = $idInfo['name'];
             $nis = $idInfo['nis'];
@@ -1556,6 +1559,7 @@ class EraporWebSyncService
                     'kelas' => $idInfo['kelas'],
                     'fase' => $idInfo['fase'],
                     'pages' => [],
+                    'boxes' => [],
                 ];
             } else {
                 if ($studentGroups[$groupKey]['name'] === '' && $name !== '') {
@@ -1567,6 +1571,7 @@ class EraporWebSyncService
             }
 
             $studentGroups[$groupKey]['pages'][] = $items;
+            $studentGroups[$groupKey]['boxes'][] = $pageData['boxes'];
         }
 
         $kelasGrade = '';
@@ -1592,7 +1597,8 @@ class EraporWebSyncService
                 $group['pages'],
                 $tables,
                 $registeredMapels,
-                $clausesByGradeSubject
+                $clausesByGradeSubject,
+                $group['boxes']
             );
         }
 
@@ -1605,6 +1611,20 @@ class EraporWebSyncService
      * @return array<int, array<int, array{x: float, y: float, t: string}>>
      */
     protected function extractPdfTextPages(string $pdfBytes): array
+    {
+        return array_column($this->extractPdfStreamsWithMeta($pdfBytes), 'items');
+    }
+
+    /**
+     * Dekompres stream halaman FPDF beserta kotak batas sel tabel (`re S`) agar teks deskripsi
+     * pada baris tinggi tidak melompat ke baris tetangga.
+     *
+     * @return array<int, array{
+     *   items: array<int, array{x: float, y: float, t: string}>,
+     *   boxes: array<int, array{x: float, w: float, bottom: float, top: float}>
+     * }>
+     */
+    protected function extractPdfStreamsWithMeta(string $pdfBytes): array
     {
         $pages = [];
         $offset = 0;
@@ -1673,8 +1693,34 @@ class EraporWebSyncService
                 }
             }
 
+            $boxes = [];
+            if (preg_match_all('/([0-9.\-]+)\s+([0-9.\-]+)\s+([0-9.\-]+)\s+([0-9.\-]+)\s+re\s+S\b/', $dec, $boxMatches, PREG_SET_ORDER)) {
+                foreach ($boxMatches as $bm) {
+                    $bx = (float) $bm[1];
+                    $by = (float) $bm[2];
+                    $bw = (float) $bm[3];
+                    $bh = (float) $bm[4];
+                    if ($bx < 0 || $bx > 650 || abs($bh) < 12) {
+                        continue;
+                    }
+                    $bottom = min($by, $by + $bh);
+                    $top = max($by, $by + $bh);
+                    if ($bottom >= 25 && $top <= 810) {
+                        $boxes[] = [
+                            'x' => $bx,
+                            'w' => $bw,
+                            'bottom' => $bottom,
+                            'top' => $top,
+                        ];
+                    }
+                }
+            }
+
             if (! empty($items)) {
-                $pages[] = $items;
+                $pages[] = [
+                    'items' => $items,
+                    'boxes' => $boxes,
+                ];
             }
         }
 
@@ -2080,7 +2126,8 @@ class EraporWebSyncService
         array $pages,
         array &$tables,
         array &$registeredMapels,
-        array &$clausesByGradeSubject = []
+        array &$clausesByGradeSubject = [],
+        array $pageBoxes = []
     ): void {
         $mapelNameById = [];
         foreach ($tables['tabel_mapel'] ?? [] as $m) {
@@ -2107,7 +2154,7 @@ class EraporWebSyncService
             }
         }
 
-        foreach ($pages as $items) {
+        foreach ($pages as $pageIdx => $items) {
             $mapelHeaderY = null;
             $kokuY = null;
             $ekskulY = null;
@@ -2151,13 +2198,69 @@ class EraporWebSyncService
             usort($scoreAnchors, static fn (array $a, array $b): int => $b['y'] <=> $a['y']);
 
             $anchorCount = count($scoreAnchors);
+            $boxes = $pageBoxes[$pageIdx] ?? [];
+            $rowBoxes = array_values(array_filter(
+                $boxes,
+                static fn (array $b): bool => ($b['x'] >= 210 && $b['x'] <= 260 && $b['w'] >= 200)
+                    || ($b['x'] >= 45 && $b['x'] <= 90 && $b['w'] >= 80)
+            ));
+
+            // Hitung batas [lowerY, upperY] per baris: pakai kotak sel PDF (`re S`) jika ada,
+            // dan lakukan koreksi batas klausul ("Mencapai Kompetensi...") jika kotak tidak tersedia.
+            $rowRanges = [];
+            for ($idx = 0; $idx < $anchorCount; $idx++) {
+                $anchorY = $scoreAnchors[$idx]['y'];
+                $matchedBox = null;
+                foreach ($rowBoxes as $box) {
+                    if ($anchorY >= $box['bottom'] - 0.5 && $anchorY <= $box['top'] + 0.5) {
+                        if ($matchedBox === null || $box['x'] >= 210) {
+                            $matchedBox = $box;
+                        }
+                    }
+                }
+
+                if ($matchedBox !== null) {
+                    $rowRanges[$idx] = [
+                        'upperY' => $matchedBox['top'] - 0.05,
+                        'lowerY' => $matchedBox['bottom'] + 0.05,
+                    ];
+                } else {
+                    $rowRanges[$idx] = [
+                        'upperY' => $idx === 0
+                            ? $mapelHeaderY - 10
+                            : ($scoreAnchors[$idx - 1]['y'] + $anchorY) / 2,
+                        'lowerY' => $idx < $anchorCount - 1
+                            ? ($anchorY + $scoreAnchors[$idx + 1]['y']) / 2
+                            : $minY + 2,
+                    ];
+                }
+            }
+
+            if (empty($rowBoxes) && $anchorCount > 1) {
+                $descAll = array_values(array_filter(
+                    $items,
+                    static fn (array $it): bool => $it['x'] >= 225 && $it['y'] <= $mapelHeaderY - 10 && $it['y'] > $minY + 2
+                ));
+                for ($idx = 1; $idx < $anchorCount; $idx++) {
+                    $prevAnchorY = $scoreAnchors[$idx - 1]['y'];
+                    $currAnchorY = $scoreAnchors[$idx]['y'];
+                    foreach ($descAll as $dl) {
+                        if ($dl['y'] < $prevAnchorY && $dl['y'] > $currAnchorY
+                            && preg_match('/^(?:Mencapai\s+Kompetensi|Menunjukkan\s+penguasaan)/i', $dl['t'])) {
+                            $splitY = $dl['y'] + 0.1;
+                            if ($splitY > $rowRanges[$idx]['upperY']) {
+                                $rowRanges[$idx - 1]['lowerY'] = $splitY;
+                                $rowRanges[$idx]['upperY'] = $splitY;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+
             foreach ($scoreAnchors as $idx => $anchor) {
-                $upperY = $idx === 0
-                    ? $mapelHeaderY - 10
-                    : ($scoreAnchors[$idx - 1]['y'] + $anchor['y']) / 2;
-                $lowerY = $idx < $anchorCount - 1
-                    ? ($anchor['y'] + $scoreAnchors[$idx + 1]['y']) / 2
-                    : $minY + 2;
+                $upperY = $rowRanges[$idx]['upperY'];
+                $lowerY = $rowRanges[$idx]['lowerY'];
 
                 $nameParts = array_values(array_filter(
                     $items,
@@ -3179,6 +3282,7 @@ class EraporWebSyncService
             'pendidikan jasmani, olahraga, dan kesehatan' => 'pendidikan jasmani olahraga dan kesehatan pjok',
             'prakarya dan kewirausahaan' => 'prakarya dan kewirausahaan pkwu',
             'bahasa arab' => 'bahasa asing pilihan arab',
+            'seni budaya' => 'seni dan budaya',
             'seni dan budaya' => 'seni dan budaya',
         ];
 
@@ -3211,11 +3315,22 @@ class EraporWebSyncService
             $summary['subject_groups_updated']++;
         }
 
-        // Pastikan mapel varian yang digunakan di SISSMA1LE (misal Seni Budaya / Informatika Tingkat Lanjut) tetap aktif bila pasangan e-Rapornya aktif
-        foreach (['informatika tingkat lanjut', 'seni budaya'] as $extraNorm) {
-            $extraSub = $localSubjectsByNorm[$extraNorm] ?? null;
-            if ($extraSub) {
-                KurnasSubjectGroup::where('subject_id', $extraSub->id)->update(['is_active' => true]);
+        // Pastikan mapel varian Fase F (Informatika Tingkat Lanjut) tetap aktif bila Informatika aktif di e-Rapor,
+        // sedangkan duplikat lokal "Seni Budaya" dinonaktifkan bila mapel resmi "Seni dan Budaya" sudah aktif.
+        $infLanjutSub = $localSubjectsByNorm['informatika tingkat lanjut'] ?? null;
+        if ($infLanjutSub) {
+            KurnasSubjectGroup::where('subject_id', $infLanjutSub->id)->update(['is_active' => true]);
+        }
+
+        $canonicalSeni = $localSubjectsByNorm['seni dan budaya'] ?? null;
+        $dupSeni = $localSubjectsByNorm['seni budaya'] ?? null;
+        if ($canonicalSeni && $dupSeni && $canonicalSeni->id !== $dupSeni->id) {
+            $canonActive = KurnasSubjectGroup::where('subject_id', $canonicalSeni->id)->where('is_active', true)->exists();
+            if ($canonActive) {
+                KurnasSubjectGroup::where('subject_id', $dupSeni->id)->update([
+                    'is_active' => false,
+                    'is_transcript' => false,
+                ]);
             }
         }
     }
@@ -3311,6 +3426,7 @@ class EraporWebSyncService
         'prakarya dan kewirausahaan' => 'prakarya dan kewirausahaan pkwu',
         'bahasa arab' => 'bahasa asing pilihan arab',
         'sejarah indonesia' => 'sejarah',
+        'seni budaya' => 'seni dan budaya',
     ];
 
     /**
@@ -4059,6 +4175,14 @@ class EraporWebSyncService
                             }
                         }
 
+                        $sameClassAliasTeacherId = null;
+                        if ($this->normName($subject->name) === 'seni dan budaya') {
+                            $sameClassAliasTeacherId = CourseClass::where('class_id', $student->class_id)
+                                ->whereHas('subject', fn ($q) => $q->whereRaw('LOWER(name) = ?', ['seni budaya']))
+                                ->orderByDesc('academic_year_id')
+                                ->value('teacher_id');
+                        }
+
                         $sameGradeTeacherId = CourseClass::where('subject_id', $subject->id)
                             ->whereHas('schoolClass', fn ($q) => $q->where('grade', $grade))
                             ->orderByDesc('academic_year_id')
@@ -4069,6 +4193,7 @@ class EraporWebSyncService
                             ->orderByDesc('academic_year_id')
                             ->value('teacher_id')
                             ?? $sameClassInformatikaTeacherId
+                            ?? $sameClassAliasTeacherId
                             ?? $sameGradeTeacherId
                             ?? CourseClass::where('subject_id', $subject->id)
                                 ->orderByDesc('academic_year_id')
@@ -4160,6 +4285,25 @@ class EraporWebSyncService
             foreach ($dedupedRows as $r) {
                 if (! empty($r['full_description'])) {
                     $summary['descriptions_synced']++;
+                }
+            }
+
+            // Jika sinkronisasi bersifat otoritatif penuh untuk kelas/siswa (e-Rapor v2025.1),
+            // pangkas nilai usang mapel yang tidak ada di e-Rapor (mis. mapel pilihan kelas lain / duplikat).
+            if (! empty($tables['_authoritative_score_sync'])) {
+                $syncedCourseIdsByStudent = [];
+                foreach ($dedupedRows as $r) {
+                    $syncedCourseIdsByStudent[(int) $r['student_id']][] = (int) $r['course_class_id'];
+                }
+                foreach ($syncedCourseIdsByStudent as $stId => $keepCourseIds) {
+                    $keepCourseIds = array_values(array_unique($keepCourseIds));
+                    if (! empty($keepCourseIds)) {
+                        KurnasCourseScore::where('student_id', $stId)
+                            ->where('academic_year_id', $academicYearId)
+                            ->where('semester', $semester)
+                            ->whereNotIn('course_class_id', $keepCourseIds)
+                            ->delete();
+                    }
                 }
             }
         }

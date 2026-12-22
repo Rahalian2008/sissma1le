@@ -648,10 +648,23 @@ class PublicPortalController extends Controller
                 // Rapor Kurnas & Capaian Akademik (Permendikdasmen No. 13 Tahun 2025)
                 if ($isKurnasPublishedToStudents) {
                     $kurnasScores = KurnasCourseScore::where('student_id', $student->id)
+                        ->when($kurnasSetting?->semester, fn ($q, $sem) => $q->where('semester', $sem))
+                        ->when($kurnasSetting?->academic_year_id, function ($q, $ayId) use ($student, $kurnasSetting): void {
+                            if (KurnasCourseScore::where('student_id', $student->id)
+                                ->when($kurnasSetting?->semester, fn ($sq, $sem) => $sq->where('semester', $sem))
+                                ->where('academic_year_id', $ayId)
+                                ->exists()) {
+                                $q->where('academic_year_id', $ayId);
+                            }
+                        })
+                        ->whereNotNull('score')
                         ->with(['courseClass.subject', 'courseClass.teacher'])
-                        ->get();
+                        ->get()
+                        ->unique(fn ($sc) => $sc->courseClass?->subject_id ?? $sc->id)
+                        ->values();
                     $kurnasAverage = $kurnasScores->isNotEmpty() ? round((float) $kurnasScores->avg('score'), 1) : null;
                     $kurnasHomeroom = KurnasHomeroomRecord::where('student_id', $student->id)
+                        ->when($kurnasSetting?->semester, fn ($q, $sem) => $q->where('semester', $sem))
                         ->latest()
                         ->first();
                     $kurnasP5Projects = KurnasCocurricularScore::where('student_id', $student->id)
@@ -846,6 +859,7 @@ class PublicPortalController extends Controller
                 // Rapor Nilai Ekstrakurikuler & Beasiswa / PIP
                 if ($isKurnasPublishedToStudents && Schema::hasTable('kurnas_extracurricular_scores')) {
                     $extraKurnasScores = KurnasExtracurricularScore::where('student_id', $student->id)
+                        ->when($kurnasSetting?->semester, fn ($q, $sem) => $q->where('semester', $sem))
                         ->with('extracurricular')
                         ->latest('id')
                         ->get();

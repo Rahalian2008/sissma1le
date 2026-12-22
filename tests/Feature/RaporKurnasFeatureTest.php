@@ -3712,3 +3712,267 @@ test('cetak rapor dan sinkronisasi kokurikuler memisahkan capaian dimensi serta 
     expect($savedHafalan->generated_description)->not->toContain('Selasa Bersih');
     expect($savedHafalan->generated_description)->not->toContain('dimensi kesehatan');
 });
+
+test('cetak rapor, leger, skL, buku induk, status monitoring, dan portal ortu menghilangkan sosiologi nyasar serta mengonsolidasikan duplikat seni budaya', function () {
+    $this->setting->update(['is_published_to_students' => true]);
+
+    $classXii7 = SchoolClass::create(['name' => 'XII Merdeka 7', 'grade' => 'XII', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $teacher = Teacher::firstOrCreate(['name' => 'Fajar Wahid Kurniawan, S.Pd.'], ['gender' => 'L', 'is_active' => true]);
+    $teacherSos = Teacher::firstOrCreate(['name' => 'Danti Sudianti, S.Pd.'], ['gender' => 'P', 'is_active' => true]);
+
+    $subSeniResmi = Subject::firstOrCreate(
+        ['code' => 'SNB-SMA'],
+        ['name' => 'Seni dan Budaya', 'grade' => 'Semua Tingkat', 'group' => 'Mata Pelajaran Wajib', 'kkm' => 75, 'is_active' => true]
+    );
+    $subSeniDup = Subject::firstOrCreate(
+        ['code' => 'SENI-BUD'],
+        ['name' => 'Seni Budaya', 'grade' => 'Semua Tingkat', 'group' => 'Mata Pelajaran Pilihan', 'kkm' => 75, 'is_active' => true]
+    );
+    $subSosiologi = Subject::firstOrCreate(
+        ['code' => 'SOS-SMA'],
+        ['name' => 'Sosiologi', 'grade' => 'Fase F (Kelas XI-XII)', 'group' => 'Mata Pelajaran Pilihan', 'kkm' => 75, 'is_active' => true]
+    );
+    $subEkonomi = Subject::firstOrCreate(
+        ['code' => 'EKO-SMA'],
+        ['name' => 'Ekonomi', 'grade' => 'Fase F (Kelas XI-XII)', 'group' => 'Mata Pelajaran Pilihan', 'kkm' => 75, 'is_active' => true]
+    );
+
+    KurnasSubjectGroup::updateOrCreate(
+        ['subject_id' => $subSeniResmi->id],
+        ['group_type' => 'A', 'order_number' => 8, 'display_name' => 'Seni dan Budaya', 'short_name' => 'SNB-SMA', 'is_transcript' => true, 'is_active' => true]
+    );
+    KurnasSubjectGroup::updateOrCreate(
+        ['subject_id' => $subSeniDup->id],
+        ['group_type' => 'B', 'order_number' => 51, 'display_name' => 'Seni Budaya', 'short_name' => 'SENI-BUD', 'is_transcript' => true, 'is_active' => true]
+    );
+    KurnasSubjectGroup::updateOrCreate(
+        ['subject_id' => $subSosiologi->id],
+        ['group_type' => 'B', 'order_number' => 6, 'display_name' => 'Sosiologi', 'short_name' => 'SOS-SMA', 'is_transcript' => true, 'is_active' => true]
+    );
+    KurnasSubjectGroup::updateOrCreate(
+        ['subject_id' => $subEkonomi->id],
+        ['group_type' => 'B', 'order_number' => 7, 'display_name' => 'Ekonomi', 'short_name' => 'EKO-SMA', 'is_transcript' => true, 'is_active' => true]
+    );
+
+    $ccSeniResmi = CourseClass::create(['subject_id' => $subSeniResmi->id, 'class_id' => $classXii7->id, 'teacher_id' => $teacher->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+    $ccSeniDup = CourseClass::create(['subject_id' => $subSeniDup->id, 'class_id' => $classXii7->id, 'teacher_id' => $teacher->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+    CourseClass::create(['subject_id' => $subSosiologi->id, 'class_id' => $classXii7->id, 'teacher_id' => $teacherSos->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+    $ccEkonomi = CourseClass::create(['subject_id' => $subEkonomi->id, 'class_id' => $classXii7->id, 'teacher_id' => $teacherSos->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+    // Duplikat CourseClass Ekonomi tanpa nilai untuk verifikasi deduplikasi status monitoring & leger
+    CourseClass::create(['subject_id' => $subEkonomi->id, 'class_id' => $classXii7->id, 'teacher_id' => $teacher->id, 'academic_year_id' => $this->academicYear->id, 'kktp' => 75, 'is_active' => true]);
+
+    $studentUser = User::factory()->create(['name' => 'AGUNG FAHRI', 'role' => 'student', 'roles' => ['student']]);
+    $student = Student::create([
+        'name' => 'AGUNG FAHRI',
+        'user_id' => $studentUser->id,
+        'nisn' => '0081072819',
+        'nis' => '242510068',
+        'gender' => 'L',
+        'class_id' => $classXii7->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    // Nilai tersimpan sementara pada course dup "Seni Budaya" harus ikut termigrasi ke "Seni dan Budaya"
+    KurnasCourseScore::create([
+        'course_class_id' => $ccSeniDup->id,
+        'student_id' => $student->id,
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'score' => 80,
+        'full_description' => 'Mencapai Kompetensi dengan sangat baik dalam hal mengidentifikasi unsur musik.',
+    ]);
+    KurnasCourseScore::create([
+        'course_class_id' => $ccEkonomi->id,
+        'student_id' => $student->id,
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'score' => 83,
+        'full_description' => 'Mencapai Kompetensi dengan sangat baik dalam hal memahami perdagangan internasional.',
+    ]);
+
+    $migration = require database_path('migrations/2026_12_22_150000_consolidate_seni_budaya_and_verify_kurnas_groups.php');
+    $migration->up();
+
+    // Verifikasi migrasi mengonsolidasikan Seni Budaya -> Seni dan Budaya
+    expect(KurnasSubjectGroup::where('subject_id', $subSeniDup->id)->value('is_active'))->toBeFalsy();
+    expect(KurnasSubjectGroup::where('subject_id', $subSeniResmi->id)->value('is_active'))->toBeTruthy();
+    expect((float) KurnasCourseScore::where('course_class_id', $ccSeniResmi->id)->where('student_id', $student->id)->value('score'))->toBe(80.0);
+
+    // 1. Cetak rapor akademik tidak memunculkan Sosiologi maupun baris Seni Budaya kosong
+    $academicHtml = $this->actingAs($this->user)->get(route('rapor_kurnas.print_academic', $student->id))->assertOk()->getContent();
+    expect($academicHtml)->toContain('Seni dan Budaya')->toContain('80')->toContain('Ekonomi')->toContain('83');
+    expect($academicHtml)->not->toContain('Sosiologi');
+    expect($academicHtml)->not->toContain('>Seni Budaya<');
+
+    // 2. Leger Nilai Kelas (HTML & CSV & Semua Semester CSV)
+    $legerHtml = $this->actingAs($this->user)->get(route('rapor_kurnas.print_leger', $classXii7->id))->assertOk()->getContent();
+    expect($legerHtml)->toContain('SNB-SMA')->toContain('EKO-SMA');
+    expect($legerHtml)->not->toContain('SOS-SMA')->not->toContain('SENI-BUD');
+
+    $csvSingle = $this->actingAs($this->user)->get(route('rapor_kurnas.print_leger.export', $classXii7->id))->assertOk()->streamedContent();
+    expect($csvSingle)->toContain('SNB-SMA')->toContain('EKO-SMA')->not->toContain('SOS-SMA')->not->toContain('SENI-BUD');
+
+    $csvAll = $this->actingAs($this->user)->get(route('rapor_kurnas.print_leger.export_all', $classXii7->id))->assertOk()->streamedContent();
+    expect($csvAll)->toContain('SNB-SMA')->toContain('EKO-SMA')->not->toContain('SOS-SMA')->not->toContain('SENI-BUD');
+
+    // 3. SKL, Buku Induk, Transkrip Ijazah, Portal Siswa & Orang Tua Tanpa Login
+    $sklHtml = $this->actingAs($this->user)->get(route('rapor_kurnas.print_skl', $student->id))->assertOk()->getContent();
+    expect($sklHtml)->toContain('Seni dan Budaya')->toContain('Ekonomi')->not->toContain('Sosiologi');
+
+    $bukuIndukHtml = $this->actingAs($this->user)->get(route('rapor_kurnas.print_buku_induk', $student->id))->assertOk()->getContent();
+    expect($bukuIndukHtml)->toContain('Seni dan Budaya')->not->toContain('Sosiologi');
+
+    $myReportHtml = $this->actingAs($studentUser)->get(route('rapor_kurnas.my_report'))->assertOk()->getContent();
+    expect($myReportHtml)->toContain('Seni dan Budaya')->toContain('80')->not->toContain('Sosiologi');
+
+    $portalHtml = $this->get(route('parent.portal', ['nisn' => $student->nisn, 'tab' => 'kurnas']))->assertOk()->getContent();
+    expect($portalHtml)->toContain('Seni dan Budaya')->toContain('perdagangan internasional')->not->toContain('Sosiologi');
+
+    // 4. Status Monitoring menyembunyikan duplikat CourseClass & Seni Budaya nonaktif
+    $monHtml = $this->actingAs($this->user)->get(route('rapor_kurnas.monitoring', ['class_id' => $classXii7->id]))->assertOk()->getContent();
+    expect($monHtml)->toContain('Seni dan Budaya');
+    expect(substr_count($monHtml, '>Ekonomi<'))->toBeLessThanOrEqual(2);
+});
+
+test('sinkronisasi e-rapor 2025.1 menjaga batas kotak sel pdf biologi-ekonomi, menonaktifkan duplikat seni budaya, dan memangkas nilai mapel nyasar', function () {
+    $class = SchoolClass::create(['name' => 'XII Merdeka 7', 'grade' => 'XII', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $teacherBio = Teacher::firstOrCreate(['name' => 'Anne Listiyani, S.Si., M.Pd.'], ['gender' => 'P', 'teaching_subject' => 'Biologi', 'is_active' => true]);
+    $teacherEko = Teacher::firstOrCreate(['name' => 'Eni Rahayu, S.Pd.'], ['gender' => 'P', 'teaching_subject' => 'Ekonomi', 'is_active' => true]);
+    $teacherSeni = Teacher::firstOrCreate(['name' => 'Fajar Wahid Kurniawan, S.Pd.'], ['gender' => 'L', 'teaching_subject' => 'Seni dan Budaya', 'is_active' => true]);
+
+    $subBio = Subject::firstOrCreate(['code' => 'BIO-SMA'], ['name' => 'Biologi', 'grade' => 'Fase F (Kelas XI-XII)', 'group' => 'Mata Pelajaran Pilihan', 'kkm' => 75, 'is_active' => true]);
+    $subEko = Subject::firstOrCreate(['code' => 'EKO-SMA'], ['name' => 'Ekonomi', 'grade' => 'Fase F (Kelas XI-XII)', 'group' => 'Mata Pelajaran Pilihan', 'kkm' => 75, 'is_active' => true]);
+    $subSos = Subject::firstOrCreate(['code' => 'SOS-SMA'], ['name' => 'Sosiologi', 'grade' => 'Fase F (Kelas XI-XII)', 'group' => 'Mata Pelajaran Pilihan', 'kkm' => 75, 'is_active' => true]);
+    $subSeni = Subject::firstOrCreate(['code' => 'SNB-SMA'], ['name' => 'Seni dan Budaya', 'grade' => 'Semua Tingkat', 'group' => 'Mata Pelajaran Wajib', 'kkm' => 75, 'is_active' => true]);
+    $subSeniDup = Subject::firstOrCreate(['code' => 'SENI-BUD'], ['name' => 'Seni Budaya', 'grade' => 'Semua Tingkat', 'group' => 'Mata Pelajaran Pilihan', 'kkm' => 75, 'is_active' => true]);
+
+    KurnasSubjectGroup::updateOrCreate(['subject_id' => $subSeniDup->id], ['group_type' => 'B', 'order_number' => 51, 'display_name' => 'Seni Budaya', 'is_active' => true, 'is_transcript' => true]);
+
+    $ccBio = CourseClass::create(['subject_id' => $subBio->id, 'class_id' => $class->id, 'teacher_id' => $teacherBio->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $ccEko = CourseClass::create(['subject_id' => $subEko->id, 'class_id' => $class->id, 'teacher_id' => $teacherEko->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $ccSos = CourseClass::create(['subject_id' => $subSos->id, 'class_id' => $class->id, 'teacher_id' => $teacherEko->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $ccSeni = CourseClass::create(['subject_id' => $subSeni->id, 'class_id' => $class->id, 'teacher_id' => $teacherSeni->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+
+    $student = Student::create([
+        'name' => 'AGUNG FAHRI',
+        'nisn' => '0081072819',
+        'nis' => '242510068',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+
+    // Nilai lama Sosiologi yang harus dipangkas saat e-Rapor 2025.1 sync otoritatif
+    KurnasCourseScore::create([
+        'course_class_id' => $ccSos->id,
+        'student_id' => $student->id,
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'score' => 79,
+        'full_description' => 'Nilai sosiologi lama yang tidak ada di e-Rapor.',
+    ]);
+
+    $this->setting->update([
+        'erapor_web_url' => 'https://erapor.sman1lengkong.school',
+        'erapor_web_username' => 'administrator',
+    ]);
+    $this->setting->setEncryptedEraporWebPassword('administrator1');
+    $this->setting->save();
+
+    $ss = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        .'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="10" uniqueCount="10">'
+        .'<si><t>NO</t></si><si><t>NAMA SISWA</t></si><si><t>NISN</t></si><si><t>NIS</t></si>'
+        .'<si><t>MATA PELAJARAN</t></si><si><t>SDB</t></si><si><t>B</t></si><si><t>E</t></si>'
+        .'<si><t>AGUNG FAHRI</t></si><si><t>0081072819</t></si>'
+        .'</sst>';
+    $sh = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+        .'<row r="4"><c r="A4" t="s"><v>0</v></c><c r="B4" t="s"><v>1</v></c><c r="C4" t="s"><v>2</v></c><c r="D4" t="s"><v>3</v></c><c r="E4" t="s"><v>4</v></c></row>'
+        .'<row r="5"><c r="E5" t="s"><v>5</v></c><c r="F5" t="s"><v>6</v></c><c r="G5" t="s"><v>7</v></c></row>'
+        .'<row r="8"><c r="A8"><v>1</v></c><c r="B8" t="s"><v>8</v></c><c r="C8" t="s"><v>9</v></c><c r="D8"><v>242510068</v></c><c r="E8"><v>80</v></c><c r="F8"><v>88</v></c><c r="G8"><v>83</v></c></row>'
+        .'</sheetData></worksheet>';
+    $legerXlsx = PurePhpZip::buildBinary(['xl/sharedStrings.xml' => $ss, 'xl/worksheets/sheet1.xml' => $sh]);
+
+    $pdfItem = static fn (float $x, float $y, string $txt): string => sprintf(
+        "%.2f %.2f Td (%s) Tj\n",
+        $x,
+        $y,
+        strtr($txt, ['\\' => '\\\\', '(' => '\\(', ')' => '\\)', "\t" => '\\t'])
+    );
+    // Simulasikan sel pendek Biologi di atas sel tinggi Ekonomi (baris pertama Ekonomi di atas midpoint 555.7!)
+    $pageContent = "BT\n"
+        .$pdfItem(31.2, 803.5, 'Nama Murid').$pdfItem(141.7, 803.5, 'AGUNG FAHRI').$pdfItem(513.1, 803.5, 'XII Merdeka 7')
+        .$pdfItem(31.2, 789.3, 'NIS/NISN').$pdfItem(141.7, 789.3, '242510068 / 0081072819').$pdfItem(513.1, 789.3, 'F')
+        .$pdfItem(31.2, 725.5, 'No').$pdfItem(75.2, 725.5, 'Mata Pelajaran').$pdfItem(172.0, 725.5, 'Nilai Akhir').$pdfItem(344.8, 725.5, 'Capaian Kompetensi')
+        ."ET\n"
+        ."226.77 700.00 340.16 -45.00 re S\n226.77 637.80 340.16 -68.03 re S\n226.77 569.76 340.16 -124.72 re S\n"
+        ."BT\n"
+        .$pdfItem(40.0, 678.0, '1').$pdfItem(59.5, 678.0, 'Seni dan Budaya').$pdfItem(193.3, 678.0, '80')
+        .$pdfItem(229.6, 682.0, 'Mencapai Kompetensi dengan sangat baik dalam hal mengidentifikasi unsur musik.')
+        .$pdfItem(40.0, 601.1, '2').$pdfItem(59.5, 603.9, 'Biologi').$pdfItem(193.3, 601.1, '88')
+        .$pdfItem(229.6, 627.3, 'Mencapai Kompetensi dengan sangat baik dalam hal mendeskripsikan pertumbuhan.')
+        .$pdfItem(229.6, 597.5, 'Perlu peningkatan dalam hal menjelaskan struktur kromosom.')
+        .$pdfItem(229.6, 559.3, 'Mencapai Kompetensi dengan sangat baik dalam hal memahami hambatan')
+        .$pdfItem(229.6, 549.4, 'perdagangan internasional dan dampaknya terhadap perekonomian nasional.')
+        .$pdfItem(40.0, 504.7, '3').$pdfItem(59.5, 507.5, 'Ekonomi').$pdfItem(193.3, 504.7, '83')
+        .$pdfItem(229.6, 489.8, 'Perlu peningkatan dalam hal mengevaluasi kebijakan fiskal.')
+        ."ET\n";
+    $comp = gzcompress($pageContent);
+    $pdfBytes = "%PDF-1.3\n1 0 obj\n<< /Length ".strlen($comp)." >>\nstream\n{$comp}\nendstream\nendobj\n%%EOF";
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://erapor.sman1lengkong.school/login/login' => Http::response('Not Found', 404),
+        'https://erapor.sman1lengkong.school/' => Http::response('<form action="login/cekuser"><input type="hidden" name="csrf_test_name" value="t1"><select id="semester"><option value="20261">2026/2027</option></select></form>', 200),
+        'https://erapor.sman1lengkong.school/login/cekuser' => Http::response(json_encode(['type' => 'success']), 200),
+        'https://erapor.sman1lengkong.school/dashboard/admin' => Http::response('<a href="logout">Keluar</a>', 200),
+        'https://erapor.sman1lengkong.school/data_siswa' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/data_sekolah' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/tanggal_rapor' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/data_kokurikuler' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/data_mapel' => Http::response(
+            '<table><tbody><tr><td>1</td><td>Seni dan Budaya</td><td>SDB</td></tr><tr><td>2</td><td>Biologi</td><td>B</td></tr><tr><td>3</td><td>Ekonomi</td><td>E</td></tr></tbody></table>',
+            200
+        ),
+        'https://erapor.sman1lengkong.school/map_mapel' => Http::response(
+            '<table><tbody><tr><td>1</td><td>Seni dan Budaya</td><td>SDB</td><td><select name="kel[]"><option value="A" selected>A</option></select></td><td><input name="urut[]" value="8"></td></tr></tbody></table>',
+            200
+        ),
+        'https://erapor.sman1lengkong.school/leger_kelas' => Http::response('<select id="kelas"><option value="k7">XII Merdeka 7</option></select>', 200),
+        'https://erapor.sman1lengkong.school/liststatusnilai_kelas' => Http::response('<table><tr><th>No</th><th>Nama Mapel</th></tr><tr><td>1</td><td>Seni dan Budaya</td><td>XII Merdeka 7</td><td>1 Data</td><td>1 Data</td></tr></table>', 200),
+        'https://erapor.sman1lengkong.school/cetak_rapor' => Http::response('<select id="kelas"><option value="k7">XII Merdeka 7</option></select>', 200),
+        'https://erapor.sman1lengkong.school/list_siswarapor' => Http::response('', 200),
+        'https://erapor.sman1lengkong.school/buat_rapor_merdeka25' => Http::response(json_encode([
+            'type' => 'success',
+            'download' => 'https://erapor.sman1lengkong.school/pdf/20261/R_XIIMerdeka7/Rapor.pdf',
+        ]), 200),
+        'https://erapor.sman1lengkong.school/pdf/20261/R_XIIMerdeka7/Rapor.pdf' => Http::response($pdfBytes, 200),
+        'https://erapor.sman1lengkong.school/download_leger/k7*' => Http::response($legerXlsx, 200),
+        'https://erapor.sman1lengkong.school/download_leger*' => Http::response($legerXlsx, 200),
+        'https://erapor.sman1lengkong.school/list_perkemb_rapor' => Http::response('', 200),
+    ]);
+
+    app(EraporWebSyncService::class)->syncFromWeb($this->setting, [
+        'school_class_id' => $class->id,
+        'remote_semester' => '20261',
+        'sync_scores' => true,
+        'sync_learning_goals' => false,
+        'sync_cocurricular' => false,
+        'sync_extracurriculars' => false,
+        'sync_homeroom' => false,
+    ]);
+
+    $bioScore = KurnasCourseScore::where('course_class_id', $ccBio->id)->where('student_id', $student->id)->firstOrFail();
+    $ekoScore = KurnasCourseScore::where('course_class_id', $ccEko->id)->where('student_id', $student->id)->firstOrFail();
+    $seniScore = KurnasCourseScore::where('course_class_id', $ccSeni->id)->where('student_id', $student->id)->firstOrFail();
+
+    expect($bioScore->full_description)->not->toContain('memahami hambatan');
+    expect($ekoScore->full_description)->toStartWith('Mencapai Kompetensi dengan sangat baik dalam hal memahami hambatan');
+    expect($ekoScore->optimal_description)->toContain('memahami hambatan perdagangan internasional');
+    expect($ekoScore->improvement_description)->toContain('mengevaluasi kebijakan fiskal');
+    expect((float) $seniScore->score)->toBe(80.0);
+    expect(KurnasSubjectGroup::where('subject_id', $subSeniDup->id)->value('is_active'))->toBeFalsy();
+    expect(KurnasCourseScore::where('course_class_id', $ccSos->id)->where('student_id', $student->id)->exists())->toBeFalse();
+});
