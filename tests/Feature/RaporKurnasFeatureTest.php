@@ -1038,12 +1038,14 @@ test('pengaturan cetak struktur mapel titimangsa parsial referensi master skL da
     expect(ParentGuardian::where('student_id', $student->id)->where('relation_type', 'AYAH')->first()?->occupation)->toBe('Wiraswasta');
     expect(ParentGuardian::where('student_id', $student->id)->where('relation_type', 'WALI')->first()?->name)->toBe('Budi Wali');
 
-    $csvResp = $this->actingAs($this->user)->get(route('rapor_kurnas.print_leger.export', $class->id));
-    $csvResp->assertStatus(200);
-    $csvContent = $csvResp->streamedContent();
-    expect($csvContent)->toContain('MTK');
-    expect($csvContent)->toContain('Siti Aminah');
-    expect($csvContent)->toContain('91');
+    $excelResp = $this->actingAs($this->user)->get(route('rapor_kurnas.print_leger.export', $class->id));
+    $excelResp->assertStatus(200)
+        ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    $excelBytes = $excelResp->streamedContent();
+    expect(substr($excelBytes, 0, 2))->toBe('PK');
+    $legerEntries = PurePhpZip::readEntriesFromBinary($excelBytes);
+    expect($legerEntries['xl/sharedStrings.xml'] ?? '')->toContain('MTK')->toContain('Siti Aminah');
+    expect($legerEntries['xl/worksheets/sheet1.xml'] ?? '')->toContain('>91<');
 
     KurnasTranscript::create([
         'student_id' => $student->id,
@@ -2043,9 +2045,19 @@ test('rute lms tp dan jadwal kbm dihapus sementara snbp tracker, tanggapan ortu,
     $this->actingAs($this->user)->delete(route('rapor_kurnas.scores.destroy', $score->id))->assertRedirect();
     expect(KurnasCourseScore::find($score->id))->toBeNull();
 
-    $this->actingAs($this->user)->get(route('rapor_kurnas.print_leger.export_all', $class->id))
+    $allSemResp = $this->actingAs($this->user)->get(route('rapor_kurnas.print_leger.export_all', $class->id))
         ->assertOk()
-        ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+        ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    $allSemBytes = $allSemResp->streamedContent();
+    expect(substr($allSemBytes, 0, 2))->toBe('PK');
+    $allSemEntries = PurePhpZip::readEntriesFromBinary($allSemBytes);
+    expect($allSemEntries)->toHaveKeys([
+        'xl/workbook.xml',
+        'xl/styles.xml',
+        'xl/sharedStrings.xml',
+        'xl/worksheets/sheet1.xml',
+        'xl/worksheets/sheet2.xml',
+    ]);
 });
 
 test('konfigurasi kredensial terenkripsi dan sinkronisasi web erapor menarik seluruh nilai mapel, kokurikuler, ekstra, dan walas ke master data', function () {
@@ -3805,16 +3817,26 @@ test('cetak rapor, leger, skL, buku induk, status monitoring, dan portal ortu me
     expect($academicHtml)->not->toContain('Sosiologi');
     expect($academicHtml)->not->toContain('>Seni Budaya<');
 
-    // 2. Leger Nilai Kelas (HTML & CSV & Semua Semester CSV)
+    // 2. Leger Nilai Kelas (HTML & Excel Semester & Semua Semester)
     $legerHtml = $this->actingAs($this->user)->get(route('rapor_kurnas.print_leger', $classXii7->id))->assertOk()->getContent();
     expect($legerHtml)->toContain('SNB-SMA')->toContain('EKO-SMA');
     expect($legerHtml)->not->toContain('SOS-SMA')->not->toContain('SENI-BUD');
 
-    $csvSingle = $this->actingAs($this->user)->get(route('rapor_kurnas.print_leger.export', $classXii7->id))->assertOk()->streamedContent();
-    expect($csvSingle)->toContain('SNB-SMA')->toContain('EKO-SMA')->not->toContain('SOS-SMA')->not->toContain('SENI-BUD');
+    $xlsxSingle = $this->actingAs($this->user)->get(route('rapor_kurnas.print_leger.export', $classXii7->id))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        ->streamedContent();
+    expect(substr($xlsxSingle, 0, 2))->toBe('PK');
+    $singleEntries = PurePhpZip::readEntriesFromBinary($xlsxSingle);
+    expect($singleEntries['xl/sharedStrings.xml'] ?? '')->toContain('SNB-SMA')->toContain('EKO-SMA')->not->toContain('SOS-SMA')->not->toContain('SENI-BUD');
 
-    $csvAll = $this->actingAs($this->user)->get(route('rapor_kurnas.print_leger.export_all', $classXii7->id))->assertOk()->streamedContent();
-    expect($csvAll)->toContain('SNB-SMA')->toContain('EKO-SMA')->not->toContain('SOS-SMA')->not->toContain('SENI-BUD');
+    $xlsxAll = $this->actingAs($this->user)->get(route('rapor_kurnas.print_leger.export_all', $classXii7->id))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        ->streamedContent();
+    expect(substr($xlsxAll, 0, 2))->toBe('PK');
+    $allEntries = PurePhpZip::readEntriesFromBinary($xlsxAll);
+    expect($allEntries['xl/sharedStrings.xml'] ?? '')->toContain('SNB-SMA')->toContain('EKO-SMA')->not->toContain('SOS-SMA')->not->toContain('SENI-BUD');
 
     // 3. SKL, Buku Induk, Transkrip Ijazah, Portal Siswa & Orang Tua Tanpa Login
     $sklHtml = $this->actingAs($this->user)->get(route('rapor_kurnas.print_skl', $student->id))->assertOk()->getContent();
@@ -4144,4 +4166,210 @@ test('portal siswa dan portal orang tua tanpa login menampilkan pengelompokan da
     $portalKurnasHtml = substr($portalHtml, $kurnasStart, $kurnasEnd - $kurnasStart);
     $assertAlignedReportLayout($portalKurnasHtml);
     expect($portalKurnasHtml)->toContain('Capaian Kompetensi')->toContain('Kemandirian:')->toContain('Mahir');
+});
+
+test('pusat cetak merender seluruh pilihan kelas tanpa clipping terurut natural serta tombol leger xlsx', function () {
+    $c12 = SchoolClass::create(['name' => 'XII Merdeka 1', 'grade' => 'XII', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $c10_10 = SchoolClass::create(['name' => 'X Merdeka 10', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $c10_2 = SchoolClass::create(['name' => 'X Merdeka 2', 'grade' => 'X', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $c11_1 = SchoolClass::create(['name' => 'XI Merdeka 1', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+
+    $resp = $this->actingAs($this->user)->get(route('rapor_kurnas.print_hub', ['class_id' => $c10_2->id]))->assertOk();
+    $html = $resp->getContent();
+
+    expect($html)
+        ->toContain('data-searchable="true"')
+        ->toContain('Cari nama kelas')
+        ->toContain('Leger Semester (.xlsx)')
+        ->toContain('Leger Semua Semester (.xlsx)')
+        ->not->toContain('bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs overflow-hidden');
+
+    $posX2 = strpos($html, 'X Merdeka 2 (');
+    $posX10 = strpos($html, 'X Merdeka 10 (');
+    $posXI1 = strpos($html, 'XI Merdeka 1 (');
+    $posXII1 = strpos($html, 'XII Merdeka 1 (');
+
+    expect($posX2)->not->toBeFalse();
+    expect($posX10)->not->toBeFalse();
+    expect($posXI1)->not->toBeFalse();
+    expect($posXII1)->not->toBeFalse();
+    expect($posX2)->toBeLessThan($posX10);
+    expect($posX10)->toBeLessThan($posXI1);
+    expect($posXI1)->toBeLessThan($posXII1);
+
+    $jsContent = file_get_contents(public_path('js/searchable-select.js'));
+    expect($jsContent)
+        ->toContain("dropdown.style.setProperty('position', 'fixed', 'important')")
+        ->toContain('document.body.appendChild(dropdown)')
+        ->toContain('!dropdown.contains(e.target)');
+});
+
+test('leger semua semester mengekspor file excel xlsx lengkap dengan nilai lintas periode dan rata-rata kumulatif', function () {
+    $prevYear = AcademicYear::create([
+        'name' => '2024/2025',
+        'start_date' => '2024-07-15',
+        'end_date' => '2025-06-30',
+        'is_active' => false,
+    ]);
+    $class = SchoolClass::create(['name' => 'XI Multi Sem', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $student = Student::create([
+        'name' => 'Nadia Multi Semester',
+        'nis' => '24259001',
+        'nisn' => '0089990001',
+        'gender' => 'P',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+    $subject = Subject::firstOrCreate(['code' => 'MTK-MULTI'], ['name' => 'Matematika Lintas', 'group' => 'A', 'kkm' => 75, 'is_active' => true]);
+    KurnasSubjectGroup::firstOrCreate(['subject_id' => $subject->id], [
+        'group_key' => 'wajib',
+        'group_name' => 'Mata Pelajaran Wajib',
+        'display_name' => 'Matematika Lintas',
+        'short_name' => 'MTK-M',
+        'sort_order' => 1,
+        'is_active' => true,
+    ]);
+    $ccPrev = CourseClass::create(['subject_id' => $subject->id, 'class_id' => $class->id, 'teacher_id' => $this->teacher->id, 'academic_year_id' => $prevYear->id, 'is_active' => true]);
+    $ccCurr = CourseClass::create(['subject_id' => $subject->id, 'class_id' => $class->id, 'teacher_id' => $this->teacher->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+
+    KurnasCourseScore::create([
+        'course_class_id' => $ccPrev->id,
+        'student_id' => $student->id,
+        'academic_year_id' => $prevYear->id,
+        'semester' => '2',
+        'score' => 84.5,
+    ]);
+    KurnasCourseScore::create([
+        'course_class_id' => $ccCurr->id,
+        'student_id' => $student->id,
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => '1',
+        'score' => 91,
+    ]);
+
+    $resp = $this->actingAs($this->user)->get(route('rapor_kurnas.print_leger.export_all', $class->id));
+    $resp->assertOk()
+        ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    expect((string) $resp->headers->get('Content-Disposition'))->toContain('.xlsx');
+
+    $binary = $resp->streamedContent();
+    expect(substr($binary, 0, 2))->toBe('PK');
+
+    $tmpPath = tempnam(sys_get_temp_dir(), 'leger_all_').'.xlsx';
+    file_put_contents($tmpPath, $binary);
+    $sheets = app(\App\Services\KurnasScoreExcelService::class)->parseSpreadsheetSheets($tmpPath, 'leger.xlsx');
+    @unlink($tmpPath);
+
+    expect(count($sheets))->toBeGreaterThanOrEqual(2);
+    $sheet1Text = collect($sheets[0] ?? [])->flatten()->implode(' | ');
+    expect($sheet1Text)
+        ->toContain('LEGER NILAI SEMUA SEMESTER')
+        ->toContain('MTK-M')
+        ->toContain('Nadia Multi Semester')
+        ->toContain('84.5')
+        ->toContain('91')
+        ->toContain('87.75')
+        ->toContain('RATA-RATA KUMULATIF');
+});
+
+test('guru dapat mencetak nilai per kelas menjadi file excel xlsx jadi dari input nilai maupun nilai tersimpan dan guru lain ditolak', function () {
+    $teacherUser = User::factory()->create(['role' => 'guru']);
+    $teacherModel = Teacher::create([
+        'user_id' => $teacherUser->id,
+        'nip' => '198501012010011001',
+        'name' => 'Pak Guru Kimia',
+        'gender' => 'L',
+        'is_active' => true,
+    ]);
+    $otherTeacherUser = User::factory()->create(['role' => 'guru']);
+    Teacher::create([
+        'user_id' => $otherTeacherUser->id,
+        'nip' => '198801012012011002',
+        'name' => 'Guru Lain',
+        'gender' => 'L',
+        'is_active' => true,
+    ]);
+
+    $class = SchoolClass::create(['name' => 'XI Saintek 2', 'grade' => 'XI', 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $subject = Subject::firstOrCreate(['code' => 'KIM-EXP'], ['name' => 'Kimia Lanjut', 'group' => 'B', 'kkm' => 75, 'is_active' => true]);
+    $courseClass = CourseClass::create([
+        'subject_id' => $subject->id,
+        'class_id' => $class->id,
+        'teacher_id' => $teacherModel->id,
+        'academic_year_id' => $this->academicYear->id,
+        'kktp' => 75,
+        'is_active' => true,
+    ]);
+    $student = Student::create([
+        'name' => 'Rafi Pratama',
+        'nis' => '24257777',
+        'nisn' => '0087777777',
+        'gender' => 'L',
+        'class_id' => $class->id,
+        'academic_year_id' => $this->academicYear->id,
+        'is_active' => true,
+    ]);
+    KurnasLearningGoal::create([
+        'subject_id' => $subject->id,
+        'teacher_id' => $teacherModel->id,
+        'fase' => 'F',
+        'grade' => 'XI',
+        'semester' => $this->setting->semester,
+        'code' => 'TP.1',
+        'description' => 'menganalisis ikatan kimia dan kepolaran molekul',
+        'is_active' => true,
+    ]);
+    KurnasCourseScore::create([
+        'course_class_id' => $courseClass->id,
+        'student_id' => $student->id,
+        'academic_year_id' => $this->academicYear->id,
+        'semester' => $this->setting->semester,
+        'score' => 88,
+        'full_description' => 'Mencapai kompetensi dalam menganalisis ikatan kimia.',
+    ]);
+
+    $exportUrl = route('rapor_kurnas.scores.export', ['courseClass' => $courseClass->id]);
+
+    // Tombol export tampil pada halaman input nilai & nilai tersimpan guru pengampu
+    $this->actingAs($teacherUser)->get(route('rapor_kurnas.scores', ['course_class_id' => $courseClass->id]))
+        ->assertOk()
+        ->assertSee($exportUrl, false);
+    $this->actingAs($teacherUser)->get(route('rapor_kurnas.saved_scores', ['course_class_id' => $courseClass->id]))
+        ->assertOk()
+        ->assertSee($exportUrl, false);
+
+    // Guru pengampu dapat mengunduh rekap nilai jadi (.xlsx)
+    $resp = $this->actingAs($teacherUser)->get($exportUrl);
+    $resp->assertOk()
+        ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    expect((string) $resp->headers->get('Content-Disposition'))->toContain('.xlsx');
+
+    $binary = $resp->streamedContent();
+    expect(substr($binary, 0, 2))->toBe('PK');
+
+    $tmpPath = tempnam(sys_get_temp_dir(), 'teacher_scores_').'.xlsx';
+    file_put_contents($tmpPath, $binary);
+    $sheets = app(\App\Services\KurnasScoreExcelService::class)->parseSpreadsheetSheets($tmpPath, 'nilai.xlsx');
+    @unlink($tmpPath);
+
+    expect(count($sheets))->toBeGreaterThanOrEqual(2);
+    $sheet1Text = collect($sheets[0] ?? [])->flatten()->implode(' | ');
+    $sheet2Text = collect($sheets[1] ?? [])->flatten()->implode(' | ');
+    expect($sheet1Text)
+        ->toContain('DAFTAR NILAI AKHIR HASIL BELAJAR PESERTA DIDIK')
+        ->toContain('Kimia Lanjut')
+        ->toContain('XI Saintek 2')
+        ->toContain('Rafi Pratama')
+        ->toContain('88')
+        ->toContain('Tuntas KKTP')
+        ->toContain('Mencapai kompetensi dalam menganalisis ikatan kimia.')
+        ->toContain('RATA-RATA NILAI KELAS');
+    expect($sheet2Text)->toContain('TP.1')->toContain('menganalisis ikatan kimia dan kepolaran molekul');
+
+    // Guru lain yang tidak mengampu rombel ditolak (403)
+    $this->actingAs($otherTeacherUser)->get($exportUrl)->assertForbidden();
+
+    // Admin kurikulum tetap diizinkan
+    $this->actingAs($this->user)->get($exportUrl)->assertOk();
 });
