@@ -99,6 +99,11 @@
                         <span>Import Excel</span>
                     </button>
 
+                    <a href="{{ route('rapor_kurnas.scores.export', ['courseClass' => $selectedCourse->id]) }}" title="Cetak / unduh rekap nilai kelas jadi format Excel (.xlsx)" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-xs transition inline-flex items-center gap-1">
+                        <span>📊</span>
+                        <span>Cetak Nilai Excel (.xlsx)</span>
+                    </a>
+
                     <button type="button" onclick="autoGenerateAllDescriptions()" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] shadow-xs transition inline-flex items-center gap-1 cursor-pointer">
                         <span>⚡</span>
                         <span>Generate Otomatis</span>

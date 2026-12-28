@@ -10,7 +10,7 @@
     @include('rapor_kurnas.partials.print_preferences_bar')
 
     <!-- Top Header -->
-    <div class="flex flex-col gap-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs overflow-hidden">
+    <div class="flex flex-col gap-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
         <div class="flex items-start gap-3 min-w-0">
             <div class="w-11 h-11 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/70 dark:border-indigo-800/60 flex items-center justify-center text-2xl shrink-0">
                 🖨️
@@ -29,9 +29,9 @@
             <div class="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
                 <form method="GET" action="{{ route('rapor_kurnas.print_hub') }}" class="flex flex-wrap items-center gap-2">
                     <label class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">Pilih Kelas:</label>
-                    <select name="class_id" onchange="this.form.submit()" class="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3.5 py-2 font-semibold w-full sm:w-auto min-w-[200px] cursor-pointer">
+                    <select name="class_id" onchange="this.form.submit()" data-searchable="true" data-search-placeholder="🔍 Cari nama kelas..." class="searchable-select rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white text-xs px-3.5 py-2 font-semibold w-full sm:w-auto min-w-[230px] cursor-pointer">
                         @foreach($classes as $cls)
-                            <option value="{{ $cls->id }}" {{ $selectedClassId == $cls->id ? 'selected' : '' }}>
+                            <option value="{{ $cls->id }}" {{ (int) $selectedClassId === (int) $cls->id ? 'selected' : '' }}>
                                 {{ $cls->name }} ({{ $cls->students()->count() }} Siswa)
                             </option>
                         @endforeach
@@ -43,13 +43,13 @@
                         <span>📑</span>
                         <span>Cetak Leger Kelas</span>
                     </a>
-                    <a href="{{ route('rapor_kurnas.print_leger.export', $selectedClass->id) }}" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <a href="{{ route('rapor_kurnas.print_leger.export', $selectedClass->id) }}" title="Unduh file Excel (.xlsx) Leger Semester aktif" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition inline-flex items-center gap-1.5 whitespace-nowrap">
                         <span>📥</span>
-                        <span>Leger Semester</span>
+                        <span>Leger Semester (.xlsx)</span>
                     </a>
-                    <a href="{{ route('rapor_kurnas.print_leger.export_all', $selectedClass->id) }}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <a href="{{ route('rapor_kurnas.print_leger.export_all', $selectedClass->id) }}" title="Unduh file Excel (.xlsx) rekap nilai seluruh semester" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition inline-flex items-center gap-1.5 whitespace-nowrap">
                         <span>📚</span>
-                        <span>Leger Semua Semester</span>
+                        <span>Leger Semua Semester (.xlsx)</span>
                     </a>
                 @endif
             </div>

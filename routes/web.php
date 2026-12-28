@@ -1280,6 +1280,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/scores/{score}', [RaporKurnasController::class, 'destroyCourseScore'])->name('scores.destroy');
         Route::post('/sync-course-classes', [RaporKurnasController::class, 'syncCourseClasses'])->name('sync_course_classes');
         Route::get('/scores/{courseClass}/template', [RaporKurnasController::class, 'exportScoresTemplate'])->name('scores.template');
+        Route::get('/scores/{courseClass}/export', [RaporKurnasController::class, 'exportScoresExcel'])->name('scores.export');
         Route::post('/scores/{courseClass}/import', [RaporKurnasController::class, 'importScores'])->name('scores.import');
 
         // Nilai Ekstrakurikuler

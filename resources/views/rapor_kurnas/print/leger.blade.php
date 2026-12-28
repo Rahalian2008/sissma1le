@@ -48,8 +48,8 @@
                 KELAS: {{ strtoupper($schoolClass->name) }} • SEMESTER {{ strtoupper($semesterLabel) }} • TAHUN PELAJARAN {{ $yearLabel }}
             </div>
             <div class="no-print" style="margin-top: 6px; display: inline-flex; gap: 8px;">
-                <a href="{{ route('rapor_kurnas.print_leger.export', $schoolClass->id) }}" style="font-size: 8.5pt; padding: 4px 10px; background: #059669; color: #fff; text-decoration: none; border-radius: 4px; font-weight: 700;">Download Leger Semester (CSV)</a>
-                <a href="{{ route('rapor_kurnas.print_leger.export_all', $schoolClass->id) }}" style="font-size: 8.5pt; padding: 4px 10px; background: #0f766e; color: #fff; text-decoration: none; border-radius: 4px; font-weight: 700;">Download Leger Semua Semester (CSV)</a>
+                <a href="{{ route('rapor_kurnas.print_leger.export', $schoolClass->id) }}" style="font-size: 8.5pt; padding: 4px 10px; background: #059669; color: #fff; text-decoration: none; border-radius: 4px; font-weight: 700;">Download Leger Semester (.xlsx)</a>
+                <a href="{{ route('rapor_kurnas.print_leger.export_all', $schoolClass->id) }}" style="font-size: 8.5pt; padding: 4px 10px; background: #0f766e; color: #fff; text-decoration: none; border-radius: 4px; font-weight: 700;">Download Leger Semua Semester (.xlsx)</a>
             </div>
         </div>
 

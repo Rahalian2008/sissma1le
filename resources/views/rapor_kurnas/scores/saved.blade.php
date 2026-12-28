@@ -29,6 +29,10 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
             @if($selectedCourseClass)
+                <a href="{{ route('rapor_kurnas.scores.export', ['courseClass' => $selectedCourseClass->id]) }}" title="Cetak / unduh rekap nilai jadi format Excel (.xlsx)" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 shadow-xs">
+                    <span>📊</span>
+                    <span>Cetak Nilai Excel (.xlsx)</span>
+                </a>
                 <a href="{{ route('rapor_kurnas.scores', ['course_class_id' => $selectedCourseClass->id]) }}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
                     ← Kembali ke Input Nilai
                 </a>

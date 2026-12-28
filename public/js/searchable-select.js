@@ -257,22 +257,74 @@
             select.dispatchEvent(new Event('input', { bubbles: true }));
         }
 
+        function positionDropdown() {
+            if (dropdown.classList.contains('hidden')) return;
+            if (!document.body.contains(wrapper)) {
+                closeDropdown();
+                return;
+            }
+            const rect = trigger.getBoundingClientRect();
+            const viewportH = window.innerHeight || document.documentElement.clientHeight;
+            const viewportW = window.innerWidth || document.documentElement.clientWidth;
+            const margin = 8;
+            const targetWidth = Math.min(Math.max(rect.width, 280), viewportW - (margin * 2));
+            let left = rect.left;
+            if (left + targetWidth > viewportW - margin) {
+                left = Math.max(margin, viewportW - targetWidth - margin);
+            }
+
+            dropdown.style.setProperty('position', 'fixed', 'important');
+            dropdown.style.setProperty('width', targetWidth + 'px', 'important');
+            dropdown.style.setProperty('min-width', targetWidth + 'px', 'important');
+            dropdown.style.setProperty('max-width', (viewportW - (margin * 2)) + 'px', 'important');
+            dropdown.style.setProperty('left', left + 'px', 'important');
+            dropdown.style.setProperty('right', 'auto', 'important');
+            dropdown.style.setProperty('margin-top', '0', 'important');
+            dropdown.style.setProperty('z-index', '999999', 'important');
+
+            const spaceBelow = viewportH - rect.bottom - margin;
+            const spaceAbove = rect.top - margin;
+            const dropdownHeight = Math.min(dropdown.scrollHeight || 300, 320);
+
+            if (spaceBelow < Math.min(200, dropdownHeight) && spaceAbove > spaceBelow) {
+                dropdown.style.setProperty('top', 'auto', 'important');
+                dropdown.style.setProperty('bottom', Math.max(margin, viewportH - rect.top + 6) + 'px', 'important');
+            } else {
+                dropdown.style.setProperty('bottom', 'auto', 'important');
+                dropdown.style.setProperty('top', Math.max(margin, rect.bottom + 6) + 'px', 'important');
+            }
+        }
+
         function openDropdown() {
             // Close any other open dropdowns first
             document.querySelectorAll('.searchable-select-dropdown').forEach(d => {
                 if (d !== dropdown) d.classList.add('hidden');
             });
+            const customPlaceholder = select.getAttribute('data-search-placeholder');
+            if (customPlaceholder) {
+                searchInput.placeholder = customPlaceholder;
+            }
+            if (dropdown.parentNode !== document.body) {
+                document.body.appendChild(dropdown);
+            }
             dropdown.style.backgroundColor = document.documentElement.classList.contains('dark') ? '#0b1329' : '#ffffff';
             dropdown.classList.remove('hidden');
             arrow.style.transform = 'rotate(180deg)';
             renderOptions(searchInput.value);
-            setTimeout(() => searchInput.focus(), 50);
+            positionDropdown();
+            setTimeout(() => {
+                positionDropdown();
+                searchInput.focus();
+            }, 30);
         }
 
         function closeDropdown() {
             dropdown.classList.add('hidden');
             arrow.style.transform = 'none';
         }
+
+        window.addEventListener('resize', positionDropdown);
+        window.addEventListener('scroll', positionDropdown, true);
 
         trigger.addEventListener('click', (e) => {
             e.preventDefault();
@@ -312,7 +364,7 @@
 
         // Close when clicking outside
         document.addEventListener('click', (e) => {
-            if (!wrapper.contains(e.target)) {
+            if (!wrapper.contains(e.target) && !dropdown.contains(e.target)) {
                 closeDropdown();
             }
         });

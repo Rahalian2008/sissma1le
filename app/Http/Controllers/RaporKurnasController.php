@@ -1607,6 +1607,72 @@ class RaporKurnasController extends Controller
         ]);
     }
 
+    /**
+     * Unduh Laporan Rekap Nilai Jadi (.xlsx) per kelas untuk Guru Mapel / Kurikulum.
+     */
+    public function exportScoresExcel(
+        CourseClass $courseClass,
+        KurnasScoreExcelService $excelService
+    ): StreamedResponse {
+        $user = Auth::user();
+        if (! $user || (! $this->isCurriculumAdmin($user) && (! $user->teacher || $courseClass->teacher_id !== $user->teacher->id))) {
+            abort(403, 'Anda hanya dapat mencetak rekap nilai Excel untuk kelas yang Anda ampu.');
+        }
+
+        $setting = $this->getActiveSetting();
+        $courseClass->loadMissing(['subject', 'schoolClass.homeroomTeacher', 'teacher', 'academicYear']);
+
+        $students = Student::where('class_id', $courseClass->class_id)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        $grade = $courseClass->schoolClass->grade ?? 'X';
+        $fase = ($grade === 'X') ? 'E' : 'F';
+
+        $learningGoalsQuery = KurnasLearningGoal::where('subject_id', $courseClass->subject_id)
+            ->where('fase', $fase)
+            ->where('semester', $setting->semester);
+
+        if (KurnasLearningGoal::where('subject_id', $courseClass->subject_id)
+            ->where('fase', $fase)
+            ->where('grade', $grade)
+            ->where('semester', $setting->semester)
+            ->exists()) {
+            $learningGoalsQuery->where('grade', $grade);
+        }
+
+        $learningGoals = $learningGoalsQuery->orderBy('code')->get();
+
+        $existingScores = KurnasCourseScore::where('course_class_id', $courseClass->id)
+            ->where('semester', $setting->semester)
+            ->get()
+            ->keyBy('student_id');
+
+        $identity = SchoolIdentity::current();
+        $binary = $excelService->generateCourseScoreReportXlsx(
+            $courseClass,
+            $setting,
+            $students,
+            $learningGoals,
+            $existingScores,
+            $identity
+        );
+
+        $subjectSlug = Str::slug($courseClass->subject->name ?? 'Mapel', '_');
+        $classSlug = Str::slug($courseClass->schoolClass->name ?? 'Kelas', '_');
+        $filename = "Nilai_{$subjectSlug}_{$classSlug}_Sem{$setting->semester}_".date('Ymd').'.xlsx';
+
+        return response()->streamDownload(function () use ($binary): void {
+            echo $binary;
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
+        ]);
+    }
+
     public function importScores(
         Request $request,
         CourseClass $courseClass,
@@ -2448,11 +2514,11 @@ class RaporKurnasController extends Controller
 
         if (! $isCurriculum && $isHomeroom && $user && $user->teacher) {
             $myClass = SchoolClass::where('homeroom_teacher_id', $user->teacher->id)->first();
-            $classes = $myClass ? collect([$myClass]) : SchoolClass::orderBy('name')->get();
+            $classes = $myClass ? collect([$myClass]) : SchoolClass::orderBy('name')->get()->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
             $selectedClassId = $myClass?->id ?? $request->query('class_id');
             $selectedClass = $myClass ?? SchoolClass::with('homeroomTeacher')->find($selectedClassId);
         } else {
-            $classes = SchoolClass::orderBy('name')->get();
+            $classes = SchoolClass::orderBy('name')->get()->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
             $selectedClassId = $request->query('class_id', $classes->first()?->id);
             $selectedClass = SchoolClass::with('homeroomTeacher')->find($selectedClassId);
         }
@@ -2898,9 +2964,9 @@ class RaporKurnasController extends Controller
     }
 
     /**
-     * Export Leger Nilai Kelas ke CSV (kompatibel Excel, format e-Rapor SMA)
+     * Export Leger Nilai Kelas ke file Excel (.xlsx) resmi e-Rapor SMA.
      */
-    public function exportLegerCsv(SchoolClass $schoolClass): StreamedResponse
+    public function exportLegerCsv(SchoolClass $schoolClass, KurnasScoreExcelService $excelService): StreamedResponse
     {
         if (! $this->canAccessClassReport(Auth::user(), $schoolClass)) {
             abort(403, 'Anda tidak memiliki akses untuk mengekspor leger kelas ini.');
@@ -2949,61 +3015,35 @@ class RaporKurnasController extends Controller
             $ranks[$sid] = $averages[$sid] > 0 ? $rankCounter++ : '-';
         }
 
-        $filename = 'leger_'.Str::slug($schoolClass->name).'_sem'.$setting->semester.'_'.date('Ymd').'.csv';
+        $identity = SchoolIdentity::current();
+        $binary = $excelService->generateLegerSemesterXlsx(
+            $schoolClass,
+            $setting,
+            $students,
+            $courseClasses,
+            $shortNames,
+            $scoresByStudent,
+            $homerooms,
+            $ranks,
+            $identity
+        );
 
-        return response()->stream(function () use ($students, $courseClasses, $shortNames, $scoresByStudent, $homerooms, $ranks) {
-            $handle = fopen('php://output', 'w');
-            fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
+        $filename = 'Leger_'.Str::slug($schoolClass->name, '_').'_Sem'.$setting->semester.'_'.date('Ymd').'.xlsx';
 
-            $headers = ['NO', 'NIS', 'NISN', 'NAMA SISWA'];
-            foreach ($courseClasses as $cc) {
-                $short = $shortNames->get($cc->subject_id);
-                $headers[] = $short ?: ($cc->subject->code ?: $cc->subject->name);
-            }
-            $headers = array_merge($headers, ['JUMLAH', 'RATA-RATA', 'RANK', 'S', 'I', 'A', 'STATUS']);
-            fputcsv($handle, $headers);
-
-            foreach ($students as $index => $st) {
-                $stScores = $scoresByStudent->get($st->id, collect())->keyBy('course_class_id');
-                $hr = $homerooms->get($st->id);
-                $total = 0.0;
-                $count = 0;
-                $row = [$index + 1, $st->nis ?? '-', $st->nisn ?? '-', $st->name];
-
-                foreach ($courseClasses as $cc) {
-                    $val = $stScores->get($cc->id)?->score;
-                    if ($val !== null) {
-                        $total += (float) $val;
-                        $count++;
-                        $row[] = round((float) $val);
-                    } else {
-                        $row[] = '-';
-                    }
-                }
-
-                $avg = $count > 0 ? number_format($total / $count, 2, '.', '') : '0.00';
-                $row[] = $count > 0 ? round($total) : 0;
-                $row[] = $avg;
-                $row[] = $ranks[$st->id] ?? '-';
-                $row[] = $hr?->sick ?? 0;
-                $row[] = $hr?->permission ?? 0;
-                $row[] = $hr?->absent ?? 0;
-                $row[] = $hr?->status_promotion ?? '-';
-
-                fputcsv($handle, $row);
-            }
-
-            fclose($handle);
-        }, 200, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+        return response()->streamDownload(function () use ($binary): void {
+            echo $binary;
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
         ]);
     }
 
     /**
-     * Export Leger Nilai Semua Semester ke CSV (setara Download Leger Semua Semester e-Rapor SMA v2025.1).
+     * Export Leger Nilai Semua Semester ke file Excel (.xlsx) resmi e-Rapor SMA v2025.1.
      */
-    public function exportLegerAllSemestersCsv(SchoolClass $schoolClass): StreamedResponse
+    public function exportLegerAllSemestersCsv(SchoolClass $schoolClass, KurnasScoreExcelService $excelService): StreamedResponse
     {
         if (! $this->canAccessClassReport(Auth::user(), $schoolClass)) {
             abort(403, 'Anda tidak memiliki akses untuk mengekspor leger multi-semester kelas ini.');
@@ -3071,50 +3111,25 @@ class RaporKurnasController extends Controller
             }
         }
 
-        $filename = 'leger_semua_semester_'.Str::slug($schoolClass->name).'_'.date('Ymd').'.csv';
+        $identity = SchoolIdentity::current();
+        $binary = $excelService->generateLegerAllSemestersXlsx(
+            $schoolClass,
+            $students,
+            $subjectGroups,
+            $periods,
+            $scoreIndex,
+            $identity
+        );
 
-        return response()->stream(function () use ($students, $subjectGroups, $periods, $scoreIndex): void {
-            $handle = fopen('php://output', 'w');
-            fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
+        $filename = 'Leger_Semua_Semester_'.Str::slug($schoolClass->name, '_').'_'.date('Ymd').'.xlsx';
 
-            $headers = ['NO', 'NIS', 'NISN', 'NAMA SISWA'];
-            foreach ($subjectGroups as $sg) {
-                $short = $sg->short_name ?: ($sg->subject?->code ?: $sg->display_name);
-                foreach ($periods as $p) {
-                    $semTag = $p['semester'] === '2' ? 'Gnp' : 'Gjl';
-                    $headers[] = "{$short} ({$p['year_name']} {$semTag})";
-                }
-            }
-            $headers[] = 'RATA-RATA KUMULATIF';
-            fputcsv($handle, $headers);
-
-            foreach ($students as $index => $st) {
-                $row = [$index + 1, $st->nis ?? '-', $st->nisn ?? '-', $st->name];
-                $total = 0.0;
-                $count = 0;
-
-                foreach ($subjectGroups as $sg) {
-                    foreach ($periods as $p) {
-                        $val = $scoreIndex[$st->id][$sg->subject_id][$p['key']] ?? null;
-                        if ($val !== null) {
-                            $num = round((float) $val, 2);
-                            $total += $num;
-                            $count++;
-                            $row[] = $num;
-                        } else {
-                            $row[] = '-';
-                        }
-                    }
-                }
-
-                $row[] = $count > 0 ? number_format($total / $count, 2, '.', '') : '0.00';
-                fputcsv($handle, $row);
-            }
-
-            fclose($handle);
-        }, 200, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+        return response()->streamDownload(function () use ($binary): void {
+            echo $binary;
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
         ]);
     }
 

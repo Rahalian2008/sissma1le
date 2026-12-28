@@ -8,6 +8,8 @@ use App\Models\KurnasCocurricularScore;
 use App\Models\KurnasCourseScore;
 use App\Models\KurnasLearningGoal;
 use App\Models\KurnasSetting;
+use App\Models\SchoolClass;
+use App\Models\SchoolIdentity;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Support\PurePhpZip;
@@ -1916,7 +1918,7 @@ class KurnasScoreExcelService
         array $colWidths,
         array $mergeRanges = [],
         array $rowHeights = [],
-        bool $freezeHeaderPane = false
+        bool|int $freezeHeaderPane = false
     ): string {
         ksort($rows);
         $maxRow = ! empty($rows) ? max(array_keys($rows)) : 1;
@@ -1927,8 +1929,9 @@ class KurnasScoreExcelService
             .'<dimension ref="A1:'.$maxColLetters.$maxRow.'"/>'
             .'<sheetViews><sheetView workbookViewId="0">';
 
-        if ($freezeHeaderPane) {
-            $xml .= '<pane ySplit="6" topLeftCell="A7" activePane="bottomLeft" state="frozen"/>';
+        $splitRow = $freezeHeaderPane === true ? 6 : max(0, (int) $freezeHeaderPane);
+        if ($splitRow > 0) {
+            $xml .= '<pane ySplit="'.$splitRow.'" topLeftCell="A'.($splitRow + 1).'" activePane="bottomLeft" state="frozen"/>';
         }
 
         $xml .= '</sheetView></sheetViews>'
@@ -2368,5 +2371,672 @@ class KurnasScoreExcelService
         }
 
         return compact('imported', 'skipped');
+    }
+
+    /**
+     * Hasilkan file Excel (.xlsx) Leger Nilai Kelas untuk 1 semester aktif.
+     *
+     * @param  array<int, int|string>  $ranks
+     */
+    public function generateLegerSemesterXlsx(
+        SchoolClass $schoolClass,
+        KurnasSetting $setting,
+        Collection $students,
+        Collection $courseClasses,
+        Collection $shortNames,
+        Collection $scoresByStudent,
+        Collection $homerooms,
+        array $ranks,
+        ?SchoolIdentity $identity = null
+    ): string {
+        $sharedStrings = [];
+        $sharedIndex = [];
+
+        $schoolClass->loadMissing(['homeroomTeacher']);
+        $setting->loadMissing(['academicYear']);
+
+        $schoolName = (string) ($identity?->school_name ?: 'SMA NEGERI 1 LENGKONG');
+        $yearName = (string) ($setting->academicYear?->name ?? '2025/2026');
+        $semesterLabel = (string) $setting->semester === '2' ? '2 (Genap)' : '1 (Ganjil)';
+        $homeroomName = (string) ($schoolClass->homeroomTeacher?->name ?? '-');
+
+        $headers = ['NO', 'NIS', 'NISN', 'NAMA PESERTA DIDIK'];
+        $colWidths = [6, 14, 15, 34];
+        foreach ($courseClasses as $cc) {
+            $short = trim((string) ($shortNames->get($cc->subject_id) ?: ($cc->subject?->code ?: $cc->subject?->name ?: 'MAPEL')));
+            $headers[] = $short;
+            $colWidths[] = max(10, min(18, mb_strlen($short) + 4));
+        }
+
+        $tailHeaders = ['JUMLAH', 'RATA-RATA', 'RANK', 'S', 'I', 'A', 'STATUS'];
+        $tailWidths = [10, 12, 8, 6, 6, 6, 18];
+        $headers = array_merge($headers, $tailHeaders);
+        $colWidths = array_merge($colWidths, $tailWidths);
+
+        $totalCols = count($headers);
+        $lastColLetter = $this->colIndexToLetters($totalCols);
+
+        $rows = [];
+        $rows[1] = [
+            ['col' => 1, 'style' => 1, 'type' => 's', 'val' => $this->registerSharedString('LEGER NILAI HASIL BELAJAR - '.strtoupper((string) $schoolClass->name), $sharedStrings, $sharedIndex)],
+        ];
+        $rows[2] = [
+            ['col' => 1, 'style' => 4, 'type' => 's', 'val' => $this->registerSharedString("{$schoolName} • Tahun Pelajaran {$yearName} • Semester {$semesterLabel} • Wali Kelas: {$homeroomName}", $sharedStrings, $sharedIndex)],
+        ];
+        for ($c = 2; $c <= $totalCols; $c++) {
+            $rows[1][] = ['col' => $c, 'style' => 1, 'type' => 'empty', 'val' => null];
+            $rows[2][] = ['col' => $c, 'style' => 4, 'type' => 'empty', 'val' => null];
+        }
+
+        $rows[4] = [];
+        foreach ($headers as $idx => $hLabel) {
+            $rows[4][] = [
+                'col' => $idx + 1,
+                'style' => 5,
+                'type' => 's',
+                'val' => $this->registerSharedString($hLabel, $sharedStrings, $sharedIndex),
+            ];
+        }
+
+        $subjectTotals = [];
+        $subjectCounts = [];
+        $overallAvgSum = 0.0;
+        $overallAvgCount = 0;
+
+        $rowNum = 5;
+        if ($students->isEmpty()) {
+            $rows[$rowNum] = [
+                ['col' => 1, 'style' => 7, 'type' => 's', 'val' => $this->registerSharedString('Belum ada peserta didik aktif di kelas ini.', $sharedStrings, $sharedIndex)],
+            ];
+            for ($c = 2; $c <= $totalCols; $c++) {
+                $rows[$rowNum][] = ['col' => $c, 'style' => 7, 'type' => 'empty', 'val' => null];
+            }
+            $rowNum++;
+        } else {
+            foreach ($students->values() as $index => $st) {
+                $z = $rowNum % 2 === 1;
+                $stScores = $scoresByStudent->get($st->id, collect())->keyBy('course_class_id');
+                $hr = $homerooms->get($st->id);
+
+                $cells = [
+                    ['col' => 1, 'style' => $z ? 11 : 8, 'type' => 'n', 'val' => $index + 1],
+                    ['col' => 2, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString((string) ($st->nis ?: '-'), $sharedStrings, $sharedIndex)],
+                    ['col' => 3, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString((string) ($st->nisn ?: '-'), $sharedStrings, $sharedIndex)],
+                    ['col' => 4, 'style' => $z ? 9 : 6, 'type' => 's', 'val' => $this->registerSharedString((string) $st->name, $sharedStrings, $sharedIndex)],
+                ];
+
+                $colCursor = 5;
+                $total = 0.0;
+                $count = 0;
+                foreach ($courseClasses as $cc) {
+                    $val = $stScores->get($cc->id)?->score;
+                    if ($val !== null) {
+                        $rounded = round((float) $val, 2);
+                        $total += $rounded;
+                        $count++;
+                        $subjectTotals[$cc->id] = ($subjectTotals[$cc->id] ?? 0.0) + $rounded;
+                        $subjectCounts[$cc->id] = ($subjectCounts[$cc->id] ?? 0) + 1;
+                        $cells[] = ['col' => $colCursor, 'style' => $z ? 11 : 8, 'type' => 'n', 'val' => $rounded];
+                    } else {
+                        $cells[] = ['col' => $colCursor, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString('-', $sharedStrings, $sharedIndex)];
+                    }
+                    $colCursor++;
+                }
+
+                $avg = $count > 0 ? round($total / $count, 2) : 0.0;
+                if ($count > 0) {
+                    $overallAvgSum += $avg;
+                    $overallAvgCount++;
+                }
+                $rankVal = $ranks[$st->id] ?? '-';
+
+                $cells[] = ['col' => $colCursor++, 'style' => $z ? 11 : 8, 'type' => 'n', 'val' => $count > 0 ? round($total, 2) : 0];
+                $cells[] = ['col' => $colCursor++, 'style' => $z ? 11 : 8, 'type' => 'n', 'val' => $avg];
+                if (is_int($rankVal) || is_float($rankVal)) {
+                    $cells[] = ['col' => $colCursor++, 'style' => $z ? 11 : 8, 'type' => 'n', 'val' => $rankVal];
+                } else {
+                    $cells[] = ['col' => $colCursor++, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString((string) $rankVal, $sharedStrings, $sharedIndex)];
+                }
+                $cells[] = ['col' => $colCursor++, 'style' => $z ? 11 : 8, 'type' => 'n', 'val' => (int) ($hr?->sick ?? 0)];
+                $cells[] = ['col' => $colCursor++, 'style' => $z ? 11 : 8, 'type' => 'n', 'val' => (int) ($hr?->permission ?? 0)];
+                $cells[] = ['col' => $colCursor++, 'style' => $z ? 11 : 8, 'type' => 'n', 'val' => (int) ($hr?->absent ?? 0)];
+                $cells[] = ['col' => $colCursor, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString((string) ($hr?->status_promotion ?: '-'), $sharedStrings, $sharedIndex)];
+
+                $rows[$rowNum] = $cells;
+                $rowNum++;
+            }
+
+            // Baris Rata-Rata Kelas
+            $sumCells = [
+                ['col' => 1, 'style' => 2, 'type' => 's', 'val' => $this->registerSharedString('RATA-RATA KELAS', $sharedStrings, $sharedIndex)],
+                ['col' => 2, 'style' => 2, 'type' => 'empty', 'val' => null],
+                ['col' => 3, 'style' => 2, 'type' => 'empty', 'val' => null],
+                ['col' => 4, 'style' => 2, 'type' => 'empty', 'val' => null],
+            ];
+            $colCursor = 5;
+            foreach ($courseClasses as $cc) {
+                $cCnt = $subjectCounts[$cc->id] ?? 0;
+                if ($cCnt > 0) {
+                    $sumCells[] = ['col' => $colCursor, 'style' => 2, 'type' => 'n', 'val' => round(($subjectTotals[$cc->id] ?? 0.0) / $cCnt, 2)];
+                } else {
+                    $sumCells[] = ['col' => $colCursor, 'style' => 2, 'type' => 's', 'val' => $this->registerSharedString('-', $sharedStrings, $sharedIndex)];
+                }
+                $colCursor++;
+            }
+            $sumCells[] = ['col' => $colCursor++, 'style' => 2, 'type' => 's', 'val' => $this->registerSharedString('-', $sharedStrings, $sharedIndex)];
+            $sumCells[] = ['col' => $colCursor++, 'style' => 2, 'type' => 'n', 'val' => $overallAvgCount > 0 ? round($overallAvgSum / $overallAvgCount, 2) : 0];
+            while ($colCursor <= $totalCols) {
+                $sumCells[] = ['col' => $colCursor++, 'style' => 2, 'type' => 'empty', 'val' => null];
+            }
+            $rows[$rowNum] = $sumCells;
+        }
+
+        $mergeRanges = ["A1:{$lastColLetter}1", "A2:{$lastColLetter}2"];
+        if ($students->isEmpty()) {
+            $mergeRanges[] = "A5:{$lastColLetter}5";
+        } else {
+            $mergeRanges[] = "A{$rowNum}:D{$rowNum}";
+        }
+
+        $sheet1Xml = $this->buildWorksheetXml($rows, $colWidths, $mergeRanges, [1 => 28, 2 => 20, 3 => 10, 4 => 26], 4);
+
+        // Sheet 2: Referensi Mapel (Singkatan -> Nama Lengkap & Guru Pengampu)
+        $sheet2Rows = [
+            1 => [
+                ['col' => 1, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString('KODE / SINGKATAN', $sharedStrings, $sharedIndex)],
+                ['col' => 2, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString('NAMA MATA PELAJARAN', $sharedStrings, $sharedIndex)],
+                ['col' => 3, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString('GURU PENGAMPU', $sharedStrings, $sharedIndex)],
+                ['col' => 4, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString('KKTP', $sharedStrings, $sharedIndex)],
+            ],
+        ];
+        $s2Row = 2;
+        foreach ($courseClasses as $cc) {
+            $z = $s2Row % 2 === 1;
+            $short = trim((string) ($shortNames->get($cc->subject_id) ?: ($cc->subject?->code ?: $cc->subject?->name ?: 'MAPEL')));
+            $sheet2Rows[$s2Row] = [
+                ['col' => 1, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString($short, $sharedStrings, $sharedIndex)],
+                ['col' => 2, 'style' => $z ? 9 : 6, 'type' => 's', 'val' => $this->registerSharedString((string) ($cc->subject?->name ?? '-'), $sharedStrings, $sharedIndex)],
+                ['col' => 3, 'style' => $z ? 9 : 6, 'type' => 's', 'val' => $this->registerSharedString((string) ($cc->teacher?->name ?? '-'), $sharedStrings, $sharedIndex)],
+                ['col' => 4, 'style' => $z ? 11 : 8, 'type' => 'n', 'val' => (float) ($cc->kktp ?? $cc->subject?->kkm ?? 75)],
+            ];
+            $s2Row++;
+        }
+        $sheet2Xml = $this->buildWorksheetXml($sheet2Rows, [20, 40, 34, 10], [], [1 => 24], 1);
+
+        return $this->packageTwoSheetXlsx('Leger Semester', $sheet1Xml, 'Daftar Mata Pelajaran', $sheet2Xml, $sharedStrings);
+    }
+
+    /**
+     * Hasilkan file Excel (.xlsx) Leger Nilai Semua Semester per kelas.
+     *
+     * @param  Collection<int, array{year_id: int, year_name: string, semester: string, key: string}>  $periods
+     * @param  array<int, array<int, array<string, float|int|string|null>>>  $scoreIndex
+     */
+    public function generateLegerAllSemestersXlsx(
+        SchoolClass $schoolClass,
+        Collection $students,
+        Collection $subjectGroups,
+        Collection $periods,
+        array $scoreIndex,
+        ?SchoolIdentity $identity = null
+    ): string {
+        $sharedStrings = [];
+        $sharedIndex = [];
+
+        $schoolClass->loadMissing(['homeroomTeacher', 'academicYear']);
+        $schoolName = (string) ($identity?->school_name ?: 'SMA NEGERI 1 LENGKONG');
+        $homeroomName = (string) ($schoolClass->homeroomTeacher?->name ?? '-');
+
+        $fixedCols = [
+            ['label' => 'NO', 'width' => 6],
+            ['label' => 'NIS', 'width' => 14],
+            ['label' => 'NISN', 'width' => 15],
+            ['label' => 'NAMA PESERTA DIDIK', 'width' => 34],
+        ];
+
+        $periodCount = max(1, $periods->count());
+        $totalSubjectCols = $subjectGroups->count() * $periodCount;
+        $totalCols = count($fixedCols) + $totalSubjectCols + 1;
+        $lastColLetter = $this->colIndexToLetters($totalCols);
+
+        $colWidths = array_column($fixedCols, 'width');
+        $rows = [];
+        $rows[1] = [
+            ['col' => 1, 'style' => 1, 'type' => 's', 'val' => $this->registerSharedString('LEGER NILAI SEMUA SEMESTER - '.strtoupper((string) $schoolClass->name), $sharedStrings, $sharedIndex)],
+        ];
+        $rows[2] = [
+            ['col' => 1, 'style' => 4, 'type' => 's', 'val' => $this->registerSharedString("{$schoolName} • Rekap Lintas Semester ({$periodCount} Periode) • Wali Kelas: {$homeroomName}", $sharedStrings, $sharedIndex)],
+        ];
+        for ($c = 2; $c <= $totalCols; $c++) {
+            $rows[1][] = ['col' => $c, 'style' => 1, 'type' => 'empty', 'val' => null];
+            $rows[2][] = ['col' => $c, 'style' => 4, 'type' => 'empty', 'val' => null];
+        }
+
+        $mergeRanges = ["A1:{$lastColLetter}1", "A2:{$lastColLetter}2"];
+        $rows[4] = [];
+        $rows[5] = [];
+
+        foreach ($fixedCols as $idx => $fc) {
+            $colNo = $idx + 1;
+            $colLetter = $this->colIndexToLetters($colNo);
+            $rows[4][] = ['col' => $colNo, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString($fc['label'], $sharedStrings, $sharedIndex)];
+            $rows[5][] = ['col' => $colNo, 'style' => 5, 'type' => 'empty', 'val' => null];
+            $mergeRanges[] = "{$colLetter}4:{$colLetter}5";
+        }
+
+        $colCursor = count($fixedCols) + 1;
+        $slotKeys = [];
+        foreach ($subjectGroups as $sg) {
+            $short = trim((string) ($sg->short_name ?: ($sg->subject?->code ?: $sg->display_name)));
+            $startCol = $colCursor;
+            foreach ($periods as $pIdx => $p) {
+                $semTag = $p['semester'] === '2' ? 'Gnp' : 'Gjl';
+                $pLabel = "{$p['year_name']} {$semTag}";
+                if ($pIdx === 0) {
+                    $rows[4][] = ['col' => $colCursor, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString($short, $sharedStrings, $sharedIndex)];
+                } else {
+                    $rows[4][] = ['col' => $colCursor, 'style' => 5, 'type' => 'empty', 'val' => null];
+                }
+                $rows[5][] = ['col' => $colCursor, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString($pLabel, $sharedStrings, $sharedIndex)];
+                $colWidths[] = max(12, min(18, mb_strlen($pLabel) + 3));
+                $slotKeys[] = ['subject_id' => $sg->subject_id, 'period_key' => $p['key'], 'col' => $colCursor];
+                $colCursor++;
+            }
+            $endCol = $colCursor - 1;
+            if ($endCol > $startCol) {
+                $mergeRanges[] = $this->colIndexToLetters($startCol).'4:'.$this->colIndexToLetters($endCol).'4';
+            }
+        }
+
+        // Kolom terakhir: Rata-Rata Kumulatif
+        $rows[4][] = ['col' => $colCursor, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString('RATA-RATA KUMULATIF', $sharedStrings, $sharedIndex)];
+        $rows[5][] = ['col' => $colCursor, 'style' => 5, 'type' => 'empty', 'val' => null];
+        $mergeRanges[] = "{$lastColLetter}4:{$lastColLetter}5";
+        $colWidths[] = 18;
+
+        $colTotals = [];
+        $colCounts = [];
+        $cumulativeSum = 0.0;
+        $cumulativeCount = 0;
+
+        $rowNum = 6;
+        if ($students->isEmpty()) {
+            $rows[$rowNum] = [
+                ['col' => 1, 'style' => 7, 'type' => 's', 'val' => $this->registerSharedString('Belum ada peserta didik aktif di kelas ini.', $sharedStrings, $sharedIndex)],
+            ];
+            for ($c = 2; $c <= $totalCols; $c++) {
+                $rows[$rowNum][] = ['col' => $c, 'style' => 7, 'type' => 'empty', 'val' => null];
+            }
+            $mergeRanges[] = "A{$rowNum}:{$lastColLetter}{$rowNum}";
+        } else {
+            foreach ($students->values() as $index => $st) {
+                $z = $rowNum % 2 === 1;
+                $cells = [
+                    ['col' => 1, 'style' => $z ? 11 : 8, 'type' => 'n', 'val' => $index + 1],
+                    ['col' => 2, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString((string) ($st->nis ?: '-'), $sharedStrings, $sharedIndex)],
+                    ['col' => 3, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString((string) ($st->nisn ?: '-'), $sharedStrings, $sharedIndex)],
+                    ['col' => 4, 'style' => $z ? 9 : 6, 'type' => 's', 'val' => $this->registerSharedString((string) $st->name, $sharedStrings, $sharedIndex)],
+                ];
+
+                $total = 0.0;
+                $count = 0;
+                foreach ($slotKeys as $slot) {
+                    $val = $scoreIndex[$st->id][$slot['subject_id']][$slot['period_key']] ?? null;
+                    if ($val !== null) {
+                        $num = round((float) $val, 2);
+                        $total += $num;
+                        $count++;
+                        $colTotals[$slot['col']] = ($colTotals[$slot['col']] ?? 0.0) + $num;
+                        $colCounts[$slot['col']] = ($colCounts[$slot['col']] ?? 0) + 1;
+                        $cells[] = ['col' => $slot['col'], 'style' => $z ? 11 : 8, 'type' => 'n', 'val' => $num];
+                    } else {
+                        $cells[] = ['col' => $slot['col'], 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString('-', $sharedStrings, $sharedIndex)];
+                    }
+                }
+
+                $avg = $count > 0 ? round($total / $count, 2) : 0.0;
+                if ($count > 0) {
+                    $cumulativeSum += $avg;
+                    $cumulativeCount++;
+                }
+                $cells[] = ['col' => $totalCols, 'style' => $z ? 11 : 8, 'type' => 'n', 'val' => $avg];
+
+                $rows[$rowNum] = $cells;
+                $rowNum++;
+            }
+
+            // Baris Rata-Rata Kelas per periode & mapel
+            $sumCells = [
+                ['col' => 1, 'style' => 2, 'type' => 's', 'val' => $this->registerSharedString('RATA-RATA KELAS', $sharedStrings, $sharedIndex)],
+                ['col' => 2, 'style' => 2, 'type' => 'empty', 'val' => null],
+                ['col' => 3, 'style' => 2, 'type' => 'empty', 'val' => null],
+                ['col' => 4, 'style' => 2, 'type' => 'empty', 'val' => null],
+            ];
+            foreach ($slotKeys as $slot) {
+                $cnt = $colCounts[$slot['col']] ?? 0;
+                if ($cnt > 0) {
+                    $sumCells[] = ['col' => $slot['col'], 'style' => 2, 'type' => 'n', 'val' => round(($colTotals[$slot['col']] ?? 0.0) / $cnt, 2)];
+                } else {
+                    $sumCells[] = ['col' => $slot['col'], 'style' => 2, 'type' => 's', 'val' => $this->registerSharedString('-', $sharedStrings, $sharedIndex)];
+                }
+            }
+            $sumCells[] = ['col' => $totalCols, 'style' => 2, 'type' => 'n', 'val' => $cumulativeCount > 0 ? round($cumulativeSum / $cumulativeCount, 2) : 0];
+            $rows[$rowNum] = $sumCells;
+            $mergeRanges[] = "A{$rowNum}:D{$rowNum}";
+        }
+
+        $sheet1Xml = $this->buildWorksheetXml($rows, $colWidths, $mergeRanges, [1 => 28, 2 => 20, 3 => 10, 4 => 24, 5 => 22], 5);
+
+        // Sheet 2: Daftar Mapel & Periode
+        $sheet2Rows = [
+            1 => [
+                ['col' => 1, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString('KODE / SINGKATAN', $sharedStrings, $sharedIndex)],
+                ['col' => 2, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString('MATA PELAJARAN', $sharedStrings, $sharedIndex)],
+                ['col' => 3, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString('KELOMPOK', $sharedStrings, $sharedIndex)],
+            ],
+        ];
+        $s2Row = 2;
+        foreach ($subjectGroups as $sg) {
+            $z = $s2Row % 2 === 1;
+            $short = trim((string) ($sg->short_name ?: ($sg->subject?->code ?: $sg->display_name)));
+            $sheet2Rows[$s2Row] = [
+                ['col' => 1, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString($short, $sharedStrings, $sharedIndex)],
+                ['col' => 2, 'style' => $z ? 9 : 6, 'type' => 's', 'val' => $this->registerSharedString((string) ($sg->display_name ?: $sg->subject?->name ?: '-'), $sharedStrings, $sharedIndex)],
+                ['col' => 3, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString((string) ($sg->group_name ?: '-'), $sharedStrings, $sharedIndex)],
+            ];
+            $s2Row++;
+        }
+        $sheet2Xml = $this->buildWorksheetXml($sheet2Rows, [20, 42, 28], [], [1 => 24], 1);
+
+        return $this->packageTwoSheetXlsx('Leger Semua Semester', $sheet1Xml, 'Daftar Mapel & Periode', $sheet2Xml, $sharedStrings);
+    }
+
+    /**
+     * Hasilkan file Excel (.xlsx) Laporan Nilai Jadi per kelas untuk akun Guru Mapel / Admin Kurikulum.
+     */
+    public function generateCourseScoreReportXlsx(
+        CourseClass $courseClass,
+        KurnasSetting $setting,
+        Collection $students,
+        Collection $learningGoals,
+        Collection $existingScores,
+        ?SchoolIdentity $identity = null
+    ): string {
+        $courseClass->loadMissing(['subject', 'schoolClass.homeroomTeacher', 'teacher', 'academicYear']);
+
+        $schoolName = (string) ($identity?->school_name ?: 'SMA NEGERI 1 LENGKONG');
+        $city = (string) ($identity?->city ?: 'Lengkong');
+        $subjectName = (string) ($courseClass->subject->name ?? 'Mata Pelajaran');
+        $className = (string) ($courseClass->schoolClass->name ?? 'Kelas');
+        $teacherName = (string) ($courseClass->teacher->name ?? '-');
+        $teacherNip = (string) ($courseClass->teacher->nip ?: '-');
+        $academicYearName = (string) ($courseClass->academicYear->name ?? $setting->academicYear?->name ?? '2025/2026');
+        $semesterLabel = (string) $setting->semester === '2' ? '2 (Genap)' : '1 (Ganjil)';
+        $kktp = (float) ($courseClass->kktp ?? $courseClass->subject->kkm ?? 75);
+
+        $scoredValues = [];
+        $passedCount = 0;
+        foreach ($students as $st) {
+            $sc = $existingScores->get($st->id);
+            if ($sc && $sc->score !== null) {
+                $num = round((float) $sc->score, 2);
+                $scoredValues[] = $num;
+                if ($num >= $kktp) {
+                    $passedCount++;
+                }
+            }
+        }
+        $gradedCount = count($scoredValues);
+        $avgClass = $gradedCount > 0 ? round(array_sum($scoredValues) / $gradedCount, 2) : 0.0;
+        $maxScore = $gradedCount > 0 ? max($scoredValues) : null;
+        $minScore = $gradedCount > 0 ? min($scoredValues) : null;
+        $passRate = $gradedCount > 0 ? round(($passedCount / $gradedCount) * 100, 1) : 0.0;
+
+        $sharedStrings = [];
+        $sharedIndex = [];
+        $totalCols = 8;
+
+        $rows = [];
+        $rows[1] = [['col' => 1, 'style' => 1, 'type' => 's', 'val' => $this->registerSharedString(strtoupper($schoolName), $sharedStrings, $sharedIndex)]];
+        $rows[2] = [['col' => 1, 'style' => 1, 'type' => 's', 'val' => $this->registerSharedString('DAFTAR NILAI AKHIR HASIL BELAJAR PESERTA DIDIK', $sharedStrings, $sharedIndex)]];
+        for ($c = 2; $c <= $totalCols; $c++) {
+            $rows[1][] = ['col' => $c, 'style' => 1, 'type' => 'empty', 'val' => null];
+            $rows[2][] = ['col' => $c, 'style' => 1, 'type' => 'empty', 'val' => null];
+        }
+
+        $metaPairs = [
+            3 => ['Mata Pelajaran', $subjectName, 'Kelas / Rombel', $className],
+            4 => ['Guru Pengampu', $teacherName, 'Tahun / Semester', "{$academicYearName} • Sem {$semesterLabel}"],
+            5 => ['KKTP Mapel', (string) $kktp, 'Rekap Ketuntasan', "{$gradedCount}/{$students->count()} Dinilai • {$passedCount} Tuntas ({$passRate}%)"],
+        ];
+        foreach ($metaPairs as $rIdx => [$l1, $v1, $l2, $v2]) {
+            $rows[$rIdx] = [
+                ['col' => 1, 'style' => 2, 'type' => 's', 'val' => $this->registerSharedString($l1, $sharedStrings, $sharedIndex)],
+                ['col' => 2, 'style' => 3, 'type' => 's', 'val' => $this->registerSharedString($v1, $sharedStrings, $sharedIndex)],
+                ['col' => 3, 'style' => 3, 'type' => 'empty', 'val' => null],
+                ['col' => 4, 'style' => 3, 'type' => 'empty', 'val' => null],
+                ['col' => 5, 'style' => 2, 'type' => 's', 'val' => $this->registerSharedString($l2, $sharedStrings, $sharedIndex)],
+                ['col' => 6, 'style' => 3, 'type' => 's', 'val' => $this->registerSharedString($v2, $sharedStrings, $sharedIndex)],
+                ['col' => 7, 'style' => 3, 'type' => 'empty', 'val' => null],
+                ['col' => 8, 'style' => 3, 'type' => 'empty', 'val' => null],
+            ];
+        }
+
+        $rows[6] = [['col' => 1, 'style' => 4, 'type' => 's', 'val' => $this->registerSharedString("Ketentuan: Peserta didik dengan Nilai Akhir >= {$kktp} dinyatakan Tuntas KKTP; Nilai < {$kktp} dinyatakan Perlu Bimbingan.", $sharedStrings, $sharedIndex)]];
+        for ($c = 2; $c <= $totalCols; $c++) {
+            $rows[6][] = ['col' => $c, 'style' => 4, 'type' => 'empty', 'val' => null];
+        }
+
+        $headers = ['NO', 'NIS', 'NISN', 'NAMA PESERTA DIDIK', 'L/P', 'NILAI AKHIR', 'STATUS KKTP', 'DESKRIPSI CAPAIAN KOMPETENSI'];
+        $rows[7] = [];
+        foreach ($headers as $idx => $hLabel) {
+            $rows[7][] = ['col' => $idx + 1, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString($hLabel, $sharedStrings, $sharedIndex)];
+        }
+
+        $mergeRanges = [
+            'A1:H1', 'A2:H2',
+            'B3:D3', 'F3:H3',
+            'B4:D4', 'F4:H4',
+            'B5:D5', 'F5:H5',
+            'A6:H6',
+        ];
+        $rowHeights = [1 => 26, 2 => 24, 3 => 20, 4 => 20, 5 => 20, 6 => 22, 7 => 26];
+
+        $rowNum = 8;
+        if ($students->isEmpty()) {
+            $rows[$rowNum] = [
+                ['col' => 1, 'style' => 7, 'type' => 's', 'val' => $this->registerSharedString('Belum ada peserta didik aktif pada kelas ini.', $sharedStrings, $sharedIndex)],
+            ];
+            for ($c = 2; $c <= $totalCols; $c++) {
+                $rows[$rowNum][] = ['col' => $c, 'style' => 7, 'type' => 'empty', 'val' => null];
+            }
+            $mergeRanges[] = "A{$rowNum}:H{$rowNum}";
+            $rowNum++;
+        } else {
+            foreach ($students->values() as $index => $st) {
+                $z = $rowNum % 2 === 1;
+                $sc = $existingScores->get($st->id);
+                $scoreVal = $sc?->score;
+                $statusText = 'Belum Diinput';
+                if ($scoreVal !== null) {
+                    $statusText = ((float) $scoreVal >= $kktp) ? 'Tuntas KKTP' : 'Perlu Bimbingan';
+                }
+
+                $descText = trim((string) ($sc?->full_description ?? ''));
+                if ($descText === '') {
+                    $descText = trim(implode(' ', array_filter([
+                        $sc?->optimal_description,
+                        $sc?->improvement_description,
+                    ])));
+                }
+                if ($descText === '') {
+                    $descText = '-';
+                }
+
+                $genderRaw = strtoupper(trim((string) ($st->gender ?? '')));
+                $gender = str_starts_with($genderRaw, 'P') ? 'P' : (str_starts_with($genderRaw, 'L') ? 'L' : '-');
+
+                $cells = [
+                    ['col' => 1, 'style' => $z ? 11 : 8, 'type' => 'n', 'val' => $index + 1],
+                    ['col' => 2, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString((string) ($st->nis ?: '-'), $sharedStrings, $sharedIndex)],
+                    ['col' => 3, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString((string) ($st->nisn ?: '-'), $sharedStrings, $sharedIndex)],
+                    ['col' => 4, 'style' => $z ? 9 : 6, 'type' => 's', 'val' => $this->registerSharedString((string) $st->name, $sharedStrings, $sharedIndex)],
+                    ['col' => 5, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString($gender, $sharedStrings, $sharedIndex)],
+                ];
+
+                if ($scoreVal !== null) {
+                    $cells[] = ['col' => 6, 'style' => $z ? 11 : 8, 'type' => 'n', 'val' => round((float) $scoreVal, 2)];
+                } else {
+                    $cells[] = ['col' => 6, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString('-', $sharedStrings, $sharedIndex)];
+                }
+
+                $cells[] = ['col' => 7, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString($statusText, $sharedStrings, $sharedIndex)];
+                $cells[] = ['col' => 8, 'style' => $z ? 9 : 6, 'type' => 's', 'val' => $this->registerSharedString($descText, $sharedStrings, $sharedIndex)];
+
+                $lineEstimate = max(1, (int) ceil(mb_strlen($descText) / 64));
+                $rowHeights[$rowNum] = max(24, min(90, $lineEstimate * 16 + 8));
+                $rows[$rowNum] = $cells;
+                $rowNum++;
+            }
+        }
+
+        // Statistik Kelas
+        $statRows = [
+            ['RATA-RATA NILAI KELAS', $gradedCount > 0 ? $avgClass : '-', ''],
+            ['NILAI TERTINGGI', $maxScore !== null ? $maxScore : '-', ''],
+            ['NILAI TERENDAH', $minScore !== null ? $minScore : '-', ''],
+            ['KETUNTASAN KKTP', "{$passedCount} / {$students->count()} Siswa", $gradedCount > 0 ? "{$passRate}% dari {$gradedCount} siswa dinilai" : 'Belum ada nilai'],
+        ];
+        foreach ($statRows as [$sLabel, $sVal, $sNote]) {
+            $statCells = [
+                ['col' => 1, 'style' => 2, 'type' => 's', 'val' => $this->registerSharedString($sLabel, $sharedStrings, $sharedIndex)],
+                ['col' => 2, 'style' => 2, 'type' => 'empty', 'val' => null],
+                ['col' => 3, 'style' => 2, 'type' => 'empty', 'val' => null],
+                ['col' => 4, 'style' => 2, 'type' => 'empty', 'val' => null],
+                ['col' => 5, 'style' => 2, 'type' => 'empty', 'val' => null],
+                is_numeric($sVal)
+                    ? ['col' => 6, 'style' => 2, 'type' => 'n', 'val' => (float) $sVal]
+                    : ['col' => 6, 'style' => 2, 'type' => 's', 'val' => $this->registerSharedString((string) $sVal, $sharedStrings, $sharedIndex)],
+                ['col' => 7, 'style' => 3, 'type' => 's', 'val' => $this->registerSharedString($sNote, $sharedStrings, $sharedIndex)],
+                ['col' => 8, 'style' => 3, 'type' => 'empty', 'val' => null],
+            ];
+            $rows[$rowNum] = $statCells;
+            $mergeRanges[] = "A{$rowNum}:E{$rowNum}";
+            $mergeRanges[] = "G{$rowNum}:H{$rowNum}";
+            $rowHeights[$rowNum] = 20;
+            $rowNum++;
+        }
+
+        // Blok Tanda Tangan Guru Mapel
+        $sigStart = $rowNum + 1;
+        $todayLabel = now()->translatedFormat('d F Y');
+        $rows[$sigStart] = [
+            ['col' => 7, 'style' => 3, 'type' => 's', 'val' => $this->registerSharedString("{$city}, {$todayLabel}", $sharedStrings, $sharedIndex)],
+            ['col' => 8, 'style' => 3, 'type' => 'empty', 'val' => null],
+        ];
+        $rows[$sigStart + 1] = [
+            ['col' => 7, 'style' => 3, 'type' => 's', 'val' => $this->registerSharedString('Guru Mata Pelajaran,', $sharedStrings, $sharedIndex)],
+            ['col' => 8, 'style' => 3, 'type' => 'empty', 'val' => null],
+        ];
+        $rows[$sigStart + 4] = [
+            ['col' => 7, 'style' => 2, 'type' => 's', 'val' => $this->registerSharedString($teacherName, $sharedStrings, $sharedIndex)],
+            ['col' => 8, 'style' => 2, 'type' => 'empty', 'val' => null],
+        ];
+        $rows[$sigStart + 5] = [
+            ['col' => 7, 'style' => 3, 'type' => 's', 'val' => $this->registerSharedString('NIP. '.$teacherNip, $sharedStrings, $sharedIndex)],
+            ['col' => 8, 'style' => 3, 'type' => 'empty', 'val' => null],
+        ];
+        $mergeRanges[] = "G{$sigStart}:H{$sigStart}";
+        $mergeRanges[] = 'G'.($sigStart + 1).':H'.($sigStart + 1);
+        $mergeRanges[] = 'G'.($sigStart + 4).':H'.($sigStart + 4);
+        $mergeRanges[] = 'G'.($sigStart + 5).':H'.($sigStart + 5);
+
+        $sheet1Xml = $this->buildWorksheetXml($rows, [6, 14, 15, 32, 7, 13, 18, 68], $mergeRanges, $rowHeights, 7);
+
+        // Sheet 2: Referensi Tujuan Pembelajaran (TP)
+        $sheet2Rows = [
+            1 => [
+                ['col' => 1, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString('KODE TP', $sharedStrings, $sharedIndex)],
+                ['col' => 2, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString('FASE', $sharedStrings, $sharedIndex)],
+                ['col' => 3, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString('TINGKAT', $sharedStrings, $sharedIndex)],
+                ['col' => 4, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString('SEMESTER', $sharedStrings, $sharedIndex)],
+                ['col' => 5, 'style' => 5, 'type' => 's', 'val' => $this->registerSharedString('DESKRIPSI TUJUAN PEMBELAJARAN', $sharedStrings, $sharedIndex)],
+            ],
+        ];
+        $s2Row = 2;
+        if ($learningGoals->isEmpty()) {
+            $sheet2Rows[2] = [
+                ['col' => 1, 'style' => 7, 'type' => 's', 'val' => $this->registerSharedString('-', $sharedStrings, $sharedIndex)],
+                ['col' => 2, 'style' => 7, 'type' => 's', 'val' => $this->registerSharedString('-', $sharedStrings, $sharedIndex)],
+                ['col' => 3, 'style' => 7, 'type' => 's', 'val' => $this->registerSharedString('-', $sharedStrings, $sharedIndex)],
+                ['col' => 4, 'style' => 7, 'type' => 's', 'val' => $this->registerSharedString((string) $setting->semester, $sharedStrings, $sharedIndex)],
+                ['col' => 5, 'style' => 6, 'type' => 's', 'val' => $this->registerSharedString('Belum ada Tujuan Pembelajaran terdaftar pada semester ini.', $sharedStrings, $sharedIndex)],
+            ];
+        } else {
+            foreach ($learningGoals as $tp) {
+                $z = $s2Row % 2 === 1;
+                $sheet2Rows[$s2Row] = [
+                    ['col' => 1, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString((string) $tp->code, $sharedStrings, $sharedIndex)],
+                    ['col' => 2, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString((string) ($tp->fase ?? '-'), $sharedStrings, $sharedIndex)],
+                    ['col' => 3, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString((string) ($tp->grade ?? '-'), $sharedStrings, $sharedIndex)],
+                    ['col' => 4, 'style' => $z ? 10 : 7, 'type' => 's', 'val' => $this->registerSharedString((string) ($tp->semester ?? $setting->semester), $sharedStrings, $sharedIndex)],
+                    ['col' => 5, 'style' => $z ? 9 : 6, 'type' => 's', 'val' => $this->registerSharedString((string) $tp->description, $sharedStrings, $sharedIndex)],
+                ];
+                $s2Row++;
+            }
+        }
+        $sheet2Xml = $this->buildWorksheetXml($sheet2Rows, [14, 10, 12, 12, 76], [], [1 => 24], 1);
+
+        return $this->packageTwoSheetXlsx('Rekap Nilai Kelas', $sheet1Xml, 'Referensi TP', $sheet2Xml, $sharedStrings);
+    }
+
+    /**
+     * @param  array<int, string>  $sharedStrings
+     * @param  array<string, int>  $sharedIndex
+     */
+    protected function registerSharedString(string $val, array &$sharedStrings, array &$sharedIndex): int
+    {
+        $clean = $this->sanitizeXmlText($val);
+        if (! isset($sharedIndex[$clean])) {
+            $sharedIndex[$clean] = count($sharedStrings);
+            $sharedStrings[] = $clean;
+        }
+
+        return $sharedIndex[$clean];
+    }
+
+    protected function sanitizeSheetName(string $name, string $fallback = 'Sheet1'): string
+    {
+        $clean = trim((string) preg_replace('/[\\\\\/\?\*\[\]:]/', '', $name));
+        if ($clean === '') {
+            $clean = $fallback;
+        }
+
+        return mb_substr($clean, 0, 31);
+    }
+
+    /**
+     * @param  array<int, string>  $sharedStrings
+     */
+    protected function packageTwoSheetXlsx(
+        string $sheet1Name,
+        string $sheet1Xml,
+        string $sheet2Name,
+        string $sheet2Xml,
+        array $sharedStrings
+    ): string {
+        return PurePhpZip::buildBinary([
+            '[Content_Types].xml' => $this->buildContentTypesXml(),
+            '_rels/.rels' => $this->buildRootRelsXml(),
+            'xl/workbook.xml' => $this->buildWorkbookXml(
+                $this->sanitizeSheetName($sheet1Name, 'Sheet1'),
+                $this->sanitizeSheetName($sheet2Name, 'Referensi')
+            ),
+            'xl/_rels/workbook.xml.rels' => $this->buildWorkbookRelsXml(),
+            'xl/styles.xml' => $this->buildStylesXml(),
+            'xl/sharedStrings.xml' => $this->buildSharedStringsXml($sharedStrings),
+            'xl/worksheets/sheet1.xml' => $sheet1Xml,
+            'xl/worksheets/sheet2.xml' => $sheet2Xml,
+        ]);
     }
 }
