@@ -20,6 +20,7 @@ use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\EraporWebSyncService;
+use App\Services\KurnasScoreExcelService;
 use App\Support\PurePhpZip;
 use Carbon\Carbon;
 use Illuminate\Http\Client\ConnectionException;
@@ -4230,8 +4231,16 @@ test('leger semua semester mengekspor file excel xlsx lengkap dengan nilai linta
         'sort_order' => 1,
         'is_active' => true,
     ]);
-    $ccPrev = CourseClass::create(['subject_id' => $subject->id, 'class_id' => $class->id, 'teacher_id' => $this->teacher->id, 'academic_year_id' => $prevYear->id, 'is_active' => true]);
-    $ccCurr = CourseClass::create(['subject_id' => $subject->id, 'class_id' => $class->id, 'teacher_id' => $this->teacher->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
+    $multiTeacherUser = User::factory()->create(['role' => 'guru']);
+    $multiTeacher = Teacher::create([
+        'user_id' => $multiTeacherUser->id,
+        'nip' => '199301012021011097',
+        'name' => 'Guru Multi Sem',
+        'gender' => 'L',
+        'is_active' => true,
+    ]);
+    $ccPrev = CourseClass::create(['subject_id' => $subject->id, 'class_id' => $class->id, 'teacher_id' => $multiTeacher->id, 'academic_year_id' => $prevYear->id, 'is_active' => true]);
+    $ccCurr = CourseClass::create(['subject_id' => $subject->id, 'class_id' => $class->id, 'teacher_id' => $multiTeacher->id, 'academic_year_id' => $this->academicYear->id, 'is_active' => true]);
 
     KurnasCourseScore::create([
         'course_class_id' => $ccPrev->id,
@@ -4258,7 +4267,7 @@ test('leger semua semester mengekspor file excel xlsx lengkap dengan nilai linta
 
     $tmpPath = tempnam(sys_get_temp_dir(), 'leger_all_').'.xlsx';
     file_put_contents($tmpPath, $binary);
-    $sheets = app(\App\Services\KurnasScoreExcelService::class)->parseSpreadsheetSheets($tmpPath, 'leger.xlsx');
+    $sheets = app(KurnasScoreExcelService::class)->parseSpreadsheetSheets($tmpPath, 'leger.xlsx');
     @unlink($tmpPath);
 
     expect(count($sheets))->toBeGreaterThanOrEqual(2);
@@ -4277,7 +4286,7 @@ test('guru dapat mencetak nilai per kelas menjadi file excel xlsx jadi dari inpu
     $teacherUser = User::factory()->create(['role' => 'guru']);
     $teacherModel = Teacher::create([
         'user_id' => $teacherUser->id,
-        'nip' => '198501012010011001',
+        'nip' => '199105052020011099',
         'name' => 'Pak Guru Kimia',
         'gender' => 'L',
         'is_active' => true,
@@ -4285,7 +4294,7 @@ test('guru dapat mencetak nilai per kelas menjadi file excel xlsx jadi dari inpu
     $otherTeacherUser = User::factory()->create(['role' => 'guru']);
     Teacher::create([
         'user_id' => $otherTeacherUser->id,
-        'nip' => '198801012012011002',
+        'nip' => '199206062020011098',
         'name' => 'Guru Lain',
         'gender' => 'L',
         'is_active' => true,
@@ -4350,7 +4359,7 @@ test('guru dapat mencetak nilai per kelas menjadi file excel xlsx jadi dari inpu
 
     $tmpPath = tempnam(sys_get_temp_dir(), 'teacher_scores_').'.xlsx';
     file_put_contents($tmpPath, $binary);
-    $sheets = app(\App\Services\KurnasScoreExcelService::class)->parseSpreadsheetSheets($tmpPath, 'nilai.xlsx');
+    $sheets = app(KurnasScoreExcelService::class)->parseSpreadsheetSheets($tmpPath, 'nilai.xlsx');
     @unlink($tmpPath);
 
     expect(count($sheets))->toBeGreaterThanOrEqual(2);

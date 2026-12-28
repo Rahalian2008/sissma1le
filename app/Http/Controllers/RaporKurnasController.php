@@ -2512,13 +2512,25 @@ class RaporKurnasController extends Controller
             abort(403, 'Akses menu Cetak Rapor hanya untuk Wali Kelas dan Tim Manajemen Kurikulum.');
         }
 
+        $sortClassesNaturally = static fn (Collection $items): Collection => $items->sortBy(static function (SchoolClass $c): array {
+            $gradeRank = match (strtoupper(trim((string) $c->grade))) {
+                'X', '10' => 10,
+                'XI', '11' => 11,
+                'XII', '12' => 12,
+                default => 99,
+            };
+            $naturalKey = preg_replace_callback('/\d+/', static fn (array $m): string => str_pad($m[0], 5, '0', STR_PAD_LEFT), strtolower((string) $c->name)) ?? '';
+
+            return [$gradeRank, $naturalKey];
+        })->values();
+
         if (! $isCurriculum && $isHomeroom && $user && $user->teacher) {
             $myClass = SchoolClass::where('homeroom_teacher_id', $user->teacher->id)->first();
-            $classes = $myClass ? collect([$myClass]) : SchoolClass::orderBy('name')->get()->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
+            $classes = $myClass ? collect([$myClass]) : $sortClassesNaturally(SchoolClass::orderBy('name')->get());
             $selectedClassId = $myClass?->id ?? $request->query('class_id');
             $selectedClass = $myClass ?? SchoolClass::with('homeroomTeacher')->find($selectedClassId);
         } else {
-            $classes = SchoolClass::orderBy('name')->get()->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
+            $classes = $sortClassesNaturally(SchoolClass::orderBy('name')->get());
             $selectedClassId = $request->query('class_id', $classes->first()?->id);
             $selectedClass = SchoolClass::with('homeroomTeacher')->find($selectedClassId);
         }
